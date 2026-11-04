@@ -4,8 +4,32 @@
 
 extern "C" F4SE::PluginVersionData F4SEPlugin_Version;
 
+namespace fusionframework::vendors {
+void Save(const F4SE::SerializationInterface* serial);
+bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length);
+void Revert();
+}
+
 namespace {
 const bool earlyLog = fusionframework::dll_log::Start("FusionFramework");
+
+void Save(const F4SE::SerializationInterface* serial)
+{
+    fusionframework::vendors::Save(serial);
+}
+
+void Revert(const F4SE::SerializationInterface*)
+{
+    fusionframework::vendors::Revert();
+}
+
+void Load(const F4SE::SerializationInterface* serial)
+{
+    Revert(serial);
+    std::uint32_t type{}, version{}, length{};
+    while (serial->GetNextRecordInfo(type, version, length))
+        fusionframework::vendors::Load(serial, type, version, length);
+}
 }
 
 extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Version()
@@ -30,6 +54,12 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
     info.log = false;
     F4SE::Init(a_f4se, info);
     fusionframework::dll_log::Open("FusionFramework");
+    if (auto* serial = F4SE::GetSerializationInterface()) {
+        serial->SetUniqueID('FFWK');
+        serial->SetSaveCallback(Save);
+        serial->SetLoadCallback(Load);
+        serial->SetRevertCallback(Revert);
+    }
     spdlog::info("FusionFramework {}.{}.{} loaded", FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR,
                  FUSIONFRAMEWORK_VERSION_PATCH);
     return true;

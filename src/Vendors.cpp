@@ -1,0 +1,102 @@
+#include "fusionframework/Game.h"
+#include "fusionframework/VendorRules.h"
+#include "fusionframework/Vendors.h"
+
+#include "Ordered.h"
+
+#include <algorithm>
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace fusionframework::vendors {
+namespace {
+// "FFVR": the vendor restock ledger in FusionFramework's co-save.
+constexpr std::uint32_t kSaveTag = 'FFVR';
+
+detail::Ordered<Listener> listeners;
+std::mutex installMutex, restockMutex;
+Restocks restocks;
+REL::Relocation<void (*)(RE::BarterMenu*, bool)> originalUpdate;
+bool installed{};
+
+void UpdateHook(RE::BarterMenu* menu, bool inContainer)
+{
+    static thread_local bool updating{};
+    const bool nested = std::exchange(updating, true);
+    originalUpdate(menu, inContainer);
+    if (nested) return;
+    Update update{menu};
+    std::vector<RE::TESFaction*> factions;
+    const auto chest = menu->vendorChestRef.get();
+    auto* data = RE::TESDataHandler::GetSingleton();
+    if (chest && chest->inventoryList && data) {
+        std::optional<std::uint32_t> reset;
+        for (auto* faction : data->GetFormArray<RE::TESFaction>()) {
+            if (!faction || !(faction->data.flags & 0x4000) || faction->vendorData.merchantContainer != chest.get()) continue;
+            reset = std::max(reset.value_or(0), faction->vendorData.lastDayReset);
+            factions.push_back(faction);
+        }
+        if (reset) {
+            update.chest = chest.get();
+            update.factions = factions;
+            update.reset = *reset;
+            {
+                const std::scoped_lock lock(restockMutex);
+                update.newStock = restocks.Begin(chest->formID, *reset);
+            }
+            static const RE::BarterMenu* lastMenu{};
+            update.firstUpdate = std::exchange(lastMenu, menu) != menu;
+        }
+    }
+    bool changed{};
+    listeners.ForEach([&](Listener listener) { changed |= listener(update); });
+    if (changed) originalUpdate(menu, true);
+    updating = false;
+}
+}
+
+bool AddListener(std::int32_t order, Listener listener)
+{
+    {
+        const std::scoped_lock lock(installMutex);
+        if (!installed) {
+            REL::Relocation<std::uintptr_t> table{RE::VTABLE::BarterMenu[0]};
+            originalUpdate = table.write_vfunc(0x20, UpdateHook);
+            installed = true;
+            spdlog::info("vendors: BarterMenu update chained");
+        }
+    }
+    listeners.Add(order, listener);
+    return true;
+}
+
+void Save(const F4SE::SerializationInterface* serial)
+{
+    const std::scoped_lock lock(restockMutex);
+    if (restocks.resets.empty() || !serial->OpenRecord(kSaveTag, 1)) return;
+    for (const auto& [chest, reset] : restocks.resets) {
+        const std::uint32_t words[]{chest, reset};
+        if (!serial->WriteRecordData(words, sizeof(words))) spdlog::error("vendors: restock save failed");
+    }
+}
+
+bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length)
+{
+    if (type != kSaveTag) return false;
+    if (version != 1 || length % 8 || length > 1024 * 1024) return true;
+    const std::scoped_lock lock(restockMutex);
+    for (std::uint32_t offset = 0; offset < length; offset += 8) {
+        std::uint32_t words[2];
+        if (serial->ReadRecordData(words, sizeof(words)) != sizeof(words)) break;
+        if (const auto chest = serial->ResolveFormID(words[0]); chest && *chest) restocks.resets[*chest] = words[1];
+    }
+    return true;
+}
+
+void Revert()
+{
+    const std::scoped_lock lock(restockMutex);
+    restocks.resets.clear();
+}
+}
