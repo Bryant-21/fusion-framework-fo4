@@ -22,7 +22,7 @@ std::filesystem::path OwnDirectory()
 
 bool IsFusionDll(const char* name)
 {
-    return _stricmp(name, "FusionFramework.dll") == 0 || _stricmp(name, "FusionUI.dll") == 0;
+    return _stricmp(name, "FusionFramework.dll") == 0;
 }
 
 HMODULE Load(const char* file)

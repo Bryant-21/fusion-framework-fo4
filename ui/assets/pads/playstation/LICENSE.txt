@@ -1,0 +1,13 @@
+PS4 Buttons © 2020 by ArksDigital is licensed under CC BY 4.0.
+To view a copy of this license, visit https://creativecommons.org/licenses/by/4.0/
+
+UI Elements by Mikkel Julian "Arks" Petersen (Arks @ScissorMarks)
+- https://arks.itch.io
+- https://arks.itch.io/ps4-buttons
+- https://twitter.com/ScissorMarks
+
+Modified for FusionUI: the 480 px PNGs were resized to 256/480 of their size, cropped to their ink and renamed after
+the button they show (a = Cross, b = Circle, x = Square, y = Triangle, lb/rb = L1/R1, lt/rt = L2/R2, ls/rs = L3/R3,
+back = Touchpad, start = Options, dpad_* = Directional Arrows <direction>).
+
+PlayStation is a registered trademark of Sony Interactive Entertainment.

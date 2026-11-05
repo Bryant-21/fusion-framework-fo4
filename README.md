@@ -2,8 +2,8 @@
 
 ![Fusion Framework logo](logo.png)
 
-Fusion Framework, shared F4SE tooling for all Fusion family mods. A static set of sources compiled
-into each consumer's own plugin DLL (like Fusion UI), so every mod ships and releases on its own.
+Fusion Framework, shared F4SE tooling for all Fusion family mods, shipped as one DLL
+(`FusionFramework.dll`) with the Fusion UI host built in. Players install this one mod.
 
 | Header | What |
 |---|---|
@@ -31,6 +31,7 @@ target("MyPlugin")
     add_rules("commonlibf4.plugin", { ... })
     add_packages("spdlog", "nlohmann_json")
     fusionframework_use()            -- headers, sources, MinHook
+    fusionui_use()                   -- Fusion UI headers (ImGui lives in FusionFramework.dll)
 
 target("my_tool")
     fusionframework_use_config()     -- headers + config Document/Store, needs spdlog, no engine code
@@ -46,6 +47,27 @@ The consumer provides CommonLibF4, spdlog and nlohmann_json, and its pch must in
 `fusionframework/PapyrusCompat.h` (after `RE/Fallout.h`): the framework compiles those Papyrus
 specializations into the DLL, so every translation unit has to see them.
 
+## Fusion UI
+
+A shared Dear ImGui UI for Fallout 4 F4SE plugins, built into `FusionFramework.dll` (sources in
+`ui/`, headers in `include/fusionui`). Every plugin draws as a **client** of the one host: all
+windows share one cursor, one input owner and one look that follows the player's HUD colour. The
+host stays dormant until a plugin registers a UI client. Shared widgets and screens draw in
+**Modern, Fallout 4, Fallout 76, Skyrim, Starfield and Fallout 3 / New Vegas** styles, switched
+live in **Quick settings → Appearance → Theme**.
+
+All icons were remade to be faithful to their source games. No native assets are used; all are
+traced or drawn by hand.
+
+```
+xmake f -m releasedbg -y
+xmake build fusionui_tests && xmake run fusionui_tests
+```
+
+The tests cover input translation, focus, the deferred task queue, D3D11 state save/restore (on
+WARP), DDS parsing, the gamepad keyboard and pointer, and the performance metric store, lows, pin
+codec and capture writers.
+
 ## License
 
 Copyright (C) 2026 Bryant-21
@@ -54,5 +76,6 @@ Fusion Framework is free software: you can redistribute it and/or modify it unde
 GNU General Public License as published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version (`GPL-3.0-or-later`). See [LICENSE](LICENSE).
 
-MinHook keeps its own license ([vendor/minhook/LICENSE.txt](vendor/minhook/LICENSE.txt)). How AI tools
+MinHook keeps its own license ([vendor/minhook/LICENSE.txt](vendor/minhook/LICENSE.txt)); bundled fonts
+and the build dependencies keep theirs ([THIRD_PARTY.md](THIRD_PARTY.md)). How AI tools
 were used: [AI_CONTRIBUTIONS.md](AI_CONTRIBUTIONS.md).

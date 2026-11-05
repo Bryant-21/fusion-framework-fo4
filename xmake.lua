@@ -1,4 +1,5 @@
 local fusionframework_root = os.scriptdir()
+local fusionui_root = path.join(fusionframework_root, "ui")
 local fusionframework_minhook = path.absolute("vendor/minhook", fusionframework_root)
 local fusionframework_standalone = os.projectdir() == fusionframework_root
 
@@ -25,6 +26,37 @@ target_end()
 
 add_requires("toml11 v4.4.0")
 add_requires("nlohmann_json")
+add_requires("imgui v1.92.7", { configs = { dx11 = true } })
+add_requires("stb")
+
+local function fusionui_dirs()
+    add_includedirs(path.join(fusionframework_root, "include"), path.join(fusionui_root, "src"))
+    add_defines("NOMINMAX")
+end
+
+rule("fusionui.version")
+    on_load(function (target)
+        local version = target:values("fusionui.version")
+        local file = target:values("fusionui.version_file")
+        if not version and file and os.isfile(file) then
+            version = io.readfile(file):match(target:values("fusionui.version_pattern"))
+        end
+        version = version or target:version()
+        if version then target:add("defines", 'FUSIONUI_MOD_VERSION="' .. version .. '"') end
+    end)
+rule_end()
+
+local fusionui_game_sources = {"src/core/*.cpp", "src/client/*.cpp", "src/kit/*.cpp", "src/game/*.cpp", "src/modern/*.cpp",
+    "src/fo4/*.cpp", "src/styles/*/*.cpp", "src/screens/*.cpp", "src/perf/*.cpp"}
+
+rule("fusionui.map-icons")
+    before_build(function ()
+        for _, file in ipairs({"map.json", "map.dds"}) do
+            assert(os.isfile(path.join(fusionui_root, "assets/icons", file)),
+                "Required runtime map atlas is missing from this source snapshot" .. fusionui_root)
+        end
+    end)
+rule_end()
 
 rule("fusion.exports")
     on_config(function (target)
@@ -102,17 +134,40 @@ target("FusionFramework")
     add_rules("commonlibf4.plugin", {
         name = "FusionFramework",
         author = "B21",
-        description = "Shared runtime core for B21 F4SE plugins"
+        description = "Shared runtime core and UI for B21 F4SE plugins"
     })
-    add_rules("fusion.exports", { prefixes = { "fusionframework::" } })
+    add_rules("fusion.exports", { prefixes = { "fusionframework::", "fusionui::", "Im" }, packages = { "imgui" } })
+    add_rules("fusionui.map-icons")
     set_default(fusionframework_standalone)
-    add_includedirs(path.join(fusionframework_root, "include"))
+    fusionui_dirs()
     add_files(path.join(fusionframework_root, "src/*.cpp"))
     add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"))
+    for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
     add_deps("fusion-framework-minhook")
-    add_packages("toml11", "nlohmann_json")
+    add_packages("toml11", "nlohmann_json", "imgui", "stb")
+    add_syslinks("d3d11", "d3dcompiler", "dxgi", "user32", "psapi", "shell32", "ole32", "version", "shcore")
+    add_rules("utils.bin2c", { extensions = { ".toml" } })
+    add_files(path.join(fusionframework_root, "FusionFramework.toml"))
     add_shflags("/PDBALTPATH:FusionFramework.pdb", { force = true })
     add_shflags("/PDBSTRIPPED:$(builddir)/FusionFramework.stripped.pdb", { force = true })
+    add_installfiles(path.join(fusionui_root, "assets/fonts/*.ttf"), path.join(fusionui_root, "assets/fonts/*.otf"),
+        path.join(fusionui_root, "assets/fonts/*.txt"), { prefixdir = "F4SE/Plugins/FusionUI/fonts" })
+    for _, pack in ipairs({"fusion", "fo76", "fo4", "skyrim", "starfield", "fnv", "map"}) do
+        add_installfiles(path.join(fusionui_root, "assets/icons/" .. pack .. ".json"), path.join(fusionui_root, "assets/icons/" .. pack .. ".dds"),
+            { prefixdir = "F4SE/Plugins/FusionUI/icons" })
+    end
+    add_installfiles(path.join(fusionui_root, "assets/crosshairs/builtin.json"), path.join(fusionui_root, "assets/crosshairs/shapes.json"),
+        { prefixdir = "F4SE/Plugins/FusionUI/crosshairs" })
+    for _, set in ipairs({"xbox", "playstation", "playstation/hud"}) do
+        add_installfiles(path.join(fusionui_root, "assets/pads/" .. set .. "/*.png"), path.join(fusionui_root, "assets/pads/" .. set .. "/*.txt"),
+            { prefixdir = "F4SE/Plugins/FusionUI/pads/" .. set })
+    end
+    after_build(function (target)
+        if os.projectdir() ~= fusionframework_root then return end
+        os.tryrm(path.join(fusionframework_root, "F4SE"))
+        local srcfiles, dstfiles = target:installfiles(fusionframework_root)
+        for i, src in ipairs(srcfiles or {}) do os.cp(src, dstfiles[i]) end
+    end)
 target_end()
 
 function fusionframework_use()
@@ -122,6 +177,14 @@ function fusionframework_use()
     add_deps("fusion-framework-minhook", "FusionFramework")
     add_shflags("/DELAYLOAD:FusionFramework.dll", { force = true })
     add_syslinks("delayimp")
+end
+
+function fusionui_use()
+    fusionui_dirs()
+    add_rules("fusionui.version")
+    add_packages("imgui", { links = {} })
+    add_packages("nlohmann_json", "stb")
+    add_defines("GImGui=(ImGui::GetCurrentContext())")
 end
 
 function fusionframework_use_config()

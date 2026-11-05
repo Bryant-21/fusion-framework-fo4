@@ -1,0 +1,32 @@
+#pragma once
+#include "fusionui/FusionUI.h"
+#include "fusionui/modern/Widgets.h"
+
+#include <map>
+#include <string>
+
+namespace fusionui::client {
+    class SettingsHost {
+    public:
+        // "<label> <version>", or empty when the mod sets no version.
+        static std::string Title(const char* label, const char* version);
+        explicit SettingsHost(std::string title = {}) : title_(std::move(title)) {}
+        void Draw(Client& client, const FrameContext& frame, bool familyControlled = false);
+        void Reset() { closeArmed_ = false; popupWasOpen_ = false; activeWasSet_ = false; navigationRestored_ = false; }
+
+    private:
+        std::string title_;
+        bool closeArmed_{};
+        bool popupWasOpen_{};
+        bool activeWasSet_{};
+        bool fullscreen_{};
+        bool autoExpand_{};
+        bool navigationExpanded_{};
+        bool navigationRestored_{};
+        bool panelFilters_{};  // the panel read SettingsSearch() last time it drew, so it filters its own rows
+        bool panelProbed_{};
+        std::map<std::string, bool> favorites_;
+        std::map<std::string, bool> collapsed_;
+        modern::w::QuickSettingsState appearance_;
+    };
+}

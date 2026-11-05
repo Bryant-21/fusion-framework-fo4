@@ -1,0 +1,2 @@
+controller.png is playstation-controller-outlined.png from "Playstation Controller Input Icons Free" by Amanz
+(CC0, https://amanz.itch.io/playstation-controller-input-icons-free), cropped to the controller.

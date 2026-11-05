@@ -1,6 +1,7 @@
 #include "fusionframework/DllLog.h"
 #include "fusionframework/Game.h"
 #include "fusionframework/Require.h"
+#include "game/Host.h"
 
 extern "C" F4SE::PluginVersionData F4SEPlugin_Version;
 
@@ -8,6 +9,11 @@ namespace fusionframework::vendors {
 void Save(const F4SE::SerializationInterface* serial);
 bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length);
 void Revert();
+}
+
+namespace fusionframework::alternatestart {
+void CheckSelection();
+bool RegisterPapyrus();
 }
 
 namespace {
@@ -29,6 +35,12 @@ void Load(const F4SE::SerializationInterface* serial)
     std::uint32_t type{}, version{}, length{};
     while (serial->GetNextRecordInfo(type, version, length))
         fusionframework::vendors::Load(serial, type, version, length);
+}
+
+void OnMessage(F4SE::MessagingInterface::Message* message)
+{
+    if (message->type == F4SE::MessagingInterface::kGameDataReady) fusionframework::alternatestart::CheckSelection();
+    fusionui::game::OnF4SEMessage(message);
 }
 }
 
@@ -60,6 +72,9 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
         serial->SetLoadCallback(Load);
         serial->SetRevertCallback(Revert);
     }
+    if (!fusionframework::alternatestart::RegisterPapyrus()) spdlog::error("alternate start Papyrus registration failed");
+    if (auto* messaging = F4SE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage))
+        spdlog::error("FusionFramework: F4SE messaging listener failed; no Fusion UI window will open");
     spdlog::info("FusionFramework {}.{}.{} loaded", FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR,
                  FUSIONFRAMEWORK_VERSION_PATCH);
     return true;

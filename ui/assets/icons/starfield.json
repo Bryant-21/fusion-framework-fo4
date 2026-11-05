@@ -1,0 +1,3069 @@
+{
+ "cell": 128,
+ "height": 7968,
+ "icons": {
+  "starfield.compass.questdoor": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.001004,
+    0.078704,
+    0.017068
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.command": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.513052,
+    0.236111,
+    0.561245
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.cutter": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.513052,
+    0.486111,
+    0.561245
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.interaction": {
+   "mask": true,
+   "shape": [
+    0.513889,
+    0.513052,
+    0.736111,
+    0.561245
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.laser": {
+   "mask": true,
+   "shape": [
+    0.763889,
+    0.513052,
+    0.986111,
+    0.561245
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.pistol": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.567269,
+    0.236111,
+    0.615462
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.rifle": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.567269,
+    0.486111,
+    0.615462
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_01": {
+   "mask": true,
+   "shape": [
+    0.513889,
+    0.567269,
+    0.736111,
+    0.615462
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_02": {
+   "mask": true,
+   "shape": [
+    0.763889,
+    0.567269,
+    0.986111,
+    0.615462
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_03": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.621486,
+    0.236111,
+    0.669679
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_04": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.621486,
+    0.486111,
+    0.669679
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_05": {
+   "mask": true,
+   "shape": [
+    0.513889,
+    0.621486,
+    0.736111,
+    0.669679
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_06": {
+   "mask": true,
+   "shape": [
+    0.763889,
+    0.621486,
+    0.986111,
+    0.669679
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_07": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.675703,
+    0.236111,
+    0.723896
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_08": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.675703,
+    0.486111,
+    0.723896
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_09": {
+   "mask": true,
+   "shape": [
+    0.513889,
+    0.675703,
+    0.736111,
+    0.723896
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_10": {
+   "mask": true,
+   "shape": [
+    0.763889,
+    0.675703,
+    0.986111,
+    0.723896
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_11": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.72992,
+    0.236111,
+    0.778112
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_13": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.72992,
+    0.486111,
+    0.778112
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_14": {
+   "mask": true,
+   "shape": [
+    0.513889,
+    0.72992,
+    0.736111,
+    0.778112
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_15": {
+   "mask": true,
+   "shape": [
+    0.763889,
+    0.72992,
+    0.986111,
+    0.778112
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_16": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.784137,
+    0.236111,
+    0.832329
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_17": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.784137,
+    0.486111,
+    0.832329
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_circle_2x": {
+   "mask": true,
+   "shape": [
+    0.513889,
+    0.784137,
+    0.736111,
+    0.832329
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_circle_40x": {
+   "mask": true,
+   "shape": [
+    0.763889,
+    0.784137,
+    0.986111,
+    0.832329
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_circle_4x": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.838353,
+    0.236111,
+    0.886546
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.scope_circle_8x": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.838353,
+    0.486111,
+    0.886546
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.ship_heading": {
+   "mask": true,
+   "shape": [
+    0.513889,
+    0.838353,
+    0.736111,
+    0.886546
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.ship_lead_friendly": {
+   "mask": true,
+   "shape": [
+    0.763889,
+    0.838353,
+    0.986111,
+    0.886546
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.ship_lead_locked": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.89257,
+    0.236111,
+    0.940763
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.ship_lead_unlocked": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.89257,
+    0.486111,
+    0.940763
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.ship_lock": {
+   "mask": true,
+   "shape": [
+    0.513889,
+    0.89257,
+    0.736111,
+    0.940763
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.shotgun": {
+   "mask": true,
+   "shape": [
+    0.763889,
+    0.89257,
+    0.986111,
+    0.940763
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.tool": {
+   "mask": true,
+   "shape": [
+    0.013889,
+    0.946787,
+    0.236111,
+    0.99498
+   ],
+   "tintable": false
+  },
+  "starfield.crosshair.unarmed": {
+   "mask": true,
+   "shape": [
+    0.263889,
+    0.946787,
+    0.486111,
+    0.99498
+   ],
+   "tintable": false
+  },
+  "starfield.currency.credits": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.470884,
+    0.078704,
+    0.486948
+   ],
+   "tintable": false
+  },
+  "starfield.cursor": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.037149,
+    0.99537,
+    0.053213
+   ],
+   "tintable": false
+  },
+  "starfield.cursor.outline": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.055221,
+    0.078704,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.hud.grenade": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.055221,
+    0.162037,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.hud.mine": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.055221,
+    0.24537,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.asteroids.generic": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.055221,
+    0.328704,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.asteroids.icyasteroids": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.055221,
+    0.412037,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.hazard.acidfog": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.055221,
+    0.49537,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.hazard.boilinghotsprings": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.055221,
+    0.578704,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.hazard.generic": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.055221,
+    0.662037,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.hazard.geysers": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.055221,
+    0.74537,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.hazard.radiationzone": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.055221,
+    0.828704,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.landmark.cave": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.055221,
+    0.912037,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.landmark.crystalgrotto": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.055221,
+    0.99537,
+    0.071285
+   ],
+   "tintable": false
+  },
+  "starfield.map.landmark.fracturedearth": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.073293,
+    0.078704,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.landmark.generic": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.073293,
+    0.162037,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.landmark.mechgraveyard": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.073293,
+    0.24537,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.landmark.mountainpeak": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.073293,
+    0.328704,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.landmark.naturallandmark": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.073293,
+    0.412037,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.lifesigns.animalden": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.073293,
+    0.49537,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.lifesigns.coralcolony": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.073293,
+    0.578704,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.lifesigns.fossiloutcropping": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.073293,
+    0.662037,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.lifesigns.frozenwatersource": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.073293,
+    0.74537,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.lifesigns.generic": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.073293,
+    0.828704,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.cityaidvendor": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.073293,
+    0.912037,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.cityarmorvendor": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.073293,
+    0.99537,
+    0.089357
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.citycosmeticclinic": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.091365,
+    0.078704,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.cityfood": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.091365,
+    0.162037,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.cityplayerhouse": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.091365,
+    0.24537,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.cityrealtor": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.091365,
+    0.328704,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.cityscaledcitadel": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.091365,
+    0.412037,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.citysurgery": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.091365,
+    0.49537,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.citytrackersalliance": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.091365,
+    0.578704,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.citytransit": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.091365,
+    0.662037,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.cityvendor": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.091365,
+    0.74537,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.cityweaponvendor": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.091365,
+    0.828704,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.citywellentrance": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.091365,
+    0.912037,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.companion": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.091365,
+    0.99537,
+    0.10743
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.mission": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.109438,
+    0.078704,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.player": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.109438,
+    0.162037,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.plot": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.109438,
+    0.24537,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.shipparked": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.109438,
+    0.328704,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.marker.shipplayer": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.109438,
+    0.412037,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.natural.gasvent": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.109438,
+    0.49537,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.natural.mountain": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.109438,
+    0.578704,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.natural.resource": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.109438,
+    0.662037,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.natural.watersource": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.109438,
+    0.74537,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.ship.derelictship": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.109438,
+    0.828704,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.ship.generic": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.109438,
+    0.912037,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.ship.legendaryship": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.109438,
+    0.99537,
+    0.125502
+   ],
+   "tintable": false
+  },
+  "starfield.map.ship.thevigilance": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.12751,
+    0.078704,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.spacelandmark.debrisfield": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.12751,
+    0.162037,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.spacelandmark.generic": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.12751,
+    0.24537,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.spacelandmark.spacegraveyard": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.12751,
+    0.328704,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.stackedpoi": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.12751,
+    0.412037,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.station.generic": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.12751,
+    0.49537,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.station.settlement": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.12751,
+    0.578704,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.station.staryard": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.12751,
+    0.662037,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.beacon": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.12751,
+    0.74537,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.colony": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.12751,
+    0.828704,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.crashedstarship": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.12751,
+    0.912037,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.extractor": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.12751,
+    0.99537,
+    0.143574
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.farm": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.145582,
+    0.078704,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.generic": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.145582,
+    0.162037,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.industrial": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.145582,
+    0.24537,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.landing": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.145582,
+    0.328704,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.militarybase": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.145582,
+    0.412037,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.miningbase": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.145582,
+    0.49537,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.nasa": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.145582,
+    0.578704,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.outpost": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.145582,
+    0.662037,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.satellite": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.145582,
+    0.74537,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.sciencelab": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.145582,
+    0.828704,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.starborntemple": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.145582,
+    0.912037,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.starport": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.145582,
+    0.99537,
+    0.161647
+   ],
+   "tintable": false
+  },
+  "starfield.map.structure.unknown": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.163655,
+    0.078704,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.map.vehicle": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.163655,
+    0.162037,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.research.equipment": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.163655,
+    0.24537,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.research.gastronomy": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.163655,
+    0.328704,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.research.outpostdevelopment": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.163655,
+    0.412037,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.research.pharmacology": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.163655,
+    0.49537,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.research.weaponry": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.163655,
+    0.578704,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.resource.adhesive": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.163655,
+    0.662037,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.resource.aminoacids": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.163655,
+    0.74537,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.resource.analgesic": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.163655,
+    0.828704,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.resource.antimicrobial": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.163655,
+    0.912037,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.resource.aromatic": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.163655,
+    0.99537,
+    0.179719
+   ],
+   "tintable": false
+  },
+  "starfield.resource.beans": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.181727,
+    0.078704,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.beer": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.181727,
+    0.162037,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.biofuel": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.181727,
+    0.24537,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.bread": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.181727,
+    0.328704,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.cereal": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.181727,
+    0.412037,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.cheese": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.181727,
+    0.49537,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.chocolate": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.181727,
+    0.578704,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.coffee": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.181727,
+    0.662037,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.cosmetic": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.181727,
+    0.74537,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.dairy": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.181727,
+    0.828704,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.edible": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.181727,
+    0.912037,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.egg": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.181727,
+    0.99537,
+    0.197791
+   ],
+   "tintable": false
+  },
+  "starfield.resource.fiber": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.199799,
+    0.078704,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.hallucinogen": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.199799,
+    0.162037,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.lubricant": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.199799,
+    0.24537,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.membrane": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.199799,
+    0.328704,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.monopropellant": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.199799,
+    0.412037,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.narcotic": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.199799,
+    0.49537,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.noodles": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.199799,
+    0.578704,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.ornamental": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.199799,
+    0.662037,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.pigment": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.199799,
+    0.74537,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.polymer": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.199799,
+    0.828704,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.poultry": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.199799,
+    0.912037,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.redmeat": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.199799,
+    0.99537,
+    0.215863
+   ],
+   "tintable": false
+  },
+  "starfield.resource.seafood": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.217871,
+    0.078704,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.sealant": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.217871,
+    0.162037,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.sedative": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.217871,
+    0.24537,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.soda": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.217871,
+    0.328704,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.solvent": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.217871,
+    0.412037,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.spice": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.217871,
+    0.49537,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.structural": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.217871,
+    0.578704,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.tea": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.217871,
+    0.662037,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.tofu": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.217871,
+    0.74537,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.toxin": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.217871,
+    0.828704,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.resource.wine": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.217871,
+    0.912037,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.skill.diplomacy": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.217871,
+    0.99537,
+    0.233936
+   ],
+   "tintable": false
+  },
+  "starfield.skill.instigation": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.235944,
+    0.078704,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.airborne": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.235944,
+    0.162037,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.cardio": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.235944,
+    0.24537,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.corrosive": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.235944,
+    0.328704,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.digestive": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.235944,
+    0.412037,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.misc": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.235944,
+    0.49537,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.muscular": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.235944,
+    0.578704,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.nerve": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.235944,
+    0.662037,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.radiation": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.235944,
+    0.74537,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.status.thermal": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.235944,
+    0.828704,
+    0.252008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.ammo": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.254016,
+    0.078704,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.area": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.254016,
+    0.162037,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.arm_left": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.254016,
+    0.24537,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.arm_right": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.254016,
+    0.328704,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.arrow": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.254016,
+    0.412037,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.atom": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.254016,
+    0.49537,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.badge": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.254016,
+    0.578704,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.ban": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.254016,
+    0.662037,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.battery": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.254016,
+    0.74537,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.blueprint": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.254016,
+    0.828704,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.body": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.254016,
+    0.912037,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.bolt": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.254016,
+    0.99537,
+    0.27008
+   ],
+   "tintable": false
+  },
+  "starfield.tales.book": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.272088,
+    0.078704,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.boot": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.272088,
+    0.162037,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.bucket": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.272088,
+    0.24537,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.calendar": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.272088,
+    0.328704,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.car": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.272088,
+    0.49537,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.cards": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.272088,
+    0.578704,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.case": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.272088,
+    0.662037,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.charge": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.272088,
+    0.74537,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.check": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.272088,
+    0.828704,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.coin": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.272088,
+    0.912037,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.crate": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.272088,
+    0.99537,
+    0.288153
+   ],
+   "tintable": false
+  },
+  "starfield.tales.crown": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.290161,
+    0.078704,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.dart": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.290161,
+    0.162037,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.dice": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.290161,
+    0.24537,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.disease": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.290161,
+    0.328704,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.dna": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.290161,
+    0.412037,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.dodge": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.290161,
+    0.49537,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.door": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.290161,
+    0.578704,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.dots": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.290161,
+    0.662037,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.down": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.290161,
+    0.74537,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.downed": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.290161,
+    0.828704,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.face_ally": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.290161,
+    0.912037,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.face_cautious": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.290161,
+    0.99537,
+    0.306225
+   ],
+   "tintable": false
+  },
+  "starfield.tales.face_cooperative": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.308233,
+    0.078704,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.face_friendly": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.308233,
+    0.162037,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.face_hostile": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.308233,
+    0.24537,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.face_neighborly": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.308233,
+    0.328704,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.face_neutral": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.308233,
+    0.412037,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.film": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.308233,
+    0.49537,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.filters": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.308233,
+    0.578704,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.fist": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.308233,
+    0.662037,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.flame": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.308233,
+    0.74537,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.floor": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.308233,
+    0.828704,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.four": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.308233,
+    0.912037,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.frame": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.308233,
+    0.99537,
+    0.324297
+   ],
+   "tintable": false
+  },
+  "starfield.tales.gasmask": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.326305,
+    0.078704,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.gauge": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.326305,
+    0.162037,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.gear": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.326305,
+    0.24537,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.gears": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.326305,
+    0.328704,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.gem": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.490964,
+    0.078704,
+    0.507028
+   ],
+   "tintable": false
+  },
+  "starfield.tales.goggles": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.326305,
+    0.412037,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.gold": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.326305,
+    0.49537,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.hammer": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.326305,
+    0.578704,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.hammer_up": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.326305,
+    0.662037,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.heart": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.326305,
+    0.74537,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.helmet": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.326305,
+    0.828704,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.history": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.326305,
+    0.912037,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.horse": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.326305,
+    0.99537,
+    0.342369
+   ],
+   "tintable": false
+  },
+  "starfield.tales.ingot": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.344378,
+    0.078704,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.lamp": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.344378,
+    0.162037,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.layers": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.344378,
+    0.24537,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.leg_left": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.344378,
+    0.328704,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.leg_right": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.344378,
+    0.412037,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.lens": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.344378,
+    0.49537,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.levelup": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.344378,
+    0.578704,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.lifesaver": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.344378,
+    0.662037,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.link": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.344378,
+    0.74537,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.lock": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.344378,
+    0.828704,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.loot": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.344378,
+    0.912037,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.lose": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.344378,
+    0.99537,
+    0.360442
+   ],
+   "tintable": false
+  },
+  "starfield.tales.mic": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.36245,
+    0.078704,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.minus": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.36245,
+    0.162037,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.moon": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.490964,
+    0.162037,
+    0.507028
+   ],
+   "tintable": false
+  },
+  "starfield.tales.move": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.36245,
+    0.24537,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.muted": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.36245,
+    0.328704,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.note": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.36245,
+    0.412037,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.ops": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.36245,
+    0.49537,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.pa": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.36245,
+    0.578704,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.pack": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.36245,
+    0.662037,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.people": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.36245,
+    0.74537,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.person": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.36245,
+    0.828704,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.pet": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.36245,
+    0.912037,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.picture": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.36245,
+    0.99537,
+    0.378514
+   ],
+   "tintable": false
+  },
+  "starfield.tales.pin": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.380522,
+    0.078704,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.play": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.380522,
+    0.24537,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.plus": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.380522,
+    0.328704,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.quest": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.380522,
+    0.412037,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.rank1": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.380522,
+    0.49537,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.rank2": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.380522,
+    0.578704,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.rank3": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.380522,
+    0.662037,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.reflect": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.380522,
+    0.74537,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.replace": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.380522,
+    0.828704,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.revive": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.380522,
+    0.912037,
+    0.396586
+   ],
+   "tintable": false
+  },
+  "starfield.tales.rocket": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.398594,
+    0.078704,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.roller": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.398594,
+    0.162037,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.roof": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.398594,
+    0.24537,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.roulette": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.398594,
+    0.328704,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.search": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.398594,
+    0.412037,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.set": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.398594,
+    0.49537,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.set_active": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.398594,
+    0.578704,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.shield": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.398594,
+    0.662037,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.skull": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.398594,
+    0.74537,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.skull_elite": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.398594,
+    0.828704,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.skull_up": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.398594,
+    0.912037,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.sleep": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.398594,
+    0.99537,
+    0.414659
+   ],
+   "tintable": false
+  },
+  "starfield.tales.slots3": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.416667,
+    0.078704,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.slots5": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.416667,
+    0.162037,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.snow": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.416667,
+    0.24537,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.sofa": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.416667,
+    0.328704,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.speaker": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.416667,
+    0.412037,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.stairs": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.416667,
+    0.49537,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.stamp": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.416667,
+    0.578704,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.star": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.416667,
+    0.662037,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.star_empty": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.416667,
+    0.74537,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.stealth": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.416667,
+    0.828704,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.sun": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.490964,
+    0.24537,
+    0.507028
+   ],
+   "tintable": false
+  },
+  "starfield.tales.sword": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.416667,
+    0.912037,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.syringe": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.416667,
+    0.99537,
+    0.432731
+   ],
+   "tintable": false
+  },
+  "starfield.tales.tadpole": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.434739,
+    0.078704,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.target": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.434739,
+    0.162037,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.target_boss": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.434739,
+    0.24537,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.target_elite": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.434739,
+    0.328704,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.terminal": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.434739,
+    0.412037,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.ticket": {
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.434739,
+    0.49537,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.torso": {
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.434739,
+    0.578704,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.trash": {
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.434739,
+    0.662037,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.up": {
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.434739,
+    0.74537,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.vaultsuit": {
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.434739,
+    0.828704,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.wall": {
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.434739,
+    0.912037,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.water": {
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.434739,
+    0.99537,
+    0.450803
+   ],
+   "tintable": false
+  },
+  "starfield.tales.week": {
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.452811,
+    0.078704,
+    0.468876
+   ],
+   "tintable": false
+  },
+  "starfield.tales.weight": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.452811,
+    0.162037,
+    0.468876
+   ],
+   "tintable": false
+  },
+  "starfield.tales.world": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.452811,
+    0.24537,
+    0.468876
+   ],
+   "tintable": false
+  },
+  "starfield.tales.wrench": {
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.452811,
+    0.328704,
+    0.468876
+   ],
+   "tintable": false
+  },
+  "starfield.tales.xp": {
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.452811,
+    0.412037,
+    0.468876
+   ],
+   "tintable": false
+  },
+  "starfield.weapon.beowulf": {
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.470884,
+    0.162037,
+    0.486948
+   ],
+   "tintable": false
+  },
+  "starfield.weapon.eon": {
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.470884,
+    0.24537,
+    0.486948
+   ],
+   "tintable": false
+  }
+ },
+ "texture": "starfield.dds",
+ "version": 1,
+ "width": 1728
+}

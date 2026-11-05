@@ -1,6 +1,6 @@
 #pragma once
-// Consumer side of the shared Fusion DLLs. FusionFramework.dll and FusionUI.dll sit in Data/F4SE/Plugins and
-// every plugin delay-loads them, so a missing or old DLL is reported to the player instead of failing the
+// Consumer side of the shared Fusion DLL. FusionFramework.dll sits in Data/F4SE/Plugins and
+// every plugin delay-loads it, so a missing or old DLL is reported to the player instead of failing the
 // plugin's own load. fusionframework_use() compiles the implementation into the consumer.
 #include "fusionframework/Version.h"
 
