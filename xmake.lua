@@ -140,7 +140,7 @@ target("FusionFramework")
     add_rules("fusionui.map-icons")
     set_default(fusionframework_standalone)
     fusionui_dirs()
-    add_files(path.join(fusionframework_root, "src/*.cpp"))
+    add_files(path.join(fusionframework_root, "src/*.cpp"), path.join(fusionframework_root, "src/fixes/*.cpp"))
     add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"))
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
     add_deps("fusion-framework-minhook")

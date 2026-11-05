@@ -68,6 +68,14 @@ The tests cover input translation, focus, the deferred task queue, D3D11 state s
 WARP), DDS parsing, the gamepad keyboard and pointer, and the performance metric store, lows, pin
 codec and capture writers.
 
+## Fusion Fixes
+
+Includes the following engine fixes:
+
+* CombatAttackLocationFix - The combat attack-location navmesh search keeps a stale pointer to an array it can grow, then reads freed memory; the fix reloads the pointer after each append.
+* InteriorCoordinateLimit - Before an interior builds its physics world, the engine moves every placed object past ±30,000 units onto the arrival point; the fix lifts that limit so large interiors keep their layout.
+* StoryConditionScope - Story Manager checks a quest's start conditions without the quest, so a condition on a quest alias reads the alias number as a pointer; the fix supplies the owning quest.
+
 ## License
 
 Copyright (C) 2026 Bryant-21

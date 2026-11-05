@@ -2,6 +2,9 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/Require.h"
 #include "game/Host.h"
+#include "fixes/CombatAttackLocationFix.h"
+#include "fixes/InteriorCoordinateLimit.h"
+#include "fixes/StoryConditionScope.h"
 
 extern "C" F4SE::PluginVersionData F4SEPlugin_Version;
 
@@ -13,6 +16,7 @@ void Revert();
 
 namespace fusionframework::alternatestart {
 void CheckSelection();
+void ApplySuppression();
 bool RegisterPapyrus();
 }
 
@@ -39,7 +43,21 @@ void Load(const F4SE::SerializationInterface* serial)
 
 void OnMessage(F4SE::MessagingInterface::Message* message)
 {
-    if (message->type == F4SE::MessagingInterface::kGameDataReady) fusionframework::alternatestart::CheckSelection();
+    switch (message->type) {
+    case F4SE::MessagingInterface::kGameDataReady:
+        fusionfixes::attacklocation::Install();
+        fusionfixes::interiorlimit::Install();
+        if (!fusionfixes::storyscope::Install()) spdlog::error("story condition scope unavailable");
+        fusionframework::alternatestart::CheckSelection();
+        fusionframework::alternatestart::ApplySuppression();
+        break;
+    case F4SE::MessagingInterface::kNewGame:
+    case F4SE::MessagingInterface::kPreLoadGame:
+        fusionframework::alternatestart::ApplySuppression();
+        break;
+    default:
+        break;
+    }
     fusionui::game::OnF4SEMessage(message);
 }
 }
