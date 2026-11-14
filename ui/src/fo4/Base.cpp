@@ -69,7 +69,7 @@ namespace fusionui::fo4 {
             if (f.part == hud::LayoutId::None || !f.list || f.rangeStart < 0) return;
             auto& parts = CurrentParts();
             const auto index = static_cast<std::size_t>(f.part);
-            const bool hidden = !parts.layout[f.part].visible && hl::Editable(parts.family, f.part);
+            const bool hidden = !parts.layout[f.part].visible && hl::Editable(parts.family, f.part) && hl::Hideable(f.part);
             hl::Rect box{FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX};
             auto& vertices = f.list->VtxBuffer;
             for (int i = f.rangeStart; i < vertices.Size; ++i) {
@@ -432,11 +432,14 @@ namespace fusionui::fo4 {
             total += widths.back();
         }
         total += s.spacing * static_cast<float>(hints.size() - 1);
-        const float left = s.centerX - total / 2;
-        // Filled "[" and "]" beside the group.
-        const float w = s.bracketWidth, t = s.bracketThickness, h = s.height;
-        const float l0 = left - s.bracketGap - w, l1 = left - s.bracketGap;
-        const float r0 = left + total + s.bracketGap, r1 = r0 + w;
+        // Centre the visible content: the first key's lead and the last label's tail are insets, not content.
+        const float contentW = total - s.keyPad - s.tailPad;
+        const float left = s.centerX - contentW / 2 - s.keyPad;
+        // Filled "[" and "]" at the backdrop edges, one pad from the content on every side.
+        const float w = s.bracketWidth, t = s.bracketThickness, h = std::max(s.keySize, s.labelSize) + 2 * s.pad;
+        const float shift = (h - s.height) / 2;
+        const float l0 = left + s.keyPad - s.pad - s.bracketGap, l1 = l0 + w;
+        const float r1 = left + total - s.tailPad + s.pad + s.bracketGap, r0 = r1 - w;
         // BSButtonHintBar turns on bUseShadedBackground and bShowBrackets by default.
         ShadedBackground(l0, y, r1, y + h);
         Rect(l0, y, l0 + t, y + h, Fg());
@@ -452,8 +455,8 @@ namespace fusionui::fo4 {
             const auto color = Fg(hints[i].enabled ? 1.0F : 0.5F);
             const auto keyColor = hints[i].flashing ? Fg((hints[i].enabled ? 1.0F : 0.5F) * HintFlash(ImGui::GetTime())) : color;
             if (glyph(hints[i])) common::PadGlyph(Canvas(), Stage(x + s.keyPad + keyWidths[i] / 2, y + h / 2), Px(s.glyphRadius), hints[i].padButton, keyColor);
-            else Text(x + s.keyPad, y + s.keyDy, s.keySize, keys[i], keyColor);
-            Text(x + s.keyPad + keyWidths[i] + s.keyGap, y + s.labelDy, s.labelSize, labels[i], color, s.labelBold);
+            else Text(x + s.keyPad, y + shift + s.keyDy, s.keySize, keys[i], keyColor);
+            Text(x + s.keyPad + keyWidths[i] + s.keyGap, y + shift + s.labelDy, s.labelSize, labels[i], color, s.labelBold);
             if (hints[i].enabled && ImGui::IsMouseHoveringRect(Stage(x, y), Stage(x + widths[i], y + h)) &&
                 ImGui::IsMouseClicked(ImGuiMouseButton_Left))
                 clicked = static_cast<int>(i);

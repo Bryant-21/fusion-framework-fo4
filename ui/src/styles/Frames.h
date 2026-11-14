@@ -1,6 +1,7 @@
 #pragma once
 #include "styles/HudDraw.h"
 #include "core/FrameBacking.h"
+#include "fusionui/fo76/Theme.h"
 
 namespace fusionui::styles::frames {
     using namespace hudDraw;
@@ -22,6 +23,12 @@ namespace fusionui::styles::frames {
     // `fo4Shade`: the vanilla clip has the shaded background behind this panel (FO4 only).
     inline void Panel(float x, float y, float width, float height, ImU32 ink, bool fo4Shade = false) {
         const auto family = modern::theme::CurrentAppearance().family;
+        if (family == Family::Fallout76) {
+            const float alpha = static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255;
+            Box(x, y, width, height, Fade(modern::theme::Backdrop(fo76::theme::MenuPanel), alpha));
+            kit::Canvas()->AddRect(At(x, y), At(x + width, y + height), Fade(fo76::theme::WindowBorder, alpha), 0, 0, Px(fo76::theme::kWindowBorderWidth / 1.5F));
+            return;
+        }
         const bool skyrim = family == Family::Skyrim;
         const int glassAlpha = family == Family::Starfield ? 225 : skyrim ? 190 : 115;
         const int fillAlpha = core::framebacking::PanelFillAlpha(family, glassAlpha);

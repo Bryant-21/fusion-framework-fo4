@@ -73,9 +73,7 @@ namespace fusionui::fo76 {
         KeypadOutcome outcome;
         ReadInput(model, outcome);
 
-        Rect(kBodyX0, kBodyY0, kBodyX1, kBodyY1, theme::MenuPanel);
-        Canvas()->AddRect(Stage(kBodyX0, kBodyY0), Stage(kBodyX1, kBodyY1), (theme::Hud(theme::Ink) & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 102),
-                          0.0F, 0, Px(1.0F));
+        Window(kBodyX0, kBodyY0, kBodyX1, kBodyY1);
         ShadowText(kCentreX, 172.0F, 30.0F, model.title, theme::Hud(theme::Gold), true, 0.0F, Align::Center);
         Rect(kGridX, kReadoutY0, kGridX + kColumnX.back() + kCell, kReadoutY1, IM_COL32(0, 0, 0, 255));
         ShadowText(kCentreX, kReadoutY0 + 14.0F, 60.0F, model.Readout(), theme::Hud(theme::Ink), true, 0.0F, Align::Center);

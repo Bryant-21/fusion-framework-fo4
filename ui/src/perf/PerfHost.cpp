@@ -193,8 +193,6 @@ namespace fusionui::perf {
         SetSettings(s);
     }
 
-    void Host::CycleMode() { SetMode((mode_.load() + 1) % 4); }
-
     bool Host::IsPinned(std::uint32_t handle) const {
         const auto* meta = store_.Meta(handle);
         if (!meta) return false;

@@ -4,3 +4,35 @@
 # id (tales.vault76) needs that mod installed. Read when a new game begins; existing saves keep their start.
 # vanilla|tales.vault76|legends.fnv|legends.fo3|northernfables.skyrim|imperialcity.oblivion
 sStart = "vanilla"
+
+[Fixes]
+# bScaleformFastStrings: Use equivalent ASCII paths for Scaleform length, charAt, substring and indexOf; other inputs retain engine behavior. Requires restart.
+bScaleformFastStrings = false
+# bStreamerTombstoneRebuild: Rebuild the stock page-cache table periodically to remove tombstones. Requires restart.
+bStreamerTombstoneRebuild = false
+# bStreamerColdListFix: Fix a null eviction cursor and a detached singleton remaining on the hot list. Requires restart.
+bStreamerColdListFix = true
+# bStreamerAtomicSignal: Make physical-read completion counters atomic. Requires restart.
+bStreamerAtomicSignal = true
+# bBSFilePrefetchLifetime: Wait for page-cache prefetches before file/cache destruction; skip uncached prefetch. Requires restart.
+bBSFilePrefetchLifetime = false
+
+[Precombines]
+# bOverflowIndex: Experimental. A mod whose <plugin>.cdx would overflow the game's precombine index (a startup crash in
+# CDX::Register) gets a separate index instead; its rows for Fallout4.esm CELLs are dropped. Every plugin's
+# "<plugin> - Exterior.cdx" loads either way. Requires restart.
+bOverflowIndex = false
+
+# Archives in other games' formats, loaded like Fallout 4's own: by a plugin's "<Plugin> - Main.ba2" name or from the
+# INI archive lists. Fallout 4's own archives are read as before; a switch that is off installs nothing.
+[Archives]
+# bStarfieldArchives: Load BA2 archives in Starfield's format (v2/v3 header, LZ4-compressed files and textures). Requires restart.
+bStarfieldArchives = false
+# bSkyrimArchives: Load Skyrim Special Edition BSA archives (v105, LZ4-compressed files, with folder and file names). Requires restart.
+bSkyrimArchives = false
+
+# Converted creatures played from their source clips (catalogs in Data/F4SE/Plugins/FusionFramework/AnimationBridge/).
+[AnimationBridge]
+# bTailRestPoseOnly: Diagnostic. Converted beast tails hold their authored rest pose instead of springing, which tells a
+# rest-pose error from a spring error. Read when a tail is found.
+bTailRestPoseOnly = false

@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace RE {
 class IMenu;
@@ -107,9 +108,27 @@ inline std::optional<std::size_t> RichestQuest(std::span<const QuestContent> can
     return best;
 }
 
+struct StartChoice {
+    std::string id, label;
+};
+
+// The rows of the Fusion Settings picker: vanilla, then the registered starts, then the saved start when no loaded
+// mod registers it, so an uninstalled mod's id stays visible instead of reading as vanilla.
+inline std::vector<StartChoice> StartChoices(std::span<const StartChoice> registered, std::string_view selected)
+{
+    std::vector<StartChoice> choices{{std::string{kVanilla}, "Vanilla (Fallout 4 intro)"}};
+    choices.insert(choices.end(), registered.begin(), registered.end());
+    bool known{};
+    for (const auto& choice : choices) known = known || choice.id == selected;
+    if (!known) choices.push_back({std::string{selected}, std::string{selected} + " (not installed)"});
+    return choices;
+}
+
 // FusionFramework.dll. Any thread, from plugin load on: declares a start this mod provides (logged; at
 // kGameDataReady the DLL warns once when the selected start was registered by nobody). An invalid id is ignored.
 void Register(std::string_view id, std::string_view label);
+// Every registered start, sorted by id.
+std::vector<StartChoice> Registered();
 // [AlternateStart] sStart, parsed by ParseStart. Read on each call: an edit applies to the next new game.
 std::string Selected();
 bool IsSelected(std::string_view id);
@@ -117,6 +136,13 @@ bool IsSelected(std::string_view id);
 // While id is selected (re-read at data load, new game and every load) they do not start with a new game, so
 // their stage 0 never runs under the FO4 intro; otherwise their flag is untouched.
 void SuppressStartGameQuests(std::string_view id, std::string_view plugin, std::initializer_list<std::string_view> editorIDs);
+// The source game's own character creation (FNV/FO3 tag skills and traits) for start `id`: a UI mod registers it at
+// plugin load or later. SourceGameStartQuest opens it on the UI thread once the player leaves FO4's SPECIAL and
+// appearance menus, and waits until the UI calls FinishCharacterStep (any thread). The last registration wins;
+// with none the start goes straight on.
+using CharacterStep = void (*)(std::string_view id);
+void RegisterCharacterStep(std::string_view id, CharacterStep open);
+void FinishCharacterStep();
 // UI thread, while FO4's LooksMenu is open in character creation (Game.ShowRaceMenu mode 0): switches the edited
 // character to sex (0 male, 1 female) and rebuilds the menu's bone regions. False outside character creation.
 bool ChangeLooksMenuSex(RE::IMenu& looksMenu, std::uint32_t sex);

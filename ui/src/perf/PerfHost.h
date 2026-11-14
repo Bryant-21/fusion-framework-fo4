@@ -46,7 +46,6 @@ namespace fusionui::perf {
         FUSIONUI_PerfSettings Settings() const;
         void SetSettings(const FUSIONUI_PerfSettings& settings);
         void SetMode(std::uint32_t mode);
-        void CycleMode();
         bool IsPinned(std::uint32_t handle) const;
         double Now() const;
         void SetPinned(std::uint32_t handle, bool pinned);

@@ -235,7 +235,7 @@ namespace fusionui::styles::menus {
                 const float s = Scale();
                 kit::HintBarStyle style;
                 for (float* v : {&style.height, &style.keySize, &style.keyDy, &style.labelSize, &style.labelDy, &style.keyPad, &style.keyGap,
-                                 &style.tailPad, &style.spacing, &style.bracketWidth, &style.bracketThickness, &style.bracketGap, &style.glyphRadius})
+                                 &style.tailPad, &style.spacing, &style.bracketWidth, &style.bracketThickness, &style.bracketGap, &style.glyphRadius, &style.pad})
                     *v *= s;
                 style.centerX = kit::CurrentStage().w / 2;
                 kit::HintBar(hints, 680 * s, style);

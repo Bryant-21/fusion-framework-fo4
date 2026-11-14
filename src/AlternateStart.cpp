@@ -2,6 +2,7 @@
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Config.h"
 #include "fusionframework/Paths.h"
+#include "FrameworkToml.h"
 #include "GameIDs.h"
 
 #include <atomic>
@@ -12,8 +13,6 @@
 namespace fusionframework::alternatestart {
 namespace {
 constexpr auto kScript = "FusionFramework:AlternateStart";
-// Converted placed refs keep their source position; this only absorbs float rounding.
-constexpr float kDoorRadius = 64.0F;
 constexpr std::uint16_t kStartGameEnabled = 1 << 0;
 
 struct Suppression {
@@ -23,6 +22,9 @@ struct Suppression {
 std::vector<Suppression> suppressions;
 std::vector<RE::TESQuest*> suppressedQuests;
 std::atomic_int sexChoice{-1};
+std::mutex stepMutex;
+std::map<std::string, CharacterStep, std::less<>> characterSteps;
+std::atomic_bool stepPending{};
 
 bool FromPlugin(const RE::TESForm& form, std::string_view plugin)
 {
@@ -48,43 +50,6 @@ RE::TESQuest* LookupQuest(std::string_view plugin, std::string_view editorID)
         spdlog::info("alternate start: {} quests named {} in {}; using {:08X} ({} stages)", quests.size(), editorID, plugin,
                      quests[*index]->GetFormID(), contents[*index].stages);
     return quests[*index];
-}
-
-// A converted plugin can renumber records (BACUP grafts Fallout3.esm into the FalloutNV.esm output), so quests are
-// found by EditorID, which FO4 keeps on TESQuest at runtime. Returned as Form: TESQuest has no safe packer.
-RE::TESForm* FindQuest(std::monostate, RE::BSFixedString plugin, RE::BSFixedString editorID)
-{
-    auto* quest = LookupQuest(plugin.c_str(), editorID.c_str());
-    if (!quest) spdlog::warn("alternate start: quest {} not in {}", editorID.c_str(), plugin.c_str());
-    return quest;
-}
-
-// Placed refs keep no EditorID at runtime: a load door is the persistent teleport ref of the named worldspace
-// standing at its source position.
-RE::TESObjectREFR* FindLoadDoor(std::monostate, RE::BSFixedString plugin, RE::BSFixedString worldSpace, float x, float y,
-                                float z)
-{
-    auto* data = RE::TESDataHandler::GetSingleton();
-    if (!data) return nullptr;
-    for (auto* world : data->GetFormArray<RE::TESWorldSpace>()) {
-        if (!world || !world->persistentCell || !FromPlugin(*world, plugin.c_str()) ||
-            !SameName(world->GetFormEditorID(), worldSpace.c_str()))
-            continue;
-        std::vector<RE::TESObjectREFR*> doors;
-        std::vector<Point> points;
-        world->persistentCell->ForEachReferenceInRange({x, y, z}, kDoorRadius, [&](RE::TESObjectREFR* ref) {
-            if (ref->extraList && ref->extraList->HasType<RE::ExtraTeleport>()) {
-                doors.push_back(ref);
-                points.push_back({ref->GetPositionX(), ref->GetPositionY(), ref->GetPositionZ()});
-            }
-            return RE::BSContainer::ForEachResult::kContinue;
-        });
-        if (const auto index = NearestWithin(points, {x, y, z}, kDoorRadius)) return doors[*index];
-        spdlog::warn("alternate start: no load door at ({}, {}, {}) in {} of {}", x, y, z, worldSpace.c_str(), plugin.c_str());
-        return nullptr;
-    }
-    spdlog::warn("alternate start: worldspace {} not in {}", worldSpace.c_str(), plugin.c_str());
-    return nullptr;
 }
 
 class SexChoiceCallback final : public RE::IMessageBoxCallback {
@@ -149,27 +114,37 @@ bool IsSelectedNative(std::monostate, RE::BSFixedString id)
     return IsSelected(id.c_str());
 }
 
-// Hides FO4's appearance menu (MQ101's mirror) on the UI thread; the caller waits for UI.IsMenuOpen("LooksMenu").
-void CloseLooksMenu(std::monostate)
+// Opens the character step registered for id on the UI thread; false (and nothing pending) when there is none.
+bool ShowCharacterStepNative(std::monostate, RE::BSFixedString id)
 {
-    if (auto* tasks = F4SE::GetTaskInterface()) tasks->AddUITask([] {
-        if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
-            queue->AddMessage("LooksMenu", RE::UI_MESSAGE_TYPE::kHide);
-            spdlog::info("alternate start: LooksMenu close queued on the UI thread");
-        }
-    });
+    CharacterStep open{};
+    {
+        const std::scoped_lock lock(stepMutex);
+        if (const auto found = characterSteps.find(std::string_view{id.c_str()}); found != characterSteps.end())
+            open = found->second;
+    }
+    auto* tasks = F4SE::GetTaskInterface();
+    if (!open || !tasks) return false;
+    stepPending = true;
+    tasks->AddUITask([open, start = std::string{id.c_str()}] { open(start); });
+    spdlog::info("alternate start: character step for {} opened", id.c_str());
+    return true;
+}
+
+bool CharacterStepDone(std::monostate)
+{
+    return !stepPending;
 }
 
 bool Bind(RE::BSScript::IVirtualMachine* vm)
 {
     vm->BindNativeMethod(kScript, "Selected", SelectedNative);
     vm->BindNativeMethod(kScript, "IsSelected", IsSelectedNative);
-    vm->BindNativeMethod(kScript, "CloseLooksMenu", CloseLooksMenu);
-    vm->BindNativeMethod(kScript, "FindQuest", FindQuest);
-    vm->BindNativeMethod(kScript, "FindLoadDoor", FindLoadDoor);
     vm->BindNativeMethod(kScript, "ShowSexChoice", ShowSexChoice);
     vm->BindNativeMethod(kScript, "SexChoice", SexChoice);
     vm->BindNativeMethod(kScript, "ChangeSex", ChangeSexNative);
+    vm->BindNativeMethod(kScript, "ShowCharacterStep", ShowCharacterStepNative);
+    vm->BindNativeMethod(kScript, "CharacterStepDone", CharacterStepDone);
     return true;
 }
 }
@@ -227,6 +202,30 @@ void Register(std::string_view id, std::string_view label)
     spdlog::info("alternate start: registered {} ({})", id, label);
 }
 
+std::vector<StartChoice> Registered()
+{
+    const std::scoped_lock lock(registryMutex);
+    std::vector<StartChoice> starts;
+    for (const auto& [id, label] : registry) starts.push_back({id, label});
+    return starts;
+}
+
+void RegisterCharacterStep(std::string_view id, CharacterStep open)
+{
+    if (!IsValidId(id) || id == kVanilla || !open) {
+        spdlog::error("alternate start: character step for '{}' not registered", id);
+        return;
+    }
+    const std::scoped_lock lock(stepMutex);
+    characterSteps.insert_or_assign(std::string{id}, open);
+    spdlog::info("alternate start: character step registered for {}", id);
+}
+
+void FinishCharacterStep()
+{
+    stepPending = false;
+}
+
 std::string Selected()
 {
     return ParseStart(Store().Load().GetString("AlternateStart", "sStart", std::string{kVanilla}));
@@ -261,4 +260,9 @@ bool RegisterPapyrus()
     auto* papyrus = F4SE::GetPapyrusInterface();
     return papyrus && papyrus->Register(Bind);
 }
+}
+
+fusionframework::config::Store& fusionframework::FrameworkToml()
+{
+    return alternatestart::Store();
 }

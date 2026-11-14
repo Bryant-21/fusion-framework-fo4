@@ -1,10 +1,6 @@
 #pragma once
 
-namespace RE { class ButtonEvent; }
-
 namespace fusionui::game::PerfRuntime {
-    // Host only: starts the performance service and publishes its hotkeys to the keybinding catalog.
+    // Host only: starts the performance service. It has no hotkeys; the overlay is driven from settings.
     void Start();
-    // Shift+F11 cycles the overlay, Shift+F12 starts or stops a capture. Input thread.
-    void OnButton(const RE::ButtonEvent& event);
 }

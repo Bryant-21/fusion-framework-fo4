@@ -47,7 +47,10 @@ bool WriteFile(const std::filesystem::path& path, std::string_view text)
 
 Store::Store(std::filesystem::path path, std::string_view shipped) :
     path_(std::move(path)), shipped_(shipped)
-{}
+{
+    // xmake's utils.bin2c ends embedded files with a 0x00 that callers pass along with sizeof().
+    while (!shipped_.empty() && shipped_.back() == '\0') shipped_.remove_suffix(1);
+}
 
 void Store::EnsureCurrent()
 {

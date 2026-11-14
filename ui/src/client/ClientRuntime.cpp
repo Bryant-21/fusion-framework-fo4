@@ -13,7 +13,17 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <utility>
 #include <cstddef>
+
+namespace fusionui {
+    namespace {
+        // Clients draw one at a time on the render thread; Render reads it right after its client's Draw.
+        thread_local bool backCancelsAsked{};
+    }
+
+    void PadKeyboardBackCancels() { backCancelsAsked = true; }
+}
 
 namespace fusionui::client {
     ClientRuntime::ClientRuntime(Client& client, std::string name, bool padPointer, bool scaleWithResolution, bool settings,
@@ -78,7 +88,7 @@ namespace fusionui::client {
         // input (io.WantTextInput is last frame's; the field is still active until Enter lands).
         const bool typing = io.WantTextInput && frame.activeDevice == FUSIONUI_DEVICE_GAMEPAD;
         keyboardEvents_.assign(frame.events, frame.events + frame.eventCount);
-        keyboard_.Process(typing, keyboardEvents_);
+        keyboard_.Process(typing, keyboardEvents_, typing && backCancels_);
         auto padFrame = frame;
         padFrame.events = keyboardEvents_.data();
         padFrame.eventCount = static_cast<std::uint32_t>(keyboardEvents_.size());
@@ -109,6 +119,7 @@ namespace fusionui::client {
         if (settings_ && !familyControlled) modern::theme::SetAppearanceClient("FUSIONUI_Settings");
         if (settings_) settingsHost_.Draw(client_, ctx, familyControlled);
         else client_.Draw(ctx);
+        backCancels_ = std::exchange(backCancelsAsked, false);
         if (GImGui->PlatformImeData.WantTextInput && frame.activeDevice == FUSIONUI_DEVICE_GAMEPAD)
             DrawPadKeyboard(keyboard_, common::UiScale());
         // The game-style pointer replaces ImGui's arrow and Font Awesome glyphs its blocky bitmap shapes;

@@ -19,7 +19,7 @@ namespace fusionui::core::hudlayout {
     enum class Id : std::uint8_t {
         None, Health, Ap, Needs, FusionCore, Experience, Team, Crosshair, Enemy, Stealth, Crit, Encounter,
         Compass, Quests, Notifications, Hold, Loot, Revive, Messages, Location, Subtitles, VaultBoy,
-        Fatigue, Flashlight, LimbCondition, PowerArmorWarning, Tutorial, Magicka,
+        Fatigue, Flashlight, LimbCondition, PowerArmorWarning, Tutorial, Magicka, Dialogue, HintBar,
         // In-world markers by FO4 marker type: shown or hidden only, never moved (they ride their world point).
         WorldQuest, WorldPlayerSet, WorldLocation, WorldCompanion, WorldPowerArmor, WorldEnemy, WorldRecon, Count
     };
@@ -63,6 +63,8 @@ namespace fusionui::core::hudlayout {
         {Id::Hold, "hold", "Hold prompt", Group::Interaction, false},
         {Id::Loot, "loot", "Quick loot & item info", Group::Interaction, false},
         {Id::Revive, "revive", "Revive prompt", Group::Interaction, false},
+        {Id::Dialogue, "dialogue", "Dialogue", Group::Interaction, true},
+        {Id::HintBar, "hint_bar", "Button hints", Group::Interaction, true},
         {Id::WorldQuest, "world_quest", "Quest targets", Group::World, false},
         {Id::WorldPlayerSet, "world_custom", "Custom marker", Group::World, false},
         {Id::WorldLocation, "world_location", "Locations", Group::World, false},
@@ -80,6 +82,9 @@ namespace fusionui::core::hudlayout {
     std::string_view FamilyKey(Family family);
     // Every style draws every piece natively, so each one moves in all of them.
     inline bool Editable(Family, Id id) { return id != Id::None; }
+    // Dialogue options stay pickable by key and mouse whatever the layout says, so a hidden box would take invisible
+    // clicks and leave the player choosing blind: it moves and scales only.
+    inline bool Hideable(Id id) { return id != Id::Dialogue; }
 
     inline constexpr float kMinScale = 0.5F, kMaxScale = 2.0F;
     struct Transform {

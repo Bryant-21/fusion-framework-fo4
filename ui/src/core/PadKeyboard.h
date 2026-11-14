@@ -8,14 +8,18 @@
 #include <vector>
 
 namespace fusionui::core {
-    enum class PadKeyAction : std::uint8_t { Char, Shift, Space, Backspace, Done };
+    enum class PadKeyAction : std::uint8_t { Char, Shift, Space, Backspace, Done, Escape, Tab, Symbols, Left, Right };
+
+    inline constexpr std::uint32_t kNoPadBadge = FUSIONUI_PAD_COUNT;
 
     struct PadKey {
         char normal;
         char shifted;
+        char symbol;        // what the key types on the &123 layer
         PadKeyAction action;
-        std::uint8_t span;  // columns out of PadKeyboard::kColumns
+        std::uint8_t span;  // columns out of PadKeyboard::kColumns: letters 2, function keys 3
         const char* label;  // non-Char keys
+        std::uint32_t badge{kNoPadBadge};  // FUSIONUI_PAD_* that does the same thing
     };
 
     // On-screen keyboard for controller users. While visible it rewrites a frame's controller input
@@ -24,25 +28,35 @@ namespace fusionui::core {
     // (its gamepad navigation would move focus off the field), and sticks are zeroed.
     class PadKeyboard {
     public:
-        static constexpr int kColumns = 10;
+        enum class ShiftState : std::uint8_t { Off, Once, Locked };
+        static constexpr int kColumns = 26;
         static std::span<const std::span<const PadKey>> Rows();
 
-        void Process(bool visible, std::vector<FUSIONUI_Event>& events);
+        // `backCancels`: the client asked for B to cancel the field (fusionui::PadKeyboardBackCancels), so B sends Escape.
+        void Process(bool visible, std::vector<FUSIONUI_Event>& events, bool backCancels = false);
 
         [[nodiscard]] int Row() const { return row_; }
         [[nodiscard]] int Column() const { return column_; }
-        [[nodiscard]] bool Shifted() const { return shift_; }
+        [[nodiscard]] bool Shifted() const { return shift_ != ShiftState::Off; }
+        [[nodiscard]] bool CapsLocked() const { return shift_ == ShiftState::Locked; }
+        [[nodiscard]] bool Symbols() const { return symbols_; }
+        [[nodiscard]] bool BackCancels() const { return backCancels_; }
         [[nodiscard]] const PadKey& Focused() const;
+        // The character `key` types in the current layer (0 for non-Char keys).
+        [[nodiscard]] char Character(const PadKey& key) const;
         [[nodiscard]] static int KeyStart(std::span<const PadKey> row, std::size_t index);
 
     private:
         void Move(int dx, int dy);
-        void Press(const PadKey& key, std::vector<FUSIONUI_Event>& out) const;
+        void Press(const PadKey& key, std::vector<FUSIONUI_Event>& out);
+        void ToggleShift();
         void Handle(std::uint32_t pad, std::vector<FUSIONUI_Event>& out);
 
-        int row_{1};
-        int column_{0};
-        bool shift_{false};
+        int row_{0};
+        int column_{4};  // q
+        ShiftState shift_{ShiftState::Off};
+        bool symbols_{false};
+        bool backCancels_{false};
         int stickX_{0};
         int stickY_{0};
         std::set<std::uint32_t> swallowed_;

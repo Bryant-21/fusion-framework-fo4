@@ -67,12 +67,16 @@ namespace fusionui::core::mainmenu {
     }
 
     // Moves `selected` by `dy` (wrapping, as FO4's lists do), skipping disabled rows; unchanged if all are disabled.
+    // No selection (-1: MainMenu.as InitList on a keyboard / mouse platform) takes the first enabled row, so the pad's A
+    // and up / down work before the mouse has hovered a row.
     inline int StepSelection(int selected, int dy, const std::vector<bool>& disabled) {
         const int count = static_cast<int>(disabled.size());
-        if (count == 0 || dy == 0) return selected;
-        int at = std::clamp(selected, 0, count - 1);
+        const bool none = selected < 0 || selected >= count;
+        if (count == 0 || (dy == 0 && !none)) return selected;
+        int at = none ? count - 1 : selected;
+        const int step = none || dy > 0 ? 1 : -1;
         for (int tries = 0; tries < count; ++tries) {
-            at = (at + (dy > 0 ? 1 : -1) + count) % count;
+            at = (at + step + count) % count;
             if (!disabled[static_cast<std::size_t>(at)]) return at;
         }
         return selected;

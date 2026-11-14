@@ -105,7 +105,7 @@ namespace fusionui::modern::theme {
                 Statuses(hud, IM_COL32(0xED, 0xC5, 0x75, 0xFF), IM_COL32(0xF2, 0x8A, 0x91, 0xFF));
                 break;
             case Family::Fallout76: {
-                const ImU32 panel = fo76::theme::Panel;
+                const ImU32 panel = fo76::theme::MenuPanel;
                 Background = panel;
                 Sidebar = WithAlpha(Mix(panel, black, 0.25F), static_cast<int>(panel >> IM_COL32_A_SHIFT));
                 Surface = fo76::theme::CardBox;
@@ -423,6 +423,7 @@ namespace fusionui::modern::theme {
         style = ImGuiStyle();
         Metrics(scale, appearance.family);
         Colors(appearance.backgroundOpacity, appearance.backgroundColor);
+        if (appearance.family == Family::Fallout76) style.Colors[ImGuiCol_Border] = Vec(fo76::theme::WindowBorder);
         current.displayScale = displayScale;
         current.scale = scale;
         current.backgroundOpacity = appearance.backgroundOpacity;

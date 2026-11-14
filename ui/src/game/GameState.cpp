@@ -3,11 +3,10 @@
 
 #include "fusionui/fo4/MenuRefs.h"
 
+#include "core/InputHold.h"
 #include "game/GameState.h"
 
 #include <atomic>
-
-#include <spdlog/spdlog.h>
 
 namespace fusionui::game::GameState {
     namespace {
@@ -65,19 +64,6 @@ namespace fusionui::game::GameState {
         }
     }
 
-    namespace {
-        // shortcut: test-build diagnostics for the Fusion HUD Pip-Boy pad search; delete with the other "[padsearch]" lines.
-        void LogPadSearch(const char* moment, bool pauseGame) {
-            const auto* manager = RE::BSInputEnableManager::GetSingleton();
-            const auto* map = RE::ControlMap::GetSingleton();
-            spdlog::info("[padsearch] FusionUI game state {} (pause {}): active {} layer held {} (id {}) userEvents 0x{:X} layers {} "
-                         "wrappers {} textEntryCount {}",
-                         moment, pauseGame, active.load(), lock != nullptr, lock ? static_cast<std::int64_t>(lock->layerID) : -1,
-                         manager ? manager->cachedInputUserEventsFlags.underlying() : 0u, manager ? manager->layers.size() : 0u,
-                         manager ? manager->layerWrappers.size() : 0u, map ? static_cast<int>(map->byTextEntryCount) : -1);
-        }
-    }
-
     void RegisterMenu() {
         if (auto* ui = RE::UI::GetSingleton()) {
             ui->RegisterMenu(kMenuName, StubMenu<false>::Create);
@@ -99,7 +85,6 @@ namespace fusionui::game::GameState {
         if (auto* controlMap = RE::ControlMap::GetSingleton()) controlMap->SetTextEntryMode(true);
         if (auto* ui = RE::UI::GetSingleton()) ui->RefreshCursor();
         SetGameCursorVisible(false);
-        LogPadSearch("enter", pauseGame);
     }
 
     void Leave() {
@@ -110,7 +95,6 @@ namespace fusionui::game::GameState {
         lock.reset();
         if (auto* controlMap = RE::ControlMap::GetSingleton()) controlMap->SetTextEntryMode(false);
         SetGameCursorVisible(true);
-        LogPadSearch("leave", false);
     }
 
     void SetPausesGame(bool pausesGame) {
@@ -125,6 +109,11 @@ namespace fusionui::game::GameState {
     bool Active() { return active; }
     void SetAtTitle(bool open) { atTitle = open; }
     bool AtTitle() { return atTitle; }
+
+    bool StopsHeldInput() {
+        const auto* ui = RE::UI::GetSingleton();
+        return core::StopsHeldInput(atTitle, ui ? ui->menuMode : 0u, fusionui::fo4::menurefs::IsOpen(RE::BSFixedString(kPauseMenuName)));
+    }
     void SetSaveLoading(bool loading) { saveLoading = loading; }
 
     core::hud::LoadState Load() {

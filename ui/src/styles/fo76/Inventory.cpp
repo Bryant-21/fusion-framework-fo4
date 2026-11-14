@@ -329,9 +329,9 @@ namespace fusionui::fo76 {
             return lines;
         }
 
-        CardBox DrawCardBox(float centerX, float bottom, int rows, ImU32 fill, float extra = 0.0F) {
+        CardBox DrawCardBox(float centerX, float bottom, int rows, float extra = 0.0F) {
             const float top = bottom - kCardPad - static_cast<float>(rows) * kCardRowH - kCardHeader - 1.0F - extra;
-            Rect(centerX - kCardW / 2, top, centerX + kCardW / 2, bottom, fill);
+            Window(centerX - kCardW / 2, top, centerX + kCardW / 2, bottom);
             Rect(centerX - kCardW / 2 + 1.9F, top + 1.0F, centerX + kCardW / 2 - 1.9F, top + 1.0F + kCardHeader, theme::CardHeader);
             const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
             ShadowText(centerX, top + 1.0F + 6.0F, 24.0F, "ITEM STATS", theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
@@ -361,7 +361,7 @@ namespace fusionui::fo76 {
         void ModsPanel(std::span<const Effect> mods) {
             // CenterShadedBG_mc "inspect": a shaded panel 1323.7..1613.9 x 519.7..930.2, "CURRENT MODS" 24 bold
             // gold at 524.7 with no plate, then CurrentModListEntry rows (277 x 33.4, text 24) from 564.6.
-            Rect(1323.7F, 519.7F, 1613.9F, 930.2F, theme::InspectBox);
+            Window(1323.7F, 519.7F, 1613.9F, 930.2F);
             const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
             ShadowText(1468.8F, 526.7F, 24.0F, "CURRENT MODS", theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
             constexpr float kLeft = 1331.1F, kTop = 564.6F, kPitch = 35.0F;
@@ -498,7 +498,7 @@ namespace fusionui::fo76 {
     ListResult InventoryPanel(Side side, const Panel& panel, std::span<const Item> items, ListModel& model, bool focused,
                               const Nav& nav, bool prices) {
         const float x0 = PanelX(side);
-        Rect(x0, kPanelTop, x0 + kPanelW, kPanelBottom, theme::MenuPanel);
+        Window(x0, kPanelTop, x0 + kPanelW, kPanelBottom);
         ShadowText(x0 + 10.7F, 233.8F, 34.0F, Upper(panel.title), theme::Hud(theme::Gold), true, 0.2F);
         const bool header = HasHeader(panel);
         const auto box = TradeListBox(side, header);
@@ -578,7 +578,7 @@ namespace fusionui::fo76 {
         return chosen == selected ? -1 : chosen;
     }
 
-    float ItemCard(const Item& item, float centerX, float bottom, CardLook look) {
+    float ItemCard(const Item& item, float centerX, float bottom, CardLook) {
         const bool legendary = item.legendaryStars > 0, condition = item.condition >= 0.0F;
         const bool weight = item.weight >= 0.0F, value = item.value >= 0;
         const int rows = (legendary ? 1 : 0) + (condition ? 1 : 0) + static_cast<int>(item.stats.size()) + (weight ? 1 : 0) + (value ? 1 : 0);
@@ -586,7 +586,7 @@ namespace fusionui::fo76 {
         constexpr float kLine = kCardText * 1.15F;
         const auto lines = item.description.empty() ? std::vector<std::string>{} : Wrap(item.description, kCardText, kRowW - 12.2F);
         const float extra = lines.empty() ? 0.0F : static_cast<float>(lines.size()) * kLine + 5.0F;
-        const auto box = DrawCardBox(centerX, bottom, rows, look == CardLook::Inspect ? theme::InspectBox : theme::MenuPanel, extra);
+        const auto box = DrawCardBox(centerX, bottom, rows, extra);
         if (!lines.empty()) {
             const float top = box.firstRow - extra;
             Rect(box.left, top, box.right, box.firstRow, theme::CardRow);

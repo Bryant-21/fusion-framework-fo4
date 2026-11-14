@@ -2,6 +2,7 @@
 #include "fusionui/modern/Theme.h"
 #include "fusionui/Icons.h"
 #include "fusionui/fo4/Hud.h"
+#include "styles/fo76/HudDraw.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -19,6 +20,11 @@ namespace fusionui::fo76::mainmenu {
         constexpr float kLine = 2400.0F / 2048.0F;
 
         float TextTop(float top, float height, float size) { return top + (height - size * kLine) / 2.0F; }
+
+        // Ellipsize measures cap heights (fo4::TextWidth(cap / kCapEm)); scaling by kCapEm measures at fo4::Text's `size`.
+        std::string Fit(std::string_view text, float size, float width) {
+            return hud::draw::Ellipsize(text, size * hud::draw::kCapEm, width);
+        }
 
         // FO76's selection bar: gold from the screen edge, its right end slanting inward toward the bottom.
         void Bar(float y0, float y1, float topRight, float bottomRight, ImU32 color) {
@@ -126,8 +132,7 @@ namespace fusionui::fo76::mainmenu {
             // A save's details: one fixed-height box, the screenshot over its lines, so moving through saves never
             // resizes or shifts it.
             constexpr float x0 = 150.0F, x1 = 575.0F, y0 = 308.0F, y1 = 778.0F, pad = 12.0F;
-            Canvas()->AddRectFilled(Stage(x0, y0), Stage(x1, y1), modern::theme::Backdrop(IM_COL32(0x18, 0x1C, 0x1D, 166)));
-            Canvas()->AddRect(Stage(x0, y0), Stage(x1, y1), Alpha(theme::Hud(theme::Ink), 0.6F), 0.0F, 0, Px(1.5F));
+            Window(x0, y0, x1, y1);
             const float pw = x1 - x0 - 2 * pad, ph = pw * 9.0F / 16.0F;
             if (page.preview && page.previewWidth > 0 && page.previewHeight > 0) {
                 const float scale = std::min(pw / page.previewWidth, ph / page.previewHeight);
@@ -135,14 +140,13 @@ namespace fusionui::fo76::mainmenu {
                 const float px = x0 + pad + (pw - w) / 2, py = y0 + pad + (ph - h) / 2;
                 Canvas()->AddImage(page.preview, Stage(px, py), Stage(px + w, py + h));
             }
-            Canvas()->PushClipRect(Stage(x0, y0), Stage(x1 - pad, y1), true);
             float y = y0 + pad + ph + 14.0F;
             for (const auto& line : page.categories) {
                 if (y + 34.0F > y1) break;
-                ShadowText(x0 + pad + 4.0F, y, 28.0F, line, theme::Hud(theme::Ink), false, 0.0F, fo4::Align::Left, kGlow);
+                ShadowText(x0 + pad + 4.0F, y, 28.0F, Fit(line, 28.0F, x1 - x0 - 2 * pad - 4.0F), theme::Hud(theme::Ink), false, 0.0F,
+                           fo4::Align::Left, kGlow);
                 y += 38.0F;
             }
-            Canvas()->PopClipRect();
         } else {
             // Left column: the categories, as the pause list draws them.
             List categories{Kind::Pause, {}, page.category};
@@ -187,13 +191,22 @@ namespace fusionui::fo76::mainmenu {
                 Canvas()->AddRectFilledMultiColor(Stage(s.x0, y0), Stage(s.x1, y1), theme::Hud(theme::GoldLight),
                                                   theme::Hud(theme::Gold), theme::Hud(theme::Gold), theme::Hud(theme::GoldLight));
             } else {
-                Canvas()->AddRectFilled(Stage(s.x0, y0), Stage(s.x1, y1), IM_COL32(0x18, 0x1C, 0x1D, 166));
+                Canvas()->AddRectFilled(Stage(s.x0, y0), Stage(s.x1, y1), theme::MenuPanel);
                 Canvas()->AddRectFilled(Stage(s.x0, y1 - 1.0F), Stage(s.x1, y1), IM_COL32(0x31, 0x39, 0x3B, 166));
             }
             const ImU32 color = row.disabled ? theme::Unavailable : selected ? theme::DarkOnGold : ink;
+            const bool toggle = row.kind == Setting::Kind::Toggle;
+            const std::string value = toggle ? (row.value ? page.onLabel : page.offLabel)
+                                     : row.value >= 0 && row.value < static_cast<int>(row.options.size())
+                                         ? row.options[static_cast<std::size_t>(row.value)] : std::string{};
+            const float width = fo4::TextWidth(valueSize, value);
+            // The label stops short of the value column: the slider track, or the value and its stepper arrows.
+            const float valueLeft = row.kind == Setting::Kind::Slider ? s.valueX - 90.0F
+                                    : s.valueX - width / 2 - (row.kind == Setting::Kind::Stepper ? 26.0F : 0.0F);
+            const std::string label = Fit(row.label, labelSize, valueLeft - 24.0F - s.labelX);
             const float ty = TextTop(y0, s.rowHeight, labelSize);
-            if (selected) fo4::Text(s.labelX, ty, labelSize, row.label, color);
-            else ShadowText(s.labelX, ty, labelSize, row.label, color, false, 0.0F, fo4::Align::Left, kGlow);
+            if (selected) fo4::Text(s.labelX, ty, labelSize, label, color);
+            else ShadowText(s.labelX, ty, labelSize, label, color, false, 0.0F, fo4::Align::Left, kGlow);
 
             const float cy = (y0 + y1) / 2;
             if (row.kind == Setting::Kind::Slider) {
@@ -203,11 +216,6 @@ namespace fusionui::fo76::mainmenu {
                 Canvas()->AddRectFilled(Stage(knob - 3.0F, cy - 10.0F), Stage(knob + 3.0F, cy + 10.0F), color);
                 continue;
             }
-            const bool toggle = row.kind == Setting::Kind::Toggle;
-            const std::string value = toggle ? (row.value ? page.onLabel : page.offLabel)
-                                     : row.value >= 0 && row.value < static_cast<int>(row.options.size())
-                                         ? row.options[static_cast<std::size_t>(row.value)] : std::string{};
-            const float width = fo4::TextWidth(valueSize, value);
             fo4::Text(s.valueX, TextTop(y0, s.rowHeight, valueSize), valueSize, value, color, false, 0.0F, fo4::Align::Center);
             if (row.kind == Setting::Kind::Stepper) {
                 const float lx = s.valueX - width / 2 - 14.0F, rx = s.valueX + width / 2 + 14.0F;
@@ -231,8 +239,7 @@ namespace fusionui::fo76::mainmenu {
         if (!page.prompt.empty()) {
             // The question sits on a plate across the middle of the list; the game's hint bar answers it.
             const float py0 = s.top + s.rowHeight * 5.0F, py1 = py0 + s.rowHeight * 2.0F;
-            Canvas()->AddRectFilled(Stage(s.x0, py0), Stage(s.x1, py1), modern::theme::Backdrop(IM_COL32(0, 0, 0, 225)));
-            Canvas()->AddRect(Stage(s.x0, py0), Stage(s.x1, py1), ink, 0.0F, 0, Px(1.5F));
+            Window(s.x0, py0, s.x1, py1);
             ShadowText((s.x0 + s.x1) / 2, TextTop(py0, py1 - py0, 36.0F), 36.0F, page.prompt, ink, true, 0.0F, fo4::Align::Center, kHalo);
         }
         if (!page.hints.empty()) result.hint = HintBar(page.hints, 992.0F, 960.0F);

@@ -221,9 +221,6 @@ namespace fusionui::perf {
                 settings.mode = static_cast<std::uint32_t>(clicked);
                 h->perfSetSettings(&settings);
             }
-            ImGui::SameLine();
-            ImGui::AlignTextToFramePadding();
-            w::Muted("Shift+F11 cycles the overlay, Shift+F12 starts or stops a capture");
             const float labelWidth = theme::Px(90);
             const auto slider = [&](const char* label, const char* id, float& value) {
                 ImGui::AlignTextToFramePadding();
@@ -239,7 +236,7 @@ namespace fusionui::perf {
             ImGui::SameLine(labelWidth);
             ImGui::SetNextItemWidth(-FLT_MIN);
             if (w::SliderFloat("##overlayWidth", settings.overlayWidth, 0.15F, 1.0F, "%.2f")) h->perfSetSettings(&settings);
-            ImGui::SetItemTooltip("Width of the Full overlay as a share of the screen; its metrics fill as many columns as fit.");
+            ImGui::SetItemTooltip("Width of the Full overlay as a share of the screen.");
             slider("Opacity", "##overlayOpacity", settings.overlayOpacity);
 
             w::Heading("Frame time (ms)");

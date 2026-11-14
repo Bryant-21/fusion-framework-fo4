@@ -5,7 +5,6 @@
 #include "game/GameState.h"
 #include "game/Host.h"
 #include "game/McmRuntime.h"
-#include "game/PerfRuntime.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -36,10 +35,7 @@ namespace fusionui::game::InputCapture {
                                             static_cast<float>(move->mouseInputY), 0}, false);
                 else if (const auto* press = e->As<RE::ButtonEvent>())
                     Host::Get().OnRawInput({core::RawKind::Button, Device(press->device.get()), static_cast<std::uint32_t>(press->idCode), press->value, press->heldDownSecs, 0, 0, 0}, false);
-                if (e->eventType == RE::INPUT_EVENT_TYPE::kButton) {
-                    McmRuntime::OnButton(*e->As<RE::ButtonEvent>());
-                    PerfRuntime::OnButton(*e->As<RE::ButtonEvent>());
-                }
+                if (e->eventType == RE::INPUT_EVENT_TYPE::kButton) McmRuntime::OnButton(*e->As<RE::ButtonEvent>());
                 const auto* button = e->eventType == RE::INPUT_EVENT_TYPE::kButton ? e->As<RE::ButtonEvent>() : nullptr;
                 std::scoped_lock guard(heldLock_);
                 return button && held_.contains(Key(*button));
@@ -54,14 +50,14 @@ namespace fusionui::game::InputCapture {
                     else held_.erase(Key(*e));
                 }
                 // disabled only hides the user event: the title menu under MOD SETTINGS would still take the keys
-                // (Enter would press its selected row). There is no game to keep keys for at the title, so they stop here.
-                if (GameState::AtTitle()) const_cast<RE::ButtonEvent*>(e)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
+                // (Enter would press its selected row), the Pip-Boy under a pad search its tabs. So they stop there.
+                if (GameState::StopsHeldInput()) const_cast<RE::ButtonEvent*>(e)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
                 if (!Host::Get().WantsGameState()) return;
                 Host::Get().OnRawInput({core::RawKind::Button, Device(e->device.get()), static_cast<std::uint32_t>(e->idCode), e->value, e->heldDownSecs, 0, 0, 0});
             }
             void OnThumbstickEvent(const RE::ThumbstickEvent* e) override {
                 const_cast<RE::ThumbstickEvent*>(e)->disabled = true;
-                if (GameState::AtTitle()) const_cast<RE::ThumbstickEvent*>(e)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
+                if (GameState::StopsHeldInput()) const_cast<RE::ThumbstickEvent*>(e)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
                 Host::Get().OnRawInput({core::RawKind::Thumbstick, core::RawDevice::Gamepad, static_cast<std::uint32_t>(e->idCode), 0, 0, e->xValue, e->yValue, 0});
             }
             void OnCharacterEvent(const RE::CharacterEvent* e) override {

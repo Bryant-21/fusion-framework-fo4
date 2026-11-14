@@ -26,7 +26,10 @@ namespace fusionui {
         return kit::AssetDirForModule(std::filesystem::path(std::wstring(buffer, length)));
     }
 
-    std::filesystem::path AssetDir() { return AssetDirOf(reinterpret_cast<const void*>(&AssetDir)); }
+    std::filesystem::path AssetDir() {
+        if (Override()) return *Override();
+        return kit::UiAssetDirForModule(AssetDirOf(reinterpret_cast<const void*>(&AssetDir)));
+    }
 
     std::filesystem::path RealAssetDir() {
         if (Override()) return *Override();
@@ -35,12 +38,12 @@ namespace fusionui {
         const std::wstring mapped(buffer, ::GetMappedFileNameW(::GetCurrentProcess(), reinterpret_cast<void*>(&RealAssetDir), buffer,
                                                                static_cast<DWORD>(std::size(buffer))));
         constexpr std::wstring_view kNetwork = L"\\Device\\Mup\\";
-        if (mapped.starts_with(kNetwork)) return kit::AssetDirForModule(L"\\\\" + mapped.substr(kNetwork.size()));
+        if (mapped.starts_with(kNetwork)) return kit::UiAssetDirForModule(L"\\\\" + mapped.substr(kNetwork.size()));
         for (wchar_t drive[] = L"A:"; drive[0] <= L'Z'; ++drive[0]) {
             wchar_t device[MAX_PATH]{};
             if (!::QueryDosDeviceW(drive, device, MAX_PATH)) continue;
             const std::wstring prefix = std::wstring(device) + L'\\';
-            if (mapped.starts_with(prefix)) return kit::AssetDirForModule(drive + mapped.substr(prefix.size() - 1));
+            if (mapped.starts_with(prefix)) return kit::UiAssetDirForModule(drive + mapped.substr(prefix.size() - 1));
         }
         return AssetDir();
     }

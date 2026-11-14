@@ -14,6 +14,8 @@ namespace fusionui::game::GameState {
     // The title menu is open (kept by Host from menu open / close events; read on input threads).
     void SetAtTitle(bool open);
     bool AtTitle();
+    // A game menu under FusionUI reads held input raw, so it must be stopped, not only disabled (core/InputHold.h).
+    bool StopsHeldInput();
     // kPreLoadGame sets it, kPostLoadGame clears it (main thread); read from any thread.
     void SetSaveLoading(bool loading);
     // LoadingMenu, FaderMenu and a save load in progress; safe on the render thread.

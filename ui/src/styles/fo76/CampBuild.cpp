@@ -1,5 +1,6 @@
 #include "styles/fo76/CampBuild.h"
 #include "fusionui/modern/Theme.h"
+#include "fusionui/GameIcons.h"
 #include "fusionui/Icons.h"
 #include "fusionui/fo76/Filters.h"
 #include "fusionui/fo76/Theme.h"
@@ -18,8 +19,6 @@ namespace fusionui::fo76::camp {
         constexpr ImU32 kInk = IM_COL32(30, 30, 30, 255);  // text on a selection
         // Black list panel and item card. Dark and Fallout 76: 214 and 225, edge fits on FO76's build-mode capture (0.839 and
         // 0.883 over 12..233 backgrounds); HUD Colour keeps 205 (20 over FO76's grey stage) and 215.
-        ImU32 PanelBacker() { return theme::SchemeLook(theme::Scheme(), IM_COL32(0, 0, 0, 214), IM_COL32(0, 0, 0, 205)); }
-        ImU32 CardBacker() { return theme::SchemeLook(theme::Scheme(), IM_COL32(0, 0, 0, 225), IM_COL32(0, 0, 0, 215)); }
         constexpr ImU32 kShadowInk = IM_COL32(0, 0, 0, 255);
         // Card row plates are neutral (untinted by the HUD colour): FO76's Yellow #49493F, Red #471F13 and Green
         // #005400 frames over the card's black.
@@ -42,7 +41,6 @@ namespace fusionui::fo76::camp {
         constexpr float kCardX0 = 1580, kCardW = 290, kCardExpandedW = 319, kCardExpandedDx = -23, kCardPad = 10;
         constexpr float kCardMaxH = 941.8F, kCardSpacing = 14, kCardRow = 36, kCardRowH = 33;
         constexpr float kBudgetX = 785, kBudgetW = 350;
-        constexpr float kQuickRow = 41.5F, kQuickRowH = 38;
         constexpr float kBlueprintX = 780, kBlueprintW = 397, kBlueprintTop = 221.5F, kBlueprintBottom = 858, kBlueprintRow = 73;
         constexpr int kBlueprintRows = 7;
 
@@ -184,7 +182,7 @@ namespace fusionui::fo76::camp {
         std::optional<core::camp::Row> Categories(const Model& m, const core::camp::NavShape& shape, bool expanded, float dx) {
             const auto& p = m.palette;
             const float x0 = kListX0 + dx, x1 = (expanded ? kListX1 : kStripX1) + dx;
-            Box(x0, kPanelTop, x1, kPanelBottom, PanelBacker());
+            Window(x0, kPanelTop, x1, kPanelBottom);
             const bool twoLine = TwoLineHeader(m);
             if (expanded) {
                 const auto build = m.modify ? Fade(p.accent, 0.3F) : p.accent, modify = m.modify ? p.accent : Fade(p.accent, 0.3F);
@@ -205,6 +203,8 @@ namespace fusionui::fo76::camp {
                 ModeKey(m, x0 + 13, 61, p.text);
                 Rule(x0, x1, 117, 2, Fade(p.accent, 0.5F));
             }
+            // The quick menu takes the rows' place while it is open.
+            if (!m.quickMenu.options.empty()) return std::nullopt;
             const auto rows = core::camp::RowsOf(shape, m.nav.category, m.nav.sub >= 0);
             std::optional<core::camp::Row> clicked;
             fo4::Canvas()->PushClipRect(fo4::Stage(x0, kRowsTop), fo4::Stage(x1, kRowsBottom + 2), true);
@@ -265,7 +265,7 @@ namespace fusionui::fo76::camp {
             const float cx = x0 + kTileSize / 2, x1 = x0 + kTileSize, y1 = y + kTileSize;
             const auto grey = IM_COL32(150, 150, 150, 255);
             if (selected) Selection(x0, y, x1, y1, gray ? Mix(p.accent, grey, 0.6F) : p.accent, gray ? Mix(p.text, grey, 0.6F) : p.text);
-            else Box(x0, y, x1, y1, PanelBacker());
+            else Box(x0, y, x1, y1, theme::MenuPanel);
             const float dim = gray && !selected ? 0.45F : 1.0F;
             if (tile.thumbnail) {
                 const auto tint = tile.state == TileState::Buildable ? IM_COL32_WHITE : grey;
@@ -315,7 +315,7 @@ namespace fusionui::fo76::camp {
             const int shown = hasGrid ? std::min(rows, m.variantsMinimized ? 1 : 8) : 0;
             const float x0 = kVariantsX + dx, top = kVariantsTop;
             const float bottom = top + kVariantsHeader + kVariantPitch * static_cast<float>(shown);
-            Box(x0, top, x0 + kVariantsW, bottom, PanelBacker());
+            Window(x0, top, x0 + kVariantsW, bottom);
             Chevron(x0 + kVariantsW / 2, top - 18, true, Fade(p.accent, 0.3F));
             Chevron(x0 + kVariantsW / 2, bottom + 4, false, Fade(p.accent, 0.3F));
             const float tx = x0 + 12;
@@ -347,10 +347,59 @@ namespace fusionui::fo76::camp {
             return clicked;
         }
 
+        // A settlement's one top bar: the budget as a small meter, then FO4's "LABEL value" stats, HAPPINESS with its trend arrow.
+        constexpr float kSettlementTop = 40, kSettlementCap = 18;
+        void SettlementBar(const Model& m) {
+            constexpr float kTop = kSettlementTop, kCap = kSettlementCap, kGap = 30, kArrow = 14, kIcon = 20, kIconGap = 4;
+            constexpr float kMeterW = 120, kMeterH = 10, kMeterGap = 8;
+            const auto& p = m.palette;
+            const bool blueprint = m.blueprintBudget >= 0;
+            const auto budgetLabel = Upper(blueprint ? m.blueprintBudgetLabel : m.budgetLabel);
+            const auto iconWidth = [](const auto& stat) { return stat.icon.empty() ? 0.0F : kIcon + kIconGap; };
+            float total = CapsWidth(kCap, budgetLabel, true) + kMeterGap + kMeterW;
+            for (const auto& stat : m.stats)
+                total += kGap + iconWidth(stat) + CapsWidth(kCap, Upper(stat.label) + " " + stat.value, true) + (stat.trend ? kArrow + 4 : 0.0F);
+            float x = 960 - total / 2;
+            ShadowCaps(x, kTop, kCap, budgetLabel, p.accent);
+            x += CapsWidth(kCap, budgetLabel, true) + kMeterGap;
+            const float my = kTop + (kCap - kMeterH) / 2;
+            Box(x + 2, my + 2, x + kMeterW + 2, my + kMeterH + 2, kShadowInk);
+            Box(x, my, x + kMeterW, my + kMeterH, blueprint ? p.blueprint : Mix(IM_COL32(30, 30, 30, 255), p.accent, 0.6F));
+            Box(x + 1, my + 1, x + kMeterW - 1, my + kMeterH - 1, IM_COL32(30, 30, 30, 255));
+            const float fill = std::clamp(blueprint ? m.blueprintBudget : m.budget, 0.0F, 1.0F);
+            if (fill > 0) Box(x + 2, my + 2, x + 2 + (kMeterW - 4) * fill, my + kMeterH - 2, p.text);
+            x += kMeterW + kGap;
+            for (const auto& stat : m.stats) {
+                const auto text = Upper(stat.label) + " " + stat.value;
+                if (!stat.icon.empty()) {
+                    // A settlement is FO4's: its bar keeps FO4's icons in this style too, shadowed like the label beside it.
+                    const auto mapped = icons::GameKey("fo4", stat.icon);
+                    const std::string_view art = mapped.empty() ? std::string_view(stat.icon) : mapped;
+                    Icon(art, x + kIcon / 2 + 2, kTop + kCap / 2 + 2, kIcon, kShadowInk);
+                    Icon(art, x + kIcon / 2, kTop + kCap / 2, kIcon, stat.warning ? p.hostile : p.text);
+                    x += kIcon + kIconGap;
+                }
+                ShadowCaps(x, kTop, kCap, text, stat.warning ? p.hostile : p.text);
+                x += CapsWidth(kCap, text, true);
+                if (stat.trend) {
+                    const float cx = x + 4 + kArrow / 2, tip = stat.trend > 0 ? kTop : kTop + kCap, base = stat.trend > 0 ? kTop + kCap : kTop;
+                    fo4::Canvas()->AddTriangleFilled(fo4::Stage(cx - kArrow / 2, base), fo4::Stage(cx + kArrow / 2, base), fo4::Stage(cx, tip),
+                                                     stat.trend > 0 ? p.text : p.hostile);
+                    x += kArrow + 4;
+                }
+                x += kGap;
+            }
+        }
+
         // FO76's Budget_Container: built fill from the left, the stored meter from the right end, "[n% STORED]".
         // BudgetBlueprint_Container replaces it while a blueprint is being placed.
         void Budget(const Model& m) {
             const auto& p = m.palette;
+            if (!m.stats.empty()) {
+                SettlementBar(m);
+                if (!m.message.empty()) ShadowCaps(960, kSettlementTop + kSettlementCap + 16, 20, m.message, p.accent, Align::Center);
+                return;
+            }
             const bool blueprint = m.blueprintBudget >= 0;
             ShadowCaps(783, 34, 27, Upper(blueprint ? m.blueprintBudgetLabel : m.budgetLabel), p.accent);
             if (!blueprint) {
@@ -456,7 +505,7 @@ namespace fusionui::fo76::camp {
             const float left = kCardX0 + dx + (expanded ? kCardExpandedDx : 0.0F), width = expanded ? kCardExpandedW : kCardW;
             const float x0 = left + kCardPad, x1 = left + width - kCardPad - (expanded ? 12.0F : 0.0F);
             const float scroll = expanded ? std::clamp(m.cardScroll, 0.0F, std::max(0.0F, layout.total - layout.height)) : 0.0F;
-            Box(left, kPanelTop, left + width, kPanelTop + layout.height, CardBacker());
+            Window(left, kPanelTop, left + width, kPanelTop + layout.height);
             fo4::Canvas()->PushClipRect(fo4::Stage(left, kPanelTop), fo4::Stage(left + width, kPanelTop + layout.height), true);
             std::vector<float> tagged;  // drawn outside the card, after the clip
             for (const auto& line : layout.lines) {
@@ -512,24 +561,25 @@ namespace fusionui::fo76::camp {
             }
         }
 
-        // FO76's QuickMenuPanel: rows 41.5 apart, the selected one on FO76's selection, the backer as wide
-        // as the widest label + 40.
-        void QuickMenuPanel(const Model& m, ImVec2 at) {
+        // The quick menu (Options, Store / Scrap) as a sub-list over the left panel's rows, in the category rows' style:
+        // FO76 put it at the screen centre, over the crosshair and the object it asks about.
+        void QuickMenuPanel(const Model& m, float dx) {
             const auto& q = m.quickMenu;
             const auto& p = m.palette;
             if (q.options.empty()) return;
-            float widest = 0;
-            for (const auto& o : q.options) widest = std::max(widest, CapsWidth(20, o.label));
-            const float x = at.x, y = at.y, rows = static_cast<float>(q.options.size());
-            Box(x - 9, y - 8, x - 9 + widest + 40, y + 4 + kQuickRow * rows + 4, modern::theme::Backdrop(IM_COL32(0, 0, 0, 150)));
+            const float x0 = kListX0 + dx, x1 = kListX1 + dx;
+            if (m.nav.focus != Focus::Categories && !m.keepExpanded) Window(x0, kPanelTop, x1, kPanelBottom);  // the strip is narrower
             for (std::size_t i = 0; i < q.options.size(); ++i) {
                 const auto& o = q.options[i];
-                const float top = y + 4 + kQuickRow * static_cast<float>(i);
+                const float y = kRowsTop + kMainRow * static_cast<float>(i);
+                if (y + kMainRow > kRowsBottom) break;
                 const bool selected = static_cast<int>(i) == q.selected;
-                if (selected) Selection(x - 1, top, x - 1 + widest + 20, top + kQuickRowH, p);
-                else Box(x - 1, top, x - 1 + widest + 20, top + kQuickRowH, Fade(p.accent, 0.12F));
-                const auto ink = selected ? kInk : p.accent;
-                Caps(x + 3, top + 10, 20, o.label, o.enabled ? ink : Fade(ink, 0.4F));
+                if (selected) Selection(x0, y, x1, y + kMainRow, p);
+                const auto label = Upper(o.label);
+                const float room = x1 - x0 - 32, width = CapsWidth(20, label, true);
+                const float size = width > room ? std::max(12.0F, 20 * room / width) : 20.0F;
+                const auto ink = selected ? kInk : p.text;
+                Caps(x0 + 16, y + 19 + (20 - size) / 2, size, label, o.enabled ? ink : Fade(ink, 0.4F), true);
             }
         }
 
@@ -539,7 +589,7 @@ namespace fusionui::fo76::camp {
             const auto& p = m.palette;
             if (b.rows.empty()) return;
             constexpr float x0 = kBlueprintX, x1 = kBlueprintX + kBlueprintW;
-            Box(x0, kBlueprintTop, x1, kBlueprintBottom, modern::theme::Backdrop(IM_COL32(0, 0, 0, 240)));
+            Window(x0, kBlueprintTop, x1, kBlueprintBottom);
             Caps((x0 + x1) / 2, 241, 28, Upper(b.title), p.accent, true, Align::Center);
             Rule(x0, x1 - 30, 287, 2, Fade(p.accent, 0.5F));
             const int count = static_cast<int>(b.rows.size());
@@ -561,7 +611,7 @@ namespace fusionui::fo76::camp {
         void HintBar(const Model& m) {
             const auto& hints = m.hints;
             if (hints.empty()) return;
-            constexpr float kKeyGap = 7, kHintGap = 28, kPad = 8, kLabelCap = 20, kGlyph = 13;
+            constexpr float kKeyGap = 7, kHintGap = 28, kPad = 12, kLabelCap = 20, kGlyph = 13, kDy = kPad - 8;
             const auto pad = [&](const Hint& h) { return m.gamepad && h.padButton != kNoPad; };
             const auto keyWidth = [&](const Hint& h) {
                 return pad(h) ? common::PadGlyphWidth(fo4::Px(kGlyph), h.padButton) / fo4::Px(1.0F) : fo4::TextWidthIn(Wide(), kKeyEm, h.key);
@@ -569,17 +619,23 @@ namespace fusionui::fo76::camp {
             float width = 2 * kPad - kHintGap;
             for (const auto& h : hints) width += keyWidth(h) + kKeyGap + CapsWidth(kLabelCap, Upper(h.label), true) + kHintGap;
             float x = 960 - width / 2;
-            Box(x, 1027, x + width, 1069, IM_COL32(0, 0, 0, 102));
+            Box(x, 1027, x + width, 1069 + 2 * kDy, IM_COL32(0, 0, 0, 102));
             x += kPad;
             const auto hud = theme::Hud(theme::Ink);
+            const auto shadowed = [](ImU32 color, auto&& draw) {
+                const float unit = fo4::Px(1.0F);
+                ShadowLayers(kTextShadow, static_cast<float>(color >> IM_COL32_A_SHIFT) / 255.0F,
+                             [&](ImVec2 offset, ImU32 tint) { draw(offset.x / unit, offset.y / unit, tint); });
+                draw(0.0F, 0.0F, color);
+            };
             for (const auto& h : hints) {
                 const auto ink = h.enabled ? hud : Fade(hud, 0.5F);
                 const float kw = keyWidth(h);
-                if (pad(h)) common::PadGlyph(fo4::Canvas(), fo4::Stage(x + kw / 2, 1048), fo4::Px(kGlyph), h.padButton, ink);
-                else WideText(x, 1039, kKeyEm, h.key, ink);
+                if (pad(h)) ShadowGlyph(fo4::Stage(x + kw / 2, 1048 + kDy), fo4::Px(kGlyph), h.padButton, ink);
+                else shadowed(ink, [&](float dx, float dy, ImU32 c) { WideText(x + dx, 1039 + kDy + dy, kKeyEm, h.key, c); });
                 x += kw + kKeyGap;
                 const auto label = Upper(h.label);
-                Caps(x, 1036, kLabelCap, label, ink, true);
+                shadowed(ink, [&](float dx, float dy, ImU32 c) { Caps(x + dx, 1036 + kDy + dy, kLabelCap, label, c, true); });
                 x += CapsWidth(kLabelCap, label, true) + kHintGap;
             }
         }
@@ -616,7 +672,7 @@ namespace fusionui::fo76::camp {
     Layout LayoutFor(float width, float height) {
         if (height <= 0 || width / height < 2.2F) return {};
         // workshopmenunew.swf's 21:9 frame (32:9 uses the same, centred).
-        return {.left = -325.6F, .card = 323.7F, .quickMenu = {859.4F, 443.8F}};
+        return {.left = -325.6F, .card = 323.7F};
     }
 
     float CardBottom(const Card& card, bool expanded) { return kPanelTop + LayCard(card, expanded).height; }
@@ -660,12 +716,12 @@ namespace fusionui::fo76::camp {
         HintBar(m);
         ItemCard(m, layout.card);
         BlueprintSaveList(m);
-        QuickMenuPanel(m, layout.quickMenu);
+        QuickMenuPanel(m, layout.left);
         if (!m.cameraHelp.empty()) {
             const auto [left, right] = fusionui::fo76::camp::CardSpan(layout, m.cardExpanded);
             const float top = (m.card.name.empty() ? 30.0F : fusionui::fo76::camp::CardBottom(m.card, m.cardExpanded)) + 20;
             const float end = top + 16 + 34.0F * static_cast<float>(m.cameraHelp.size());
-            fo4::Canvas()->AddRectFilled(fo4::Stage(left, top), fo4::Stage(right, end), modern::theme::Backdrop(IM_COL32(0, 0, 0, 215)));
+            Window(left, top, right, end);
             for (std::size_t i = 0; i < m.cameraHelp.size(); ++i)
                 fo4::Text(left + 20, top + 12 + 34.0F * static_cast<float>(i), 20, m.cameraHelp[i], m.palette.text);
         }

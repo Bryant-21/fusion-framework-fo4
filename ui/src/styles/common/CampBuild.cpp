@@ -205,9 +205,19 @@ namespace fusionui::styles::camp {
                 for (const auto& row : model.quickMenu.options) width = std::max(width, TextWidth(18, row.label) + 40);
                 width = std::min(width, 500.0F);
                 const int count = static_cast<int>(model.quickMenu.options.size()), visible = std::min(18, count);
-                const float height = 20 + visible * 30.0F, x = layout.quickMenu.x / kStage - width / 2, top = (720 - height) / 2;
+                // Beside the card, not at the screen centre over the crosshair; FO4 centres a question as its message boxes.
+                const auto card = Places(layout, model.cardExpanded).card;
+                const float height = 20 + visible * 30.0F;
+                width = std::max(width, card.width);
+                const bool centred = Fo4() && model.quickMenu.question;
+                const float x = centred ? 640 - width / 2 : card.x;
+                const float top = centred ? 360 - height / 2
+                                : Fo4()   ? std::max(60.0F, card.y - height - 10)
+                                : model.card.name.empty() ? card.y : std::min(card.y + LayCard(model.card, model.cardExpanded).height + 10, 650 - height);
                 const int first = std::clamp(model.quickMenu.selected - visible + 1, 0, count - visible);
-                Box(x, top, width, height, modern::theme::Backdrop(IM_COL32(0, 0, 0, 230))); frames::Panel(x, top, width, height, model.palette.text);
+                // FO4 backs it as it backs the card and the hint bar, translucent.
+                if (!Fo4()) Box(x, top, width, height, modern::theme::Backdrop(IM_COL32(0, 0, 0, 230)));
+                frames::Panel(x, top, width, height, model.palette.text, true);
                 for (int i = first; i < first + visible; ++i) {
                     const auto& row = model.quickMenu.options[static_cast<std::size_t>(i)];
                     const Rect rect{x + 10, top + 10 + (i - first) * 30, width - 20, 28};
@@ -232,7 +242,7 @@ namespace fusionui::styles::camp {
     view::Layout LayoutFor(float width, float height) {
         const float scale = width > 0 && height > 0 ? std::min(width / 1920, height / 1080) : 0;
         const float extra = scale > 0 ? (width / scale - 1920) / 2 : 0;
-        view::Layout layout{.left = -extra, .card = extra, .quickMenu = {960, 540}, .hintTop = 1008};
+        view::Layout layout{.left = -extra, .card = extra, .hintTop = 1008};
         if (Fo4()) layout.preview = std::array{1500.0F + extra, 97.5F, 1845.0F + extra, 315.0F};
         else if (Skyrim()) layout.preview = std::array{750.0F, 225.0F, 1275.0F, 915.0F};
         else if (Starfield()) layout.preview = std::array{375.0F, 225.0F, 780.0F, 915.0F};
@@ -288,24 +298,38 @@ namespace fusionui::styles::camp {
         if (!interactive) move = {};
         bool modeClick = false;
         const float left = 35 + layout.left / kStage;
+        const float modifyX = left + std::min(TextWidth(20, m.buildLabel, true), 150.0F) + 24;
+        const float keyX = modifyX + std::min(TextWidth(20, m.modifyLabel, true), 150.0F) + 16;
         Text(left, 16, 20, m.buildLabel, Fade(m.palette.accent, m.modify ? 0.55F : 1.0F), kit::Align::Left, true, 150);
-        Text(left + 165, 16, 20, m.modifyLabel, Fade(m.palette.accent, m.modify ? 1.0F : 0.55F), kit::Align::Left, true, 150);
-        if (m.gamepad && m.modePad != view::kNoPad) common::PadGlyph(kit::Canvas(), At(left + 330, 29), Px(11), m.modePad, m.palette.text);
-        else Text(left + 315, 17, 16, m.modeKey, m.palette.text);
-        modeClick = interactive && Click({left, 10, 300, 34});
+        Text(modifyX, 16, 20, m.modifyLabel, Fade(m.palette.accent, m.modify ? 1.0F : 0.55F), kit::Align::Left, true, 150);
+        if (m.gamepad && m.modePad != view::kNoPad) common::PadGlyph(kit::Canvas(), At(keyX + 15, 29), Px(11), m.modePad, m.palette.text);
+        else Text(keyX, 17, 16, m.modeKey, m.palette.text);
+        modeClick = interactive && Click({left, 10, keyX - left, 34});
         const bool blueprint = m.blueprintBudget >= 0;
         Text(640, 15, 14, blueprint ? m.blueprintBudgetLabel : m.budgetLabel, m.palette.text, kit::Align::Center, true, 320);
         frames::Bar(490, 39, 300, 5, blueprint ? m.blueprintBudget : m.budget, blueprint ? m.palette.blueprint : m.palette.text);
-        if (!blueprint && m.budgetStored > 0) {
+        if (!blueprint && m.budgetStored > 0 && m.stats.empty()) {
             const float stored = std::clamp(m.budgetStored, 0.0F, 1.0F);
             Box(790 - 300 * stored, 39, 300 * stored, 5, m.palette.stored);
             Text(800, 29, 12, m.storedLabel, m.palette.stored, kit::Align::Left, false, 220);
+        }
+        // FO4's settlement bar: one evenly spaced slot per rating under the budget.
+        constexpr float kStatSlot = 95;
+        const float statsLeft = 640 - kStatSlot * static_cast<float>(m.stats.size()) / 2;
+        for (std::size_t i = 0; i < m.stats.size(); ++i) {
+            const auto& stat = m.stats[i];
+            const auto text = stat.label + " " + stat.value + (stat.trend > 0 ? " +" : stat.trend < 0 ? " -" : "");
+            const auto ink = stat.warning ? m.palette.hostile : m.palette.text;
+            const float center = statsLeft + kStatSlot * (static_cast<float>(i) + 0.5F), icon = stat.icon.empty() ? 0.0F : 16;
+            const float width = std::min(TextWidth(12, text, true), kStatSlot - 4 - icon);
+            if (icon > 0) Icon(stat.icon, center - (width + icon) / 2 + 6, 56, 13, ink);
+            Text(center + icon / 2, 48, 12, text, ink, kit::Align::Center, true, kStatSlot - 4 - icon);
         }
         if (!m.message.empty()) {
             float font = 16;
             const float needed = WrappedHeight(font, 700, m.message);
             if (needed > 55) font *= 55 / needed;
-            Wrapped(640, 65, font, 700, m.message, m.palette.hostile, false, kit::Align::Center);
+            Wrapped(640, m.stats.empty() ? 65.0F : 70.0F, font, 700, m.message, m.palette.hostile, false, kit::Align::Center);
         }
         const bool showCategories = !Fo4() && !Starfield() ? true : categories || m.keepExpanded;
         if (showCategories) {
@@ -360,8 +384,12 @@ namespace fusionui::styles::camp {
         }
         Card(m, layout);
         CameraHelp(m, layout);
+        // Camp hint keys carry FO76's "M)"; controls::Hints adds its own ')'.
+        std::vector<std::string> keys;
+        keys.reserve(m.hints.size());
+        for (const auto& hint : m.hints) keys.push_back(hint.key.ends_with(')') ? hint.key.substr(0, hint.key.size() - 1) : hint.key);
         std::vector<fo4::Hint> hints;
-        for (const auto& hint : m.hints) hints.push_back({hint.padButton, hint.key.c_str(), hint.label.c_str(), hint.enabled});
+        for (std::size_t i = 0; i < m.hints.size(); ++i) hints.push_back({m.hints[i].padButton, keys[i].c_str(), m.hints[i].label.c_str(), m.hints[i].enabled});
         controls::Hints(hints, layout.hintTop / kStage, m.palette.text, false, -1, kit::Align::Center, m.gamepad);
         Popups(m, layout);
         if (m.cameraDot) {

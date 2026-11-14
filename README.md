@@ -12,7 +12,7 @@ Fusion Framework, shared F4SE tooling for all Fusion family mods, shipped as one
 | `fusionframework/Config.h` | every plugin's TOML config (toml11): `config::Document` typed get/set that keeps comments, `config::Store` cached reads, atomic writes, shipped defaults |
 | `fusionframework/PluginToml.h` | `config::LoadPluginToml(plugin)`: `Data/F4SE/Plugins/<plugin>.toml`, logged, defaults when missing |
 | `fusionframework/Hooks.h` | `hooks::Install(hooks, feature)`: all-or-nothing MinHook install (REL::ID or VariantID) with rollback |
-| `fusionframework/ActorUpdate.h` | `actors::OnUpdate` (per actor, per frame: RestoreHealth inside UpdateMagic), `actors::OnRestoreHealth`, `actors::Install()` |
+| `fusionframework/ActorUpdate.h` | `actors::OnUpdate` (per actor, per frame: RestoreHealth inside UpdateMagic), `actors::OnRestoreHealth`, `actors::OnUpdateMagic` (after every UpdateMagic), `actors::Install()` |
 | `fusionframework/Busy.h` | `busy::Set/Clear/Active`: work that must finish before the player starts or loads a game (F4FS shader compile); menus wait while one is set |
 | `fusionframework/Task.h` | `task::Every(interval, gate, tick)`: coalesced game-thread ticker |
 | `fusionframework/SourceTemplates.h` | `forms::TemplateSource(actor, category)`: the NPC that owns a template category |
@@ -20,6 +20,8 @@ Fusion Framework, shared F4SE tooling for all Fusion family mods, shipped as one
 | `fusionframework/Translations.h` | loads `Data/F4SE/Plugins/<table>_<lang>.txt` into the Scaleform translator |
 | `fusionframework/PluginCatalogRules.h`, `fusionframework/PluginCatalog.h` | per-plugin JSON catalogs, `F4SE/Plugins/<owner>/<feature>/<plugin>.json` |
 | `fusionframework/PapyrusCompat.h` | safe `PackVariable`/`UnpackVariable` specializations; include it in every TU (pch) |
+| `fusionframework/tes/ResourceAPI.h`, `fusionframework/tes/ProgressionAPI.h` | shared Elder Scrolls runtime: `tes::FindResources()` (export `FusionFramework_GetResourceAPI`) registers resource pools, spell bindings and cost callbacks (cast-phase consumption, regeneration with delay, the Fusion HUD magicka provider); `tes::FindProgression()` (export `FusionFramework_GetProgressionAPI`) runs a game's skill/level rules on detected uses (co-save record `TPRG`, Papyrus through Fusion Papyrus `Fusion:Skyrim.IncrementSkill`); one-handed weapon + converted shield selection from the `B21_TES_ShieldEquipment` / `B21_TES_WeaponShieldActive` keywords. Hooks go in only once a consumer registers or a plugin carries those keywords |
+| `fusionframework/AnimationBridgeAPI.h` | the animation bridge: plays converted creatures from their source clips and springs beast tails; export `FusionFramework_GetAnimationBridgeAPI`; catalogs in `Data/F4SE/Plugins/FusionFramework/AnimationBridge/*.json`, idle without one ([docs/animation-bridge.md](docs/animation-bridge.md)) |
 | `fusion-framework-minhook` | MinHook static library target |
 
 ## Use
@@ -70,11 +72,19 @@ codec and capture writers.
 
 ## Fusion Fixes
 
-Includes the following engine fixes:
+Includes the following engine fixes (the Papyrus ones, buffered script reads and the overflow stack-dump limit, live
+in Fusion Papyrus and its `FusionPapyrus.toml`):
 
+* BSFilePrefetchLifetime - A file or its page cache can be destroyed while its prefetch reads are still in flight; the fix waits for them first and skips prefetches that have no cache (off by default, `[Fixes] bBSFilePrefetchLifetime`).
 * CombatAttackLocationFix - The combat attack-location navmesh search keeps a stale pointer to an array it can grow, then reads freed memory; the fix reloads the pointer after each append.
 * InteriorCoordinateLimit - Before an interior builds its physics world, the engine moves every placed object past ±30,000 units onto the arrival point; the fix lifts that limit so large interiors keep their layout.
+* PrecombineIndex - The game keeps every plugin's precombine CDX rows in one three-level index, which a large exterior set overflows, a startup crash in CDX::Register; the fix loads each plugin's `<plugin> - Exterior.cdx` into an index of its own, and can do the same for any other `<plugin>.cdx` that would overflow (experimental, off by default, `[Precombines] bOverflowIndex`).
+* ScaleformFastStrings - Scaleform walks UTF-8 for every length, charAt, substring and indexOf; the fix answers plain-ASCII strings directly and leaves every other input to the engine (off by default, `[Fixes] bScaleformFastStrings`).
+* ScaleformFirstInit - The first frame can start the Scaleform renderer with no render target bound when the loading-screen thread starts too late at launch, a null read that closes the game before the main menu; the fix binds the frame buffer for that call.
 * StoryConditionScope - Story Manager checks a quest's start conditions without the quest, so a condition on a quest alias reads the alias number as a pointer; the fix supplies the owning quest.
+* StreamerAtomicSignal - The file streamer counts finished physical reads with a plain increment that concurrent reads can lose; the fix makes it atomic (on by default, `[Fixes] bStreamerAtomicSignal`).
+* StreamerColdListFix - The file streamer's eviction scan can loop forever on a null cursor, and removing the last hot entry revives it; the fix ends the scan and keeps the entry detached (on by default, `[Fixes] bStreamerColdListFix`).
+* StreamerTombstoneRebuild - Deleted entries pile up in the file streamer's page-cache table and slow every lookup; the fix rebuilds the table once a quarter of it is tombstones (off by default, `[Fixes] bStreamerTombstoneRebuild`).
 
 ## License
 

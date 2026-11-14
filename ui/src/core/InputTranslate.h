@@ -31,12 +31,17 @@ namespace fusionui::core {
         void Observe(const RawInput& in);
         void ReleaseAll(std::vector<FUSIONUI_Event>& out);
         [[nodiscard]] std::uint32_t ActiveDevice() const { return device_; }
+        // Seconds on a steady clock; tests replace it.
+        static double SteadySeconds();
+        double (*clock)() = SteadySeconds;
 
     private:
         void Edge(std::set<std::uint32_t>& held, std::uint32_t type, std::uint32_t code, bool down, float analog,
                   std::vector<FUSIONUI_Event>& out);
 
         std::uint32_t device_{FUSIONUI_DEVICE_KEYBOARD_MOUSE};
+        float travel_{};  // mouse travel since travelStart_, while the pad is the device
+        double travelStart_{};
         std::set<std::uint32_t> keys_, mouse_, pad_;
     };
 }

@@ -17,7 +17,7 @@ namespace fusionui::styles::controls {
         const float s = Scale();
         kit::HintBarStyle style;
         for (float* v : {&style.height, &style.keySize, &style.keyDy, &style.labelSize, &style.labelDy, &style.keyPad, &style.keyGap,
-                         &style.tailPad, &style.spacing, &style.bracketWidth, &style.bracketThickness, &style.bracketGap, &style.glyphRadius})
+                         &style.tailPad, &style.spacing, &style.bracketWidth, &style.bracketThickness, &style.bracketGap, &style.glyphRadius, &style.pad})
             *v *= s;
         style.centerX = anchor < 0 ? kit::CurrentStage().w / 2 : anchor * s;
         style.gamepad = gamepad;

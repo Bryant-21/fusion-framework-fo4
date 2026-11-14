@@ -59,12 +59,11 @@ namespace fusionui::fo76 {
             return d.x != 0.0F || d.y != 0.0F;
         }
 
-        // Black 85 % box with a faint ink outline (BackgroundBoxContainer_mc + BackgroundBoxStroke_mc).
+        // A window box (BackgroundBoxContainer_mc + BackgroundBoxStroke_mc).
         // The menu fades behind an open modal (SecureTrade's modalFadeOut), then the box.
         void ModalBox(float x0, float y0, float x1, float y1) {
             Canvas()->AddRectFilled({0, 0}, ImGui::GetIO().DisplaySize, IM_COL32(0, 0, 0, 140));
-            Rect(x0, y0, x1, y1, theme::MenuPanel);
-            Canvas()->AddRect(Stage(x0, y0), Stage(x1, y1), WithAlpha(theme::Hud(theme::Ink), 0.4F), 0.0F, 0, Px(1.0F));
+            Window(x0, y0, x1, y1);
         }
     }
 
@@ -85,6 +84,18 @@ namespace fusionui::fo76 {
             icons::Draw(Canvas(), key, {centre.x + offset.x, centre.y + offset.y}, Px(size), color, 1.0F, false, angle);
         });
         icons::Draw(Canvas(), key, centre, Px(size), tint, 1.0F, false, angle);
+    }
+
+    void ShadowGlyph(ImVec2 center, float radius, std::uint32_t padButton, ImU32 color) {
+        ShadowLayers(kTextShadow, AlphaOf(color), [&](ImVec2 offset, ImU32 tint) {
+            common::PadGlyph(Canvas(), {center.x + offset.x, center.y + offset.y}, radius, padButton, tint);
+        });
+        common::PadGlyph(Canvas(), center, radius, padButton, color);
+    }
+
+    void Window(float x0, float y0, float x1, float y1, float alpha) {
+        Rect(x0, y0, x1, y1, WithAlpha(modern::theme::Backdrop(theme::MenuPanel), alpha));
+        Canvas()->AddRect(Stage(x0, y0), Stage(x1, y1), WithAlpha(theme::WindowBorder, alpha), 0.0F, 0, Px(theme::kWindowBorderWidth));
     }
 
     void RadialRect(float x0, float y0, float x1, float y1, ImU32 inner, ImU32 outer) {
@@ -156,11 +167,11 @@ namespace fusionui::fo76 {
     }
 
     int HintBar(std::span<const fo4::Hint> hints, float y, float centerX, ImU32 baseInk, float scale, bool boldLabels) {
-        // BSButtonHintBar: the strip starts BAR_Y_OFFSET (5) below the bar's origin and reaches BACKGROUND_PAD
-        // (8) past the buttons, half on each side; buttons sit BUTTON_SPACING (20) apart.
-        const float kOffset = 5.0F * scale, kPad = 8.0F * scale, kSpacing = 20.0F * scale, kHeight = 38.0F * scale;
+        // BSButtonHintBar: the strip starts BAR_Y_OFFSET (5) below the bar's origin; buttons sit BUTTON_SPACING (20)
+        // apart. The strip is padded by one value (12 px at 1080p) on all four sides.
+        const float kOffset = 5.0F * scale, kPad = 12.0F * scale, kSpacing = 20.0F * scale;
         const float kKeySize = 26.0F * scale, kLabelSize = 26.0F * scale, kKeyGap = 6.0F * scale, kGlyph = 13.5F * scale;
-        const float kTextDy = 4.0F * scale;
+        const float kHeight = kKeySize + 2 * kPad, kTextDy = 4.0F * scale + (kHeight - 38.0F * scale) / 2;
         if (hints.empty()) return -1;
         const bool gamepad = common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD;
         // A hint with no pad button shows its key on a pad too, never an empty glyph.
@@ -177,7 +188,7 @@ namespace fusionui::fo76 {
         }
         total += kSpacing * static_cast<float>(hints.size() - 1);
         const float left = centerX - total / 2, top = y + kOffset;
-        Rect(left - kPad / 2, top, left + total + kPad / 2, top + kHeight, IM_COL32(0, 0, 0, 102));
+        Rect(left - kPad, top, left + total + kPad, top + kHeight, IM_COL32(0, 0, 0, 102));
 
         int clicked = -1;
         float x = left;
@@ -189,7 +200,8 @@ namespace fusionui::fo76 {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) clicked = static_cast<int>(i);
             }
             const ImU32 ink = hover ? IM_COL32(0, 0, 0, 255) : WithAlpha(baseInk, enabled ? 1.0F : 0.5F);
-            if (glyph(hints[i])) common::PadGlyph(Canvas(), Stage(x + keyWidths[i] / 2, top + kHeight / 2), Px(kGlyph), hints[i].padButton, ink);
+            if (glyph(hints[i]) && hover) common::PadGlyph(Canvas(), Stage(x + keyWidths[i] / 2, top + kHeight / 2), Px(kGlyph), hints[i].padButton, ink);
+            else if (glyph(hints[i])) ShadowGlyph(Stage(x + keyWidths[i] / 2, top + kHeight / 2), Px(kGlyph), hints[i].padButton, ink);
             else if (hover) fo4::Text(x, top + kTextDy, kKeySize, keys[i], ink);
             else ShadowText(x, top + kTextDy, kKeySize, keys[i], ink);
             const float lx = x + keyWidths[i] + kKeyGap;
@@ -344,7 +356,7 @@ namespace fusionui::fo76 {
                              static_cast<float>(costs) * kCostPitch + (m.notice.empty() ? 0.0F : 30.0F) + kGap + kHints + kGap;
         const float x0 = 960.0F - width / 2, y0 = 540.0F - height / 2;
         Canvas()->AddRectFilled({0, 0}, ImGui::GetIO().DisplaySize, IM_COL32(0, 0, 0, 140));
-        Rect(x0, y0, x0 + width, y0 + height, modern::theme::Backdrop(IM_COL32(0x11, 0x11, 0x11, 191)));  // BGRect_mc: #111111 at 75 %
+        Window(x0, y0, x0 + width, y0 + height);
 
         const ImU32 ink = theme::Hud(theme::Ink);
         float y = y0 + 7.0F;

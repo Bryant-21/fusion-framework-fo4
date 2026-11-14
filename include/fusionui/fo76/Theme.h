@@ -26,12 +26,15 @@ namespace fusionui::fo76 {
         inline constexpr ImU32 Unavailable = IM_COL32(0x56, 0x61, 0x67, 0xFF);
         inline constexpr ImU32 GoldLight = IM_COL32(0xF9, 0xE1, 0x8C, 0xFF);   // selection centre
         inline constexpr ImU32 PlateLight = IM_COL32(0xFF, 0xFE, 0xC9, 0xFF);  // corner plate gradient start
-        inline constexpr ImU32 MenuPanel = IM_COL32(0x11, 0x14, 0x14, 216);
-        inline constexpr ImU32 TabBack = IM_COL32(0x11, 0x11, 0x14, 191);
+        // Fit to a real FO76 dialogue window, inside against outside its edges over bright road and dark shade:
+        // near-black at 67 %, inside a near-black border 2 px wide at 1080p.
+        inline constexpr ImU32 MenuPanel = IM_COL32(3, 3, 3, 170);
+        inline constexpr ImU32 WindowBorder = IM_COL32(0, 0, 0, 237);
+        inline constexpr float kWindowBorderWidth = 2.0F;
+        inline constexpr ImU32 TabBack = MenuPanel;
         inline constexpr ImU32 CardBox = IM_COL32(0x33, 0x33, 0x33, 191);
         inline constexpr ImU32 CardHeader = IM_COL32(0x31, 0x39, 0x3B, 216);
         inline constexpr ImU32 CardRow = IM_COL32(0x07, 0x07, 0x07, 51);
-        inline constexpr ImU32 InspectBox = IM_COL32(0x18, 0x1C, 0x1D, 191);
         inline constexpr ImU32 MeterBack = IM_COL32(0x18, 0x1C, 0x1D, 89);
         inline constexpr ImU32 Difference = IM_COL32(0x27, 0xC3, 0xB7, 0xFF);  // inspect difference numbers
         inline constexpr ImU32 Common = IM_COL32(0x89, 0xFF, 0x5B, 0xFF);
@@ -88,6 +91,12 @@ namespace fusionui::fo76 {
                     fo4::Align align = fo4::Align::Left, const DropShadow& shadow = kTextShadow);
     void ShadowIcon(std::string_view key, float cx, float cy, float size, ImU32 tint, const DropShadow& shadow = kIconShadow,
                     float angle = 0.0F);
+
+    // common::PadGlyph with the text shadow under it, for a glyph on the bare world.
+    void ShadowGlyph(ImVec2 center, float radius, std::uint32_t padButton, ImU32 color);
+
+    // A FO76 window: theme::MenuPanel at the player's background settings, theme::WindowBorder round it.
+    void Window(float x0, float y0, float x1, float y1, float alpha = 1.0F);
 
     // FO76's gold selection: radial #F9E18C -> #F5CB5B with a gold glow (blur 16) of `glow` strength.
     void SelectionPlate(float x0, float y0, float x1, float y1, float glow = 1.25F);

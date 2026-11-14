@@ -12,7 +12,10 @@ using Callback = void (*)(RE::Actor* actor, float seconds);
 void OnUpdate(Callback callback);
 // Every Actor::RestoreHealth call, whoever makes it, after the native restore.
 void OnRestoreHealth(Callback callback);
-// Load time only: register first, then install once. Installs nothing when no callback was registered;
+// Every Actor::UpdateMagic call, after the native update, unserialized on the actor-update job threads; `seconds` is
+// UpdateMagic's own argument (0 on the per-frame path).
+void OnUpdateMagic(Callback callback);
+// Load time only: register, then install. Installs only the hooks a registered callback still lacks;
 // false when the hooks failed (logged).
 bool Install();
 }

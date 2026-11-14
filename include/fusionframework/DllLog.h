@@ -15,7 +15,8 @@ inline std::shared_ptr<spdlog::sinks::ringbuffer_sink_mt>& Early()
 // From a static initializer of the DLL.
 inline bool Start(std::string_view name)
 {
-    auto logger = std::make_shared<spdlog::logger>(std::string{name}, Early());
+    // Not the plugin's name: log::Init takes a default logger of that name for a settings reload and opens no file.
+    auto logger = std::make_shared<spdlog::logger>(std::string{name} + ".early", Early());
     logger->set_level(spdlog::level::info);
     spdlog::set_default_logger(std::move(logger));
     return true;

@@ -132,6 +132,7 @@ namespace fusionui::client {
                 .fullscreen = &fullscreen_, .closeTooltip = "Close (Esc / B)"});
             if (bar.fullscreenToggled) theme::SaveFullscreen("FUSIONUI_Settings", fullscreen_);
             close = bar.close;
+            settingsnav::NoteSearch(bar.searchId);
 
             const float sidebarWidth = std::min(theme::Px(270), ImGui::GetContentRegionAvail().x * 0.3F);
             ImGui::PushStyleColor(ImGuiCol_ChildBg, theme::Translucent(theme::Sidebar));

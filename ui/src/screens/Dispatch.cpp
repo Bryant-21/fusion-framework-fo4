@@ -1,3 +1,4 @@
+#include <atomic>
 #include "fusionui/screens/Style.h"
 #include "screens/Fallback.h"
 #include "core/ScreenStyles.h"
@@ -140,6 +141,13 @@ namespace fusionui::screens {
 }
 
 namespace fusionui::screens::camp {
+    namespace {
+        std::atomic_bool fo76Style{true};
+        bool NativeGameStyle() { return !fo76Style && detail::NativeGameStyle(); }
+    }
+
+    void SetFo76Style(bool fo76) { fo76Style = fo76; }
+
     Palette Tinted(const Palette& fo76, ImU32 hud) {
         return fusionui::fo76::camp::Tinted(fo76, hud);
     }
@@ -150,7 +158,7 @@ namespace fusionui::screens::camp {
 
     Result Menu(const Model& model, const Input& input) {
         if (NativeGameStyle()) return styles::camp::Menu(model, input);
-        Fallback("C.A.M.P.");
+        if (!fo76Style) Fallback("C.A.M.P.");
         return fusionui::fo76::camp::Menu(model, input);
     }
 

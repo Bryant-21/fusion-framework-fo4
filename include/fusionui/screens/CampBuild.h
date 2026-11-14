@@ -86,6 +86,7 @@ namespace fusionui::screens::camp {
     struct QuickMenu {
         std::vector<QuickOption> options;  // empty: closed
         int selected = 0;
+        bool question = false;  // a question about the object (Modify's Scrap): the FO4 style centres it as its message boxes
     };
 
     // FO76's blueprint save list: one column, seven rows visible.
@@ -93,6 +94,14 @@ namespace fusionui::screens::camp {
         std::string title = "MY BLUEPRINTS";
         std::vector<std::string> rows;  // empty: closed
         int selected = 0;
+    };
+
+    // One of FO4's settlement ratings on the workshop's top bar (PEOPLE, FOOD, ..., HAPPINESS).
+    struct SettlementStat {
+        std::string label, value;
+        int trend = 0;         // HAPPINESS: +1 rising, -1 falling
+        bool warning = false;  // short of what the settlers need
+        std::string icon;      // fusionui icon key drawn before the label, as FO4's bar does
     };
 
     struct Model {
@@ -115,6 +124,7 @@ namespace fusionui::screens::camp {
         // FO76's "$VariantCount" ({1}/{2}), "$VariantNone" and "$None".
         std::string variantCount = "Variants: {1}/{2}", variantNone = "Variants: None", none = "None";
         std::string message;  // workshop message under the budget
+        std::vector<SettlementStat> stats;  // empty: no settlement bar (a C.A.M.P.); a settlement has no STORED
         Card card;
         bool cardExpanded = false;  // Expand Info Card
         float cardScroll = 0.0F;    // expanded card's scroll, stage units
@@ -143,6 +153,9 @@ namespace fusionui::screens::camp {
     };
 
     Result Menu(const Model& model, const Input& input);
+
+    // true (the default) draws FO76's build menu whatever the theme; false follows the theme's family.
+    void SetFo76Style(bool fo76);
 
     // The model's navigation shape (what Menu steps with). Render thread: sub-category heights are measured.
     core::camp::NavShape ShapeOf(const Model& model);

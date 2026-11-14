@@ -1,5 +1,6 @@
 #include "core/InputTranslate.h"
 
+#include <chrono>
 #include <cmath>
 
 namespace fusionui::core {
@@ -7,7 +8,15 @@ namespace fusionui::core {
         constexpr std::uint32_t kWheelUp = 0x800, kWheelDown = 0x900;
         constexpr std::uint32_t kLeftTrigger = 0x9, kRightTrigger = 0xA;
         constexpr std::uint32_t kLeftStick = 0xB;
-        constexpr float kStickSwitch = 0.2F, kTriggerDown = 0.5F, kMouseSwitch = 4.0F;
+        constexpr float kStickSwitch = 0.2F, kTriggerDown = 0.5F, kMouseTravel = 16.0F;
+        constexpr double kTravelWindow = 0.25;
+
+        // Keys pressed while still playing with the pad: screenshots (F12 is Steam's, PrintScreen), F-key hotkeys, alt-tab
+        // and the Windows key, modifiers alone, lock keys, volume and media keys.
+        bool BystanderKey(std::uint32_t vk) {
+            return (vk >= 0x70 && vk <= 0x87) || vk == 0x2C || vk == 0x5B || vk == 0x5C || vk == 0x5D || (vk >= 0x10 && vk <= 0x14) ||
+                   (vk >= 0xA0 && vk <= 0xA5) || vk == 0x90 || vk == 0x91 || (vk >= 0xAD && vk <= 0xB7);
+        }
 
         // The game also sends Esc, Backspace, Enter and Tab as CharacterEvents (M0 Q7); those
         // already arrive as key events, so only printable text passes.
@@ -52,13 +61,24 @@ namespace fusionui::core {
         out.push_back({type, code, down ? 1u : 0u, analog, 0.0F});
     }
 
+    double InputTranslator::SteadySeconds() {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
     void InputTranslator::Observe(const RawInput& in) {
         switch (in.kind) {
         case RawKind::Character:
             return;
-        case RawKind::MouseMove:
-            if (std::fabs(in.x) + std::fabs(in.y) > kMouseSwitch) device_ = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
+        case RawKind::MouseMove: {
+            // A few pixels of jitter must not take the pad's glyphs away: the mouse takes over after kMouseTravel of travel
+            // within kTravelWindow.
+            if (device_ != FUSIONUI_DEVICE_GAMEPAD) return;
+            const double now = clock();
+            if (now - travelStart_ > kTravelWindow) travel_ = 0.0F, travelStart_ = now;
+            travel_ += std::fabs(in.x) + std::fabs(in.y);
+            if (travel_ >= kMouseTravel) device_ = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
             return;
+        }
         case RawKind::Thumbstick:
             if (std::fabs(in.x) > kStickSwitch || std::fabs(in.y) > kStickSwitch) device_ = FUSIONUI_DEVICE_GAMEPAD;
             return;
@@ -67,6 +87,8 @@ namespace fusionui::core {
         }
         switch (in.device) {
         case RawDevice::Keyboard:
+            if (in.value > 0.0F && !BystanderKey(in.idCode)) device_ = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
+            break;
         case RawDevice::Mouse:
             if (in.value > 0.0F) device_ = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
             break;

@@ -518,7 +518,12 @@ namespace fusionui::modern::w {
     void Tooltip(const char* text) {
         if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) return;
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {theme::Px(8), theme::Px(6)});
-        ImGui::SetTooltip("%s", text);
+        // ImGui keeps a tooltip on screen only while it is narrower than the screen, so wrap long hints.
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(theme::Px(360));
+        ImGui::TextUnformatted(text);
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
         ImGui::PopStyleVar();
     }
 
@@ -1072,6 +1077,7 @@ namespace fusionui::modern::w {
             ImGui::SetCursorPos({std::clamp(centred, titleEnd + sideGap, std::max(titleEnd + sideGap, right - sideGap - searchWidth - after)), rowY});
             if (bar.focusSearch) ImGui::SetKeyboardFocusHere();
             events.searchChanged = Search("##search", bar.search, bar.searchSize, bar.searchHint, searchWidth);
+            events.searchId = ImGui::GetItemID();
             if (bar.afterSearch) {
                 ImGui::SameLine(0, theme::Px(10));
                 bar.afterSearch();

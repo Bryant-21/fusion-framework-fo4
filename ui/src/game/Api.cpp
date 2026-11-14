@@ -7,6 +7,7 @@
 #include "fusionui/Keybindings.h"
 #include "core/Keybindings.h"
 #include "core/StartGate.h"
+#include "../../../src/FrameworkToml.h"
 #include "client/ClientRuntime.h"
 #include "client/PerfClient.h"
 #include "game/GameState.h"
@@ -122,6 +123,7 @@ namespace fusionui {
 
         void RunStages(std::uint32_t stages) {
             if (stages & core::StartGate::kPostLoad) {
+                fusionframework::fixespage::Register();
                 game::McmRuntime::RegisterPapyrus();
                 game::ArmEarlyStart();
             }

@@ -144,10 +144,11 @@ namespace fusionui::fo4 {
         float centerX = 640.0F;
         float height = 32.0F;
         float keySize = 20.0F, keyDy = 4.0F;
-        float labelSize = 18.0F, labelDy = 7.25F;
+        float labelSize = 18.0F, labelDy = 5.25F;
         bool labelBold = true;
         float keyPad = 2.0F, keyGap = 4.0F, tailPad = 4.0F, spacing = 20.0F;
         float bracketWidth = 6.55F, bracketThickness = 2.0F, bracketGap = 0.0F;
+        float pad = 8.0F;  // backdrop edge to content on all four sides (12 px at 1080p)
         float glyphRadius = 10.0F;  // the stock icon field: $Controller_Buttons at 20, the PC key's size
         std::optional<bool> gamepad;  // overrides the active device
     };

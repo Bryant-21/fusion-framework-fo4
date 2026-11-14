@@ -19,6 +19,7 @@ UpdateFn originalUpdateMagic{};
 // Filled at load; read-only once installed.
 std::vector<Callback> perFrame;
 std::vector<Callback> everyRestore;
+std::vector<Callback> afterMagic;
 thread_local RE::Actor* updatingMagic{};
 // UpdateMagic runs on parallel actor-update jobs and consumers keep unlocked per-actor globals. Recursive: a callback
 // can make the engine restore the same actor again on this thread.
@@ -47,6 +48,8 @@ void UpdateMagic(RE::Actor* actor, float seconds)
     updatingMagic = actor;
     originalUpdateMagic(actor, seconds);
     updatingMagic = previous;
+    if (actor)
+        for (const auto callback : afterMagic) callback(actor, seconds);
 }
 }
 
@@ -54,12 +57,16 @@ void OnUpdate(Callback callback) { Add(perFrame, callback); }
 
 void OnRestoreHealth(Callback callback) { Add(everyRestore, callback); }
 
+void OnUpdateMagic(Callback callback) { Add(afterMagic, callback); }
+
+// Each hook goes in the first time a callback needs it, so FusionFramework's modules can install one after another.
 bool Install()
 {
-    if (originalRestore || (perFrame.empty() && everyRestore.empty())) return true;
-    std::vector<hooks::Hook> list{ { kRestoreHealth, reinterpret_cast<void*>(&RestoreHealth), reinterpret_cast<void**>(&originalRestore) } };
-    if (!perFrame.empty())
+    std::vector<hooks::Hook> list;
+    if (!originalRestore && (!perFrame.empty() || !everyRestore.empty()))
+        list.push_back({ kRestoreHealth, reinterpret_cast<void*>(&RestoreHealth), reinterpret_cast<void**>(&originalRestore) });
+    if (!originalUpdateMagic && (!perFrame.empty() || !afterMagic.empty()))
         list.push_back({ kUpdateMagic, reinterpret_cast<void*>(&UpdateMagic), reinterpret_cast<void**>(&originalUpdateMagic) });
-    return hooks::Install(list, "actor update");
+    return list.empty() || hooks::Install(list, "actor update");
 }
 }

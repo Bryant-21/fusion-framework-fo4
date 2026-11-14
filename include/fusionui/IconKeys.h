@@ -34,6 +34,13 @@ namespace fusionui::icons {
         {"camp.category.history", "\xEF\x87\x9A"},     // clock-rotate-left
         {"camp.category.quest", "\xEF\x88\x99"},       // diamond
         {"camp.category.dwellers", "\xEF\x94\x80"},    // user-group
+        {"settlement.people", "\xEF\x80\x87"},         // user
+        {"settlement.food", "\xEF\x83\xB5"},           // utensils
+        {"settlement.water", "\xEF\x81\x83"},          // droplet
+        {"settlement.power", "\xEF\x83\xA7"},          // bolt
+        {"settlement.defense", "\xEF\x8F\xAD"},        // shield-halved
+        {"settlement.beds", "\xEF\x88\xB6"},           // bed
+        {"settlement.happiness", "\xEF\x84\x98"},      // face-smile
         {"camp.category.fo1st", "\xEF\x94\xA1"},       // crown
         {"camp.category.edit", "\xEF\x9B\xA3"},        // hammer
         {"camp.category.lock", "\xEF\x82\x84"},        // key
@@ -55,8 +62,18 @@ namespace fusionui::icons {
         {"mainmenu.play", "\xEF\x81\x8B"},          // play
         {"mainmenu.character", "\xEF\x80\x87"},     // user
         {"mainmenu.store", "\x2B"},                 // plus
-        {"mainmenu.friends", "\xEF\x94\x9E"},       // coins
+        {"mainmenu.friends", "\xEF\x83\x80"},       // users
         {"mainmenu.challenges", "\xEF\x82\x91"},    // trophy
+        {"mainmenu.face.continue", "\xEF\x96\x84"},                // face-grin-hearts
+        {"mainmenu.face.new", "\xEF\x96\x80"},                     // face-grin
+        {"mainmenu.face.load", "\xEF\x96\x99"},                    // face-laugh
+        {"mainmenu.face.shop", "\xEF\x96\x80"},                    // face-grin
+        {"mainmenu.face.creations", "\xEF\x84\x98"},               // face-smile
+        {"mainmenu.face.settings", "\xEF\x84\x9A"},                // face-meh
+        {"mainmenu.face.crew", "\xEF\x84\x9A"},                    // face-meh
+        {"mainmenu.face.quit", "\xEF\x84\x99"},                    // face-frown
+        {"mainmenu.face.installed", "\xEF\x84\x9A"},               // face-meh
+        {"mainmenu.face.other", "\xEF\x84\x9A"},                   // face-meh
         {"reputation.crater", "\xEF\x95\x8C"},                     // skull
         {"reputation.foundation", "\xEF\x9B\xA3"},                 // hammer
         {"reputation.crater.hostile", "\xEF\x95\x96"},             // face-angry

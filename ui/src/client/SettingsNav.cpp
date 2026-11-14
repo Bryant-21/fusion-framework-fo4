@@ -14,6 +14,8 @@ namespace fusionui::client::settingsnav {
             ImRect selectedRect;
             ImGuiID selectedScope{};
             ImGuiID lastBodyWindow{};  // the body window that last held focus; it keeps its own last item
+            ImGuiID search{};
+            ImGuiWindow* searchRoot{};
         };
 
         State& Current() { return common::ContextSlot<State>(); }
@@ -32,6 +34,15 @@ namespace fusionui::client::settingsnav {
             ImGui::ScrollToRectEx(s.selectedWindow, s.selectedRect, ImGuiScrollFlags_KeepVisibleEdgeY);
             ImGui::SetNavCursorVisibleAfterMove();
             return true;
+        }
+
+        // The search box sits right of the sidebar's top, and the body's own edge stops ImGui, so neither reaches it
+        // with Up. Only the id is set: ImGui fills the rect and focus scope when the field is drawn next frame.
+        void FocusSearch(const State& s) {
+            if (!s.search || !s.searchRoot) return;
+            ImGui::FocusWindow(s.searchRoot);
+            ImGui::SetNavID(s.search, ImGuiNavLayer_Main, 0, ImRect());
+            ImGui::SetNavCursorVisibleAfterMove();
         }
 
         // A child with controls of its own; one without (a scroll-only card) stays a single item, entered with A.
@@ -86,6 +97,12 @@ namespace fusionui::client::settingsnav {
 
     void BeginBody() { Current().body = ImGui::GetCurrentWindow(); }
 
+    void NoteSearch(unsigned int id) {
+        auto& s = Current();
+        s.search = id;
+        s.searchRoot = ImGui::GetCurrentWindow()->RootWindowForNav;
+    }
+
     void NoteSelected() {
         ImGuiContext& g = *GImGui;
         auto& s = Current();
@@ -109,6 +126,10 @@ namespace fusionui::client::settingsnav {
         if (Inside(nav, s.sidebar)) {
             if (move && g.NavMoveDir == ImGuiDir_Right && !(hit && Inside(hit->Window, s.sidebar)) && EnterBody(s))
                 ImGui::NavMoveRequestCancel();
+            if (move && g.NavMoveDir == ImGuiDir_Up && !(hit && Inside(hit->Window, s.sidebar))) {
+                ImGui::NavMoveRequestCancel();
+                FocusSearch(s);
+            }
             return false;
         }
         const ImRect navRect = ImGui::WindowRectRelToAbs(nav, nav->NavRectRel[ImGuiNavLayer_Main]);
@@ -126,10 +147,13 @@ namespace fusionui::client::settingsnav {
                 return false;
             }
             if (dir != ImGuiDir_Up && dir != ImGuiDir_Down) return false;
-            // Up/Down never leave the body; at the edge of a page child they continue from that child's frame.
+            // Up/Down leave the body only for Up to the search box; at the edge of a page child they continue from
+            // that child's frame.
             ImGuiWindow* child = nav->RootWindowForNav;
             if (child == s.body->RootWindowForNav || !Inside(child, s.body) || g.NavMoveForwardToNextFrame) {
+                const bool toSearch = dir == ImGuiDir_Up && !g.NavMoveForwardToNextFrame;
                 ImGui::NavMoveRequestCancel();
+                if (toSearch) FocusSearch(s);
                 return false;
             }
             const ImGuiNavMoveFlags flags = g.NavMoveFlags & ~ImGuiNavMoveFlags_Forwarded;

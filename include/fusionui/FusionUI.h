@@ -81,6 +81,9 @@ namespace fusionui {
     Device ActiveDevice();
     // Moves the shared game cursor (render-target pixels).
     void SetCursor(float x, float y);
+    // Call from Draw while a text field is active: the controller's on-screen keyboard then sends B to it as Escape
+    // (cancel) instead of Enter. Applies to the client's next frame; render thread.
+    void PadKeyboardBackCancels();
 
     // F4SE plugin message (no data) asking the receiving mod to open its main FusionUI window, as its
     // hotkey would. Sent on the game thread, e.g. by the Dev Tools launcher.

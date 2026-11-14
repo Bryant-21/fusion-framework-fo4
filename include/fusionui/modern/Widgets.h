@@ -171,6 +171,7 @@ namespace fusionui::modern::w {
         bool fullscreenToggled = false;
         bool close = false;
         bool switchedWindow = false;
+        ImGuiID searchId = 0;
     };
     // Draws a child of kTopBarHeight and the hairline under it; the cursor ends below the line.
     TopBarEvents DrawTopBar(const TopBar& bar);

@@ -5,7 +5,8 @@ namespace fusionui::fo76 {
     void ButtonHintBar(std::span<const ButtonHint> hints, float centerX, float plateTop, ImU32 ink) {
         using namespace hud::draw;
         if (hints.empty()) return;
-        constexpr float kKeyGap = 7, kHintGap = 28, kPad = 8, kKeyCap = 17, kLabelCap = 20, kGlyphRadius = 13.5F;
+        constexpr float kKeyGap = 7, kHintGap = 28, kPad = 12, kKeyCap = 17, kLabelCap = 20, kGlyphRadius = 13.5F;
+        constexpr float kPlateHeight = 2 * kGlyphRadius + 2 * kPad, kDy = (kPlateHeight - 41) / 2;
         const bool pad = common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD;
         const auto keyWidth = [&](const ButtonHint& h) {
             return pad && h.padButton != common::kNoPad ? common::PadGlyphWidth(fo4::Px(kGlyphRadius), h.padButton) / fo4::Px(1.0F)
@@ -14,17 +15,17 @@ namespace fusionui::fo76 {
         float width = 2 * kPad - kHintGap;
         for (const auto& h : hints) width += keyWidth(h) + kKeyGap + CapsWidth(kLabelCap, Upper(h.label), true) + kHintGap;
         float x = centerX - width / 2;
-        Box(x, plateTop, x + width - 1, plateTop + 41, IM_COL32(0, 0, 0, 102));
+        Box(x, plateTop, x + width, plateTop + kPlateHeight, IM_COL32(0, 0, 0, 102));
         x += kPad;
         for (const auto& h : hints) {
             const auto color = h.enabled ? ink : Fade(ink, 0.5F);
             const float keyW = keyWidth(h);
             if (pad && h.padButton != common::kNoPad)
-                common::PadGlyph(fo4::Canvas(), fo4::Stage(x + keyW / 2, plateTop + 21), fo4::Px(kGlyphRadius), h.padButton, color);
-            else Caps(x, plateTop + 14, kKeyCap, h.key, color);
+                ShadowGlyph(fo4::Stage(x + keyW / 2, plateTop + kPlateHeight / 2), fo4::Px(kGlyphRadius), h.padButton, color);
+            else Caps(x, plateTop + 14 + kDy, kKeyCap, h.key, color, false, Align::Left, 0.0F, kDrop);
             x += keyW + kKeyGap;
             const auto label = Upper(h.label);
-            Caps(x, plateTop + 9, kLabelCap, label, color, true);
+            Caps(x, plateTop + 9 + kDy, kLabelCap, label, color, true, Align::Left, 0.0F, kDrop);
             x += CapsWidth(kLabelCap, label, true) + kHintGap;
         }
     }

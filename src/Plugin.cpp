@@ -1,10 +1,25 @@
 #include "fusionframework/DllLog.h"
 #include "fusionframework/Game.h"
+#include "fusionframework/PluginToml.h"
 #include "fusionframework/Require.h"
+#include "fusionframework/Travel.h"
 #include "game/Host.h"
+#include "animation/AnimationBridge.h"
+#include "archives/ArchiveSettings.h"
+#include "fixes/BSFilePrefetch.h"
 #include "fixes/CombatAttackLocationFix.h"
+#include "fixes/FixSettings.h"
 #include "fixes/InteriorCoordinateLimit.h"
+#include "fixes/PrecombineIndex.h"
+#include "fixes/ScaleformFastStrings.h"
+#include "fixes/ScaleformFirstInit.h"
 #include "fixes/StoryConditionScope.h"
+#include "fixes/StreamerAtomicSignal.h"
+#include "fixes/StreamerColdList.h"
+#include "fixes/StreamerSlots.h"
+#include "music/BattleMusic.h"
+#include "tes/Progression.h"
+#include "tes/Tes.h"
 
 extern "C" F4SE::PluginVersionData F4SEPlugin_Version;
 
@@ -20,17 +35,26 @@ void ApplySuppression();
 bool RegisterPapyrus();
 }
 
+namespace fusionframework::pipboy {
+void Install();
+void BeforeLoad();
+void AfterLoad();
+}
+
 namespace {
 const bool earlyLog = fusionframework::dll_log::Start("FusionFramework");
+const auto progression = fusionframework::tes::progression::CoSave();
 
 void Save(const F4SE::SerializationInterface* serial)
 {
     fusionframework::vendors::Save(serial);
+    progression.save(serial);
 }
 
 void Revert(const F4SE::SerializationInterface*)
 {
     fusionframework::vendors::Revert();
+    progression.revert();
 }
 
 void Load(const F4SE::SerializationInterface* serial)
@@ -38,7 +62,24 @@ void Load(const F4SE::SerializationInterface* serial)
     Revert(serial);
     std::uint32_t type{}, version{}, length{};
     while (serial->GetNextRecordInfo(type, version, length))
-        fusionframework::vendors::Load(serial, type, version, length);
+        if (!fusionframework::vendors::Load(serial, type, version, length)) progression.load(serial, type, version, length);
+}
+
+// Before Main::StartUp starts the streamer threads, as F4FS installed them.
+void InstallSwitchedFixes()
+{
+    const auto toml = fusionframework::config::LoadPluginToml("FusionFramework");
+    const auto fixes = fusionfixes::ReadSettings(toml);
+    fusionfixes::slots::Install(fixes.streamerTombstoneRebuild);
+    fusionfixes::coldlist::Install(fixes.streamerColdListFix);
+    fusionfixes::atomicsignal::Install(fixes.streamerAtomicSignal);
+    fusionfixes::prefetch::Install(fixes.bsFilePrefetchLifetime);
+    fusionfixes::faststrings::Install(fixes.scaleformFastStrings);
+    fusionframework::archives::Install(fusionframework::archives::ReadSettings(toml));
+    // The engine registers every plugin's CDX during data init, long before kGameDataReady.
+    fusionfixes::precombineindex::Install(fixes.precombineOverflowIndex);
+    // Always on: the first Main::Swap runs before kGameDataReady.
+    fusionfixes::scaleforminit::Install();
 }
 
 void OnMessage(F4SE::MessagingInterface::Message* message)
@@ -50,14 +91,26 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (!fusionfixes::storyscope::Install()) spdlog::error("story condition scope unavailable");
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
+        fusionframework::pipboy::Install();
+        fusionframework::battlemusic::Install();
         break;
     case F4SE::MessagingInterface::kNewGame:
+        fusionframework::alternatestart::ApplySuppression();
+        fusionframework::pipboy::BeforeLoad();
+        fusionframework::pipboy::AfterLoad();
+        break;
     case F4SE::MessagingInterface::kPreLoadGame:
         fusionframework::alternatestart::ApplySuppression();
+        fusionframework::pipboy::BeforeLoad();
+        break;
+    case F4SE::MessagingInterface::kPostLoadGame:
+        if (message->data) fusionframework::pipboy::AfterLoad();
         break;
     default:
         break;
     }
+    fusionframework::tes::OnMessage(message);
+    bridge::OnMessage(message);
     fusionui::game::OnF4SEMessage(message);
 }
 }
@@ -84,6 +137,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
     info.log = false;
     F4SE::Init(a_f4se, info);
     fusionframework::dll_log::Open("FusionFramework");
+    InstallSwitchedFixes();
     if (auto* serial = F4SE::GetSerializationInterface()) {
         serial->SetUniqueID('FFWK');
         serial->SetSaveCallback(Save);
@@ -91,6 +145,8 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
         serial->SetRevertCallback(Revert);
     }
     if (!fusionframework::alternatestart::RegisterPapyrus()) spdlog::error("alternate start Papyrus registration failed");
+    if (!fusionframework::travel::RegisterPapyrus()) spdlog::error("travel Papyrus registration failed");
+    fusionframework::tes::Init();
     if (auto* messaging = F4SE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage))
         spdlog::error("FusionFramework: F4SE messaging listener failed; no Fusion UI window will open");
     spdlog::info("FusionFramework {}.{}.{} loaded", FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR,

@@ -4,22 +4,39 @@
 
 namespace fusionui::core {
     namespace {
-        constexpr std::uint32_t kVkBack = 0x08, kVkReturn = 0x0D, kVkLeft = 0x25, kVkRight = 0x27;
+        constexpr std::uint32_t kVkBack = 0x08, kVkTab = 0x09, kVkReturn = 0x0D, kVkEscape = 0x1B, kVkLeft = 0x25, kVkRight = 0x27;
         constexpr float kStickEdge = 0.6F;
 
-        constexpr PadKey C(char normal, char shifted) { return {normal, shifted, PadKeyAction::Char, 1, nullptr}; }
+        constexpr PadKey C(char normal, char shifted, char symbol) { return {normal, shifted, symbol, PadKeyAction::Char, 2, nullptr}; }
+        constexpr PadKey F(PadKeyAction action, const char* label, std::uint32_t badge = kNoPadBadge, std::uint8_t span = 3) {
+            return {0, 0, 0, action, span, label, badge};
+        }
 
-        constexpr std::array kNumbers{C('1', '!'), C('2', '@'), C('3', '#'), C('4', '$'), C('5', '%'),
-                                      C('6', '^'), C('7', '&'), C('8', '*'), C('9', '('), C('0', ')')};
-        constexpr std::array kTop{C('q', 'Q'), C('w', 'W'), C('e', 'E'), C('r', 'R'), C('t', 'T'),
-                                  C('y', 'Y'), C('u', 'U'), C('i', 'I'), C('o', 'O'), C('p', 'P')};
-        constexpr std::array kHome{C('a', 'A'), C('s', 'S'), C('d', 'D'), C('f', 'F'), C('g', 'G'),
-                                   C('h', 'H'), C('j', 'J'), C('k', 'K'), C('l', 'L'), C('\'', '"')};
-        constexpr std::array kBottom{C('z', 'Z'), C('x', 'X'), C('c', 'C'), C('v', 'V'), C('b', 'B'),
-                                     C('n', 'N'), C('m', 'M'), C(',', ';'), C('.', ':'), C('-', '_')};
-        constexpr std::array kSpecial{PadKey{0, 0, PadKeyAction::Shift, 2, "Shift"}, PadKey{0, 0, PadKeyAction::Space, 4, "Space"},
-                                      PadKey{0, 0, PadKeyAction::Backspace, 2, "Delete"}, PadKey{0, 0, PadKeyAction::Done, 2, "Done"}};
-        constexpr std::array<std::span<const PadKey>, 5> kRows{kNumbers, kTop, kHome, kBottom, kSpecial};
+        // Layout of a console on-screen keyboard: letters with their &123 character in the corner, the function keys at
+        // the row ends, each wearing the pad button that does the same thing.
+        constexpr std::array kTop{F(PadKeyAction::Escape, "Esc"),
+                                  C('q', 'Q', '1'), C('w', 'W', '2'), C('e', 'E', '3'), C('r', 'R', '4'), C('t', 'T', '5'),
+                                  C('y', 'Y', '6'), C('u', 'U', '7'), C('i', 'I', '8'), C('o', 'O', '9'), C('p', 'P', '0'),
+                                  F(PadKeyAction::Backspace, "\xE2\x8C\xAB", FUSIONUI_PAD_X)};
+        constexpr std::array kHome{F(PadKeyAction::Tab, "Tab"),
+                                   C('a', 'A', '@'), C('s', 'S', '#'), C('d', 'D', '$'), C('f', 'F', '%'), C('g', 'G', '&'),
+                                   C('h', 'H', '*'), C('j', 'J', '-'), C('k', 'K', '+'), C('l', 'L', '('), C('\'', '"', ')'),
+                                   F(PadKeyAction::Done, "\xE2\x86\xB5", FUSIONUI_PAD_START)};
+        constexpr std::array kBottom{F(PadKeyAction::Shift, "\xE2\x87\xA7", FUSIONUI_PAD_LS),
+                                     C('z', 'Z', '_'), C('x', 'X', '='), C('c', 'C', '/'), C('v', 'V', '\\'), C('b', 'B', '<'),
+                                     C('n', 'N', '>'), C('m', 'M', '['), C(',', ';', ']'), C('.', ':', '~'), C('?', '!', '|'),
+                                     F(PadKeyAction::Shift, "\xE2\x87\xA7", FUSIONUI_PAD_RS)};
+        constexpr std::array kSpace{F(PadKeyAction::Symbols, "&123", FUSIONUI_PAD_LT), F(PadKeyAction::Space, "", FUSIONUI_PAD_Y, 17),
+                                    F(PadKeyAction::Left, "\xE2\x86\x90", FUSIONUI_PAD_LB), F(PadKeyAction::Right, "\xE2\x86\x92", FUSIONUI_PAD_RB)};
+        constexpr std::array<std::span<const PadKey>, 4> kRows{kTop, kHome, kBottom, kSpace};
+
+        constexpr int Width(std::span<const PadKey> row) {
+            int width = 0;
+            for (const auto& key : row) width += key.span;
+            return width;
+        }
+        static_assert(Width(kTop) == PadKeyboard::kColumns && Width(kHome) == PadKeyboard::kColumns &&
+                      Width(kBottom) == PadKeyboard::kColumns && Width(kSpace) == PadKeyboard::kColumns);
 
         std::size_t KeyAt(std::span<const PadKey> row, int column) {
             int start = 0;
@@ -33,6 +50,10 @@ namespace fusionui::core {
         void Tap(std::uint32_t vk, std::vector<FUSIONUI_Event>& out) {
             out.push_back({FUSIONUI_EV_KEY, vk, 1u, 0.0F, 0.0F});
             out.push_back({FUSIONUI_EV_KEY, vk, 0u, 0.0F, 0.0F});
+        }
+
+        void Type(char c, std::vector<FUSIONUI_Event>& out) {
+            out.push_back({FUSIONUI_EV_CHAR, static_cast<std::uint32_t>(static_cast<unsigned char>(c)), 1u, 0.0F, 0.0F});
         }
 
         int StickStep(float value) { return value > kStickEdge ? 1 : value < -kStickEdge ? -1 : 0; }
@@ -51,26 +72,43 @@ namespace fusionui::core {
         return row[KeyAt(row, column_)];
     }
 
+    char PadKeyboard::Character(const PadKey& key) const {
+        if (key.action != PadKeyAction::Char) return 0;
+        return symbols_ ? key.symbol : Shifted() ? key.shifted : key.normal;
+    }
+
     void PadKeyboard::Move(int dx, int dy) {
         const int rows = static_cast<int>(kRows.size());
+        // Up and down keep the column, so passing through the space bar comes back to the same letter.
         if (dy != 0) row_ = (row_ + dy + rows) % rows;
         if (dx != 0) {
             const auto row = kRows[static_cast<std::size_t>(row_)];
             const int count = static_cast<int>(row.size());
-            const int next = (static_cast<int>(KeyAt(row, column_)) + dx + count) % count;
-            column_ = KeyStart(row, static_cast<std::size_t>(next));
+            const auto next = static_cast<std::size_t>((static_cast<int>(KeyAt(row, column_)) + dx + count) % count);
+            column_ = KeyStart(row, next) + (row[next].span - 1) / 2;
         }
     }
 
-    void PadKeyboard::Press(const PadKey& key, std::vector<FUSIONUI_Event>& out) const {
+    void PadKeyboard::ToggleShift() {
+        // Like a phone keyboard: one press shifts the next letter, a second locks caps, a third lets go.
+        shift_ = shift_ == ShiftState::Off ? ShiftState::Once : shift_ == ShiftState::Once ? ShiftState::Locked : ShiftState::Off;
+    }
+
+    void PadKeyboard::Press(const PadKey& key, std::vector<FUSIONUI_Event>& out) {
         switch (key.action) {
         case PadKeyAction::Char:
-            out.push_back({FUSIONUI_EV_CHAR, static_cast<std::uint32_t>(static_cast<unsigned char>(shift_ ? key.shifted : key.normal)), 1u, 0.0F, 0.0F});
+            Type(Character(key), out);
+            if (shift_ == ShiftState::Once) shift_ = ShiftState::Off;
             break;
-        case PadKeyAction::Space: out.push_back({FUSIONUI_EV_CHAR, static_cast<std::uint32_t>(' '), 1u, 0.0F, 0.0F}); break;
+        case PadKeyAction::Space: Type(' ', out); break;
         case PadKeyAction::Backspace: Tap(kVkBack, out); break;
         case PadKeyAction::Done: Tap(kVkReturn, out); break;
-        case PadKeyAction::Shift: break;
+        case PadKeyAction::Escape: Tap(kVkEscape, out); break;
+        case PadKeyAction::Tab: Tap(kVkTab, out); break;
+        case PadKeyAction::Left: Tap(kVkLeft, out); break;
+        case PadKeyAction::Right: Tap(kVkRight, out); break;
+        case PadKeyAction::Shift: ToggleShift(); break;
+        case PadKeyAction::Symbols: symbols_ = !symbols_; break;
         }
     }
 
@@ -80,24 +118,23 @@ namespace fusionui::core {
         case FUSIONUI_PAD_DPAD_DOWN: Move(0, 1); break;
         case FUSIONUI_PAD_DPAD_LEFT: Move(-1, 0); break;
         case FUSIONUI_PAD_DPAD_RIGHT: Move(1, 0); break;
-        case FUSIONUI_PAD_A:
-            if (Focused().action == PadKeyAction::Shift) shift_ = !shift_;
-            else Press(Focused(), out);
-            break;
+        case FUSIONUI_PAD_A: Press(Focused(), out); break;
         case FUSIONUI_PAD_X: Tap(kVkBack, out); break;
-        case FUSIONUI_PAD_Y: out.push_back({FUSIONUI_EV_CHAR, static_cast<std::uint32_t>(' '), 1u, 0.0F, 0.0F}); break;
-        case FUSIONUI_PAD_LT:
-        case FUSIONUI_PAD_LS: shift_ = !shift_; break;
+        case FUSIONUI_PAD_Y: Type(' ', out); break;
+        case FUSIONUI_PAD_LT: symbols_ = !symbols_; break;
+        case FUSIONUI_PAD_LS:
+        case FUSIONUI_PAD_RS: ToggleShift(); break;
         case FUSIONUI_PAD_LB: Tap(kVkLeft, out); break;
         case FUSIONUI_PAD_RB: Tap(kVkRight, out); break;
-        // Enter, not Escape: Escape would revert the field and throw away what was typed.
-        case FUSIONUI_PAD_B:
+        // Enter, not Escape: Escape would revert the field and throw away what was typed, unless the field asks for that.
+        case FUSIONUI_PAD_B: Tap(backCancels_ ? kVkEscape : kVkReturn, out); break;
         case FUSIONUI_PAD_START: Tap(kVkReturn, out); break;
         default: break;
         }
     }
 
-    void PadKeyboard::Process(bool visible, std::vector<FUSIONUI_Event>& events) {
+    void PadKeyboard::Process(bool visible, std::vector<FUSIONUI_Event>& events, bool backCancels) {
+        backCancels_ = backCancels;
         std::vector<FUSIONUI_Event> out;
         out.reserve(events.size());
         for (const auto& e : events) {
