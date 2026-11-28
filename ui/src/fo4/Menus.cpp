@@ -114,7 +114,7 @@ namespace fusionui::fo4 {
             if (item.equipped) Rect(g.textX - 17.25F, rowY + g.bodyDy + 9.25F, g.textX - 9.25F, rowY + g.bodyDy + 17.25F, ink);
             float iconX = g.textX + TextWidth(18.0F, text, false, 0.5F) + 10.0F;
             if (item.legendary) {
-                Text(iconX, rowY + g.textDy + 2.0F, 13.0F, "\xE2\x98\x85", ink);
+                Text(iconX, rowY + g.textDy + 2.0F, 13.0F, "\xEF\x80\x85", ink);
                 iconX += 17.0F;
             }
             if (item.favorite) Text(iconX, rowY + g.textDy + 2.0F, 12.0F, "\xE2\x99\xA5", ink);

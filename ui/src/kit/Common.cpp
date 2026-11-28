@@ -129,8 +129,10 @@ namespace fusionui::common {
         io.LogFilename = nullptr;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-        // Roboto Condensed has no arrows, stars or box glyphs; Segoe UI Symbol (every Windows) fills them in.
-        const std::array symbols{FontMerge{WindowsFont(L"seguisym.ttf")}};
+        // Roboto Condensed has no arrows, stars or box glyphs; Segoe UI Symbol fills them in on Windows, and the shipped
+        // Font Awesome Solid carries the marks drawn by code point (Proton has no Segoe UI Symbol).
+        const std::array symbols{FontMerge{WindowsFont(L"seguisym.ttf")},
+                                 FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}}};
         auto& fonts = Current().fonts;
         fonts.regular = LoadFont(fontDir / "RobotoCondensed-Regular.ttf", symbols);
         fonts.bold = LoadFont(fontDir / "RobotoCondensed-Bold.ttf", symbols);

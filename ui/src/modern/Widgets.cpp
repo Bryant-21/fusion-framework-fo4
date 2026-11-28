@@ -2,6 +2,7 @@
 
 #include "fusionui/modern/Layout.h"
 #include "fusionui/modern/GameArt.h"
+#include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/Icons.h"
 #include "fusionui/Crosshairs.h"
 #include "fusionui/Common.h"
@@ -208,11 +209,41 @@ namespace fusionui::modern::w {
     }
 
     void Title(std::string_view text) {
+        if (skin::Active()) {
+            // CORE title: CAPS kTitleSize bold, accent, the skin's edge copies
+            const std::string caps = skin::Caps(text);
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float h = skin::Px(skin::kTitleSize) + skin::S(6);
+            ImGui::Dummy({skin::TextW(skin::kTitleSize, caps, true, skin::kTitleSpacing), h});
+            skin::Words(ImGui::GetWindowDrawList(), at.x, at.y + h / 2, skin::kTitleSize, caps, skin::P().accent, true,
+                        skin::Al::Left, skin::kTitleSpacing);
+            return;
+        }
         FontScope font(theme::CurrentFonts().bold, theme::TitleSize);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
     }
 
     void Heading(std::string_view text, int count) {
+        if (skin::Active()) {
+            // a fold-head bar across the line: CAPS name, the count as a badge
+            const auto* window = ImGui::GetCurrentWindow();
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float h = skin::S(skin::kHeadH), x1 = window->WorkRect.Max.x;
+            ImGui::Dummy({std::max(1.0F, x1 - at.x), h});
+            auto* dl = ImGui::GetWindowDrawList();
+            skin::Head(dl, at.x, at.y, x1, at.y + h);
+            const std::string caps = skin::Caps(text);
+            skin::Words(dl, at.x + skin::S(skin::kHeadTextX), at.y + h / 2, skin::kTextSize, caps,
+                        skin::Fo4() ? skin::P().text : skin::P().accent, true);
+            if (count >= 0) {
+                const float tx = at.x + skin::S(skin::kHeadTextX) + skin::TextW(skin::kTextSize, caps, true) + skin::S(skin::kBadgeGap);
+                const ImVec2 back = ImGui::GetCursorScreenPos();
+                ImGui::SetCursorScreenPos({tx, at.y + (h - std::max(skin::S(skin::kBadgeH), ImGui::GetFrameHeight())) / 2});
+                skin::BadgeItem(std::to_string(count), 0);
+                ImGui::SetCursorScreenPos(back);
+            }
+            return;
+        }
         ImGui::Dummy({0, theme::Px(2)});
         {
             FontScope font(theme::CurrentFonts().bold, theme::SmallSize);
@@ -262,6 +293,7 @@ namespace fusionui::modern::w {
     }
 
     void Muted(std::string_view text) {
+        if (skin::Active()) return skin::TextItem(text, skin::P().dim, true);
         ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
         ImGui::PushTextWrapPos(0.0F);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
@@ -270,6 +302,7 @@ namespace fusionui::modern::w {
     }
 
     void Wrapped(std::string_view text, ImU32 color) {
+        if (skin::Active()) return skin::TextItem(text, skin::P().text, true);
         ImGui::PushStyleColor(ImGuiCol_Text, color);
         ImGui::PushTextWrapPos(0.0F);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
@@ -279,12 +312,13 @@ namespace fusionui::modern::w {
 
     void Mono(std::string_view text, ImU32 color) {
         FontScope font(theme::CurrentFonts().mono, theme::MonoSize);
-        ImGui::PushStyleColor(ImGuiCol_Text, color);
+        ImGui::PushStyleColor(ImGuiCol_Text, skin::Active() ? skin::P().text : color);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
         ImGui::PopStyleColor();
     }
 
     void Badge(std::string_view text, Tone tone) {
+        if (skin::Active()) return skin::BadgeItem(text, static_cast<int>(tone));
         FontScope font(theme::CurrentFonts().bold, 12.5F);
         const auto color = tone == Tone::Neutral ? theme::Muted : ToneColor(tone);
         const ImVec2 pad{theme::Px(7), theme::Px(2)};
@@ -298,6 +332,7 @@ namespace fusionui::modern::w {
     }
 
     void Callout(std::string_view text, Tone tone) {
+        if (skin::Active()) return skin::CalloutItem(text, static_cast<int>(tone));
         const auto color = ToneColor(tone);
         const auto* window = ImGui::GetCurrentWindow();
         const float width = window->WorkRect.Max.x - ImGui::GetCursorScreenPos().x;
@@ -326,7 +361,7 @@ namespace fusionui::modern::w {
         const auto size = ImGui::CalcTextSize(text.data(), text.data() + text.size(), false, avail.x * 0.8F);
         ImGui::SetCursorPos({ImGui::GetCursorPosX() + std::max(0.0F, (avail.x - size.x) / 2),
                              ImGui::GetCursorPosY() + std::max(theme::Px(12), std::min(avail.y * 0.3F, theme::Px(80)))});
-        ImGui::PushStyleColor(ImGuiCol_Text, theme::Faint);
+        ImGui::PushStyleColor(ImGuiCol_Text, skin::Active() ? skin::P().dim : theme::Faint);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + avail.x * 0.8F);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
         ImGui::PopTextWrapPos();
@@ -334,6 +369,7 @@ namespace fusionui::modern::w {
     }
 
     bool Button(const char* label, bool enabled, ImVec2 size) {
+        if (skin::Active()) return skin::ButtonItem(label, enabled, size, false, false);
         ImGui::BeginDisabled(!enabled);
         const bool pressed = ImGui::Button(label, size);
         ImGui::EndDisabled();
@@ -341,16 +377,34 @@ namespace fusionui::modern::w {
     }
 
     bool Primary(const char* label, bool enabled, ImVec2 size) {
+        if (skin::Active()) return skin::ButtonItem(label, enabled, size, false, true);
         return Styled(label, enabled, size, theme::Accent, theme::AccentHover, theme::AccentMuted, theme::OnAccent);
     }
 
     bool Danger(const char* label, bool enabled, ImVec2 size) {
+        if (skin::Active()) return skin::ButtonItem(label, enabled, size, true, false);
         return Styled(label, enabled, size, theme::ErrorFill, Alpha(theme::Error, 0.30F), Alpha(theme::Error, 0.45F), theme::Error);
     }
 
     namespace {
     bool IconTinted(const char* id, const char* glyph, const char* tooltip, bool active, bool enabled, ImU32 ink) {
         const float side = ImGui::GetFrameHeight();
+        if (skin::Active()) {
+            ImGui::PushID(id);
+            ImGui::BeginDisabled(!enabled);
+            const bool pressed = ImGui::InvisibleButton("##icon", {side, side}, ImGuiButtonFlags_EnableNav);
+            const bool hover = ImGui::IsItemHovered();
+            ImGui::EndDisabled();
+            const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
+            auto* dl = ImGui::GetWindowDrawList();
+            skin::IconMark(dl, mn, mx, active, hover, enabled);
+            const auto& p = skin::P();
+            Glyph(dl, glyph, {(mn.x + mx.x) / 2, (mn.y + mx.y) / 2}, skin::Px(skin::kTextSize),
+                  !enabled ? p.dim : (active || hover) ? p.accent : p.text);
+            if (tooltip) Tooltip(tooltip);
+            ImGui::PopID();
+            return pressed && enabled;
+        }
         ImGui::PushID(id);
         ImGui::PushStyleColor(ImGuiCol_Button, active ? theme::AccentSoft : IM_COL32(0, 0, 0, 0));
         ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 0));
@@ -375,6 +429,7 @@ namespace fusionui::modern::w {
     }
 
     bool NavigationItem(const char* id, const char* label, const char* glyph, bool selected, bool* expanded) {
+        if (skin::Active() && !expanded) return skin::NavPage(id, label, selected);
         if (expanded) ImGui::BeginGroup();
         const auto pos = ImGui::GetCursorScreenPos();
         const float width = ImGui::GetContentRegionAvail().x, height = theme::Px(44);
@@ -416,6 +471,7 @@ namespace fusionui::modern::w {
     }
 
     bool Switch(const char* label, bool on, bool enabled) {
+        if (skin::Active()) return skin::SwitchItem(label, on, enabled);
         const float height = theme::Px(18), width = theme::Px(32);
         const auto pos = ImGui::GetCursorScreenPos();
         const auto labelSize = ImGui::CalcTextSize(label, nullptr, true);
@@ -477,7 +533,10 @@ namespace fusionui::modern::w {
         const bool changed = ImGui::InputTextWithHint(id, hint, buffer, size);
         ImGui::PopStyleVar();
         const float height = ImGui::GetItemRectSize().y;
-        Glyph(ImGui::GetWindowDrawList(), icon::Search, {pos.x + iconSpace / 2, pos.y + height / 2}, ImGui::GetFontSize(), theme::Muted);
+        if (skin::Active())
+            skin::Frame1(ImGui::GetWindowDrawList(), pos.x, pos.y, ImGui::GetItemRectMax().x, ImGui::GetItemRectMax().y, skin::P().edge);
+        Glyph(ImGui::GetWindowDrawList(), icon::Search, {pos.x + iconSpace / 2, pos.y + height / 2}, ImGui::GetFontSize(),
+              skin::Active() ? skin::P().dim : theme::Muted);
         return changed;
     }
 
@@ -494,11 +553,14 @@ namespace fusionui::modern::w {
         }
         auto* list = ImGui::GetWindowDrawList();
         const float y = (frameMin.y + frameMax.y - size) / 2;
-        list->AddText(font, size, {frameMin.x + padding, y}, theme::Muted, minText);
-        list->AddText(font, size, {frameMax.x - padding - width(maxText), y}, theme::Muted, maxText);
+        const ImU32 ink = skin::Active() ? skin::P().dim : theme::Muted;
+        if (skin::Active()) skin::Frame1(list, frameMin.x, frameMin.y, frameMax.x, frameMax.y, skin::P().edge);
+        list->AddText(font, size, {frameMin.x + padding, y}, ink, minText);
+        list->AddText(font, size, {frameMax.x - padding - width(maxText), y}, ink, maxText);
     }
 
     bool SliderFloat(const char* id, float& value, float min, float max, const char* format, ImGuiSliderFlags flags) {
+        if (skin::Active()) return skin::SliderFloatItem(id, value, min, max, format, flags);
         ImGui::SetNextItemWidth(-FLT_MIN);
         const bool changed = ImGui::SliderFloat(id, &value, min, max, format, flags);
         char low[32], high[32], current[32];
@@ -510,6 +572,7 @@ namespace fusionui::modern::w {
     }
 
     bool SliderInt(const char* id, int& value, int min, int max, const char* format, ImGuiSliderFlags flags) {
+        if (skin::Active()) return skin::SliderIntItem(id, value, min, max, format, flags);
         ImGui::SetNextItemWidth(-FLT_MIN);
         const bool changed = ImGui::SliderInt(id, &value, min, max, format, flags);
         char low[32], high[32], current[32];
@@ -851,7 +914,7 @@ namespace fusionui::modern::w {
                 rect = *stored;
             } else {
                 rect.width = std::min(defaultSize.x, display.x * 0.92F);
-                rect.height = std::min(defaultSize.y, display.y * 0.90F);
+                rect.height = std::min(defaultSize.y, display.y * 0.94F);
                 rect.x = (display.x - rect.width) / 2;
                 rect.y = (display.y - rect.height) / 2;
             }
