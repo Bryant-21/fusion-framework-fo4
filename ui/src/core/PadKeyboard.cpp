@@ -21,11 +21,11 @@ namespace fusionui::core {
         constexpr std::array kHome{F(PadKeyAction::Tab, "Tab"),
                                    C('a', 'A', '@'), C('s', 'S', '#'), C('d', 'D', '$'), C('f', 'F', '%'), C('g', 'G', '&'),
                                    C('h', 'H', '*'), C('j', 'J', '-'), C('k', 'K', '+'), C('l', 'L', '('), C('\'', '"', ')'),
-                                   F(PadKeyAction::Done, "\xE2\x86\xB5", FUSIONUI_PAD_START)};
-        constexpr std::array kBottom{F(PadKeyAction::Shift, "\xE2\x87\xA7", FUSIONUI_PAD_LS),
+                                   F(PadKeyAction::Done, "\xEF\x8E\xBE", FUSIONUI_PAD_START)};
+        constexpr std::array kBottom{F(PadKeyAction::Shift, "\xEF\x81\xA2", FUSIONUI_PAD_LS),
                                      C('z', 'Z', '_'), C('x', 'X', '='), C('c', 'C', '/'), C('v', 'V', '\\'), C('b', 'B', '<'),
                                      C('n', 'N', '>'), C('m', 'M', '['), C(',', ';', ']'), C('.', ':', '~'), C('?', '!', '|'),
-                                     F(PadKeyAction::Shift, "\xE2\x87\xA7", FUSIONUI_PAD_RS)};
+                                     F(PadKeyAction::Shift, "\xEF\x81\xA2", FUSIONUI_PAD_RS)};
         constexpr std::array kSpace{F(PadKeyAction::Symbols, "&123", FUSIONUI_PAD_LT), F(PadKeyAction::Space, "", FUSIONUI_PAD_Y, 17),
                                     F(PadKeyAction::Left, "\xE2\x86\x90", FUSIONUI_PAD_LB), F(PadKeyAction::Right, "\xE2\x86\x92", FUSIONUI_PAD_RB)};
         constexpr std::array<std::span<const PadKey>, 4> kRows{kTop, kHome, kBottom, kSpace};

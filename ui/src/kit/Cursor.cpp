@@ -2,6 +2,7 @@
 #include "fusionui/Icons.h"
 #include "fusionui/fo76/Theme.h"
 #include "fusionui/modern/GameArt.h"
+#include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/modern/Theme.h"
 
 #include <imgui_internal.h>
@@ -23,6 +24,8 @@ namespace fusionui::common {
     }
 
     void DrawGameCursor(ImDrawList* list, ImVec2 tip, ImU32 color, float scale) {
+        // A menu skin drawn this frame brings its own arrow.
+        if (modern::w::skin::DrawCursor(list, ImGuiMouseCursor_Arrow, tip, color, scale)) return;
         const auto& appearance = modern::theme::CurrentAppearance();
         const auto choice = modern::art::Pack(appearance.cursor, appearance.family);
         const auto* cursor = modern::art::FindCursor(choice);
@@ -68,6 +71,8 @@ namespace fusionui::common {
         };
         constexpr ImVec2 kCentre{0.5F, 0.5F};
         constexpr float kDiagonal = 0.78539816F;
+        // A menu skin drawn this frame brings its own text I-beam.
+        if (shape == ImGuiMouseCursor_TextInput && modern::w::skin::DrawCursor(list, shape, pos, color, scale)) return true;
         Shape s{};
         switch (shape) {
         case ImGuiMouseCursor_ResizeAll: s = {0xF0B2, 0.0F, kCentre}; break;    // arrows-up-down-left-right
