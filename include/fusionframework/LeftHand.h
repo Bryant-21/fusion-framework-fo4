@@ -18,6 +18,10 @@ bool Available();
 RE::BGSObjectInstance Equipped(RE::Actor& actor, std::uint32_t index);
 // The left weapon's 3D is on the actor.
 bool Has3D(RE::Actor& actor);
+// Game thread. The engine took the left weapon out itself (a right weapon whose slot wants both hands) and the hand
+// has been neither filled nor emptied (Unequip: the Pip-Boy toggle, the key) since: a mod that puts it back can tell
+// that from the player emptying the hand while the game was paused in the Pip-Boy.
+bool Displaced(RE::Actor& actor);
 // The object's first stack that is not the right hand's only copy.
 std::optional<std::uint32_t> FreeStack(RE::Actor& actor, const RE::TESBoundObject* object);
 // Game thread. The right hand keeps its weapon. False when the left hand does not hold `object` afterwards.
@@ -50,9 +54,30 @@ struct Rule {
 };
 // kGameDataReady or later.
 void AddRule(const Rule& rule);
-// A keyboard key (virtual-key code) for Toggle while the game runs. Each mod names its configured key; the same key
+// A keyboard key (virtual-key code) that designates the selected Pip-Boy row; it does nothing outside the Pip-Boy. Each mod names its configured key; the same key
 // named twice is one key.
 void AddKey(std::uint32_t virtualKey);
-// Game thread.
+// Game thread. With the left hand empty it draws the offhand item; with nothing designated it says how to pick one.
 void Toggle();
+
+// The player's offhand item: one designation for every mod, any form a rule takes (a weapon, a shield, a Northern
+// Fables spell). The Pip-Boy's Set Offhand hint (the left-hand key, L3 on a pad) and the favorites wheel's Left Hand
+// set it and put it in the hand at once; Toggle (scripts, console) draws it or puts it away. Not saved: a new session starts with none.
+struct OffhandRule {
+    // The rule's mod can put `item` in the player's left hand.
+    bool (*takes)(RE::Actor& player, const RE::TESForm* item);
+    // Optional: puts `item` in the left hand its own way (Northern Fables' swords, shields, spells), replacing what the
+    // hand holds, or empties a hand that holds it. Null: the Rule picks above equip it.
+    void (*toggle)(RE::Actor& player, const RE::TESForm* item);
+};
+// kGameDataReady or later. Also registers the Pip-Boy hint and the favorites action with Fusion HUD once.
+void AddOffhandRule(const OffhandRule& rule);
+// Some rule takes `item`.
+bool Takes(const RE::TESForm* item);
+const RE::TESForm* Offhand();
+// Game thread: `item` becomes the offhand item (with a notice) and goes in the left hand now; the offhand item the left
+// hand holds is put away and the designation cleared instead (LeftHandRules.h PressClears).
+void Designate(const RE::TESForm* item);
+// The first left-hand key (virtual-key code), 0 none: for a mod's own hint that designates (a Pip-Boy tab of its own).
+std::uint32_t Key();
 }

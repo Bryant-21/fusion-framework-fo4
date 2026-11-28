@@ -4,6 +4,8 @@
 #include "fusionframework/tes/ResourceAPI.h"
 #include "fusionframework/tes/ResourceRules.h"
 #include "../GameIDs.h"
+#include "BowRuntime.h"
+#include "ChildWorldLod.h"
 #include "Progression.h"
 #include "Shields.h"
 #include "Tes.h"
@@ -215,8 +217,13 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
 {
     if (message->type == F4SE::MessagingInterface::kGameDataReady) {
         shields::Load();
+        bows::Load();
         progression::Install();
+        childlod::Install();
     }
+    if (message->type == F4SE::MessagingInterface::kPreLoadGame) bows::SetLoaded(false);
+    if ((message->type == F4SE::MessagingInterface::kPostLoadGame && message->data) || message->type == F4SE::MessagingInterface::kNewGame)
+        bows::SetLoaded(true);
     if (message->type == F4SE::MessagingInterface::kPreLoadGame || message->type == F4SE::MessagingInterface::kNewGame) {
         shields::Reset();
         hudValue = nullptr;

@@ -1,9 +1,14 @@
 #include "fusionframework/Game.h"
+#include "fusionframework/FormLookup.h"
+#include "fusionframework/Hooks.h"
 #include "fusionframework/LeftHand.h"
 #include "fusionframework/LeftHandRules.h"
 
 #include "GameIDs.h"
 
+#include <Windows.h>
+
+#include <atomic>
 #include <chrono>
 #include <mutex>
 #include <unordered_map>
@@ -12,6 +17,11 @@
 
 // Moved from Northern Fables' DualWield.cpp (in game there since 2026-11) and B21_DualWield's LeftHand.cpp.
 namespace fusionframework::lefthand {
+// tes/OffhandHud.cpp: Fusion HUD's Pip-Boy hint and favorites action.
+void RegisterOffhandHud();
+void PressPipboyOffhand();
+// The first left-hand key's name ("G").
+std::string KeyCap();
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -21,13 +31,19 @@ constexpr std::uint32_t kAnyStack = 0xFFFFFFFF;  // the engine's "look the worn 
 
 RE::BGSEquipSlot* rightSlot{};
 RE::BGSEquipSlot* leftSlot{};
+thread_local bool ownUnequip{};  // Unequip runs the engine's unequip, which may come back through the unequip hooks
 // Game thread only.
 std::unordered_map<std::uint32_t, Clock::time_point> stale, lost;
 std::unordered_set<std::uint32_t> reattached;
+// Actors whose left weapon the engine took out itself and nothing has filled or emptied the hand since.
+std::unordered_set<std::uint32_t> displaced;
 std::unordered_map<std::uint32_t, const RE::TESForm*> lastLeft, lastRight;
 // The hands Maintain last logged, per actor.
 std::unordered_map<std::uint32_t, std::pair<const RE::TESForm*, const RE::TESForm*>> seenHands;
 std::vector<Rule> rules;
+std::vector<OffhandRule> offhandRules;
+// Written on the game thread, read by Fusion HUD's UI thread.
+std::atomic<const RE::TESForm*> offhand{};
 thread_local std::uint32_t firingIndex{};
 // Read by the input handler.
 std::mutex keysLock;
@@ -177,23 +193,54 @@ void Report(const std::string& message)
     RE::SendHUDMessage::ShowHUDMessage(message.c_str(), nullptr, false, false);
 }
 
-class Key final : public RE::BSInputEventUser {
+class KeyUser final : public RE::BSInputEventUser {
 public:
     bool ShouldHandleEvent(const RE::InputEvent* event) override
     {
         const auto* button = event && event->eventType == RE::INPUT_EVENT_TYPE::kButton ? event->As<RE::ButtonEvent>() : nullptr;
-        if (!button || event->device != RE::INPUT_DEVICE::kKeyboard) return false;
+        static const RE::BSFixedString pipboy("PipboyMenu");
+        const auto* ui = RE::UI::GetSingleton();
+        // The key only designates in the Pip-Boy (user 2026-11-14: "no more pressing G outside menus").
+        if (!button || event->device != RE::INPUT_DEVICE::kKeyboard || !ui || !ui->GetMenuOpen(pipboy)) return false;
         std::scoped_lock guard(keysLock);
         return std::ranges::find(keys, static_cast<std::uint32_t>(button->GetBSButtonCode())) != keys.end();
     }
 
     void OnButtonEvent(const RE::ButtonEvent* event) override
     {
-        const auto* ui = RE::UI::GetSingleton();
-        if (event->QJustPressed() && ui && !ui->GameIsPaused()) F4SE::GetTaskInterface()->AddTask([] { Toggle(); });
+        // Fusion HUD reads no key of a provider hint, so the key's press designates the selected row here.
+        if (event->QJustPressed()) PressPipboyOffhand();
     }
 };
-Key keyUser;
+KeyUser keyUser;
+
+std::string_view Name(const RE::TESForm& item)
+{
+    const auto name = RE::TESFullName::GetFullName(item);
+    return name.empty() ? "it" : name;
+}
+
+// Puts `item` in the player's left hand, replacing what it holds: the first offhand rule with a toggle of its own,
+// else the first Rule pick that equips. Null `item`: a consumer without offhand rules picks on its own.
+void Draw(RE::Actor& player, const RE::TESForm* item)
+{
+    for (const auto& rule : offhandRules)
+        if (item && rule.toggle && rule.takes(player, item)) return rule.toggle(player, item);
+    // Equip leaves the old left weapon worn: a third worn weapon the engine later threw out, 3D and all, and the
+    // repair put the old one back (user, 2026-11-14, Baton -> Baseball Bat).
+    if (const auto* held = Equipped(player, kLeftIndex).object; held && held != item) Unequip(player, true);
+    for (const auto& rule : rules) {
+        const auto pick = rule.pick(player);
+        if (!pick.object) continue;
+        if (Equip(player, pick.object, pick.stackID)) {
+            if (rule.equipped) rule.equipped(player, pick);
+            Report(std::format("Left hand: {}", RE::TESFullName::GetFullName(*pick.object)));
+            return;
+        }
+    }
+    Report(item ? std::format("Left hand: {} does not go with what the right hand holds", Name(*item))
+                : std::string("Left hand: carry a second weapon that goes with the one you hold"));
+}
 
 }  // namespace
 
@@ -201,8 +248,8 @@ bool Available()
 {
     static const bool found = [] {
         auto* data = RE::TESDataHandler::GetSingleton();
-        rightSlot = data ? data->LookupForm<RE::BGSEquipSlot>(0x013F42, "Fallout4.esm") : nullptr;
-        leftSlot = data ? data->LookupForm<RE::BGSEquipSlot>(0x013F43, "Fallout4.esm") : nullptr;
+        rightSlot = data ? forms::LookupForm<RE::BGSEquipSlot>(0x013F42, "Fallout4.esm") : nullptr;
+        leftSlot = data ? forms::LookupForm<RE::BGSEquipSlot>(0x013F43, "Fallout4.esm") : nullptr;
         if (!rightSlot || !leftSlot) spdlog::error("left hand: FO4's RightHand / LeftHand equip slots are missing; the left hand is off");
         return rightSlot && leftSlot;
     }();
@@ -214,6 +261,11 @@ RE::BGSObjectInstance Equipped(RE::Actor& actor, std::uint32_t index)
     RE::BGSObjectInstance item{ nullptr, nullptr };
     if (actor.currentProcess) actor.GetEquippedItem(&item, RE::BGSEquipIndex{ index });
     return item;
+}
+
+bool Displaced(RE::Actor& actor)
+{
+    return displaced.contains(actor.GetFormID());
 }
 
 bool Has3D(RE::Actor& actor)
@@ -248,11 +300,17 @@ bool Equip(RE::Actor& actor, RE::TESBoundObject* object, std::uint32_t stackID)
     auto& raceFlags = actor.race->data.flags2;
     const bool crippleFlag = raceFlags & kCanUseCrippledLimbs;
     raceFlags &= ~kCanUseCrippledLimbs;
+    // A one-hand slot equip makes the engine equip the player's last one-hand items again (ActorEquipManager::Equip,
+    // RestoreLastOneHandItem; the engine clears the list on that equip anyway). After a two-handed right weapon
+    // displaced both hands, putting the left one back returned the old right weapon over it (user, 2026-11-14: a Pip-Boy
+    // assault rifle stayed the 10mm).
+    if (IsPlayer(actor)) static_cast<RE::PlayerCharacter&>(actor).lastOneHandItems.clear();
     RE::ActorEquipManager::GetSingleton()->EquipObject(&actor, { object, nullptr }, stackID, 1, leftSlot, false, false, true, true, false);
     if (crippleFlag) raceFlags |= kCanUseCrippledLimbs;
     // Read back, not EquipObject's return: an equip that lands in the right hand also reports success.
     const bool held = Equipped(actor, kLeftIndex).object == object;
     if (!held) RecordRightSlot(actor, false);
+    else displaced.erase(actor.GetFormID());
     spdlog::info("left hand: {:08X} <- {:08X} stack {} ({}); {}", actor.GetFormID(), object->GetFormID(), stackID, held ? "ok" : "refused", Hands(actor));
     return held;
 }
@@ -279,13 +337,62 @@ void Unequip(RE::Actor& actor, bool takenOver)
     const bool sameForm = Equipped(actor, kRightIndex).object == left->item.object;
     const auto stackID = weapon && (sameForm || takenOver) ? kAnyStack : EquippedStack(actor, left->item.object);
     if (weapon && takenOver && !sameForm) ClearWornFlag(actor, left->item.object);
+    ownUnequip = true;
     RE::ActorEquipManager::GetSingleton()->UnequipObject(&actor, &left->item, 1, leftSlot, stackID, false, true, false, true, nullptr);
+    ownUnequip = false;
     if (takenOver && Has3D(actor)) Remove3D(actor, false);
     if (!takenOver) RecordRightSlot(actor, false);
     lastLeft.erase(actor.GetFormID());
+    displaced.erase(actor.GetFormID());
     spdlog::info("left hand: {:08X} emptied ({:08X}, stack {:#x}{}); {}", actor.GetFormID(), left->item.object->GetFormID(), stackID,
         takenOver ? ", taken over" : "", Hands(actor));
 }
+
+namespace {
+using UnequipFn = bool (*)(RE::ActorEquipManager*, RE::Actor*, const RE::BGSObjectInstance*, std::uint32_t, const RE::BGSEquipSlot*,
+    std::uint32_t, bool, bool, bool, bool, const RE::BGSEquipSlot*);
+UnequipFn originalUnequip{};
+using UnequipItemFn = void (*)(RE::ActorEquipManager*, RE::Actor*, const RE::EquippedItem*, bool);
+UnequipItemFn originalUnequipItem{};
+
+// The engine's unequip of the left weapon, by either entry, goes through the left hand's own unequip.
+bool Redirected(RE::Actor* actor, const RE::TESForm* object, bool namesLeftSlot)
+{
+    if (ownUnequip || !actor || !object || !Weapon(object) || !actor->currentProcess) return false;
+    const bool leftHolds = Equipped(*actor, kLeftIndex).object == object;
+    if (!RedirectsUnequip(leftHolds, Equipped(*actor, kRightIndex).object == object, namesLeftSlot)) return false;
+    spdlog::info("left hand: {:08X} engine unequip of {:08X}; through the left hand", actor->GetFormID(), object->GetFormID());
+    Unequip(*actor);
+    return true;
+}
+
+// The Pip-Boy's equip toggle on the left weapon comes here (index 1 named): the engine's full unequip removed the right
+// weapon's geometry with it, so the main gun went invisible (user, 2026-11-14).
+void UnequipItem(RE::ActorEquipManager* manager, RE::Actor* actor, const RE::EquippedItem* item, bool queue)
+{
+    if (item && item->equipIndex.index == kLeftIndex && Redirected(actor, item->item.object, false)) return;
+    originalUnequipItem(manager, actor, item, queue);
+}
+
+bool UnequipObject(RE::ActorEquipManager* manager, RE::Actor* actor, const RE::BGSObjectInstance* object, std::uint32_t number,
+    const RE::BGSEquipSlot* slot, std::uint32_t stackID, bool queue, bool force, bool sounds, bool now, const RE::BGSEquipSlot* replaced)
+{
+    if (object && Redirected(actor, object->object, slot == leftSlot)) return true;
+    return originalUnequip(manager, actor, object, number, slot, stackID, queue, force, sounds, now, replaced);
+}
+
+void HookUnequip()
+{
+    static const bool installed = [] {
+        const hooks::Hook list[]{
+            { RE::ID::ActorEquipManager::UnequipObject, reinterpret_cast<void*>(&UnequipObject), reinterpret_cast<void**>(&originalUnequip) },
+            { RE::ID::ActorEquipManager::UnequipItem, reinterpret_cast<void*>(&UnequipItem), reinterpret_cast<void**>(&originalUnequipItem) },
+        };
+        return hooks::Install(list, "left hand unequip");
+    }();
+    (void)installed;
+}
+}  // namespace
 
 void Maintain(RE::Actor& actor)
 {
@@ -312,6 +419,7 @@ void Maintain(RE::Actor& actor)
             ClearWornFlag(actor, last->second);
             spdlog::info("left hand: {:08X} left weapon {:08X} displaced; worn flag cleared", id, last->second->GetFormID());
         }
+        if (!left) displaced.insert(id);
         lastLeft.erase(last);
     }
     // Remembered while the left weapon's 3D is in place: the hands as their owner set them.
@@ -363,7 +471,9 @@ std::uint32_t FiringIndex() { return firingIndex; }
 
 void AddRule(const Rule& rule)
 {
-    if (rule.pick) rules.push_back(rule);
+    if (!rule.pick) return;
+    rules.push_back(rule);
+    HookUnequip();
 }
 
 void AddKey(std::uint32_t virtualKey)
@@ -380,20 +490,62 @@ void Toggle()
     auto* player = RE::PlayerCharacter::GetSingleton();
     if (!player || !Available()) return;
     // The equipped item, not the biped: the left weapon's 3D outlives the unequip for a moment.
-    if (Equipped(*player, kLeftIndex).object) {
+    if (const auto* held = Equipped(*player, kLeftIndex).object) {
+        // A hand spell sits at index 1 too: the rule that takes the held item empties the hand its own way.
+        for (const auto& rule : offhandRules)
+            if (rule.toggle && rule.takes(*player, held)) return rule.toggle(*player, held);
         Unequip(*player);
         Report("Left hand emptied");
         return;
     }
-    for (const auto& rule : rules) {
-        const auto pick = rule.pick(*player);
-        if (!pick.object) continue;
-        if (Equip(*player, pick.object, pick.stackID)) {
-            if (rule.equipped) rule.equipped(*player, pick);
-            Report(std::format("Left hand: {}", RE::TESFullName::GetFullName(*pick.object)));
-            return;
-        }
+    const auto* item = offhand.load();
+    if (!item && !offhandRules.empty()) return Report(std::format("No offhand: select one in the Pip-Boy ({})", KeyCap()));
+    Draw(*player, item);
+}
+
+void AddOffhandRule(const OffhandRule& rule)
+{
+    if (!rule.takes) return;
+    offhandRules.push_back(rule);
+    if (offhandRules.size() == 1) RegisterOffhandHud();
+}
+
+bool Takes(const RE::TESForm* item)
+{
+    auto* player = RE::PlayerCharacter::GetSingleton();
+    return item && player && std::ranges::any_of(offhandRules, [&](const OffhandRule& rule) { return rule.takes(*player, item); });
+}
+
+const RE::TESForm* Offhand()
+{
+    return offhand.load();
+}
+
+void Designate(const RE::TESForm* item)
+{
+    auto* player = RE::PlayerCharacter::GetSingleton();
+    if (!player || !Takes(item)) return;
+    const bool held = Equipped(*player, kLeftIndex).object == item;
+    if (PressClears(offhand.load() == item, held)) {
+        offhand = nullptr;
+        Unequip(*player);
+        return Report(std::format("Offhand cleared: {}", Name(*item)));
     }
-    Report("Left hand: carry a second weapon that goes with the one you hold");
+    offhand = item;
+    Report(std::format("Offhand: {}", Name(*item)));
+    if (!held) Draw(*player, item);
+}
+
+std::string KeyCap()
+{
+    char name[32]{};
+    const auto scan = MapVirtualKeyA(Key(), MAPVK_VK_TO_VSC);
+    return scan && GetKeyNameTextA(static_cast<LONG>(scan << 16), name, sizeof(name)) ? name : "the left-hand key";
+}
+
+std::uint32_t Key()
+{
+    std::scoped_lock guard(keysLock);
+    return keys.empty() ? 0 : keys.front();
 }
 }  // namespace fusionframework::lefthand

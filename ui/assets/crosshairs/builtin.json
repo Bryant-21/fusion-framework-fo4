@@ -678,6 +678,210 @@
       "label": "Charge (authored)",
       "game": "fo76",
       "default": false
+    },
+    {
+      "key": "fnv.crosshair.automatic",
+      "label": "Automatic",
+      "game": "fnv",
+      "default": false
+    },
+    {
+      "key": "fnv.crosshair.bow",
+      "label": "Bow",
+      "game": "fnv",
+      "default": false
+    },
+    {
+      "key": "fnv.crosshair.heavy",
+      "label": "Heavy Weapon",
+      "game": "fnv",
+      "default": false
+    },
+    {
+      "key": "fnv.crosshair.laser",
+      "label": "Laser",
+      "game": "fnv",
+      "default": false
+    },
+    {
+      "key": "fnv.crosshair.launcher",
+      "label": "Launcher",
+      "game": "fnv",
+      "default": false
+    },
+    {
+      "key": "fnv.crosshair.rifle",
+      "label": "Rifle",
+      "game": "fnv",
+      "default": false
+    },
+    {
+      "key": "fnv.crosshair.shotgun",
+      "label": "Shotgun",
+      "game": "fnv",
+      "default": false
+    },
+    {
+      "key": "fnv.crosshair.sniper",
+      "label": "Sniper",
+      "game": "fnv",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.automatic",
+      "label": "Automatic",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.bow",
+      "label": "Bow",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.heavy",
+      "label": "Heavy Weapon",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.laser",
+      "label": "Laser",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.launcher",
+      "label": "Launcher",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.rifle",
+      "label": "Rifle",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.shotgun",
+      "label": "Shotgun",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.sniper",
+      "label": "Sniper",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo4.crosshair.sniper_ring",
+      "label": "Sniper Ring",
+      "game": "fo4",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.automatic",
+      "label": "Automatic",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.bow",
+      "label": "Bow",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.heavy",
+      "label": "Heavy Weapon",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.laser",
+      "label": "Laser",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.launcher",
+      "label": "Launcher",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.rifle",
+      "label": "Rifle",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.shotgun",
+      "label": "Shotgun",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.sniper",
+      "label": "Sniper",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "fo76.crosshair.sniper_ring",
+      "label": "Sniper Ring",
+      "game": "fo76",
+      "default": false
+    },
+    {
+      "key": "skyrim.crosshair.automatic",
+      "label": "Automatic",
+      "game": "skyrim",
+      "default": false
+    },
+    {
+      "key": "skyrim.crosshair.bow",
+      "label": "Bow",
+      "game": "skyrim",
+      "default": false
+    },
+    {
+      "key": "skyrim.crosshair.heavy",
+      "label": "Heavy Weapon",
+      "game": "skyrim",
+      "default": false
+    },
+    {
+      "key": "skyrim.crosshair.laser",
+      "label": "Laser",
+      "game": "skyrim",
+      "default": false
+    },
+    {
+      "key": "skyrim.crosshair.launcher",
+      "label": "Launcher",
+      "game": "skyrim",
+      "default": false
+    },
+    {
+      "key": "skyrim.crosshair.rifle",
+      "label": "Rifle",
+      "game": "skyrim",
+      "default": false
+    },
+    {
+      "key": "skyrim.crosshair.shotgun",
+      "label": "Shotgun",
+      "game": "skyrim",
+      "default": false
+    },
+    {
+      "key": "skyrim.crosshair.sniper",
+      "label": "Sniper",
+      "game": "skyrim",
+      "default": false
     }
   ]
 }

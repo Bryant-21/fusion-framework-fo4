@@ -44,7 +44,7 @@ namespace fusionfixes::attacklocation {
             spdlog::info("attack location fix skipped: the patched routine is verified for next-gen runtimes only");
             return;
         }
-        REL::Relocation<std::uintptr_t> flood{ fusionframework::ids::CombatPathingAE::FindAttackLocationFlood };
+        REL::Relocation<std::uintptr_t> flood{ RE::ID::CombatUtilities::FindValidNavmeshLocation };
         const auto base = flood.address();
         if (!Matches(base + kInnerBackEdge, kInnerBackEdgeBytes) ||
             !Matches(base + kOuterLoad, kReloadVisitedData) ||

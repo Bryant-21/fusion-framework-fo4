@@ -28,6 +28,8 @@ inline std::optional<catalog::FormKey> ParseKey(std::string_view text)
 struct World {
     catalog::FormKey music;                     // the converted game's battle music type (MUSC)
     std::vector<catalog::FormKey> worldspaces;  // empty: every cell the catalog's plugin owns
+    std::optional<catalog::FormKey> death;           // stands in for FO4's death music
+    std::optional<catalog::FormKey> dungeonCleared;  // stands in for FO4's dungeon cleared music
 };
 
 // One document, Data/F4SE/Plugins/FusionFramework/BattleMusic/<plugin>.json. nullopt with `error` set when malformed.
@@ -52,6 +54,15 @@ inline std::optional<World> Parse(const nlohmann::json& document, std::string& e
                 return std::nullopt;
             }
             world.worldspaces.push_back(*worldspace);
+        }
+    }
+    for (auto [name, slot] : {std::pair{"death", &world.death}, std::pair{"dungeonCleared", &world.dungeonCleared}}) {
+        const auto text = document.find(name);
+        if (text == document.end()) continue;
+        *slot = text->is_string() ? ParseKey(text->get<std::string>()) : std::nullopt;
+        if (!*slot) {
+            error = std::string("bad ") + name;
+            return std::nullopt;
         }
     }
     return world;

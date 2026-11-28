@@ -355,7 +355,7 @@ void Install()
     if (models.empty()) return;
     REL::Relocation<std::uintptr_t> table{RE::VTABLE::PlayerCharacter[0]};
     originalUpdate = reinterpret_cast<Update>(table.write_vfunc(0xCF, &Tick));
-    static REL::Relocation<EquipSource> equipSource{ids::PipboyModel::EquipEventSource};
+    static REL::Relocation<EquipSource> equipSource{RE::ID::TESEquipEvent::GetEventSource};
     if (auto* source = equipSource()) source->RegisterSink(&equipWatch);
     if (auto* ui = RE::UI::GetSingleton()) ui->RegisterSink<RE::MenuOpenCloseEvent>(&menuWatch);
     spdlog::info("pipboy models: {} model(s) registered; arm graph bridge installed", models.size());

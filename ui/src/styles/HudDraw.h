@@ -1,5 +1,7 @@
 #pragma once
+#include "fusionui/Common.h"
 #include "fusionui/Icons.h"
+#include "fusionui/PadText.h"
 #include "fusionui/fo4/Hud.h"
 #include "fusionui/fo76/Filters.h"
 #include "fusionui/modern/Theme.h"
@@ -20,8 +22,9 @@ namespace fusionui::styles::hudDraw {
     // None: the caller draws the shadow itself (Shadowed).
     enum class TextShadow { Outline, Drop, Soft, None };
     inline constexpr fo76::DropShadow kMenuShadow{IM_COL32(0, 0, 0, 255), 45.0F, 2.0F, 4.0F, 2.5F};
-    // FNV / FO3 (and Classic HUD Remastered): a tight, soft dark halo a little down and right under every ink, text,
-    // art and rules alike. Four taps `spread` around `offset`; they stack to ~0.68 under the stroke and fade at its edge.
+    // FO3 / FNV (and Classic HUD Remastered): a tight, soft dark halo a little down and right under every ink, text, art
+    // and rules alike. Four taps `spread` around `offset`; they stack to ~0.68 under the stroke and fade at its edge.
+    // FO3 keeps it too: a glow in the ink instead left the HUD unreadable over bright ground.
     struct ClassicShadowLook { float offset, spread, alpha; };
     inline constexpr ClassicShadowLook kClassicShadow{0.5F, 0.5F, 0.25F};
     inline bool ClassicFamily() {
@@ -45,6 +48,10 @@ namespace fusionui::styles::hudDraw {
     inline ImU32 Fade(ImU32 color, float alpha) {
         const auto a = static_cast<ImU32>(static_cast<float>(color >> IM_COL32_A_SHIFT) * std::clamp(alpha, 0.0F, 1.0F));
         return (color & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
+    }
+    // One classic halo tap under `ink`, black, its alpha carrying any fade of the ink.
+    inline ImU32 ClassicHalo(ImU32 ink) {
+        return Fade(kit::Black, static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255 * kClassicShadow.alpha);
     }
     inline void Box(float x, float y, float w, float h, ImU32 color) {
         kit::Canvas()->AddRectFilled(At(x, y), At(x + w, y + h), color);
@@ -84,7 +91,7 @@ namespace fusionui::styles::hudDraw {
         if (blackInk || CurrentTextShadow() == TextShadow::None) {
             // no shadow
         } else if (CurrentTextShadow() == TextShadow::Outline && ClassicFamily()) {
-            ClassicShadowTaps([&](float dx, float dy) { paint(dx, dy, Fade(kit::Black, inkAlpha * kClassicShadow.alpha)); });
+            ClassicShadowTaps([&](float dx, float dy) { paint(dx, dy, ClassicHalo(color)); });
         } else if (CurrentTextShadow() == TextShadow::Soft) {
             fo76::ShadowLayers(kMenuShadow, inkAlpha, [&](ImVec2 offset, ImU32 ink) { paint(offset.x / Px(1), offset.y / Px(1), ink); });
         } else if (CurrentTextShadow() == TextShadow::Drop || family == modern::theme::Family::Fallout4) {
@@ -172,6 +179,79 @@ namespace fusionui::styles::hudDraw {
         }
         return y;
     }
+    // Pad text (fusionui/PadText.h): while a pad is in use each button token draws its shared glyph, else its keyboard
+    // text, so off a pad these draw exactly what Text / Wrapped draw.
+    inline bool PadGlyphsShown(std::string_view text) {
+        return text.find(padtext::kMark) != std::string_view::npos && common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD;
+    }
+    inline float PadTextWidth(float size, std::string_view text, bool bold = true) {
+        if (!PadGlyphsShown(text)) return TextWidth(size, padtext::Plain(text), bold);
+        float width = 0;
+        for (const auto& run : padtext::Split(text))
+            width += run.pad == padtext::kNoPad ? TextWidth(size, run.text, bold) : common::PadGlyphWidth(Px(size * 0.6F), run.pad) / Px(1);
+        return width;
+    }
+    inline void PadText(float x, float y, float size, std::string_view text, ImU32 color, Align align = Align::Left, bool bold = true, float fit = 0) {
+        if (!PadGlyphsShown(text)) return Text(x, y, size, padtext::Plain(text), color, align, bold, fit);
+        if (const float natural = PadTextWidth(size, text, bold); fit > 0 && natural > fit) size *= fit / natural;
+        const float width = PadTextWidth(size, text, bold);
+        if (align == Align::Center) x -= width / 2;
+        if (align == Align::Right) x -= width;
+        for (const auto& run : padtext::Split(text)) {
+            if (run.pad == padtext::kNoPad) {
+                Text(x, y, size, run.text, color, Align::Left, bold);
+                x += TextWidth(size, run.text, bold);
+                continue;
+            }
+            const float glyph = common::PadGlyphWidth(Px(size * 0.6F), run.pad) / Px(1);
+            const float cx = x + glyph / 2, cy = y + size * 0.6F;
+            TextShadowed(color, [&](float dx, float dy, ImU32 c) { common::PadGlyph(kit::Canvas(), At(cx + dx, cy + dy), Px(size * 0.6F), run.pad, c); });
+            x += glyph;
+        }
+    }
+    // Calls `line(text)` for each line of pad text wrapped at `width` with its glyphs drawn: breaks at spaces outside a
+    // token, keeps blank lines.
+    template <class Line>
+    void PadLines(float size, float width, std::string_view text, bool bold, Line&& line) {
+        const float space = TextWidth(size, " ", bold);
+        for (bool more = true; more;) {
+            const auto newline = text.find('\n');
+            more = newline != std::string_view::npos;
+            const auto paragraph = text.substr(0, newline);
+            text = more ? text.substr(newline + 1) : std::string_view{};
+            std::size_t start = 0, end = 0;
+            float used = -1;  // < 0: no word on the line yet
+            for (std::size_t i = paragraph.find_first_not_of(' '); i < paragraph.size(); i = paragraph.find_first_not_of(' ', end)) {
+                bool token = false;
+                std::size_t j = i;
+                for (; j < paragraph.size() && (token || paragraph[j] != ' '); ++j)
+                    if (paragraph[j] == padtext::kMark) token = !token;
+                const float word = PadTextWidth(size, paragraph.substr(i, j - i), bold);
+                if (used >= 0 && used + space + word > width) {
+                    line(paragraph.substr(start, end - start));
+                    used = -1;
+                }
+                if (used < 0) start = i;
+                used = used < 0 ? word : used + space + word;
+                end = j;
+            }
+            line(paragraph.substr(start, end - start));
+        }
+    }
+    inline float PadWrappedHeight(float size, float width, std::string_view text, bool bold = false) {
+        if (!PadGlyphsShown(text)) return WrappedHeight(size, width, padtext::Plain(text), bold);
+        int lines = 0;
+        PadLines(size, width, text, bold, [&](std::string_view) { ++lines; });
+        return static_cast<float>(lines) * (size + 5);
+    }
+    inline float PadWrapped(float x, float y, float size, float width, std::string_view text, ImU32 color, bool bold = false, Align align = Align::Right) {
+        if (!PadGlyphsShown(text)) return Wrapped(x, y, size, width, padtext::Plain(text), color, bold, align);
+        PadLines(size, width, text, bold, [&](std::string_view line) {
+            PadText(x, y, size, line, color, align, bold);
+            y += size + 5;
+        });
+        return y;
+    }
     // Draws `draw()` with the classic halo under everything it draws (text included) in FO3 / FNV; elsewhere just
     // draws it. `draw` runs five times there, so it must have no side effects beyond drawing. Nested calls draw once.
     template <class Draw>
@@ -191,7 +271,7 @@ namespace fusionui::styles::hudDraw {
             for (int i = start; i < list->VtxBuffer.Size; ++i) {
                 auto& vertex = list->VtxBuffer[i];
                 vertex.pos = {vertex.pos.x + offset.x, vertex.pos.y + offset.y};
-                vertex.col = Fade(kit::Black, static_cast<float>(vertex.col >> IM_COL32_A_SHIFT) / 255 * kClassicShadow.alpha);
+                vertex.col = ClassicHalo(vertex.col);
             }
         });
         draw();

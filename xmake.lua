@@ -143,7 +143,8 @@ target("FusionFramework")
     add_files(path.join(fusionframework_root, "src/*.cpp"), path.join(fusionframework_root, "src/fixes/*.cpp"),
         path.join(fusionframework_root, "src/archives/*.cpp"), path.join(fusionframework_root, "src/tes/*.cpp"),
         path.join(fusionframework_root, "src/animation/*.cpp"), path.join(fusionframework_root, "src/music/*.cpp"))
-    add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"), path.join(fusionframework_root, "src/consumer/ActorUpdate.cpp"))
+    add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"), path.join(fusionframework_root, "src/consumer/ActorUpdate.cpp"),
+        path.join(fusionframework_root, "src/consumer/Task.cpp"))
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
     add_deps("fusion-framework-minhook")
     add_packages("toml11", "nlohmann_json", "imgui", "stb")
@@ -176,7 +177,14 @@ function fusionframework_use()
     add_includedirs(path.join(fusionframework_root, "include"))
     add_files(path.join(fusionframework_root, "src/consumer/*.cpp"))
     add_packages("toml11")
-    add_deps("fusion-framework-minhook", "FusionFramework")
+    local prebuilt = os.getenv("FUSIONFRAMEWORK_LIBDIR")
+    if prebuilt then
+        add_deps("fusion-framework-minhook")
+        add_linkdirs(prebuilt)
+        add_links("FusionFramework")
+    else
+        add_deps("fusion-framework-minhook", "FusionFramework")
+    end
     add_shflags("/DELAYLOAD:FusionFramework.dll", { force = true })
     add_syslinks("delayimp")
 end

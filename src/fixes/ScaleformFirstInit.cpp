@@ -42,7 +42,7 @@ namespace fusionfixes::scaleforminit
         if (!VerifiedRuntime("Scaleform first init"))
             return;
         using namespace fusionframework::ids::ScaleformFirstInit;
-        const auto site = REL::Relocation<std::uintptr_t>{ MainSwap }.address() + kInitializeCallOffset;
+        const auto site = REL::Relocation<std::uintptr_t>{ RE::ID::Main::Swap }.address() + kInitializeCallOffset;
         const auto target = REL::Relocation<std::uintptr_t>{ RE::ID::BSScaleformRenderer::Initialize }.address();
         if (!CallsTarget(reinterpret_cast<const std::uint8_t*>(site), site, target)) {
             spdlog::warn("Scaleform first init unchanged: Main::Swap+0x{:X} does not call BSScaleformRenderer::Initialize; jump owner={}",

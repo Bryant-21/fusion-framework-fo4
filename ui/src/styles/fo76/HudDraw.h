@@ -134,7 +134,10 @@ namespace fusionui::fo76::hud::draw {
         if (x1 < x0) return;
         Box(x0, y0, x1, y1, Fade(color, alpha));
         if (!rim) return;
-        const auto edge = Fade(Mix(color, IM_COL32(150, 40, 0, 255), 0.41F), alpha);
+        // Under the Fallout 76 scheme the cream fill's rim is the cream darkened in its own hue (211,208,157 on
+        // 255,255,194, measured in game); the amber pull would turn it red.
+        const auto edge = Fade(theme::Fo76Inks() ? Mix(color, IM_COL32(0, 0, 0, (color >> IM_COL32_A_SHIFT) & 0xFF), 0.17F)
+                                                 : Mix(color, IM_COL32(150, 40, 0, 255), 0.41F), alpha);
         Box(x0, y0, x1, y0, edge);
         Box(x0, y1, x1, y1, edge);
         Box(x0, y0 + 1, x0, y1 - 1, edge);

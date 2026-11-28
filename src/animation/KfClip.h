@@ -78,6 +78,14 @@ namespace bridge::kf
         Channel<3> color;  // EmissiveColor only
     };
 
+    // NiControllerSequence cycle type.
+    enum class Cycle : std::uint32_t
+    {
+        Loop,
+        Reverse,
+        Clamp
+    };
+
     struct Clip
     {
         std::string name;
@@ -85,7 +93,7 @@ namespace bridge::kf
         float start{};
         float stop{};
         float frequency{ 1 };
-        std::uint32_t cycle{};
+        Cycle cycle{ Cycle::Clamp };  // a clip not read from a .kf (b21clip, hold pose) plays once
         std::size_t ignoredControllers{};
         std::optional<Channel<1>> headTrack;
         std::vector<Track> tracks;

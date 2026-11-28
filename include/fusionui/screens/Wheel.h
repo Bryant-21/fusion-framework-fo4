@@ -4,6 +4,7 @@
 #include "core/FavoritesWheel.h"
 
 #include <array>
+#include <format>
 #include <string>
 #include <vector>
 
@@ -23,10 +24,18 @@ namespace fusionui::screens::wheel {
         std::vector<hud::IconRun> runs;  // the item's own silhouette; fitted to the icon box
         ImU32 tint = 0;                  // the art's category colour (FusionHUD [HUD] sIconColors); 0 = the ink
         bool equipped = false;
+        bool leftHand = false;    // held in the left hand: "(Left Hand)" after the name
+        bool toLeftHand = false;  // the Left Hand button puts it in the left hand, or takes it out
         std::string ammo;   // "10mm", shown as "10mm (120)"
         int ammoCount = 0;
         float condition = -1.0F;  // 0..2 of the CND meter; < 0 hides it
     };
+
+    // The slot's name as the menus show it: "(N)" for a stack of several, "(Left Hand)" on the left hand's weapon.
+    inline std::string Title(const Slot& slot)
+    {
+        return slot.name + (slot.count > 1 ? std::format(" ({})", slot.count) : "") + (slot.leftHand ? " (Left Hand)" : "");
+    }
 
     struct Palette {
         ImU32 ink = IM_COL32(0xFF, 0xFF, 0xCB, 0xFF);     // icons, hotkeys, ammo, CND (FO76 cream at its default HUD colour; drawn under the HUD colour)

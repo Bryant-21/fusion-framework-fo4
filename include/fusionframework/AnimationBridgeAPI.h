@@ -55,7 +55,7 @@ typedef struct FusionAnimationBridgeAPI
     bool (*GetProfile)(void* actor, FusionAnimationBridgeProfile* profile);
     bool (*HasRole)(void* actor, const char* role);
     // A graph event the actor has no graph for: plays the shout/cast clip whose attack_event it is; any other event ends a
-    // playing shout/cast. True when the bridge took it.
+    // playing shout/cast. Refused (false) during a takeoff. True when the bridge took it.
     bool (*PlayEvent)(void* actor, const char* event);
     // Plays the role's clip (the actor's style picks it). True when the actor has one.
     bool (*PlayRole)(void* actor, const char* role);
@@ -76,6 +76,28 @@ typedef struct FusionAnimationBridgeAPI
     // flies along its own heading at `speed` u/s and climbs at `climb` u/s (negative sinks). One call lasts half a second:
     // call it every tick while steering; without it the actor's own movement controller flies it again.
     bool (*SetFlightSteer)(void* actor, float heading, float speed, float climb);
+    // kNVSE-style clip overrides (docs/animation-bridge.md "Clip overrides"). `clip` is the KF path a converted script names
+    // (meshes-relative, any case or slash; a folder names all its KFs), resolved through the converter's kNVSE clip tables.
+    // While enabled, the converted clip plays wherever FO4 would play a clip the KF stands in for. actor null = every actor,
+    // weapon (TESObjectWEAP*) non-null = only while it is equipped; firstPerson 0 third person, 1 first person. Lasts for
+    // the session, like kNVSE's. True when the path names a converted clip.
+    bool (*SetClipOverride)(void* actor, void* weapon, int firstPerson, const char* clip, bool enable);
+    // Plays the converted clip once on the actor (firstPerson -1 = the player's current view). True when it started.
+    bool (*PlayClip)(void* actor, const char* clip, int firstPerson);
+    // The clip's text keys (the source KF's, or the last SetClipTextKeys): writes up to `capacity` pairs, returns the count,
+    // -1 for a path no table names. The value strings stay valid until the game exits.
+    int (*GetClipTextKeys)(const char* clip, float* times, const char** values, int capacity);
+    bool (*SetClipTextKeys)(const char* clip, const float* times, const char* const* values, int count);
+    // A runtime TESIdleForm* that plays the converted clip as PlayClip does (kNVSE CreateIdleAnimForm); null for a path no
+    // table names. Kept for the session.
+    void* (*CreateClipIdle)(const char* clip, int firstPerson);
+    // Registers every override registered for form `from` (a reference, weapon, base NPC or race) for form `to` too (kNVSE
+    // CopyAnimationsToForm). Returns how many.
+    int (*CopyClipOverrides)(void* from, void* to);
+    // The KF paths the clip tables name (meshes-relative, lower case, backslashes; each once): writes up to `capacity`,
+    // returns the count. The strings stay valid until the game exits. Lets a converted folder listing answer with the FNV
+    // KF names its scripts then pass to the other calls.
+    int (*GetClipSources)(const char** sources, int capacity);
 } FusionAnimationBridgeAPI;
 
 enum

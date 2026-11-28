@@ -84,9 +84,9 @@ namespace fusionfixes::prefetch
         using namespace fusionframework::ids::BSFilePrefetch;
         const std::array targets{
             REL::Relocation<std::uintptr_t>{ Close }.address(),
-            REL::Relocation<std::uintptr_t>{ Destroy }.address(),
+            REL::Relocation<std::uintptr_t>{ RE::ID::BSFile::Dtor }.address(),
             REL::Relocation<std::uintptr_t>{ ScalarDestroy }.address(),
-            REL::Relocation<std::uintptr_t>{ CacheDestroy }.address(),
+            REL::Relocation<std::uintptr_t>{ RE::ID::BSFile_PageCache::Dtor }.address(),
             REL::Relocation<std::uintptr_t>{ Prefetch }.address(),
             *runtime ? std::uintptr_t{ 0 } : REL::Relocation<std::uintptr_t>{ CacheReleaseAe }.address() };
         const std::array hooks{ reinterpret_cast<std::uintptr_t>(&CloseHook), reinterpret_cast<std::uintptr_t>(&DestroyHook),

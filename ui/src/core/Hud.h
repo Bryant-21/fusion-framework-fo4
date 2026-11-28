@@ -40,18 +40,18 @@ namespace fusionui::core::hud {
 
     // The in-game pause menu is PauseMenu (MainMenu is the title screen). Console is absent on purpose: FO4 keeps its
     // HUD under the console, and hiding ours there released the stock clips' leases. FUSIONUI_CursorMenu is up while
-    // any FusionUI modal is; FusionTools' console is one, over the (hidden) vanilla Console, so it does not hide the HUD
-    // while the Console is open.
+    // any FusionUI modal is, FUSIONUI_PauseCursorMenu instead while it pauses the game (the full-screen map); FusionTools'
+    // console is one, over the (hidden) vanilla Console, so it does not hide the HUD while the Console is open.
     inline constexpr std::string_view kHidesHud[] = {
         "PipboyMenu", "ContainerMenu", "BarterMenu", "ExamineMenu", "WorkshopMenu", "DialogueMenu",
         "VATSMenu", "LooksMenu", "BookMenu", "TerminalMenu", "CookingMenu", "LevelUpMenu", "PauseMenu",
-        "SPECIALMenu", "FavoritesMenu", "FUSIONUI_CursorMenu",
+        "SPECIALMenu", "FavoritesMenu", "FUSIONUI_CursorMenu", "FUSIONUI_PauseCursorMenu",
     };
     template <class IsOpen>
     int BlockingMenus(IsOpen isOpen) {
         const bool console = isOpen(std::string_view{"Console"});
         int count = 0;
-        for (const auto name : kHidesHud) count += isOpen(name) && !(console && name == "FUSIONUI_CursorMenu") ? 1 : 0;
+        for (const auto name : kHidesHud) count += isOpen(name) && !(console && name.starts_with("FUSIONUI_")) ? 1 : 0;
         return count;
     }
 

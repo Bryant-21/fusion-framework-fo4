@@ -221,6 +221,7 @@ namespace fusionui::modern::icon {
     inline constexpr const char* Ammo = "\xEF\x91\xA8";         // f468 boxes-stacked
     inline constexpr const char* Camera = "\xEF\x80\xB0";       // f030 camera
     inline constexpr const char* Bugs = "\xEF\x86\x88";         // f188 bugs
+    inline constexpr const char* Gamepad = "\xEF\x84\x9B";      // f11b gamepad
     inline constexpr const char* PhotoFilm = "\xEF\xA1\xBC";    // f87c photo-film
     inline constexpr const char* Water = "\xEF\x9D\xB3";        // f773 water
     inline constexpr const char* Sun = "\xEF\x86\x85";          // f185 sun

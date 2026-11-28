@@ -375,6 +375,46 @@ namespace fusionui::fo76 {
             }
         }
 
+        // ItemName_tf 36 bold gold (spacing -0.4) at 36.8; LegendaryItemDescription_tf 24 #FFFFCB centred from 79.
+        void TitleBlock(std::string_view name, int stars, bool unique, std::span<const Effect> effects) {
+            constexpr float kTitle = 36.0F;
+            const float titleW = TextWidth(kTitle, name, true, -0.4F);
+            const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
+            ShadowText(960.0F, 38.8F, kTitle, name, theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
+            if (!name.empty()) {
+                const float end = Stars(stars, 960.0F + titleW / 2 + 14.0F, 38.8F + 22.0F, 22.0F, 26.0F, theme::Hud(theme::Gold), true);
+                if (unique) ShadowIcon("item.unique", (stars > 0 ? end : 960.0F + titleW / 2) + 22.0F, 38.8F + 22.0F, 28.0F, theme::Hud(theme::Gold));
+            }
+            float y = 81.0F;
+            for (const auto& e : effects) {
+                const float w = TextWidth(24.0F, e.text), sw = StarsWidth(e.stars, 14.0F, 16.0F);
+                const float starsEnd = w + (e.stars > 0 ? 8.0F + sw : 0.0F);
+                const float left = 960.0F - (starsEnd + (e.icon.empty() ? 0.0F : 28.0F)) / 2;
+                const ImU32 ink = e.inactive ? theme::Unavailable : theme::Hud(theme::Ink);
+                ShadowText(left, y, 24.0F, e.text, ink, false, 0.0F, Align::Left, halo);
+                Stars(e.stars, left + w + 8.0F, y + 15.0F, 14.0F, 16.0F, ink, true);
+                if (!e.icon.empty()) ShadowIcon(e.icon, left + starsEnd + 18.0F, y + 15.0F, 22.0F, ink);
+                y += 29.0F;
+            }
+        }
+
+        // CenterShadedBG_mc "craftMod": the centre panel (shape 411) 640.5..1282.4 x 519.7..930.1 round InventoryList_mc,
+        // CraftingHeirarchy_tf (24 bold gold, upper case) at 657.9, 527.4 and KnownModsInfo_tf over it at 483.6; the right
+        // panel (shape 406) 1323.7..1613.9 with ModSlotBase_mc's SlotsLabel_tf, as the inspect screen's CURRENT MODS.
+        void WorkbenchScreen(const fusionui::screens::WorkbenchLayout& layout) {
+            const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
+            TitleBlock(layout.title, layout.stars, false, layout.lines);
+            if (!layout.unlocked.empty())
+                ShadowText(961.5F, 483.6F, 24.0F, layout.unlocked, theme::Hud(theme::Ink), false, 0.0F, Align::Center, halo);
+            Window(640.5F, 519.7F, 1282.4F, 930.1F);
+            ShadowText(657.9F, 527.4F, 24.0F, Upper(layout.header), theme::Hud(theme::Gold), true, -0.4F, Align::Left, halo);
+            Window(1323.7F, 519.7F, 1613.9F, 930.2F);
+            ShadowText(1468.8F, 526.7F, 24.0F, Upper(layout.rightHeader), theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
+            for (const auto& row : layout.rightRows)
+                TradeRow(layout.rightX, row.top + (row.height - kTradeRowH) / 2, row.item, row.selected, false, layout.rightWidth);
+            CornerPlate(layout.corner, kInspectCorner);
+        }
+
         // ---- Pip-Boy page ---------------------------------------------------------------------------
         constexpr float kPipListX = 42.5F, kPipListY = 163.8F, kPipRowH = 40.4F, kPipPitch = 45.4F;
         constexpr int kPipRows = 9;
@@ -670,28 +710,8 @@ namespace fusionui::fo76 {
     }
 
     int InspectCard(const Item& item, std::span<const Hint> hints) {
-        // ItemName_tf 36 bold gold (spacing -0.4) at 36.8; LegendaryItemDescription_tf 24 #FFFFCB centred from
-        // 79; the card (#181C1D box) centred on 457 down to 929.8; CURRENT MODS panel on the right.
-        constexpr float kTitle = 36.0F;
-        const float titleW = TextWidth(kTitle, item.name, true, -0.4F);
-        const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
-        ShadowText(960.0F, 38.8F, kTitle, item.name, theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
-        if (!item.name.empty()) {
-            const float end = Stars(item.legendaryStars, 960.0F + titleW / 2 + 14.0F, 38.8F + 22.0F, 22.0F, 26.0F, theme::Hud(theme::Gold), true);
-            if (item.unique) ShadowIcon("item.unique", (item.legendaryStars > 0 ? end : 960.0F + titleW / 2) + 22.0F, 38.8F + 22.0F, 28.0F,
-                                        theme::Hud(theme::Gold));
-        }
-        float y = 81.0F;
-        for (const auto& e : item.effects) {
-            const float w = TextWidth(24.0F, e.text), sw = StarsWidth(e.stars, 14.0F, 16.0F);
-            const float starsEnd = w + (e.stars > 0 ? 8.0F + sw : 0.0F);
-            const float left = 960.0F - (starsEnd + (e.icon.empty() ? 0.0F : 28.0F)) / 2;
-            const ImU32 ink = e.inactive ? theme::Unavailable : theme::Hud(theme::Ink);
-            ShadowText(left, y, 24.0F, e.text, ink, false, 0.0F, Align::Left, halo);
-            Stars(e.stars, left + w + 8.0F, y + 15.0F, 14.0F, 16.0F, ink, true);
-            if (!e.icon.empty()) ShadowIcon(e.icon, left + starsEnd + 18.0F, y + 15.0F, 22.0F, ink);
-            y += 29.0F;
-        }
+        // The title and effect lines; the card (#181C1D box) centred on 457 down to 929.8; CURRENT MODS panel on the right.
+        TitleBlock(item.name, item.legendaryStars, item.unique, item.effects);
         fusionui::fo76::ItemCard(item, 457.2F, 929.8F, CardLook::Inspect);
         if (!item.mods.empty()) ModsPanel(item.mods);
         CornerPlate("Inspect", kInspectCorner);
@@ -874,6 +894,7 @@ namespace fusionui::fo76 {
     void WorkbenchItems(const fusionui::screens::WorkbenchList& list) {
         // FO76's crafting list rows (FO76 has no subtitle line), centred in each stock row.
         constexpr float kCellWidth = 44.0F;
+        if (list.layout) WorkbenchScreen(*list.layout);
         if (!list.title.empty() || !list.headings.empty()) {
             const ImU32 ink = theme::Hud(theme::Ink);
             const float y = list.headingTop;

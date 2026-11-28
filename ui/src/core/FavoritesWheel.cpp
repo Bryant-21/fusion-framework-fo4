@@ -196,6 +196,10 @@ namespace fusionui::core::wheel {
         case Command::Inspect:
             return facts.inspect && Occupied(facts, state.selected) ? Intent{IntentKind::Inspect, state.selected} : Intent{};
         case Command::Tent: return facts.tent ? Intent{IntentKind::Tent} : Intent{};
+        case Command::LeftHand:
+            return state.selected >= 0 && state.selected < kSlots && facts.toLeftHand[static_cast<std::size_t>(state.selected)]
+                       ? Intent{IntentKind::LeftHand, state.selected}
+                       : Intent{};
         default: return {};
         }
     }
@@ -242,6 +246,8 @@ namespace fusionui::core::wheel {
         hints.push_back(Hint::Use);
         if (!state.listOpen && facts.change) hints.push_back(Hint::Change);
         if (!state.listOpen && facts.inspect && Occupied(facts, state.selected)) hints.push_back(repairable ? Hint::InspectRepair : Hint::Inspect);
+        if (!state.listOpen && state.selected >= 0 && state.selected < kSlots && facts.toLeftHand[static_cast<std::size_t>(state.selected)])
+            hints.push_back(Hint::LeftHand);
         // FO76 has no visible way back from its list; Tales adds one so a mouse alone can leave it.
         if (state.listOpen) hints.push_back(Hint::Back);
         return hints;

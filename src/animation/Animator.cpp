@@ -4,6 +4,7 @@
 #include <cctype>
 #include <charconv>
 #include <cmath>
+#include <iterator>
 #include <stdexcept>
 
 namespace bridge::anim
@@ -240,6 +241,8 @@ namespace bridge::anim
             return "weaponDraw";
         case Role::Unequip:
             return "weaponSheathe";
+        case Role::Reload:
+            return "reloadComplete";  // ReloadCompleteHandler -> Actor::Reload moves rounds into the magazine
         default:
             return {};
         }
@@ -333,6 +336,22 @@ namespace bridge::anim
         default:
             return {};
         }
+    }
+
+    std::string_view SetForLegacyGunKeyword(std::string_view editorID)
+    {
+        if (!editorID.ends_with("WeaponAnimationKeyword")) {
+            return {};
+        }
+        // The converter's type folders (legacy_weapons.rs type_folder), GECK animation types 3-9.
+        constexpr std::array<std::pair<std::string_view, std::string_view>, 7> kinds{ { { "_Pistol_", "1hp" }, { "_EnergyPistol_", "1hp" },
+            { "_Rifle_", "2hr" }, { "_EnergyRifle_", "2hr" }, { "_AutomaticRifle_", "2ha" }, { "_TwoHandHandle_", "2hh" }, { "_Launcher_", "2hl" } } };
+        for (const auto& [kind, set] : kinds) {
+            if (editorID.find(kind) != std::string_view::npos) {
+                return set;
+            }
+        }
+        return {};
     }
 
     Transform Mix(const Transform& from, const Transform& to, float weight)
@@ -496,6 +515,15 @@ namespace bridge::anim
         return { .name = "hold_pose", .stop = 0.5F, .events = { { 1.0F / 30, "Fire" } } };
     }
 
+    bool IsAttackLoop(const kf::Clip& clip)
+    {
+        return clip.cycle == kf::Cycle::Loop && std::ranges::none_of(clip.events, [](const kf::Event& event) {
+            return IsLoopStart(event.text) || IsLoopEnd(event.text) || std::ranges::any_of(ParseCues(event.text), [](const Cue& cue) {
+                return cue.kind == Cue::Kind::Fire || cue.kind == Cue::Kind::Release || cue.kind == Cue::Kind::Hit;
+            });
+        });
+    }
+
     std::array<std::string, 3> NodeSpellings(const std::string& name)
     {
         std::string bare = name.starts_with("##") ? name.substr(2) : name;
@@ -566,10 +594,29 @@ namespace bridge::anim
                 }
             }
             loops.push_back(loopStart && loopEnd && *loopEnd > *loopStart ? std::optional(std::pair(*loopStart, *loopEnd)) : std::nullopt);
+            if (info.role == Role::AttackRanged && IsAttackLoop(clips[index])) {
+                loops.back() = std::pair(clips[index].start, clips[index].stop);
+            }
         }
     }
 
-    std::vector<std::size_t> ClipSet::Candidates(Role role, const Style& style) const
+    int PitchVariant(std::string_view clipName)
+    {
+        auto name = Lower(clipName);
+        if (name.size() > 2 && name[name.size() - 2] == '_') {
+            name.resize(name.size() - 2);  // AttackRightUp_b
+        }
+        return name.ends_with("up") ? 1 : name.ends_with("down") ? -1 : 0;
+    }
+
+    int WantedPitchVariant(float aimPitch)
+    {
+        // FNV blends its Up/Down attack and aim layers by aim pitch; the bridge plays the nearest one whole.
+        constexpr float threshold = 0.4F;  // about 23 degrees, half way to the layers' aim
+        return aimPitch > threshold ? 1 : aimPitch < -threshold ? -1 : 0;
+    }
+
+    std::vector<std::size_t> ClipSet::Styled(Role role, const Style& style) const
     {
         auto order = style.sets;
         order.insert(order.end(), { "mt", "default" });
@@ -579,6 +626,40 @@ namespace bridge::anim
                     return found->second;
                 }
             }
+        }
+        return {};
+    }
+
+    namespace
+    {
+        std::vector<std::size_t> PitchMatched(const std::vector<kf::Clip>& clips, std::vector<std::size_t> candidates, Role role, float aimPitch)
+        {
+            if (role == Role::Attack || role == Role::PowerAttack || role == Role::AttackRanged || role == Role::Aim) {
+                const int wanted = WantedPitchVariant(aimPitch);
+                std::vector<std::size_t> pitched;
+                std::ranges::copy_if(candidates, std::back_inserter(pitched), [&](std::size_t clip) { return PitchVariant(clips[clip].name) == wanted; });
+                if (!pitched.empty()) {
+                    return pitched;
+                }
+            }
+            return candidates;
+        }
+    }
+
+    std::vector<std::size_t> ClipSet::Candidates(Role role, const Style& style) const
+    {
+        return PitchMatched(clips, Unpitched(role, style), role, style.aimPitch);
+    }
+
+    std::vector<std::size_t> ClipSet::Stance(Role role, const Style& style) const
+    {
+        return PitchMatched(clips, Styled(role, style), role, style.aimPitch);
+    }
+
+    std::vector<std::size_t> ClipSet::Unpitched(Role role, const Style& style) const
+    {
+        if (auto styled = Styled(role, style); !styled.empty()) {
+            return styled;
         }
         for (const auto& variant : { style.variant, std::string("normal") }) {
             std::vector<std::size_t> any;
@@ -869,6 +950,23 @@ namespace bridge::anim
                 previousWeight = 0;
             }
         }
+        // shortcut: a pitch-variant switch (level <-> Up/Down) snaps to the new clip; add a cross-fade if it shows.
+        const auto stances = inputs.stance ? set->Stance(*inputs.stance, inputs.style) : std::vector<std::size_t>{};
+        constexpr float stanceFade = 0.25F;
+        if (!stances.empty()) {
+            if (std::ranges::find(stances, stance.clip) == stances.end()) {
+                const auto next = Pick(stances);
+                stance = { next, set->Clips()[next].start };
+            }
+            stanceWeight = std::min(1.0F, stanceWeight + seconds / stanceFade);
+        } else {
+            stanceWeight -= seconds / stanceFade;
+        }
+        if (stanceWeight <= 0) {
+            stance = {};
+            stanceWeight = 0;
+        }
+        Advance(stance, seconds, 1, true, nullptr, false, 0);
         if (action.clip != none && !holding) {
             const auto& clip = set->Clips()[action.clip];
             const float blendIn = std::max(BlendSeconds(clip), 1.0F / 30);
@@ -876,20 +974,23 @@ namespace bridge::anim
             const auto first = output.cues.size();
             // Only attacks hold their loop region in reach; a looping special idle (CrouchLoop) would never end.
             const bool attack = actionRole == Role::Attack || actionRole == Role::PowerAttack || actionRole == Role::AttackRanged;
-            Advance(action, seconds, 1, false, &output, true, 1, inputs.sustain && attack ? set->LoopRegion(action.clip) : std::nullopt);
+            const auto region = inputs.sustain && attack ? set->LoopRegion(action.clip) : std::nullopt;
+            Advance(action, seconds, 1, false, &output, true, 1, region);
             deathStopSeen |= std::any_of(output.cues.begin() + static_cast<std::ptrdiff_t>(first), output.cues.end(),
                 [](const Cue& cue) { return cue.kind == Cue::Kind::DeathStop; });
             // A special idle is a standing fidget: moving fades it out, or its in-place legs slide over the ground.
             cancelling |= actionRole == Role::SpecialIdle && baseRole != Role::Idle && baseRole != Role::Hover;
             actionWeight = cancelling ? actionWeight - seconds / blendOut : std::min(1.0F, actionWeight + seconds / blendIn);
-            if (actionRole != Role::Death) {
+            // A held loop that runs to the clip's end (AttackLoop) wraps there instead of fading out and ending every cycle.
+            const bool heldToEnd = region && region->second >= clip.stop;
+            if (actionRole != Role::Death && !heldToEnd) {
                 actionWeight = std::min(actionWeight, (clip.stop - action.time) / clip.frequency / blendOut);
             }
             if (cancelling && actionWeight <= 0) {
                 action = {};
                 actionWeight = 0;
                 cancelling = false;
-            } else if (action.time >= clip.stop) {
+            } else if (action.time >= clip.stop && !heldToEnd) {
                 output.finished = actionRole;
                 output.finishedHadDeathStop = deathStopSeen;
                 if (actionRole == Role::Death) {
@@ -940,14 +1041,15 @@ namespace bridge::anim
         if (previous.clip != none && previousWeight > 0) {
             pose = Mix(SampleOrRest(previous, bone, rest), pose, 1 - previousWeight);
         }
-        if (action.clip != none && actionWeight > 0) {
-            if (const auto* track = set->Find(action.clip, bone)) {
-                const auto* base = current.clip == none ? nullptr : set->Find(current.clip, bone);
-                // NiControllerSequence::AttachInterpolators inherits activation priority for 0xFF; ours is zero.
-                const auto priority = [](const auto* value) { return value->priority == 255 ? 0 : value->priority; };
-                if (!base || priority(track) >= priority(base)) {
-                    pose = Mix(pose, SampleOrRest(action, bone, rest), actionWeight);
-                }
+        const auto* base = current.clip == none ? nullptr : set->Find(current.clip, bone);
+        // NiControllerSequence::AttachInterpolators inherits activation priority for 0xFF; ours is zero.
+        const auto priority = [](const auto* value) { return value->priority == 255 ? 0 : value->priority; };
+        for (const auto& [play, weight] : { std::pair{ &stance, stanceWeight }, std::pair{ &action, actionWeight } }) {
+            if (play->clip == none || weight <= 0) {
+                continue;
+            }
+            if (const auto* track = set->Find(play->clip, bone); track && (!base || priority(track) >= priority(base))) {
+                pose = Mix(pose, SampleOrRest(*play, bone, rest), weight);
             }
         }
         return pose;
@@ -966,6 +1068,41 @@ namespace bridge::anim
         };
         const float base = sample(current);
         return action.clip == none ? base : std::lerp(base, sample(action), actionWeight);
+    }
+
+    std::uint8_t Animator::Priority(const std::string& bone) const
+    {
+        std::uint8_t highest{};
+        for (const auto* play : { &current, &stance, &action }) {
+            if (play->clip == none || (play == &action && actionWeight <= 0) || (play == &stance && stanceWeight <= 0)) {
+                continue;
+            }
+            if (const auto* track = set->Find(play->clip, bone); track && track->priority != 255) {
+                highest = std::max(highest, track->priority);
+            }
+        }
+        return highest;
+    }
+
+    bool Animator::Keys(const std::string& bone) const
+    {
+        return std::ranges::any_of(std::array{ std::pair{ &current, 1.0F }, std::pair{ &previous, previousWeight }, std::pair{ &stance, stanceWeight },
+                                       std::pair{ &action, actionWeight } },
+            [&](const auto& entry) { return entry.first->clip != none && entry.second > 0 && set->Find(entry.first->clip, bone); });
+    }
+
+    float TalkTime(const kf::Clip& clip, float openness)
+    {
+        return clip.start + std::clamp(openness, 0.0F, 1.0F) * (clip.stop - clip.start);
+    }
+
+    float TalkFlap(float openness, float seconds, float length, bool& opening)
+    {
+        openness += (opening ? 1 : -1) * seconds / std::max(length, 1e-3F);
+        if (openness >= 1 || openness <= 0) {
+            opening = openness <= 0;
+        }
+        return std::clamp(openness, 0.0F, 1.0F);
     }
 
     std::array<kf::Value<3>, 3> HeadTrackLocal(const std::array<kf::Value<3>, 3>& local,

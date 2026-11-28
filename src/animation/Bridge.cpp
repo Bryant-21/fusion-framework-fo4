@@ -1,9 +1,11 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/ActorUpdate.h"
+#include "fusionframework/FormLookup.h"
 #include "fusionframework/AnimationBridgeAPI.h"
 #include "AnimationBridge.h"
 #include "Animator.h"
 #include "BridgeClip.h"
+#include "ClipOverrides.h"
 #include "Catalog.h"
 #include "FlightDirector.h"
 #include "../GameIDs.h"
@@ -52,6 +54,7 @@ namespace bridge
         {
             std::string name;
             std::optional<anim::ClipSet> clips;
+            std::optional<kf::Clip> talk;
             float reach{};
             std::string headBone;
             std::vector<catalog::LookBone> lookAt;
@@ -59,6 +62,10 @@ namespace bridge
             float lookThreshold{};
             bool flies{};
             bool walks{};  // with flies: lands and walks (dragon), so the fly variant follows the actor's fly state
+            // Gamebryo (.kf) leaves a node no playing sequence keys where the last one put it: FNV's 2hrequip/2hrattack3 place the
+            // Weapon bone for the hold and the aim and locomotion clips never key it. Falling back to rest slid the rifle out of the
+            // super mutant's hand after every shot (11-21).
+            bool holdsUnkeyed{};
             RE::TESRace* flyingRace{};  // with groundRace: the director swaps Actor::race between the two
             RE::TESRace* groundRace{};
             std::unordered_map<std::string, RE::BGSSoundDescriptorForm*> sounds;  // lower-case source EditorID
@@ -81,6 +88,7 @@ namespace bridge
             const RE::NiNode* parent{};
             anim::Transform rest;
             std::vector<RE::NiPointer<RE::NiAVObject>> mirrors;
+            std::optional<anim::Transform> held;  // last keyed pose, for profiles that hold unkeyed bones
         };
 
         enum class Phase { Alive, Dying, Dead, Ragdoll, Recovering };
@@ -91,6 +99,9 @@ namespace bridge
             const Profile* profile{};
             std::optional<anim::Animator> animator;
             std::vector<BoundBone> bones;
+            // Nodes a re-bind let go of: the engine may still point at them raw (skin bone lists, a found attach node).
+            // shortcut: kept until this state resets (the actor's 3D changes); a few weapon-part nodes per weapon swap.
+            std::vector<RE::NiPointer<RE::NiAVObject>> retired;
             std::unordered_map<std::string, RE::NiPointer<RE::NiAVObject>> propertyNodes;
             std::optional<std::size_t> head;
             std::vector<std::pair<std::size_t, const catalog::LookBone*>> lookChain;
@@ -152,6 +163,8 @@ namespace bridge
             bool soundCombat{};
             bool soundDead{};
             float idleSound{ -1 };  // seconds to the next Idle chatter; < 0 = not rolled yet
+            float talkOpen{};          // TalkFlap state while the voice has no lip data
+            bool talkOpening{ true };
         };
 
         struct Request
@@ -391,6 +404,7 @@ namespace bridge
             profile->reach = creature.reach;
             profile->headBone = creature.headBone;
             profile->lookAt = creature.lookAt;
+            profile->holdsUnkeyed = creature.format == "kf";
             profile->lookLimit = creature.lookLimit;
             profile->lookThreshold = creature.lookThreshold;
             profile->flies = (race.data.flags & 0x80) != 0;  // RACE DATA flag "Flies"
@@ -399,19 +413,31 @@ namespace bridge
             if (!profile->clips->Has(Role::Idle)) {
                 throw std::runtime_error("no idle clip under " + creature.clipRoot.string());
             }
+            if (!creature.talk.empty()) {
+                try {
+                    profile->talk = LoadClip(creature, { .file = creature.talk }, cache);
+                } catch (const std::exception& error) {
+                    spdlog::warn("AnimationBridge: {}: skipped talk clip {}: {}", race.GetFormEditorID(), creature.talk.string(), error.what());
+                }
+            }
             std::unordered_set<std::string> bones;
-            for (const auto& clip : profile->clips->Clips()) {
+            const auto addBones = [&](const kf::Clip& clip) {
                 for (const auto& track : clip.tracks) {
                     if (bones.insert(track.bone).second) {
                         profile->bones.push_back(track.bone);
                     }
                 }
+            };
+            for (const auto& clip : profile->clips->Clips()) {
+                addBones(clip);
                 for (const auto& property : clip.properties) {
                     profile->propertyNodes.insert(property.node);
                 }
             }
-            auto* data = RE::TESDataHandler::GetSingleton();
-            const auto resolve = [&](const catalog::FormKey& key) { return data->LookupForm<RE::BGSSoundDescriptorForm>(key.id, key.plugin); };
+            if (profile->talk) {
+                addBones(*profile->talk);
+            }
+            const auto resolve = [&](const catalog::FormKey& key) { return fusionframework::forms::LookupForm<RE::BGSSoundDescriptorForm>(key.id, key.plugin); };
             for (const auto& [name, key] : file.sounds) {
                 if (auto* sound = resolve(key)) {
                     profile->sounds.emplace(Lower(name), sound);
@@ -442,9 +468,26 @@ namespace bridge
                     roles += std::format(" {} {}", anim::RoleName(static_cast<Role>(role)), count);
                 }
             }
-            spdlog::info("AnimationBridge: {}{}: {} clips ({} unreadable),{}; {} sounds, {} slots", profile->name, actor ? " (actor override)" : "",
-                profile->clips->Clips().size(), rejected, roles, profile->sounds.size(), profile->slots.size());
+            spdlog::info("AnimationBridge: {}{}: {} clips ({} unreadable),{}; {} sounds, {} slots{}", profile->name, actor ? " (actor override)" : "",
+                profile->clips->Clips().size(), rejected, roles, profile->sounds.size(), profile->slots.size(), profile->talk ? ", talk clip" : "");
             return profile;
+        }
+
+        // Converters before the fix wrote the FNV equip "prn:" bone (the hand) as the held slot node. Actor::RemoveWeapon
+        // sweeps that node's children on every swap (fingers and the Weapon node went with the old gun) and
+        // SetWeaponBonesCulled unculls it on draw, while AttachToParent culled the real attach node, "Weapon": the gun
+        // stayed invisible. Converted guns always hang from "Weapon" (their Prn), so the held slots must name it.
+        void AimHeldSlotsAtWeaponNode(RE::TESRace& race)
+        {
+            constexpr std::uint32_t kHeldSlot = 0x013F42, kThrownSlot = 0x046AAC;  // Fallout4.esm EQUP
+            for (auto& slot : race.equipSlotArray) {
+                const auto id = slot.equipSlot ? slot.equipSlot->GetFormID() : 0;
+                const std::string_view node = slot.equipSlotNode.c_str();
+                if ((id == kHeldSlot || id == kThrownSlot) && !node.empty() && Lower(std::string(node)) != "weapon") {
+                    spdlog::info("AnimationBridge: {}: held weapon slot {:06X} node '{}' -> 'Weapon'", race.GetFormEditorID(), id, node);
+                    slot.equipSlotNode = "Weapon";
+                }
+            }
         }
 
         void LoadCatalogs()
@@ -454,7 +497,6 @@ namespace bridge
             if (!std::filesystem::is_directory(folder, error)) {
                 return;
             }
-            auto* data = RE::TESDataHandler::GetSingleton();
             for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
                 if (Lower(entry.path().extension().string()) != ".json") {
                     continue;
@@ -465,15 +507,18 @@ namespace bridge
                     std::stringstream text;
                     text << input.rdbuf();
                     const auto file = catalog::Parse(text.str());
-                    const auto* plugin = data->LookupModByName(file.plugin);
+                    const auto* plugin = fusionframework::forms::LoadedFile(file.plugin);
                     if (!plugin || plugin->compileIndex == 0xFF) {
                         spdlog::info("AnimationBridge: {}: {} is not loaded", name, file.plugin);
                         continue;
                     }
                     ++loadedCatalogs;
+                    for (const auto& why : file.skipped) {
+                        spdlog::warn("AnimationBridge: {}: skipped {}", name, why);
+                    }
                     ClipCache cache;
                     for (const auto& creature : file.creatures) {
-                        auto* race = data->LookupForm<RE::TESRace>(creature.race.id, creature.race.plugin);
+                        auto* race = fusionframework::forms::LookupForm<RE::TESRace>(creature.race.id, creature.race.plugin);
                         if (!race) {
                             spdlog::warn("AnimationBridge: {}: race {:06X}:{} not found", name, creature.race.id, creature.race.plugin);
                             continue;
@@ -485,14 +530,14 @@ namespace bridge
                         try {
                             RaceProfiles profiles{ BuildProfile(file, creature, *race, nullptr, cache), {} };
                             for (const auto& actor : creature.actors) {
-                                if (auto* npc = data->LookupForm<RE::TESNPC>(actor.npc.id, actor.npc.plugin)) {
+                                if (auto* npc = fusionframework::forms::LookupForm<RE::TESNPC>(actor.npc.id, actor.npc.plugin)) {
                                     profiles.npcs.emplace(npc, BuildProfile(file, creature, *race, &actor, cache));
                                 } else {
                                     spdlog::warn("AnimationBridge: {}: npc {:06X}:{} not found", name, actor.npc.id, actor.npc.plugin);
                                 }
                             }
                             if (creature.groundRace) {
-                                auto* ground = data->LookupForm<RE::TESRace>(creature.groundRace->id, creature.groundRace->plugin);
+                                auto* ground = fusionframework::forms::LookupForm<RE::TESRace>(creature.groundRace->id, creature.groundRace->plugin);
                                 const bool twin = ground && !races.contains(ground) && (race->data.flags & 0x180) == 0x180 &&
                                                   (ground->data.flags & 0x180) == 0x100;  // flying race Flies+Walks, twin Walks only
                                 if (twin) {
@@ -509,6 +554,12 @@ namespace bridge
                                 }
                             }
                             races.emplace(race, std::move(profiles));
+                            AimHeldSlotsAtWeaponNode(*race);
+                            if (creature.groundRace) {
+                                if (auto* ground = fusionframework::forms::LookupForm<RE::TESRace>(creature.groundRace->id, creature.groundRace->plugin)) {
+                                    AimHeldSlotsAtWeaponNode(*ground);
+                                }
+                            }
                             if (race->equipSlotArray.empty()) {
                                 // CombatInventory::Init admits only items whose equip slot the race lists, so combat AI panics.
                                 spdlog::warn("AnimationBridge: {}: race lists no equip slots; its creatures won't fight (combat AI panics)",
@@ -597,7 +648,7 @@ namespace bridge
         void SetMotion(RE::NiAVObject* root, std::uint32_t preset)
         {
             using Fn = void (*)(RE::NiAVObject*, std::uint32_t, bool, bool, bool);
-            static REL::Relocation<Fn> setMotion{ ids::SetMotion };
+            static REL::Relocation<Fn> setMotion{ RE::ID::bhkWorld::SetMotion };
             setMotion(root, preset, true, true, true);
         }
 
@@ -784,6 +835,27 @@ namespace bridge
             return data->fireNode;
         }
 
+        // The converter wraps FNV/FO3 guns in "LegacyWeaponBasis", turning the barrel from FNV's +X to +Y for FO4's human
+        // WEAPON node. A bridged FNV/FO3 creature keeps FNV's own Weapon bone, which holds guns barrel +X and melee blade +Y
+        // in one frame, so the basis pointed its guns straight up. Undone on its held weapons only; humans keep the basis.
+        void UnrotateLegacyGuns(RE::Actor& actor, RE::NiAVObject& root)
+        {
+            const auto* race = actor.GetVisualsRace();
+            if (!race) {
+                return;
+            }
+            for (const auto& slot : race->equipSlotArray) {
+                if (slot.equipSlotNode.empty()) {
+                    continue;
+                }
+                auto* bone = root.GetObjectByName(slot.equipSlotNode);
+                auto* basis = bone ? bone->GetObjectByName("LegacyWeaponBasis") : nullptr;
+                if (basis) {
+                    basis->local.rotate.MakeIdentity();
+                }
+            }
+        }
+
         // Per gun (actor id << 32 | equip index): the fire node's actor-space offset, refreshed by the posing task for the
         // GetFireLocationOffset detour (combat threads).
         std::mutex fireOffsetMutex;
@@ -848,12 +920,97 @@ namespace bridge
             }
         }
 
+        // Diagnostic (2026-11-21): a rifle super mutant's gun came apart after its first shot and it never fired again. Logs
+        // every named node and shape under the held weapon nodes (actor space, heading undone) at an actor's first shots and 1 s
+        // after each; "culled" = app-culled.
+        std::mutex gunNodeLogMutex;
+        std::unordered_map<RE::TESFormID, std::pair<int, std::chrono::steady_clock::time_point>> gunNodeLogs;  // shots logged, follow-up due
+
+        void LogGunNodes(RE::Actor& actor, std::string_view when)
+        {
+            auto* root = actor.Get3D();
+            const auto* race = actor.GetVisualsRace();
+            if (!root || !race) {
+                return;
+            }
+            const float heading = actor.GetHeading();
+            const auto position = actor.GetPosition();
+            std::unordered_set<const RE::NiAVObject*> seen;
+            std::string out;
+            int count{};
+            for (const auto& slot : race->equipSlotArray) {
+                auto* bone = slot.equipSlotNode.empty() ? nullptr : root->GetObjectByName(slot.equipSlotNode);
+                if (!bone || !seen.insert(bone).second) {
+                    continue;
+                }
+                RE::BSVisit::TraverseScenegraphObjects(bone, [&](RE::NiAVObject* object) {
+                    if (!object->name.empty() && count++ < 60) {
+                        const auto d = object->world.translate - position;
+                        out += std::format(" | '{}' < '{}' ({:.0f}, {:.0f}, {:.0f}){}", object->name.c_str(), object->parent ? object->parent->name.c_str() : "",
+                            d.x * std::cos(heading) - d.y * std::sin(heading), d.x * std::sin(heading) + d.y * std::cos(heading), d.z,
+                            object->GetAppCulled() ? " culled" : "");
+                    }
+                    return RE::BSVisitControl::kContinue;
+                });
+            }
+            // Bound "##" gun-part bones with extra copies elsewhere in the 3D: the posing task places each copy at its bone.
+            {
+                const std::lock_guard lock(playbackMutex);
+                if (const auto found = actors.find(actor.GetFormID()); found != actors.end()) {
+                    for (const auto& bone : found->second.bones) {
+                        if (!bone.name.starts_with("##")) {
+                            continue;
+                        }
+                        for (const auto& mirror : bone.mirrors) {
+                            std::string chain;
+                            int depth{};
+                            for (const auto* parent = mirror->parent; parent && depth < 5; parent = parent->parent, ++depth) {
+                                chain += std::format(" < '{}'", parent->name.c_str());
+                            }
+                            const auto d = mirror->world.translate - position;
+                            out += std::format(" | mirror of '{}'{} ({:.0f}, {:.0f}, {:.0f}){}", bone.name, chain,
+                                d.x * std::cos(heading) - d.y * std::sin(heading), d.x * std::sin(heading) + d.y * std::cos(heading), d.z,
+                                mirror->GetAppCulled() ? " culled" : "");
+                        }
+                    }
+                }
+            }
+            spdlog::info("AnimationBridge: {:08X}: gun nodes {} ({} named):{}", actor.GetFormID(), when, count, out);
+        }
+
+        void FollowUpGunNodes(RE::Actor& actor)
+        {
+            {
+                const std::lock_guard lock(gunNodeLogMutex);
+                const auto found = gunNodeLogs.find(actor.GetFormID());
+                if (found == gunNodeLogs.end() || found->second.second == std::chrono::steady_clock::time_point{} ||
+                    std::chrono::steady_clock::now() < found->second.second) {
+                    return;
+                }
+                found->second.second = {};
+            }
+            LogGunNodes(actor, "1 s after the shot");
+        }
+
         void FireGun(RE::Actor& actor)
         {
+            bool logNodes{};
+            {
+                const std::lock_guard lock(gunNodeLogMutex);
+                auto& [logged, due] = gunNodeLogs[actor.GetFormID()];
+                if (logged < 3) {
+                    ++logged;
+                    due = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+                    logNodes = true;
+                }
+            }
+            if (logNodes) {
+                LogGunNodes(actor, "before the shot");
+            }
             if (const auto* gun = EquippedGun(actor)) {
                 const auto* node = PresetFireNode(actor, *gun);
                 using Fire = void (*)(const RE::BGSObjectInstance&, RE::TESObjectREFR*, std::uint32_t, RE::TESAmmo*, RE::AlchemyItem*);
-                static REL::Relocation<Fire> fire{ ids::WeaponFire };
+                static REL::Relocation<Fire> fire{ RE::ID::TESObjectWEAP::Fire };
                 fire(gun->item, &actor, gun->equipIndex.index, nullptr, nullptr);
                 static std::array<std::atomic<int>, 4> shots;
                 const auto index = std::min<std::uint32_t>(gun->equipIndex.index, 3);
@@ -893,7 +1050,10 @@ namespace bridge
                 return std::nullopt;
             }
             const auto position = actor.GetPosition();
-            const RE::NiPoint3 start{ position.x, position.y, position.z - 1 };  // below the actor's own capsule
+            // A heightfield is one-sided: a ray from under the feet of an actor on the terrain passes through it (11-15: grounded
+            // dragons read 3151 u). The layers below leave out the actor's own capsule.
+            constexpr float lift = 100;
+            const RE::NiPoint3 start{ position.x, position.y, position.z + lift };
             const RE::NiPoint3 end{ position.x, position.y, position.z - depth };
             RE::bhkPickData pick;
             pick.SetStartEnd(start, end);
@@ -911,7 +1071,7 @@ namespace bridge
             if (!std::isfinite(fraction) || fraction < 0 || fraction > 1) {
                 return std::nullopt;
             }
-            return 1 + (depth - 1) * fraction;
+            return std::max(0.0F, (lift + depth) * fraction - lift);
         }
 
         anim::Style StyleFor(RE::Actor& actor, const Profile& profile)
@@ -920,17 +1080,32 @@ namespace bridge
             const auto* gun = EquippedGun(actor);
             const auto* equipped = gun ? gun : EquippedWeapon(actor);
             const auto* weapon = equipped ? equipped->item.object->As<RE::TESObjectWEAP>() : nullptr;
-            style.sets = anim::SetsForWeapon(weapon ? static_cast<std::uint32_t>(weapon->weaponData.type.get()) : 0xFF);
+            // Nothing equipped is fists: with no set preferred, an unarmed super mutant (Marcus) swung 2hm sword clips (11-19).
+            style.sets = anim::SetsForWeapon(weapon ? static_cast<std::uint32_t>(weapon->weaponData.type.get()) : 0);
             if (gun) {
-                // FNV splits guns FO4 merges: 2hl launchers (explosive projectile), 2hh/2ha automatics; their clips come first.
+                // FNV splits guns FO4 merges. The converter's animation keyword names the source type; without one, 2hl launchers
+                // (explosive projectile) and 2hh/2ha automatics come first (Lily's 2ha assault carbine played 2hh minigun clips).
+                std::string_view keyed;
+                static_cast<const RE::BGSKeywordForm*>(weapon)->ForEachKeyword([&](RE::BGSKeyword* keyword) {
+                    const char* name = keyword->formEditorID.c_str();
+                    keyed = anim::SetForLegacyGunKeyword(name ? name : "");
+                    return keyed.empty() ? RE::BSContainer::ForEachResult::kContinue : RE::BSContainer::ForEachResult::kStop;
+                });
                 const auto* ranged = weapon->weaponData.rangedData;
                 const auto* projectile = ranged && ranged->overrideProjectile ? ranged->overrideProjectile
                     : weapon->weaponData.ammo ? weapon->weaponData.ammo->data.projectile : nullptr;
                 const bool launcher = projectile && (projectile->data.flags & 0x2) != 0;  // BGSProjectile kExplosion
                 const bool automatic = weapon->weaponData.flags.any(RE::WEAPON_FLAGS::kAutomatic);
-                const auto preferred = launcher ? std::vector<std::string>{ "2hl" } : automatic ? std::vector<std::string>{ "2hh", "2ha" }
-                                                                                            : std::vector<std::string>{};
+                const auto preferred = !keyed.empty() ? std::vector<std::string>{ std::string(keyed) }
+                    : launcher                        ? std::vector<std::string>{ "2hl" }
+                    : automatic                       ? std::vector<std::string>{ "2hh", "2ha" }
+                                                      : std::vector<std::string>{};
                 std::ranges::stable_partition(style.sets, [&](const std::string& set) { return std::ranges::find(preferred, set) != preferred.end(); });
+            }
+            // Feet to feet: a rifle mutant picked Attack3Up a third of the time and shot at the sky at level targets (11-19).
+            if (const auto target = actor.currentCombatTarget.get(); target && target.get() != &actor) {
+                const auto to = target->GetPosition() - actor.GetPosition();
+                style.aimPitch = std::atan2(to.z, std::max(1.0F, std::hypot(to.x, to.y)));
             }
             if (actor.IsSwimming()) {
                 style.variant = "swim";
@@ -948,6 +1123,13 @@ namespace bridge
             return style;
         }
 
+        // A gun holder melees only with a clip of its gun's sets or its own mt/default ones, as FNV played only the weapon type's
+        // clips: the any-set fallback had rifle mutants swing 2hm sword and 1gt throw clips one-handed with the rifle (11-19).
+        bool GunMeleeWithoutClip(RE::Actor& actor, const Profile& profile, Role role)
+        {
+            return (role == Role::Attack || role == Role::PowerAttack) && EquippedGun(actor) && profile.clips->Styled(role, StyleFor(actor, profile)).empty();
+        }
+
         std::size_t NamedNodes(RE::NiAVObject* root)
         {
             std::size_t count{};
@@ -956,6 +1138,52 @@ namespace bridge
                 return RE::BSVisitControl::kContinue;
             });
             return count;
+        }
+
+        // Diagnostic for the 1.11.240 AttachToParent crash on a freed 'Weapon' bone (2026-11-19): what the bone tree holds for
+        // each moved, sole-owned (freed when Bind drops it) or unmatched bone around a "skeleton changed" re-bind.
+        void LogBoneTree(const ActorPlayback& state, RE::TESFormID id, const char* tag)
+        {
+            RE::BSFlattenedBoneTree* tree{};
+            RE::BSVisit::TraverseScenegraphObjects(state.root.get(), [&](RE::NiAVObject* object) {
+                tree = netimmerse_cast<RE::BSFlattenedBoneTree*>(object);
+                return tree ? RE::BSVisitControl::kStop : RE::BSVisitControl::kContinue;
+            });
+            const auto entry = [&](const std::string& name) -> std::string {
+                if (!tree) {
+                    return "no tree";
+                }
+                const bool mapped = tree->boneMap.find(RE::BSFixedString(name)) != tree->boneMap.end();
+                for (std::int32_t i = 0; i < tree->boneCount; ++i) {
+                    const auto& bone = tree->bone[i];
+                    if (_stricmp(bone.name.c_str(), name.c_str()) == 0) {
+                        auto* node = bone.node.get();
+                        return std::format("entry {} node {} rc {} parent {} deferred {} mapped {}", i, static_cast<const void*>(node), node ? node->refCount : 0,
+                            static_cast<const void*>(node ? node->parent : nullptr), bone.deferredAttach, mapped);
+                    }
+                }
+                return std::format("no entry, mapped {}", mapped);
+            };
+            std::string out;
+            std::unordered_set<std::string> bound;
+            for (const auto& bone : state.bones) {
+                bound.insert(Lower(bone.name));
+                auto* node = bone.node.get();
+                const bool moved = node->parent != bone.parent;
+                if (!moved && node->refCount > 1) {
+                    continue;
+                }
+                out += std::format(" | '{}' {} rc {} parent {} -> {} '{}' mirrors {}; {}", bone.name, static_cast<const void*>(node), node->refCount,
+                    static_cast<const void*>(bone.parent), static_cast<const void*>(node->parent), node->parent ? node->parent->name.c_str() : "",
+                    bone.mirrors.size(), entry(bone.name));
+            }
+            for (const auto& name : state.profile->bones) {
+                if (!bound.contains(Lower(name))) {
+                    out += std::format(" | unbound '{}'; {}", name, entry(name));
+                }
+            }
+            spdlog::info("AnimationBridge: {:08X}: bone tree {} ({} bound, tree {} of {} bones):{}", id, tag, state.bones.size(), tree ? tree->boneCount : 0,
+                tree ? tree->boneCountExpanded : 0, out);
         }
 
         void Bind(ActorPlayback& state)
@@ -1008,6 +1236,18 @@ namespace bridge
                 }
                 return value;
             };
+            const auto under = [](const RE::NiAVObject* node, const char* name) {
+                for (const auto* parent = node->parent; parent; parent = parent->parent) {
+                    if (_stricmp(parent->name.c_str(), name) == 0) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            // A converted gun's parts can also sit in display clones (B21_Holsters hangs carried guns on the back). Mirroring
+            // those pulled the clones' bolt, clip and trigger to the held gun every frame: the gun looked exploded. Only the
+            // held copy (under the race's "Weapon" node) is posed; other gun copies are left to their owner.
+            const auto foreignGunCopy = [&](const RE::NiAVObject* node) { return under(node, "LegacyWeaponBasis") && !under(node, "Weapon"); };
             std::vector<std::string> unmatched;
             const auto findNode = [&](const std::string& name) {
                 for (const auto& spelling : anim::NodeSpellings(name)) {
@@ -1024,6 +1264,11 @@ namespace bridge
                     continue;
                 }
                 auto candidates = found->second;
+                std::erase_if(candidates, foreignGunCopy);
+                if (candidates.empty()) {
+                    unmatched.push_back(name);
+                    continue;
+                }
                 const auto primary = std::find_if(candidates.begin(), candidates.end(), linked);
                 auto* node = primary == candidates.end() ? candidates.front() : *primary;
                 std::erase(candidates, node);
@@ -1108,6 +1353,28 @@ namespace bridge
             return std::any_of(state.bones.begin(), state.bones.end(), [](const BoundBone& bone) { return bone.node->parent != bone.parent; });
         }
 
+        // A bone knocked off a bound bone that is still in the skeleton was swept, not severed (BipedAnim::RemovePart takes
+        // every child of a held weapon's parent; see RemovePart below): it goes back on, unless the actor is dismembered.
+        std::size_t RestoreSweptBones(ActorPlayback& state, const RE::Actor& actor)
+        {
+            if (actor.extraList && actor.extraList->HasType(RE::EXTRA_DATA_TYPE::kDismemberedLimbs)) {
+                return 0;
+            }
+            std::size_t restored{};
+            for (auto& bone : state.bones) {
+                if (bone.node->parent || !bone.parent) {
+                    continue;
+                }
+                // bone.parent is raw: only a bound (so alive) bone still attached to the skeleton takes the child back.
+                const auto owner = std::ranges::find_if(state.bones, [&](const BoundBone& other) { return other.node.get() == bone.parent; });
+                if (owner != state.bones.end() && owner->node->parent) {
+                    const_cast<RE::NiNode*>(bone.parent)->AttachChild(bone.node.get(), true);
+                    ++restored;
+                }
+            }
+            return restored;
+        }
+
         void ApplyProperty(RE::NiAVObject* node, const kf::PropertyTrack& track, const kf::Value<3>& value)
         {
             using Kind = kf::PropertyTrack::Kind;
@@ -1172,6 +1439,32 @@ namespace bridge
             }
             auto* player = RE::PlayerCharacter::GetSingleton();
             return player && actor.GetPosition().GetDistance(player->GetPosition()) < 512 ? player : nullptr;
+        }
+
+        // Mouth openness (0..1) of the line the actor is saying, nullopt when it says none. As TESObjectREFR::TalkingSequenceUpdate:
+        // the loudest phoneme of the line's lip file at the voice's playback position, else a steady flap.
+        std::optional<float> MouthOpenness(RE::Actor& actor, ActorPlayback& state, float seconds, float length)
+        {
+            auto* process = actor.currentProcess;
+            auto* high = process ? process->high : nullptr;
+            if (!high || !high->soundHandle[0].IsPlaying()) {
+                state.talkOpen = 0;
+                state.talkOpening = true;
+                return std::nullopt;
+            }
+            using GetLip = const RE::LipSynchAnim* (*)(RE::AIProcess*);
+            using GetPhonemes = bool (*)(const RE::LipSynchAnim*, float, float*, std::uint32_t, std::uint32_t);
+            using GetPosition = std::uint32_t (*)(const RE::BSSoundHandle*);
+            static REL::Relocation<GetLip> getLip{ ids::GetLipAnim };
+            static REL::Relocation<GetPhonemes> getPhonemes{ ids::GetPhonemesForTime };
+            static REL::Relocation<GetPosition> getPosition{ ids::GetPlaybackPosition };
+            std::array<float, 64> phonemes{};  // the engine's own buffer holds 44
+            if (const auto* lip = getLip(process); lip && lip->numPhonemeTargets > 0 && lip->numPhonemeTargets <= phonemes.size()) {
+                getPhonemes(lip, getPosition(&high->soundHandle[0]) * 0.001F, phonemes.data(), lip->numPhonemeTargets, 0);
+                return std::clamp(*std::max_element(phonemes.begin(), phonemes.begin() + lip->numPhonemeTargets), 0.0F, 1.0F);
+            }
+            state.talkOpen = anim::TalkFlap(state.talkOpen, seconds, length, state.talkOpening);
+            return state.talkOpen;
         }
 
         void PublishGraph(RE::TESFormID id, const GraphState& state)
@@ -1333,6 +1626,8 @@ namespace bridge
                         order == flight::Order::TakeOff ? "take off" : "land", static_cast<std::uint32_t>(actor.flyState), health * 100,
                         actor.IsInCombat(), hold ? *hold ? "air" : "ground" : "none");
                 }
+            } else {
+                state.director.Wait(seconds);
             }
             const bool wantsAir = airborne || takingOff || (pending != requests.end() && pending->second.role == Role::Takeoff);
             if (!profile.groundRace) {
@@ -1494,8 +1789,20 @@ namespace bridge
                         spdlog::info("AnimationBridge: {:08X}: flying race: allowFlying set (fly state {})", id, static_cast<std::uint32_t>(actor.flyState));
                     }
                 } else if (BonesChanged(state)) {
-                    spdlog::info("AnimationBridge: {:08X}: skeleton changed (dismemberment); re-binding", id);
-                    Bind(state);
+                    if (const auto restored = RestoreSweptBones(state, actor)) {
+                        spdlog::info("AnimationBridge: {:08X}: {} bones swept off a live parent put back", id, restored);
+                    }
+                    if (BonesChanged(state)) {
+                        spdlog::info("AnimationBridge: {:08X}: bones moved (dismemberment or a swapped part); re-binding", id);
+                        LogBoneTree(state, id, "before re-bind");
+                        for (const auto& bone : state.bones) {
+                            if (!bone.node->parent) {
+                                state.retired.push_back(bone.node);
+                            }
+                        }
+                        Bind(state);
+                        LogBoneTree(state, id, "after re-bind");
+                    }
                 } else if (state.partialNodes && ++state.partialCheck % 30 == 0) {
                     if (const auto count = NamedNodes(root); count != state.partialNodes) {
                         const auto before = state.bones.size();
@@ -1542,7 +1849,8 @@ namespace bridge
                         ended.push_back(*playing);
                     }
                     for (const auto role : ended) {
-                        if (const auto end = anim::EndEvent(role); !end.empty() && role != Role::SpecialIdle && role != Role::Death) {
+                        // A cut reload transfers no rounds, as in a graph (reloadComplete comes 0.67 s before its end).
+                        if (const auto end = anim::EndEvent(role); !end.empty() && role != Role::SpecialIdle && role != Role::Death && role != Role::Reload) {
                             effects.push_back({ Effect::Kind::Event, std::string(end) });
                         }
                         // A cut takeoff/landing still finishes its fly-state change, or the flight AI waits for it. A descent sends
@@ -1872,6 +2180,11 @@ namespace bridge
                 inputs.backward = smoothSpeed > 1 && state.smoothForward < -smoothSpeed / 2;
                 inputs.driveLocomotion = state.drive;
                 inputs.style = StyleFor(actor, profile);
+                // FNV holds a drawn gun in its type's aim pose over idle and locomotion; graphless, nothing sends ActionAim for it,
+                // and the rifle hung from the weaponless mt arms between shots (11-21).
+                if (actor.GetWeaponMagicDrawn() && EquippedGun(actor)) {
+                    inputs.stance = Role::Aim;
+                }
                 const auto combatTarget = actor.IsInCombat() ? actor.currentCombatTarget.get() : RE::NiPointer<RE::Actor>();
                 bool inReach{};
                 if (auto* target = combatTarget.get(); target && target != &actor && !target->IsDead(false)) {
@@ -1880,7 +2193,11 @@ namespace bridge
                     const auto* gun = EquippedGun(actor);
                     const float range = gun ? std::max(profile.reach, gun->item.object->As<RE::TESObjectWEAP>()->weaponData.maxRange) : profile.reach;
                     inReach = std::hypot(toTarget.x, toTarget.y) <= range && std::abs(facing) < 0.6F;
-                    inputs.sustain = inReach && !state.released;
+                    // ActionFireSingle sends no release (11-15 log): only an automatic's burst holds an AttackLoop.
+                    const auto* actionClip = animator.ActionClip();
+                    const bool singleShotLoop = actionClip && anim::IsAttackLoop(*actionClip) &&
+                                                !(gun && gun->item.object->As<RE::TESObjectWEAP>()->weaponData.flags.any(RE::WEAPON_FLAGS::kAutomatic));
+                    inputs.sustain = inReach && !state.released && !singleShotLoop;
                 }
 
                 const auto baseBefore = animator.BaseRole();
@@ -1916,11 +2233,37 @@ namespace bridge
 
                 for (std::size_t index = 0; index < state.bones.size(); ++index) {
                     auto& bone = state.bones[index];
-                    auto pose = animator.Evaluate(bone.name, bone.rest);
+                    auto pose = animator.Evaluate(bone.name, bone.held.value_or(bone.rest));
+                    if (profile.holdsUnkeyed && animator.Keys(bone.name)) {
+                        bone.held = pose;
+                    }
                     if (state.phase == Phase::Recovering && index < state.snapshot.size()) {
                         pose = anim::Mix(state.snapshot[index], pose, 1 - state.recover);
                     }
                     bone.node->local = ToEngine(pose);
+                }
+                if (const auto& talk = profile.talk; talk && state.phase == Phase::Alive) {
+                    constexpr float talkRange = 4096;
+                    const auto* player = RE::PlayerCharacter::GetSingleton();
+                    const auto open = player && position.GetDistance(player->GetPosition()) < talkRange
+                                          ? MouthOpenness(actor, state, seconds, (talk->stop - talk->start) / talk->frequency)
+                                          : std::nullopt;
+                    // No restore needed: the loop above rewrites every bound bone each frame.
+                    if (open) {
+                        const float time = anim::TalkTime(*talk, *open);
+                        for (const auto& track : talk->tracks) {
+                            const auto bone = std::ranges::find(state.bones, track.bone, &BoundBone::name);
+                            if (bone == state.bones.end() || (track.priority == 255 ? 0 : track.priority) < animator.Priority(track.bone)) {
+                                continue;
+                            }
+                            const auto sample = kf::SampleInPlace(*talk, track, time);
+                            auto pose = ToPose(bone->node->local);
+                            pose.translation = sample.translation.value_or(pose.translation);
+                            pose.rotation = sample.rotation.value_or(pose.rotation);
+                            pose.scale = sample.scale ? (*sample.scale)[0] : pose.scale;
+                            bone->node->local = ToEngine(pose);
+                        }
+                    }
                 }
                 if (state.phase == Phase::Recovering) {
                     state.recover -= seconds / 0.4F;
@@ -1928,6 +2271,7 @@ namespace bridge
                         state.phase = Phase::Alive;
                     }
                 }
+                UnrotateLegacyGuns(actor, *root);
                 RE::NiUpdateData update;
                 root->Update(update);
 
@@ -2186,9 +2530,15 @@ namespace bridge
                 CueEffects(actor, profile, animator, output.cues, effects);
                 StateSounds(actor, profile, animator, state, seconds, effects);
                 UpdateFireOffsets(actor);
+                FollowUpGunNodes(actor);
                 // An FNV automatic keys only its first shot; the engine's AttackLoop fired the rest at the weapon's rate until the clip ended.
                 const auto* gun = EquippedGun(actor);
                 const auto* gunForm = gun ? gun->item.object->As<RE::TESObjectWEAP>() : nullptr;
+                // An AttackLoop keys no shot at all (2ha rifles fired nothing and kept every round): its first frame is the first.
+                if (animator.ActionRole() == Role::AttackRanged && gun && !state.clipFired && anim::IsAttackLoop(*animator.ActionClip()) &&
+                    std::ranges::none_of(effects, [](const Effect& effect) { return effect.kind == Effect::Kind::Fire; })) {
+                    effects.push_back({ Effect::Kind::Fire });
+                }
                 if (animator.ActionRole() != Role::AttackRanged || state.ceaseFire || !gunForm ||
                     !gunForm->weaponData.flags.any(RE::WEAPON_FLAGS::kAutomatic)) {
                     if (state.autoFire >= 0) {
@@ -2667,6 +3017,10 @@ namespace bridge
                 log("rider armed, left to the rider", role);
                 return false;
             }
+            if (role && GunMeleeWithoutClip(*actor, *profile, *role)) {
+                log("refused: gun holder without a melee clip of its weapon type", role);
+                return false;
+            }
             // Draw/sheathe without a clip still has to complete: the request finds no clip and sends weaponDraw / weaponSheathe
             // (WeaponDrawHandler -> SetWeaponMagicDrawn), else combat re-sends ActionDraw every frame and never attacks.
             const bool playable = role && (profile->clips->Has(*role) || *role == Role::Knockdown || *role == Role::Equip || *role == Role::Unequip);
@@ -2686,6 +3040,17 @@ namespace bridge
                 after(data, true);
                 log("accepted, no special idle (in combat or moving)", role);
                 return true;
+            }
+            if (*role == Role::Reload) {
+                // Combat re-sends ActionReload every frame until the magazine fills; restarting the clip each time kept its end
+                // (reloadComplete) from ever coming: 5-round rifles ran dry and their super mutants fought unarmed (11-19).
+                const std::shared_lock lock(graphMutex);
+                if (const auto found = graphStates.find(actor->GetFormID()); found != graphStates.end() && found->second.action == Role::Reload) {
+                    before(data);
+                    after(data, true);
+                    log("accepted, reload already playing", role);
+                    return true;
+                }
             }
             if ((*role == Role::Attack || *role == Role::PowerAttack) && event.empty() && actor->race && actor->race->attackDataMap) {
                 // No IDLE tree answered: name a race attack so SetStatesAfterAction finds attack data and starts the melee attack.
@@ -2824,6 +3189,36 @@ namespace bridge
             float maxDistance;    // 3C < 0: StartAttack / StartChargeAttack return null
         };
 
+        // ---- weapon removal: BipedAnim::RemovePart(BIPOBJECT*, bool) ----
+
+        // RemovePart takes a held weapon's parent for the weapon's own attach node (WeaponUtils::GetWeaponBoneName: FO4's WEAPON
+        // holds nothing else) and detaches every child of it. Under a bone that sweeps the bone: a converted super mutant's gun
+        // took Bip01 R Hand's fingers and its Weapon node on every draw (2026-11-19: freed skin bones stretched the mesh, the new
+        // gun hung from the detached Weapon node, and a later attach crashed on it). Off any other node the weapon leaves alone
+        // first; RemovePart then queues only its own detach (a parentless clone takes its simple path).
+        using RemovePartFn = void (*)(RE::BipedAnim*, RE::BIPOBJECT*, bool);
+        RemovePartFn originalRemovePart{};
+
+        bool WeaponAttachNode(const RE::BSFixedString& name)
+        {
+            static constexpr std::array names{ "Weapon", "WeaponLeft", "WeaponSword", "WeaponDagger", "WeaponAxe", "WeaponMace", "WeaponBack", "WeaponBow" };
+            return std::ranges::any_of(names, [&](const char* weapon) { return _stricmp(name.c_str(), weapon) == 0; });
+        }
+
+        void RemovePart(RE::BipedAnim* biped, RE::BIPOBJECT* object, bool queue)
+        {
+            auto* clone = object ? object->partClone.get() : nullptr;
+            auto* parent = clone ? clone->parent : nullptr;
+            const auto* form = object ? object->parent.object : nullptr;
+            if (parent && form && form->GetFormType() == RE::ENUM_FORM_ID::kWEAP && !WeaponAttachNode(parent->name)) {
+                const auto owner = biped ? biped->actorRef.get() : nullptr;
+                spdlog::info("AnimationBridge: {:08X}: {:08X}'s 3D hangs from '{}' ({} children), not a weapon node; detached alone",
+                    owner ? owner->GetFormID() : 0, form->GetFormID(), parent->name.c_str(), parent->children.size());
+                parent->DetachChild(clone);  // the BIPOBJECT's partClone keeps it alive
+            }
+            originalRemovePart(biped, object, queue);
+        }
+
         // ---- combat gun gate: Actor::CanRangedAttack(index) ----
 
         // Combat runs one Gun tree per race equip slot; each asks CanRangedAttack(its index), whose IsAttackReady half is one answer
@@ -2934,6 +3329,9 @@ namespace bridge
                 const std::string event = entry.attack->event.c_str() ? entry.attack->event.c_str() : "";
                 constexpr std::uint32_t powerAttackFlag = 4;  // ATKD flags: 2 bash, 4 power, 8 charge, 0x10 rotating, 0x20 continuous
                 const auto role = anim::AttackRoleFor(event, (data.flags & powerAttackFlag) != 0, profile.clips->Has(Role::PowerAttack));
+                if (GunMeleeWithoutClip(actor, profile, role)) {
+                    continue;  // untimed: CombatBehaviorAttack never picks it
+                }
                 const auto timing = profile.clips->Timing(role, event, style);
                 if (!timing) {
                     continue;
@@ -3181,7 +3579,7 @@ namespace bridge
 
         void PatchGraphVariables()
         {
-            REL::Relocation<std::uintptr_t> vtable{ ids::ActorGraphHolderVtable };
+            REL::Relocation<std::uintptr_t> vtable{ RE::VTABLE::Actor[5] };
             // Slots 16-18 take a cached variable id, 19-21 a name (see GameIDs.h).
             originalIdFloat = reinterpret_cast<decltype(originalIdFloat)>(vtable.write_vfunc(16, IdFloat));
             originalIdBool = reinterpret_cast<decltype(originalIdBool)>(vtable.write_vfunc(17, IdBool));
@@ -3246,6 +3644,8 @@ namespace bridge
             // Not fatal: without it a creature's second gun only fires between the first gun's clips.
             Hook(ids::CanRangedAttack, reinterpret_cast<void*>(CanRangedAttack), reinterpret_cast<void**>(&originalCanRangedAttack),
                 "Actor::CanRangedAttack");
+            // Not fatal: without it a weapon swap on a creature whose gun hangs from a bone sweeps that bone's children.
+            Hook(ids::RemovePart, reinterpret_cast<void*>(RemovePart), reinterpret_cast<void**>(&originalRemovePart), "BipedAnim::RemovePart");
             // Not fatal: without it combat aims a bridged gun from the actor's feet (missiles only fire point blank).
             Hook(ids::GetFireLocationOffset, reinterpret_cast<void*>(GetFireLocationOffset),
                 reinterpret_cast<void**>(&originalGetFireLocationOffset), "Actor::GetFireLocationOffset");
@@ -3308,15 +3708,20 @@ namespace bridge
                 const std::string event = name;
                 const auto id = actor->GetFormID();
                 const std::lock_guard lock(playbackMutex);
+                const auto playing = actors.find(id);
+                const auto action = playing != actors.end() && playing->second.animator ? playing->second.animator->ActionRole() : std::nullopt;
                 for (const auto role : { Role::Shout, Role::Cast }) {
                     if (const auto clip = profile->clips->ForEvent(role, event); clip && profile->clips->Info(*clip).role == role) {
+                        if (action == Role::Takeoff) {
+                            // As a graph in its takeoff state would: a breath that cut the takeoff stopped the climb ~500 u up (11-15).
+                            spdlog::info("AnimationBridge: {:08X}: API event '{}' refused: taking off", id, event);
+                            return false;
+                        }
                         Queue(id, Request{ role, event });
                         spdlog::info("AnimationBridge: {:08X}: API event '{}' -> {}", id, event, anim::RoleName(role));
                         return true;
                     }
                 }
-                const auto playing = actors.find(id);
-                const auto action = playing != actors.end() && playing->second.animator ? playing->second.animator->ActionRole() : std::nullopt;
                 if (action == Role::Shout || action == Role::Cast) {
                     Queue(id, Request{ *action, {}, true });
                     spdlog::info("AnimationBridge: {:08X}: API event '{}' ends the {}", id, event, anim::RoleName(*action));
@@ -3338,7 +3743,7 @@ namespace bridge
                 return true;
             }
 
-            // Northern Fables hand casting: the cast clip whose first CastFire key is the hand (the voice plays a shout clip).
+            // Hand casting (src/tes/HandCasting.cpp): the cast clip whose first CastFire key is the hand (the voice plays a shout clip).
             bool PlayHandRole(void* target, int hand, int phase)
             {
                 auto* actor = static_cast<RE::Actor*>(target);
@@ -3451,7 +3856,7 @@ namespace bridge
             }
 
             constexpr FusionAnimationBridgeAPI table{ sizeof(FusionAnimationBridgeAPI), IsBridged, GetProfile, HasRole, PlayEvent, PlayRole, Subscribe,
-                Unsubscribe, PlayHandRole, GetLocomotion, SetFlightHold, SetFlightSteer };
+                Unsubscribe, PlayHandRole, GetLocomotion, SetFlightHold, SetFlightSteer, clips::SetOverride, clips::Play, clips::GetTextKeys, clips::SetTextKeys, clips::CreateIdle, clips::CopyOverrides, clips::GetSources };
         }
 
         void Message(F4SE::MessagingInterface::Message* message)
@@ -3460,6 +3865,7 @@ namespace bridge
                 return;
             }
             if (message->type == F4SE::MessagingInterface::kGameDataReady && !installed) {
+                clips::LoadTables();
                 Install();
             } else if (message->type == F4SE::MessagingInterface::kPreLoadGame ||
                        message->type == F4SE::MessagingInterface::kNewGame) {

@@ -451,4 +451,13 @@ float4 main(PS i) : SV_Target {
     }
 
     void ReleaseDeviceObjects() { objects = {}; }
+
+    // Called once per device when the client starts, so a Pip-Boy shader never compiles on its first use.
+    void WarmShaders(ID3D11Device* device) {
+        Ensure(device, &DeviceObjects::pipBoy, kPipBoyPs, sizeof(kPipBoyPs) - 1, "fusionui_pipboy", sizeof(PipBoyConstants));
+        Ensure(device, &DeviceObjects::filter, kFilterPs, sizeof(kFilterPs) - 1, "fusionui_filter", sizeof(FilterConstants));
+        Ensure(device, &DeviceObjects::colorize, kColorizePs, sizeof(kColorizePs) - 1, "fusionui_colorize", sizeof(ColorizeConstants));
+        Ensure(device, &DeviceObjects::crt, kCrtPs, sizeof(kCrtPs) - 1, "fusionui_crt", sizeof(CrtConstants));
+        Ensure(device, &DeviceObjects::nativeSprite, kNativeSpritePs, sizeof(kNativeSpritePs) - 1, "fusionui_native_sprite", sizeof(NativeSpriteConstants));
+    }
 }

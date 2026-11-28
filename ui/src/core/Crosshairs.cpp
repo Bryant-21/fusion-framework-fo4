@@ -163,6 +163,8 @@ namespace fusionui::core::crosshairs {
 
 namespace fusionui::crosshairs {
     bool Pickable(const Entry& entry) {
-        return entry.custom || (entry.key.find(".crosshair.scope_") == std::string::npos && entry.key.find(".crosshair.ship_") == std::string::npos);
+        // A *_ring is the fixed half of a weapon crosshair (the sniper's ring), drawn only under its ticks.
+        return entry.custom || (entry.key.find(".crosshair.scope_") == std::string::npos && entry.key.find(".crosshair.ship_") == std::string::npos &&
+                                !entry.key.ends_with("_ring"));
     }
 }

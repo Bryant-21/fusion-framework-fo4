@@ -17,7 +17,15 @@ namespace fusionui::core::menus {
     struct ListMetrics { float x, top, width, pitch, font, bottom; };
     // SettingsPanel_mc (528.35, 284.55) holds SettingsList_mc at (-57, 40.5): four 327.5 x 26 rows, no spacing.
     inline constexpr ListMetrics kFo4Categories{471.35F, 325.05F, 327.5F, 26, 19, 325.05F + 4 * 26 + 0.5F};
-    inline ListMetrics MainMetrics(Family family, bool title, int count, float) {
+    // FO3 / FNV StartMenu's main_container: 48-tall rows on its 960-tall canvas, right-justified against the screen's right
+    // edge and centred on its height; title and pause share it. Rows end kClassicRight from the edge (each box is fitted to
+    // its text, so x + width is the right edge they share).
+    inline constexpr float kClassicPitch = 36, kClassicRight = 28, kClassicColumn = 155;
+    inline ListMetrics ClassicColumn(int count, float width, float bottom = kPauseBottom) {
+        const float top = (720 - static_cast<float>(std::min(count, 12)) * kClassicPitch) / 2;
+        return {width - kClassicRight - kClassicColumn, top, kClassicColumn, kClassicPitch, 19, bottom};
+    }
+    inline ListMetrics MainMetrics(Family family, bool title, int count, float width) {
         const float bottom = title ? kTitleBottom : kPauseBottom;
         switch (family) {
         case Family::Fallout4:
@@ -25,11 +33,7 @@ namespace fusionui::core::menus {
                          : ListMetrics{kListX, 302, 250, 29.2F, 19, bottom};
         case Family::Skyrim: return title ? ListMetrics{kListX, 240, 200, 40, 24, bottom} : ListMetrics{kListX, 159.3F, 220, 40, 27, bottom};
         case Family::Starfield: return {kListX, 380.9F / 1.5F, 243.306F / 1.5F, 35.397F / 1.5F, 22.0F / 1.5F, bottom};
-        default: {
-            const float pitch = title ? 48.0F : 60.0F;
-            const float room = title ? bottom : 720;
-            return {kListX, (room - std::min(count, title ? 12 : 10) * pitch) / 2, 280, pitch, 19, bottom};
-        }
+        default: return ClassicColumn(count, width, bottom);
         }
     }
 

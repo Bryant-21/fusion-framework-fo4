@@ -195,7 +195,7 @@ namespace fusionui::styles::camp {
                 const float height = 14 + static_cast<float>(model.cameraHelp.size()) * 25;
                 const float top = Fo4() ? std::max(60.0F, box.y - height - 10) : std::min(box.y + content.height + 10, 650 - height);
                 frames::Panel(box.x, top, box.width, height, model.palette.text);
-                for (std::size_t i = 0; i < model.cameraHelp.size(); ++i) Text(box.x + 12, top + 7 + static_cast<float>(i) * 25, 16, model.cameraHelp[i], model.palette.text, kit::Align::Left, false, box.width - 24);
+                for (std::size_t i = 0; i < model.cameraHelp.size(); ++i) PadText(box.x + 12, top + 7 + static_cast<float>(i) * 25, 16, model.cameraHelp[i], model.palette.text, kit::Align::Left, false, box.width - 24);
             }
         }
 

@@ -28,7 +28,10 @@ struct LoadedWorld {
     const RE::TESFile* file{};
     RE::BGSMusicType* music{};
     std::vector<std::uint32_t> worldspaces;
+    RE::BGSMusicType* death{};
+    RE::BGSMusicType* dungeonCleared{};
 };
+using Slot = RE::BGSMusicType* LoadedWorld::*;
 
 using ProcessEventFn = void (*)(const MusicEvent*);
 
@@ -38,11 +41,26 @@ std::vector<LoadedWorld> worlds;
 std::mutex swapLock;
 Swap<RE::BSIMusicType> swap;
 
+const RE::BSIMusicType* AsMusicType(const RE::BGSMusicType* type)
+{
+    return type ? static_cast<const RE::BSIMusicType*>(type) : nullptr;
+}
+
 const RE::BSIMusicType* Fo4BattleMusic()
 {
     static REL::Relocation<RE::BGSMusicType* (*)()> battleMusic{ids::BattleMusic::QBattleMusic};
-    const auto* type = battleMusic();
-    return type ? static_cast<const RE::BSIMusicType*>(type) : nullptr;
+    return AsMusicType(battleMusic());
+}
+
+// FO4 adds its death and dungeon cleared music and never removes them; each plays once and ends, so every add picks
+// its own stand-in and nothing pairs.
+std::pair<Slot, const char*> OneShotSlot(const RE::BSIMusicType* type)
+{
+    static REL::Relocation<RE::BGSMusicType* (*)()> death{ids::BattleMusic::QDeathMusic};
+    static REL::Relocation<RE::BGSMusicType* (*)()> dungeonCleared{ids::BattleMusic::QDungeonClearedMusic};
+    if (type == AsMusicType(death())) return {&LoadedWorld::death, "death"};
+    if (type == AsMusicType(dungeonCleared())) return {&LoadedWorld::dungeonCleared, "dungeon cleared"};
+    return {nullptr, nullptr};
 }
 
 std::string Describe(const RE::TESForm* form) { return std::format("[{:08X}]", form ? form->GetFormID() : 0u); }
@@ -65,19 +83,20 @@ bool AnyTrackPlayable(const RE::BGSMusicType& type)
     return std::ranges::any_of(type.tracks, [](const RE::BSIMusicTrack* track) { return track && track->TestCanPlay(); });
 }
 
-const RE::BSIMusicType* Choose()
+const RE::BSIMusicType* Choose(Slot slot, const char* what)
 {
     auto* player = RE::PlayerCharacter::GetSingleton();
     auto* cell = player ? player->GetParentCell() : nullptr;
     const auto* world = cell ? WorldOf(*cell) : nullptr;
-    if (!world) return nullptr;
-    if (!AnyTrackPlayable(*world->music)) {
-        spdlog::info("battle music: no track of {}'s {} can play at cell {}; Fallout 4's battle music plays",
-                     world->plugin, Describe(world->music), Describe(cell));
+    const auto* music = world ? world->*slot : nullptr;
+    if (!music) return nullptr;
+    if (!AnyTrackPlayable(*music)) {
+        spdlog::info("battle music: no track of {}'s {} music {} can play at cell {}; Fallout 4's plays", world->plugin,
+                     what, Describe(music), Describe(cell));
         return nullptr;
     }
-    spdlog::info("battle music: {}'s {} plays at cell {}", world->plugin, Describe(world->music), Describe(cell));
-    return world->music;
+    spdlog::info("battle music: {}'s {} music {} plays at cell {}", world->plugin, what, Describe(music), Describe(cell));
+    return music;
 }
 
 void ProcessEvent(const MusicEvent* event)
@@ -85,7 +104,12 @@ void ProcessEvent(const MusicEvent* event)
     const RE::BSIMusicType* carried = event->type;
     if (carried) {
         const std::scoped_lock guard{swapLock};
-        carried = swap.Translate(carried, event->message, Fo4BattleMusic(), Choose);
+        const auto [slot, what] = event->message == kAdd ? OneShotSlot(carried) : std::pair<Slot, const char*>{};
+        if (slot) {
+            if (const auto* standIn = Choose(slot, what)) carried = standIn;
+        } else {
+            carried = swap.Translate(carried, event->message, Fo4BattleMusic(), [] { return Choose(&LoadedWorld::music, "battle"); });
+        }
     }
     if (carried == event->type) return original(event);
     auto swapped = *event;
@@ -116,6 +140,11 @@ std::optional<LoadedWorld> Load(const catalog::CatalogDocument& document)
     }
     // A list that resolved to nothing must not widen to every cell.
     if (!world->worldspaces.empty() && loaded.worldspaces.empty()) return std::nullopt;
+    for (auto [key, slot] : {std::pair{world->death, &LoadedWorld::death}, std::pair{world->dungeonCleared, &LoadedWorld::dungeonCleared}}) {
+        if (!key) continue;
+        loaded.*slot = forms::LookupForm<RE::BGSMusicType>(key->id, key->plugin);
+        if (!(loaded.*slot)) spdlog::warn("battle music: {}: music {:06X}:{} is not loaded", document.plugin, key->id, key->plugin);
+    }
     return loaded;
 }
 }

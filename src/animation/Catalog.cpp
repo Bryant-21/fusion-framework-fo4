@@ -117,7 +117,7 @@ namespace bridge::catalog
         const auto json = nlohmann::json::parse(text);
         File file;
         file.plugin = json.at("plugin").get<std::string>();
-        for (const auto& entry : json.at("creatures")) {
+        for (const auto& entry : json.at("creatures")) try {
             Creature creature;
             creature.race = RequireFormKey(entry.at("race"), "race");
             if (const auto ground = entry.find("ground_race"); ground != entry.end()) {
@@ -145,6 +145,9 @@ namespace bridge::catalog
             }
             creature.ragdollGraph = entry.value("ragdoll_graph", false);
             creature.clips = ParseClips(entry);
+            if (const auto talk = entry.find("talk"); talk != entry.end()) {
+                creature.talk = RequireRelativePath(*talk, "talk");
+            }
             creature.sounds = ParseSlots(entry);
             if (const auto actors = entry.find("actors"); actors != entry.end()) {
                 for (const auto& actor : *actors) {
@@ -152,6 +155,9 @@ namespace bridge::catalog
                 }
             }
             file.creatures.push_back(std::move(creature));
+        } catch (const std::exception& error) {
+            const auto race = entry.is_object() ? entry.value("race", nlohmann::json()).dump() : entry.dump();
+            file.skipped.push_back("creature " + race + ": " + error.what());
         }
         if (const auto sounds = json.find("sounds"); sounds != json.end()) {
             for (const auto& [name, key] : sounds->items()) {

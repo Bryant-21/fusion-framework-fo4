@@ -43,6 +43,11 @@ namespace fusionui::styles::menus {
             else if (Classic()) {
                 Box(box.x, box.y, box.width, box.height, Fade(ink, 40.0F / 255));
                 kit::Canvas()->AddRect(At(box.x, box.y), At(box.x + box.width, box.y + box.height), ink, 0, 0, Px(1));
+            } else if (CurrentFamily() == Family::Fallout76) {
+                // FO76's settings / pause selection: an opaque gold plate, light in the middle, gold at its edge (in the scheme's gold).
+                const float a = static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255, s = Scale();
+                fo76::RadialRect(box.x * s, box.y * s, (box.x + box.width) * s, (box.y + box.height) * s, Fade(fo76::theme::Hud(fo76::theme::GoldLight), a),
+                                 Fade(fo76::theme::Hud(fo76::theme::Gold), a));
             } else if (CurrentFamily() == Family::Skyrim) {
                 Line(box.x + 6, box.y + box.height - 2, box.x + box.width - 6, box.y + box.height - 2, ink);
                 frames::Diamond(box.x + box.width, box.y + box.height / 2, 3, ink);
@@ -81,9 +86,10 @@ namespace fusionui::styles::menus {
 
     std::vector<layout::Box> RowBoxes(const view::List& list) {
         auto boxes = core::menus::MainBoxes(Metrics(list), static_cast<int>(list.rows.size()), list.selected);
-        // FO3 / FNV box each row around its text.
+        // FO3 / FNV box each row around its text, all ending on the column's right edge, so the labels read right-justified.
         if (Classic()) for (std::size_t i = 0; i < boxes.size(); ++i)
-            boxes[i].x1 = boxes[i].x0 + std::min(520.0F, TextWidth(19, list.rows[i].label, false) + 40 + (list.rows[i].image.empty() ? 0 : 26));
+            boxes[i].x0 = boxes[i].x1 - std::min(520.0F, TextWidth(19, list.rows[i].label, false) + 24 + (list.rows[i].image.empty() ? 0 : 26) +
+                                                             (list.rows[i].busy ? 25 : 0));
         const float scale = Scale();
         for (auto& box : boxes) { box.x0 *= scale; box.x1 *= scale; box.y0 *= scale; box.y1 *= scale; }
         return boxes;
@@ -93,7 +99,7 @@ namespace fusionui::styles::menus {
         const bool fo4Title = Fo4Title(list), fo4Categories = Fo4Categories(list), fo4Stage = fo4Title || fo4Categories;
         Anchor(fo4Stage ? Edge::Center : Edge::Left);
         ShadowScope soft(fo4Stage ? TextShadow::None : TextShadow::Soft);
-        const auto ink = common::HudColor();
+        const auto ink = fo76::theme::MenuInk();
         const bool title = list.kind == view::Kind::Title;
         const auto metrics = Metrics(list);
         // SettingsCategoryListEntry stands in the same bracket box as the save and option lists.
@@ -117,7 +123,8 @@ namespace fusionui::styles::menus {
             // Starfield's MainPanelListEntry: every row on a 20% plate; the selected one solid with black text.
             const bool starfield = CurrentFamily() == Family::Starfield;
             const bool black = (CurrentFamily() == Family::Fallout4 || starfield) && selected;
-            auto color = Fade(black ? IM_COL32_BLACK : ink, row.disabled ? 0.3F : row.minor && !fo4Stage ? 0.8F : 1.0F);
+            const bool onGold = CurrentFamily() == Family::Fallout76 && selected;
+            auto color = Fade(black ? IM_COL32_BLACK : onGold ? fo76::theme::DarkOnGold : ink, row.disabled ? 0.3F : row.minor && !fo4Stage ? 0.8F : 1.0F);
             if (fo4Stage && row.disabled) color = Shade(ink, (selected ? 0x22 : 0x44) / 255.0F);
             if (starfield && selected) PlateShadow({rect.x, rect.y, rect.width, rect.height - 1}, Fade(ink, row.disabled ? 0.3F : 1.0F));
             if (starfield) {
@@ -257,17 +264,23 @@ namespace fusionui::styles::menus {
         Anchor(Edge::Left);
         ShadowScope soft(TextShadow::Soft);
         const auto family = CurrentFamily();
-        const auto ink = common::HudColor();
-        const bool starfield = family == Family::Starfield, skyrim = family == Family::Skyrim;
-        const float catX = Classic() ? Width() - 369 : starfield ? 140.0F / 1.5F : skyrim ? 167.1F : 120;
-        const float catTop = Classic() ? 180.0F : starfield ? 383.0F / 1.5F : skyrim ? 159.3F : 200;
-        const float catW = Classic() ? 155.0F : starfield ? 440.0F / 1.5F : 220.0F;
-        const Rect options = Classic() ? Rect{Width() - 919, 100, 520, 520} : starfield ? Rect{650.0F / 1.5F, 146.0F / 1.5F, 760.0F / 1.5F, 520} :
+        const auto ink = fo76::theme::MenuInk();
+        const bool starfield = family == Family::Starfield, skyrim = family == Family::Skyrim, classic = Classic();
+        // FO3 / FNV: the categories take the title list's right-hand column (StartMenu's settings_container) and the options
+        // stand just left of them, nine rows on a soft dark strip (options_container over fuzzy.dds).
+        const auto column = core::menus::ClassicColumn(static_cast<int>(page.categories.size()), Width());
+        const float catX = classic ? column.x : starfield ? 140.0F / 1.5F : skyrim ? 167.1F : 120;
+        const float catTop = classic ? column.top : starfield ? 383.0F / 1.5F : skyrim ? 159.3F : 200;
+        const float catW = classic ? column.width : starfield ? 440.0F / 1.5F : 220.0F;
+        const float catPitch = classic ? column.pitch : 40;
+        const Rect options = classic ? Rect{catX - 460, (720 - 9 * column.pitch) / 2, 440, 9 * column.pitch} :
+                             starfield ? Rect{650.0F / 1.5F, 146.0F / 1.5F, 760.0F / 1.5F, 520} :
                              skyrim ? Rect{442.1F, 179.3F, 700, 440} : Rect{471.4F, 347.8F, 550, 280};
-        const float pitch = Classic() ? 48.0F : starfield ? 36.0F / 1.5F : skyrim ? 40.0F : 29.05F;
-        const float font = Classic() ? 19.0F : starfield ? 22.0F / 1.5F : skyrim ? 22.0F : 19.0F;
-        const int catVisible = page.category < 0 ? 0 : std::max(1, static_cast<int>((640 - catTop) / 40));
+        const float pitch = classic ? column.pitch : starfield ? 36.0F / 1.5F : skyrim ? 40.0F : 29.05F;
+        const float font = classic ? 19.0F : starfield ? 22.0F / 1.5F : skyrim ? 22.0F : 19.0F;
+        const int catVisible = page.category < 0 ? 0 : std::max(1, static_cast<int>((640 - catTop) / catPitch));
         const int catFirst = std::clamp(page.category - catVisible + 1, 0, std::max(0, static_cast<int>(page.categories.size()) - catVisible));
+        if (classic) frames::SoftBacking(options.x - 20, 0, options.width + 40, 720, 40, modern::theme::Backdrop(IM_COL32(13, 13, 13, 160)));
         if (page.category < 0) {
             // A save's details: one fixed-height box, the screenshot over its lines.
             const Rect box{options.x - 330, options.y, 310, 300};
@@ -287,10 +300,16 @@ namespace fusionui::styles::menus {
             }
         }
         for (int i = catFirst; i < static_cast<int>(page.categories.size()) && i < catFirst + catVisible; ++i) {
-            const Rect row{catX, catTop + (i - catFirst) * 40, catW, 38};
+            const auto& label = page.categories[static_cast<std::size_t>(i)];
+            // FO3 / FNV: boxed around the label like the title rows, on the same right edge.
+            const float fitted = std::min(catW, TextWidth(font, label, false) + 24), rowY = catTop + (i - catFirst) * catPitch;
+            const Rect row = classic ? Rect{catX + catW - fitted, rowY, fitted, catPitch} : Rect{catX, rowY, catW, 38};
             if (i == page.category) Mark(row, ink);
-            Text(row.x + row.width - 10, row.y + 5, skyrim && i == page.category ? 27.0F : font, page.categories[static_cast<std::size_t>(i)],
-                 family == Family::Fallout4 && i == page.category ? IM_COL32_BLACK : Fade(ink, i == page.category ? 1.0F : 0.6F), kit::Align::Right, true, row.width - 20);
+            const float y = classic ? row.y + (row.height - font) / 2 - 1 : row.y + 5;
+            Text(row.x + row.width - (classic ? 12.0F : 10.0F), y, skyrim && i == page.category ? 27.0F : font, label,
+                 family == Family::Fallout4 && i == page.category ? IM_COL32_BLACK
+                 : CurrentFamily() == Family::Fallout76 ? (i == page.category ? fo76::theme::DarkOnGold : ink)  // FO76: full cream, dark on its plate
+                                               : Fade(ink, i == page.category ? 1.0F : 0.6F), kit::Align::Right, !classic, row.width - 20);
         }
         std::vector<bool> disabled;
         for (const auto& row : page.rows) disabled.push_back(row.disabled);
@@ -307,7 +326,10 @@ namespace fusionui::styles::menus {
             if (!row.disabled && row.kind == view::Setting::Kind::Info && Click(box)) result.pressed = i;
             const bool selected = i == result.selected;
             if (selected) Mark(box, Fade(ink, row.disabled ? 0.3F : 1.0F));
-            const auto color = Fade(family == Family::Fallout4 && selected ? IM_COL32_BLACK : ink, row.disabled ? 0.3F : 1.0F);
+            const auto color = Fade(family == Family::Fallout4 && selected ? IM_COL32_BLACK
+                                    : CurrentFamily() == Family::Fallout76 && selected ? fo76::theme::DarkOnGold
+                                                                              : ink,
+                                    row.disabled ? 0.3F : 1.0F);
             Text(box.x + 10, box.y + 4, font, row.label, color, kit::Align::Left, false, box.width * 0.57F - 20);
             const float valueX = box.x + box.width * 0.79F, valueW = box.width * 0.35F;
             if (row.kind == view::Setting::Kind::Slider) {
@@ -338,7 +360,8 @@ namespace fusionui::styles::menus {
             Text(plate.x + plate.width / 2, plate.y + 12, font + 3, page.prompt, ink, kit::Align::Center, true, plate.width - 20);
         }
         result.back = nav.cancel;
-        result.hint = Hints(page.hints, 667, ink, true, Width() / 2);
+        // FO3 / FNV: right-justified at the bottom right, as StartMenu's back and defaults buttons are.
+        result.hint = classic ? Hints(page.hints, 667, ink, true, Width() - 40, fo4::Align::Right) : Hints(page.hints, 667, ink, true, Width() / 2);
         if (result.hint >= 0 && page.hints[static_cast<std::size_t>(result.hint)].padButton == FUSIONUI_PAD_B) result.back = true;
         return result;
     }
@@ -355,7 +378,7 @@ namespace fusionui::styles::menus {
         Anchor(Edge::Left);
         if (loading.minimal) return;
         ShadowScope soft(TextShadow::Soft);
-        const auto ink = common::HudColor();
+        const auto ink = fo76::theme::MenuInk();
         if (!loading.spinnerOnly) {
             if (starfield) {
                 kit::Canvas()->AddRectFilledMultiColor(At(0, 533), At(Width(), 720), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 225), IM_COL32(0, 0, 0, 225));

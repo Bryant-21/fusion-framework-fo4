@@ -81,6 +81,8 @@ namespace bridge::catalog
         float lookThreshold{ 0.7853982F };  // radians past lookLimit before the look turns off
         bool ragdollGraph{};
         std::vector<ClipEntry> clips;
+        // FNV/FO3 talking.kf, relative to clipRoot (empty = none). Not a clip role: an older framework rejects unknown roles.
+        std::filesystem::path talk;
         SoundSlots sounds;
         std::vector<ActorOverride> actors;
     };
@@ -90,8 +92,10 @@ namespace bridge::catalog
         std::string plugin;
         std::vector<Creature> creatures;
         std::map<std::string, FormKey> sounds;  // `Sound: <EditorID>` -> SNDR
+        std::vector<std::string> skipped;       // one line per malformed creature row left out
     };
 
-    // Throws std::runtime_error (or nlohmann parse errors, derived from std::exception) on malformed input.
+    // A malformed creature row is left out and listed in `skipped`, so one bad row can't drop every other race of the file.
+    // Throws std::runtime_error (or nlohmann parse errors, derived from std::exception) on a malformed file.
     File Parse(std::string_view json);
 }

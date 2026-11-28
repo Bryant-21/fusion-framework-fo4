@@ -325,21 +325,17 @@ namespace bridge::beasttail
             }
         }
 
-        void RunTask(RE::TESFormID id, const RE::ObjectRefHandle& handle)
+        // Runs on the main thread only. The entry's state is moved out so Discover and Step run without the mutex that
+        // Tick takes from the parallel actor-update threads; `queued` stays set meanwhile, which keeps Tick and the
+        // 4096-entry cleanup away from it. Returns false when the entry should be dropped.
+        bool Process(RE::TESFormID id, const RE::ObjectRefHandle& handle, Entry& entry)
         {
-            const std::lock_guard lock(mutex);
-            const auto found = entries.find(id);
-            if (found == entries.end()) {
-                return;
-            }
-            auto& entry = found->second;
             entry.queued = false;
             const auto reference = handle.get();
             auto* actor = reference ? reference->As<RE::Actor>() : nullptr;
             auto* root = actor ? actor->Get3D(false) : nullptr;
             if (!root) {
-                entries.erase(found);
-                return;
+                return false;
             }
             const float now = Now();
             if (entry.live && !Valid(*entry.live, *actor)) {
@@ -348,7 +344,7 @@ namespace bridge::beasttail
             }
             if (!entry.live) {
                 if (!ScanDue(entry, root, now)) {
-                    return;
+                    return true;
                 }
                 entry.root = root;
                 entry.lastScan = now;
@@ -363,18 +359,46 @@ namespace bridge::beasttail
                 }
                 entry.lastReport = std::move(report);
                 if (!entry.live) {
-                    return;
+                    return true;
                 }
                 entry.live->restOnly = RestPoseOnly();
                 spdlog::info("AnimationBridge: {:08X} '{}': tail chain of {} bones on Pelvis_skin{}", id, actor->GetDisplayFullName(), entry.live->bones.size(),
                     entry.live->restOnly ? " (rest_pose_only: no spring)" : "");
                 entry.live->lastClock = now;
-                return;
+                return true;
             }
             const float seconds = now - entry.live->lastClock;
             entry.live->lastClock = now;
             if (seconds > 0) {
                 Step(id, *entry.live, seconds);
+            }
+            return true;
+        }
+
+        void RunTask(RE::TESFormID id, const RE::ObjectRefHandle& handle)
+        {
+            Entry work;
+            {
+                const std::lock_guard lock(mutex);
+                const auto found = entries.find(id);
+                if (found == entries.end()) {
+                    return;
+                }
+                work = std::move(found->second);
+                found->second.queued = true;
+                found->second.root = work.root;
+                found->second.lastScan = work.lastScan;
+            }
+            const bool keep = Process(id, handle, work);
+            const std::lock_guard lock(mutex);
+            const auto found = entries.find(id);
+            if (found == entries.end()) {
+                return;
+            }
+            if (keep) {
+                found->second = std::move(work);
+            } else {
+                entries.erase(found);
             }
         }
     }

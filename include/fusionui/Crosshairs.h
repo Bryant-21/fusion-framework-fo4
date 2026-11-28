@@ -23,7 +23,8 @@ namespace fusionui::crosshairs {
     // Views remain valid until the next reload/device loss.
     std::span<const Entry> Entries();
     // Whether pickers list `entry`: scope overlays (*.crosshair.scope_*) and Starfield ship markers (*.crosshair.ship_*)
-    // stay in Entries() and still resolve and draw when a setting names them, but are not hip-fire crosshairs.
+    // stay in Entries() and still resolve and draw when a setting names them, but are not hip-fire crosshairs; nor is a
+    // weapon crosshair's fixed part (*_ring).
     bool Pickable(const Entry& entry);
     std::span<const std::string> Diagnostics();
     // The real (not MO2-virtual) crosshairs folder, so files added in game show on Refresh.

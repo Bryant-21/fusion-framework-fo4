@@ -5,7 +5,9 @@
 #include "fusionui/Icons.h"
 #include "fusionui/Crosshairs.h"
 #include "fusionui/Common.h"
+#include "client/KeyCapture.h"
 #include "client/SettingsNav.h"
+#include "fusionui/Keybindings.h"
 
 #include <Windows.h>
 #include <shellapi.h>
@@ -43,8 +45,11 @@ namespace fusionui::modern::w {
             const auto family = theme::CurrentAppearance().family;
             const float line = theme::Px(1), inset = theme::Px(7);
             if (family == theme::Family::Fallout76) {
-                const ImVec2 points[]{min, {max.x - inset, min.y}, max, {min.x + inset, max.y}};
-                list->AddConvexPolyFilled(points, 4, theme::SelectionFill());
+                // FO76's selection plate: gold at its ends, lighter toward the middle.
+                const ImU32 edge = theme::SelectionFill(), light = theme::AccentHover;
+                const float mid = (min.x + max.x) / 2;
+                list->AddRectFilledMultiColor(min, {mid, max.y}, edge, light, light, edge);
+                list->AddRectFilledMultiColor({mid, min.y}, max, light, edge, edge, light);
             } else {
                 list->AddRectFilled(min, max, theme::SelectionFill(), theme::Round(6));
             }
@@ -446,6 +451,22 @@ namespace fusionui::modern::w {
         ImGui::PopStyleVar();
         ImGui::PopID();
         return clicked;
+    }
+
+    bool Hotkey(const char* id, int& vk, float width) {
+        ImGui::PushID(id);
+        auto* storage = ImGui::GetStateStorage();
+        const auto stateId = ImGui::GetID("listening");
+        auto state = static_cast<client::KeyCapture>(storage->GetInt(stateId));
+        const bool idle = state == client::KeyCapture::Idle;
+        const auto label = idle ? keys::KeyName(keys::FromVirtualKey(static_cast<unsigned>(vk)))
+                                : std::string{"Press a key...  (Esc cancels, Backspace unbinds)"};
+        if (Button(std::format("{}###key", label).c_str(), true, {width, 0}))
+            state = idle ? client::KeyCapture::Waiting : client::KeyCapture::Idle;
+        const bool changed = client::StepKeyCapture(state, vk, ImGui::GetItemID());
+        storage->SetInt(stateId, static_cast<int>(state));
+        ImGui::PopID();
+        return changed;
     }
 
     bool Search(const char* id, char* buffer, std::size_t size, const char* hint, float width) {

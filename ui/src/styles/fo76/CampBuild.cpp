@@ -2,6 +2,7 @@
 #include "fusionui/modern/Theme.h"
 #include "fusionui/GameIcons.h"
 #include "fusionui/Icons.h"
+#include "fusionui/PadText.h"
 #include "fusionui/fo76/Filters.h"
 #include "fusionui/fo76/Theme.h"
 
@@ -175,6 +176,22 @@ namespace fusionui::fo76::camp {
         void ModeKey(const Model& m, float x, float capTop, ImU32 color) {
             if (m.gamepad && m.modePad != kNoPad) common::PadGlyph(fo4::Canvas(), fo4::Stage(x + 14, capTop + 9), fo4::Px(13), m.modePad, color);
             else WideText(x, capTop + 2, kKeyEm, m.modeKey, color);
+        }
+
+        // A camera help line, its pad tokens (fusionui/PadText.h) as their glyphs while a pad is in use.
+        void HelpLine(float x, float y, std::string_view line, ImU32 color) {
+            constexpr float kSize = 20, kGlyph = kSize * 0.6F;
+            if (common::ActiveDevice() != FUSIONUI_DEVICE_GAMEPAD) return fo4::Text(x, y, kSize, padtext::Plain(line), color);
+            for (const auto& run : padtext::Split(line)) {
+                if (run.pad == padtext::kNoPad) {
+                    fo4::Text(x, y, kSize, run.text, color);
+                    x += fo4::TextWidth(kSize, run.text);
+                    continue;
+                }
+                const float width = common::PadGlyphWidth(fo4::Px(kGlyph), run.pad) / fo4::Px(1.0F);
+                common::PadGlyph(fo4::Canvas(), fo4::Stage(x + width / 2, y + kGlyph), fo4::Px(kGlyph), run.pad, color);
+                x += width;
+            }
         }
 
         // Category list. `expanded`: the full panel with labels; else the icon strip beside the tiles.
@@ -622,20 +639,15 @@ namespace fusionui::fo76::camp {
             Box(x, 1027, x + width, 1069 + 2 * kDy, IM_COL32(0, 0, 0, 102));
             x += kPad;
             const auto hud = theme::Hud(theme::Ink);
-            const auto shadowed = [](ImU32 color, auto&& draw) {
-                const float unit = fo4::Px(1.0F);
-                ShadowLayers(kTextShadow, static_cast<float>(color >> IM_COL32_A_SHIFT) / 255.0F,
-                             [&](ImVec2 offset, ImU32 tint) { draw(offset.x / unit, offset.y / unit, tint); });
-                draw(0.0F, 0.0F, color);
-            };
+            // No drop shadow, as bsbuttonhintbar.swf: one read as a second, offset copy of each glyph and label.
             for (const auto& h : hints) {
                 const auto ink = h.enabled ? hud : Fade(hud, 0.5F);
                 const float kw = keyWidth(h);
-                if (pad(h)) ShadowGlyph(fo4::Stage(x + kw / 2, 1048 + kDy), fo4::Px(kGlyph), h.padButton, ink);
-                else shadowed(ink, [&](float dx, float dy, ImU32 c) { WideText(x + dx, 1039 + kDy + dy, kKeyEm, h.key, c); });
+                if (pad(h)) common::PadGlyph(fo4::Canvas(), fo4::Stage(x + kw / 2, 1048 + kDy), fo4::Px(kGlyph), h.padButton, ink);
+                else WideText(x, 1039 + kDy, kKeyEm, h.key, ink);
                 x += kw + kKeyGap;
                 const auto label = Upper(h.label);
-                shadowed(ink, [&](float dx, float dy, ImU32 c) { Caps(x + dx, 1036 + kDy + dy, kLabelCap, label, c, true); });
+                Caps(x, 1036 + kDy, kLabelCap, label, ink, true);
                 x += CapsWidth(kLabelCap, label, true) + kHintGap;
             }
         }
@@ -686,7 +698,7 @@ namespace fusionui::fo76::camp {
     float CardScrollLimit(const Card& card) { const auto layout = LayCard(card, true); return std::max(0.0F, layout.total - layout.height); }
 
     Palette Tinted(const Palette& p, ImU32 hud) {
-        const auto scale = [&](ImU32 color) { return theme::SchemeInk(theme::Scheme(), color, hud); };
+        const auto scale = [&](ImU32 color) { return theme::SchemeInk(theme::Scheme(), color, hud, theme::Highlight()); };
         return {.text = scale(p.text), .accent = scale(p.accent), .hostile = scale(p.hostile), .stored = scale(p.stored),
                 .blueprint = scale(p.blueprint), .friendly = scale(p.friendly)};
     }
@@ -723,7 +735,7 @@ namespace fusionui::fo76::camp {
             const float end = top + 16 + 34.0F * static_cast<float>(m.cameraHelp.size());
             Window(left, top, right, end);
             for (std::size_t i = 0; i < m.cameraHelp.size(); ++i)
-                fo4::Text(left + 20, top + 12 + 34.0F * static_cast<float>(i), 20, m.cameraHelp[i], m.palette.text);
+                HelpLine(left + 20, top + 12 + 34.0F * static_cast<float>(i), m.cameraHelp[i], m.palette.text);
         }
         if (m.cameraDot) {
             auto* list = ImGui::GetForegroundDrawList();

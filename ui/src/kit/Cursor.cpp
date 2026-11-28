@@ -1,7 +1,10 @@
 #include "fusionui/Common.h"
 #include "fusionui/Icons.h"
+#include "fusionui/fo76/Theme.h"
 #include "fusionui/modern/GameArt.h"
 #include "fusionui/modern/Theme.h"
+
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <array>
@@ -34,7 +37,13 @@ namespace fusionui::common {
             const ImVec2 end{tip.x + size * (cursor ? cursor->aspect : 1.0F), tip.y + size};
             const bool hasOutline = !outline.empty() && icons::HasArt(outline);
             if (hasOutline) icons::DrawRect(list, outline, tip, end, IM_COL32(0x18, 0x1C, 0x1D, 0xFF));
-            icons::DrawRect(list, key, tip, end, color, 1.0F, !hasOutline);
+            const bool shaded = appearance.family == modern::theme::Family::Fallout76;
+            const int first = list->VtxBuffer.Size;
+            // FO76's cursor shades from its light gold at the tip to gold at the tail; the shading would recolour a shadow too.
+            icons::DrawRect(list, key, tip, end, color, 1.0F, !hasOutline && !shaded);
+            if (shaded)
+                ImGui::ShadeVertsLinearColorGradientKeepAlpha(list, first, list->VtxBuffer.Size, tip, end, fo76::theme::Hud(fo76::theme::GoldLight),
+                                                              fo76::theme::Hud(fo76::theme::Gold));
             return;
         }
         // Notched arrowhead in 1080p pixels: straight left edge, point at the top-left.

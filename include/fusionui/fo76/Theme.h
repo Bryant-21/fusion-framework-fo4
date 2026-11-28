@@ -50,19 +50,85 @@ namespace fusionui::fo76 {
             if (hi == 0 || (hi - lo) * 100 < hi * 15 || r != hi || b != lo) return false;  // grey, or hue outside red..yellow
             return (g - b) * 100 >= (hi - lo) * 50;  // hue >= 30 degrees (60 * (g - b) / (hi - lo))
         }
-        // User rule: everything is the player's HUD colour. A HUD-family ink becomes `hud` at the ink's own
-        // brightness (cream and FO76's default draw as exactly `hud`); any other colour is returned unchanged.
+        struct Hsv {
+            float h, s, v;  // h in degrees
+        };
+        constexpr Hsv ToHsv(ImU32 c) {
+            const float r = static_cast<float>((c >> IM_COL32_R_SHIFT) & 0xFF) / 255, g = static_cast<float>((c >> IM_COL32_G_SHIFT) & 0xFF) / 255,
+                        b = static_cast<float>((c >> IM_COL32_B_SHIFT) & 0xFF) / 255;
+            const float hi = r > g ? (r > b ? r : b) : (g > b ? g : b), lo = r < g ? (r < b ? r : b) : (g < b ? g : b), d = hi - lo;
+            float h = 0;
+            if (d > 0) h = hi == r ? 60 * ((g - b) / d) : hi == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+            if (h < 0) h += 360;
+            return {h, hi > 0 ? d / hi : 0, hi};
+        }
+        struct Rgb {
+            float r, g, b;
+        };
+        constexpr Rgb HsvToRgb(Hsv c) {
+            float h = c.h;
+            while (h < 0) h += 360;
+            while (h >= 360) h -= 360;
+            const float s = c.s < 0 ? 0 : c.s > 1 ? 1 : c.s, v = c.v < 0 ? 0 : c.v > 1 ? 1 : c.v;
+            const int sector = static_cast<int>(h / 60);
+            const float f = h / 60 - static_cast<float>(sector), p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+            switch (sector) {
+                case 1: return {q, v, p};
+                case 2: return {p, v, t};
+                case 3: return {p, q, v};
+                case 4: return {t, p, v};
+                case 5: return {v, p, q};
+                default: return {v, t, p};
+            }
+        }
+        constexpr ImU32 FromHsv(Hsv c, ImU32 alpha) {
+            const Rgb rgb = HsvToRgb(c);
+            const auto byte = [](float x) { return static_cast<ImU32>(x * 255 + 0.5F); };
+            return (byte(rgb.r) << IM_COL32_R_SHIFT) | (byte(rgb.g) << IM_COL32_G_SHIFT) | (byte(rgb.b) << IM_COL32_B_SHIFT) | (alpha & IM_COL32_A_MASK);
+        }
+        // Relative luminance with a gamma of 2, close enough to sRGB to compare two colours' lightness.
+        constexpr float Luma(Rgb c) { return 0.2126F * c.r * c.r + 0.7152F * c.g * c.g + 0.0722F * c.b * c.b; }
+        constexpr float Luma(ImU32 c) { return Luma(HsvToRgb(ToHsv(c))); }
+        constexpr float Sqrt(float x) {
+            float r = x > 1 ? x : 1;
+            for (int i = 0; i < 24; ++i) r = (r + x / r) / 2;
+            return r;
+        }
+        // The step that turns `from` into `ink` (hue, saturation, luminance), taken from `to`: `from` itself draws as
+        // exactly `to`. Saturation rises toward full as the ink's does, so an already saturated `to` cannot be pushed past
+        // it, and the hue turn fades out as `to` saturates (FO76's cream->gold turn would make a yellow HUD orange).
+        // A grey `to` stays grey; the result keeps `ink`'s alpha.
+        constexpr ImU32 InkStep(ImU32 ink, ImU32 from, ImU32 to) {
+            const Hsv i = ToHsv(ink), base = ToHsv(from), h = ToHsv(to);
+            const float s = h.s <= base.s ? (base.s > 0 ? h.s * i.s / base.s : h.s) : 1 - (1 - h.s) * (1 - i.s) / (1 - base.s);
+            const float turn = h.s <= base.s ? 1 : ((1 - h.s) / (1 - base.s)) * ((1 - h.s) / (1 - base.s));
+            Hsv out{h.h + (i.h - base.h) * turn, s, h.v};
+            const float luma = Luma(HsvToRgb(out)), target = Luma(to) * Luma(ink) / Luma(from);
+            if (luma > 0) out.v *= Sqrt(target / luma);
+            return FromHsv(out, ink);
+        }
+        // User rule: everything is the player's HUD colour. A HUD-family ink is FO76's cream (Ink) turned by some step;
+        // the same step is taken from `hud`, so cream and FO76's default HUD draw as exactly `hud`, and gold, FO76's
+        // highlight, as a darker `hud` (exactly Gold when `hud` is cream), as much darker as gold is than cream.
+        // Any other colour is returned unchanged.
         constexpr ImU32 HudTint(ImU32 fo76, ImU32 hud) {
             if (!HudFamily(fo76)) return fo76;
-            const int r = (fo76 >> IM_COL32_R_SHIFT) & 0xFF, g = (fo76 >> IM_COL32_G_SHIFT) & 0xFF;
-            const ImU32 value = static_cast<ImU32>(r > g ? r : g);  // HudFamily guarantees blue is the lowest
-            const auto ch = [&](int shift) { return ((((hud >> shift) & 0xFF) * value + 127) / 255) << shift; };
-            return ch(IM_COL32_R_SHIFT) | ch(IM_COL32_G_SHIFT) | ch(IM_COL32_B_SHIFT) | (fo76 & IM_COL32_A_MASK);
+            if ((fo76 | IM_COL32_A_MASK) == kFo76DefaultHud) return (hud & ~IM_COL32_A_MASK) | (fo76 & IM_COL32_A_MASK);
+            return InkStep(fo76, Ink, hud);
+        }
+        // FO76's highlight inks: the golds of titles and selection plates (every HUD-family ink but cream and the default HUD).
+        constexpr bool HighlightInk(ImU32 fo76) {
+            const ImU32 opaque = fo76 | IM_COL32_A_MASK;
+            return HudFamily(fo76) && opaque != Ink && opaque != kFo76DefaultHud;
         }
         // FusionHUD [General] sColorScheme. Hud: today's look, inks follow the HUD colour. Dark: the same inks over
         // FO76's dark backers. Fo76: FO76's literal inks over those backers, the HUD colour ignored.
         enum class ColorScheme : std::uint8_t { Hud, Dark, Fo76 };
-        constexpr ImU32 SchemeInk(ColorScheme scheme, ImU32 fo76, ImU32 hud) {
+        // `highlight` (opaque; 0 = automatic) is the player's chosen highlight colour ([General] sHighlightColor): under
+        // any scheme it replaces Gold, and the other highlight inks take Gold's step to them from it (GoldLight, the
+        // plate's lighter centre).
+        constexpr ImU32 SchemeInk(ColorScheme scheme, ImU32 fo76, ImU32 hud, ImU32 highlight = 0) {
+            if (highlight != 0 && HighlightInk(fo76)) return InkStep(fo76, Gold, highlight);
             return scheme == ColorScheme::Fo76 ? fo76 : HudTint(fo76, hud);
         }
         constexpr bool DarkBackers(ColorScheme scheme) { return scheme != ColorScheme::Hud; }
@@ -77,8 +143,17 @@ namespace fusionui::fo76 {
         // Process-wide, set by FusionHUD for the Fallout 76 styles; Hud elsewhere. Any thread.
         ColorScheme Scheme();
         void SetScheme(ColorScheme scheme);
+        // The chosen highlight colour for SchemeInk, 0 for automatic. Process-wide, set by FusionHUD. Any thread.
+        ImU32 Highlight();
+        void SetHighlight(ImU32 highlight);
         // SchemeInk with Scheme() and the player's HUD colour (common::HudColor()).
         ImU32 Hud(ImU32 fo76);
+        // For screens shared by every style: `fo76` (FO76's literal ink) while drawing the Fallout 76 family under the
+        // Fallout 76 scheme, else exactly common::HudColor(). The family check matters: clients that never set the
+        // scheme keep the last one set.
+        ImU32 MenuInk(ImU32 fo76 = Ink);
+        // The Fallout 76 family drawing under the Fallout 76 scheme: FO76's own look, which HUD Colour and Dark leave alone.
+        bool Fo76Inks();
     }
 
     // The text-field shadow securetrade sets on rows, card text, headers and the footer (black, 45 degrees,
@@ -91,9 +166,6 @@ namespace fusionui::fo76 {
                     fo4::Align align = fo4::Align::Left, const DropShadow& shadow = kTextShadow);
     void ShadowIcon(std::string_view key, float cx, float cy, float size, ImU32 tint, const DropShadow& shadow = kIconShadow,
                     float angle = 0.0F);
-
-    // common::PadGlyph with the text shadow under it, for a glyph on the bare world.
-    void ShadowGlyph(ImVec2 center, float radius, std::uint32_t padButton, ImU32 color);
 
     // A FO76 window: theme::MenuPanel at the player's background settings, theme::WindowBorder round it.
     void Window(float x0, float y0, float x1, float y1, float alpha = 1.0F);

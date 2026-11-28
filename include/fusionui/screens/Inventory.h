@@ -159,6 +159,25 @@ namespace fusionui::screens {
         float top = 0, height = 0;
         bool selected = false;
     };
+    // FO76's own bench screen (examinemenu.swf), which only the Fallout 76 style draws: the item's name and lines over
+    // the preview, a centre panel round WorkbenchList::rows with its header and an unlock count above it, a right panel
+    // with its own rows, and the mode's corner plate. The host moves the stock lists into these boxes (FO76 stage units).
+    struct StageRect {
+        float x0, y0, x1, y1;
+    };
+    inline constexpr StageRect kWorkbenchCentreRows{655.0F, 561.0F, 1268.0F, 921.0F};
+    inline constexpr StageRect kWorkbenchRightRows{1331.1F, 560.5F, 1608.1F, 925.0F};
+    struct WorkbenchLayout {
+        std::string title;           // the item's name over the preview
+        int stars = 0;
+        std::vector<Effect> lines;   // under the name: legendary effects, the mod's description
+        std::string header;          // the centre panel's header
+        std::string unlocked;        // over the centre panel, e.g. "Mods Unlocked [3/7]"; empty hides it
+        std::string rightHeader;
+        float rightX = 0, rightWidth = 0;
+        std::vector<WorkbenchRow> rightRows;
+        std::string corner;          // "Modify" / "Craft"
+    };
     // The workbench's item list, in the current stage's units, drawn over a stock list that keeps every input:
     // nothing here reacts to the mouse or keys.
     struct WorkbenchList {
@@ -167,6 +186,7 @@ namespace fusionui::screens {
         std::string title;                  // over the names; empty with no headings hides the line
         std::vector<std::string> headings;  // over Item::cells, right-aligned
         std::span<const WorkbenchRow> rows;
+        const WorkbenchLayout* layout = nullptr;  // FO76's bench screen round the rows; null draws the rows alone
     };
     void WorkbenchItems(const WorkbenchList& list);
 

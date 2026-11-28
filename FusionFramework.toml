@@ -31,8 +31,38 @@ bStarfieldArchives = false
 # bSkyrimArchives: Load Skyrim Special Edition BSA archives (v105, LZ4-compressed files, with folder and file names). Requires restart.
 bSkyrimArchives = false
 
+[QuickTrade]
+# bEnabled: FO76's quick trade. Looking at a vendor shows a second prompt, R) Trade (X on a controller), that opens barter
+# without dialogue, on every vendor the game itself trades with. Mods' own trade screens keep their Trade prompt either
+# way. Requires restart.
+bEnabled = true
+
+# Bows and crossbows of converted Elder Scrolls games (catalogs in Data/F4SE/Plugins/FusionFramework/Weapons/).
+[Bows]
+# bEnabled: Cataloged bows and crossbows fire on the source arrowRelease event and use cataloged arrows/bolts. Requires restart.
+bEnabled = true
+# bStagger: Skyrim's stagger formula for cataloged bow and crossbow hits. Requires restart.
+bStagger = true
+
+[HandCasting]
+# bEnabled: Spells, staffs and enchantments of converted Elder Scrolls games cast from the hands (left-hand spells, item
+# charge kept on the item) on FO4 graphs without magic states, and converted creatures' staffs cast on staffRelease. Runs
+# for a registered mod or a cataloged staff. Requires restart.
+bEnabled = true
+
 # Converted creatures played from their source clips (catalogs in Data/F4SE/Plugins/FusionFramework/AnimationBridge/).
 [AnimationBridge]
 # bTailRestPoseOnly: Diagnostic. Converted beast tails hold their authored rest pose instead of springing, which tells a
 # rest-pose error from a spring error. Read when a tail is found.
 bTailRestPoseOnly = false
+
+[PerkSystem]
+# Progression of a converted game's characters: "own" replaces Fallout 4's perk chart (Fallout 4 perks and perk points
+# are set aside and come back when you switch), "beside" runs it next to Fallout 4's chart, "fo4" keeps Fallout 4's
+# SPECIAL and perks only (the game's own skill and perk checks read values derived from them). Next launch.
+# FO76 perk cards (Tales; every character no other game claims): "own" or "fo4".
+fo76 = "own"
+# FNV/FO3 skills, perks and traits (Legends of the Wasteland; legends.fnv / legends.fo3 characters).
+legends = "beside"
+# Skyrim skills and perks (Northern Fables; northernfables.skyrim characters).
+skyrim = "own"

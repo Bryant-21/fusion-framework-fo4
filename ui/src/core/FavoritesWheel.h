@@ -106,11 +106,12 @@ namespace fusionui::core::wheel {
         bool change = true;   // the quick inventory can be requested and assigned
         bool inspect = true;  // inspect / repair is available
         bool tent = false;    // the survival tent can be placed
+        std::array<bool, kSlots> toLeftHand{};  // the Left Hand button acts on the slot
         std::span<const Row> rows;  // sorted (SortRows)
     };
 
-    enum class Command { Accept, Cancel, Close, Next, Previous, Change, Inspect, Tent };
-    enum class IntentKind { None, Use, Close, OpenList, CloseList, Assign, Inspect, Tent };
+    enum class Command { Accept, Cancel, Close, Next, Previous, Change, Inspect, Tent, LeftHand };
+    enum class IntentKind { None, Use, Close, OpenList, CloseList, Assign, Inspect, Tent, LeftHand };
     struct Intent {
         IntentKind kind = IntentKind::None;
         int slot = -1;
@@ -130,7 +131,7 @@ namespace fusionui::core::wheel {
     void Refilter(State& state, std::span<const Row> rows, std::vector<Row>& shown);
 
     // FO76 RadialMenu.updateButtonBar for the favorites wheel, in populateButtonBar order.
-    enum class Hint { Tent, Scroll, Select, Use, Change, Inspect, InspectRepair, Back, Wheel, Rename, Category, Sort };
+    enum class Hint { Tent, Scroll, Select, Use, Change, Inspect, InspectRepair, Back, Wheel, Rename, Category, Sort, LeftHand };
     // `wheels`: how many wheels there are; Wheel and Rename show only with more than one.
     std::vector<Hint> Hints(const State& state, const Facts& facts, bool gamepad, bool repairable, int wheels = 1);
 }

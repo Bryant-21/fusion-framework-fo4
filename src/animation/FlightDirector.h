@@ -77,6 +77,15 @@ namespace bridge::flight
             dwell = -1;
             return airborne ? Order::Land : canTakeOff ? Order::TakeOff : Order::None;
         }
+
+        // A playing action (breath, bite) holds the order back, not the dwell: a dragon breathing nonstop took 2 to 4
+        // minutes to leave the ground on a 20 to 60 s dwell (11-15).
+        void Wait(float seconds)
+        {
+            if (dwell >= 0) {
+                elapsed += seconds;
+            }
+        }
     };
 
     // A living flyer's landing (no PathingRequestFlyLand brought it down): sink in flight clips, start the land clip near the

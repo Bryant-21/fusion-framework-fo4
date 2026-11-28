@@ -110,12 +110,13 @@ namespace fusionui::modern::theme {
                 Sidebar = WithAlpha(Mix(panel, black, 0.25F), static_cast<int>(panel >> IM_COL32_A_SHIFT));
                 Surface = fo76::theme::CardBox;
                 Input = fo76::theme::CardHeader;
+                // FO76's cream text under its gold headers and selection, both in the colour scheme's inks.
                 Border = WithAlpha(hud, 102);
-                Text = hud;
-                Muted = Mix(black, hud, 0.85F);
+                Text = fo76::theme::Hud(fo76::theme::Ink);
+                Muted = Mix(black, Text, 0.85F);
                 Faint = fo76::theme::Disabled;
-                AssignAccent(hud, fo76::theme::DarkOnGold);
-                AccentHover = hud;
+                AssignAccent(fo76::theme::Hud(fo76::theme::Gold), fo76::theme::DarkOnGold);
+                AccentHover = fo76::theme::Hud(fo76::theme::GoldLight);
                 Statuses(IM_COL32(0x79, 0xCD, 0x92, 0xFF), fo76::theme::Warning, fo76::theme::Fail);
                 break;
             }

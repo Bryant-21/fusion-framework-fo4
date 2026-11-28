@@ -98,17 +98,19 @@ typedef struct FUSIONHUD_EffectSink {
     void (*add)(void* host, const FUSIONHUD_EffectCard* card);
 } FUSIONHUD_EffectSink;
 
-/* The equipped weapon. Condition 0..2 (above 1 is over-repaired), < 0 hides it; iconKey resolves through icon(). */
-enum { FUSIONHUD_WEAPON_CONDITION = 1u, FUSIONHUD_WEAPON_ICON = 2u };
+/* The equipped weapon. Condition 0..2 (above 1 is over-repaired), < 0 hides it; iconKey resolves through icon().
+   leftCondition is the same for a weapon in the left hand (equip index 1); it shows beside the right hand's. */
+enum { FUSIONHUD_WEAPON_CONDITION = 1u, FUSIONHUD_WEAPON_ICON = 2u, FUSIONHUD_WEAPON_LEFT_CONDITION = 4u };
 typedef struct FUSIONHUD_Weapon {
     uint32_t size, set;
     float condition;
     const char* iconKey;
+    float leftCondition;
 } FUSIONHUD_Weapon;
 
 /* The magicka bar, for mods with a magic system (fields merge like the rest: the first claim wins).
 
-   Who shows it: [HUD] sMagickaBar is "auto" by default, and then the bar shows exactly while a provider claims
+   Who shows it: [Status] sMagickaBar is "auto" by default, and then the bar shows exactly while a provider claims
    FUSIONHUD_MAGICKA_ENABLED with enabled != 0. The player's own choice always wins over a provider: "on" shows the
    bar even while a provider sets enabled = 0, "off" hides it whatever providers ask. Either way it needs values:
    with no VALUES or ACTOR_VALUE claim (or a maximum <= 0) nothing draws.
@@ -182,7 +184,7 @@ typedef struct FUSIONHUD_Tick {
 
 typedef struct FUSIONHUD_Reward {
     uint32_t size;
-    /* Providers report facts; Fusion HUD picks the presentation ([HUD] sRewardPresentation). 6 item: one item the player
+    /* Providers report facts; Fusion HUD picks the presentation ([Notifications] sRewardPresentation). 6 item: one item the player
        received (legendary when stars > 0), shown as the legendary banner with its model or as a plain pickup message.
        1 rewards: a quest's grants, one per line. 0 legendary is the banner the HUD draws; providers send 6. */
     int32_t kind;  /* 0 legendary, 1 rewards, 2 quest started, 3 event completed, 4 quest completed, 5 discovered, 6 item */
@@ -296,13 +298,30 @@ typedef struct FUSIONHUD_Experience {
     float percentStart, percentEnd;
 } FUSIONHUD_Experience;
 
+/* A prompt panel over the lower centre while a provider's mode runs (placing a C.A.M.P., a tent, power armor): a title,
+   an optional subtitle, the mode's key hints and a status line (a refusal, drawn in the hostile colour; empty none). It
+   shows during gameplay only; the provider drops the claim when the mode ends. */
+typedef struct FUSIONHUD_Prompt {
+    uint32_t size;
+    const char* key;    /* keycap text: "E", "R", "Mouse Wheel" */
+    const char* label;
+} FUSIONHUD_Prompt;
+typedef struct FUSIONHUD_PromptPanel {
+    uint32_t size;
+    const char* title;
+    const char* subtitle;
+    const char* status;
+    uint32_t promptCount;
+    const FUSIONHUD_Prompt* prompts;
+} FUSIONHUD_PromptPanel;
+
 /* The toasts and overlays beside the frame. Each points at provider-owned data. `rewardNotice` hides FO4's own
    quest notice while the reward shows; `holdProgress` (0..1, < 0 none) turns the activate prompt into a hold bar. */
 enum {
     FUSIONHUD_OVERLAY_REWARD = 1u, FUSIONHUD_OVERLAY_CURRENCY = 2u, FUSIONHUD_OVERLAY_CHALLENGE = 4u,
     FUSIONHUD_OVERLAY_CHALLENGE_DONE = 8u, FUSIONHUD_OVERLAY_REVIVE = 16u, FUSIONHUD_OVERLAY_REPUTATION = 32u,
     FUSIONHUD_OVERLAY_RADIO = 64u, FUSIONHUD_OVERLAY_CASINO = 128u, FUSIONHUD_OVERLAY_FANFARE = 256u,
-    FUSIONHUD_OVERLAY_VATS = 512u, FUSIONHUD_OVERLAY_XP = 1024u, FUSIONHUD_OVERLAY_HOLD = 2048u
+    FUSIONHUD_OVERLAY_VATS = 512u, FUSIONHUD_OVERLAY_XP = 1024u, FUSIONHUD_OVERLAY_HOLD = 2048u, FUSIONHUD_OVERLAY_PROMPTS = 4096u
 };
 typedef struct FUSIONHUD_Overlays {
     uint32_t size, set;
@@ -319,6 +338,7 @@ typedef struct FUSIONHUD_Overlays {
     const FUSIONHUD_Vats* vats;
     const FUSIONHUD_Experience* xp;
     float holdProgress;
+    const FUSIONHUD_PromptPanel* prompts;
 } FUSIONHUD_Overlays;
 
 /* Extra quest tracker rows. `first` rows lead the tracked quests, the others follow them. */
@@ -391,6 +411,20 @@ typedef struct FUSIONHUD_PipboyItem {
     int32_t powerArmor;
 } FUSIONHUD_PipboyItem;
 
+/* A row the Pip-Boy's inventory just built (PipboyInventoryData::InitializeItem, main thread): `data`
+   RE::PipboyInventoryData*, `item` RE::BGSInventoryItem*, `stack` its RE::BGSInventoryItem::Stack*, `node` the row's
+   RE::PipboyObject* (a provider may add members to it), `handle` its RE::InventoryInterface::Handle* (NULL none) and
+   `stackIndex` the stack's index in the item. Fusion HUD owns the hook; a provider observes rows through this. */
+typedef struct FUSIONHUD_PipboyRow {
+    uint32_t size;
+    void* data;
+    const void* item;
+    const void* stack;
+    void* node;
+    const void* handle;
+    uint32_t stackIndex;
+} FUSIONHUD_PipboyRow;
+
 /* A timer row on the Pip-Boy EFFECTS tab: an effect named `name` shows `remaining` ("2d 4h"). */
 typedef struct FUSIONHUD_EffectTimer {
     uint32_t size;
@@ -406,7 +440,9 @@ typedef struct FUSIONHUD_EffectTimerSink {
    the provider reads its own key) and calls pipboyHotkey(id) on a press or a click. STAT hints show and listen only
    while the STAT page has focus and no gamepad is in use; AFTER_CLOSE closes the Pip-Boy first and calls back once
    nothing blocks gameplay. `gamepadHold` > 0 presses on a release after holding that long. */
-enum { FUSIONHUD_HOTKEY_STAT = 1u, FUSIONHUD_HOTKEY_AFTER_CLOSE = 2u };
+/* FUSIONHUD_HOTKEY_PAD: a hint of any page that also takes a pad button (`gamepad` asks for one; the bar assigns a free one
+   and calls pipboyHotkey on it). Its keyboard key stays the provider's to read. */
+enum { FUSIONHUD_HOTKEY_STAT = 1u, FUSIONHUD_HOTKEY_AFTER_CLOSE = 2u, FUSIONHUD_HOTKEY_PAD = 4u };
 typedef struct FUSIONHUD_PipboyHotkey {
     uint32_t size;
     const char* id;
@@ -421,6 +457,120 @@ typedef struct FUSIONHUD_PipboyHotkeySink {
     void* host;
     void (*add)(void* host, const FUSIONHUD_PipboyHotkey* hotkey);
 } FUSIONHUD_PipboyHotkeySink;
+
+/* The Pip-Boy inventory's selected row (FUSIONHUD_Api::pipboySelection): `object` RE::TESBoundObject*, `extra` its
+   stack's RE::ExtraDataList* (NULL none) and `stackIndex` the stack's index in the item. The caller sets `size`. */
+typedef struct FUSIONHUD_PipboySelection {
+    uint32_t size;
+    const void* object;
+    const void* extra;
+    uint32_t stackIndex;
+} FUSIONHUD_PipboySelection;
+
+/* A circle on the Pip-Boy world and local maps (a quest area). `world` is the area's RE::TESWorldSpace form ID, or 0 for an
+   interior, where `cell` is its RE::TESObjectCELL form ID; `x`, `y` and `radius` are in that world's units. The world map
+   shows areas whose world shares the player's map root (child worlds are carried onto their map parent); the local map
+   those in the player's world or cell. `hostile` draws it red. */
+typedef struct FUSIONHUD_MapArea {
+    uint32_t size;
+    uint32_t world, cell;
+    double x, y, radius;
+    int32_t hostile;
+} FUSIONHUD_MapArea;
+typedef struct FUSIONHUD_MapAreaSink {
+    void* host;
+    void (*add)(void* host, const FUSIONHUD_MapArea* area);
+} FUSIONHUD_MapAreaSink;
+
+/* A tab a provider adds to the Pip-Boy STAT page, after EFFECTS (Collections, Pets). `id` is unique among the provider's
+   tabs; `label` is the tab's text as shown. The host draws a list on the left, the selected row's detail lines on the
+   right and the hints under them, in the Pip-Boy's own look. */
+typedef struct FUSIONHUD_PipboyTab {
+    uint32_t size;
+    const char* id;
+    const char* label;
+} FUSIONHUD_PipboyTab;
+typedef struct FUSIONHUD_PipboyTabListSink {
+    void* host;
+    void (*add)(void* host, const FUSIONHUD_PipboyTab* tab);
+} FUSIONHUD_PipboyTabListSink;
+
+/* A row of a provider tab's list. `id` is the provider's and stable between calls: the cursor follows it. `indent` steps it
+   right; `header` makes it a group row (accept sends "toggle" instead of "accept"). */
+typedef struct FUSIONHUD_PipboyTabRow {
+    uint32_t size;
+    uint32_t id;
+    const char* text;
+    int32_t indent;
+    int32_t header;
+} FUSIONHUD_PipboyTabRow;
+/* A detail line of the selected row: wrapped text, and a meter under it while `meter` >= 0 (0..1) with a tick at `marker`
+   (0..1, < 0 none). */
+typedef struct FUSIONHUD_PipboyTabLine {
+    uint32_t size;
+    const char* text;
+    float meter, marker;
+} FUSIONHUD_PipboyTabLine;
+/* A hint under the tab: `key` / `gamepad` the keycaps shown, `label` its text. Its key sends `action` to pipboyTabAction
+   with the selected row: `keyCode` a keyboard key code (Windows virtual key, 69 = E), `padCode` a BS_BUTTON_CODE (0 none). */
+typedef struct FUSIONHUD_PipboyTabHint {
+    uint32_t size;
+    const char* action;
+    const char* key;
+    const char* gamepad;
+    const char* label;
+    uint32_t keyCode, padCode;
+    int32_t enabled;
+} FUSIONHUD_PipboyTabHint;
+typedef struct FUSIONHUD_PipboyTabSink {
+    void* host;
+    void (*row)(void* host, const FUSIONHUD_PipboyTabRow* row);
+    void (*line)(void* host, const FUSIONHUD_PipboyTabLine* line);
+    void (*hint)(void* host, const FUSIONHUD_PipboyTabHint* hint);
+} FUSIONHUD_PipboyTabSink;
+
+/* An exchange window (FUSIONHUD_Api::exchangeShow): a trade in the provider's own currency, drawn as Fusion HUD's trade
+   window. Selling, the player's rows move from the left into the machine's basket on the right; buying, the vendor's
+   rows on the right move into the player's purchases on the left. Each row is one line both sides list: the source
+   side shows count - selected, the other side selected. */
+enum {
+    FUSIONHUD_EXCHANGE_ALL = 0, /* a row's category never names it: < 0 picks from `object`, else one of the rest */
+    FUSIONHUD_EXCHANGE_WEAPONS = 1,
+    FUSIONHUD_EXCHANGE_APPAREL = 2,
+    FUSIONHUD_EXCHANGE_AID = 3,
+    FUSIONHUD_EXCHANGE_MISC = 4,
+    FUSIONHUD_EXCHANGE_JUNK = 5,
+    FUSIONHUD_EXCHANGE_MODS = 6,
+    FUSIONHUD_EXCHANGE_AMMO = 7
+};
+typedef struct FUSIONHUD_ExchangeRow {
+    uint32_t size;
+    const char* name;
+    const void* object;  /* RE::TESBoundObject*: icon and card; NULL draws a type glyph */
+    const void* extra;   /* RE::ExtraDataList* or NULL */
+    const void* preview; /* RE::TESBoundObject* whose 3D model shows while the row is focused; NULL none */
+    int32_t category;    /* FUSIONHUD_EXCHANGE_*; < 0 from `object` */
+    uint32_t count, selected, price, stars;
+    float weight;        /* < 0 unknown */
+    int32_t countKnown;  /* 0: a vendor row without a stock count (always listed, no QTY) */
+} FUSIONHUD_ExchangeRow;
+typedef struct FUSIONHUD_ExchangeFrame {
+    uint32_t size;
+    uint64_t revision;     /* echoed with every action, so the provider can refuse one against an older frame */
+    int32_t buying;        /* 1: the rows are the vendor's (right); 0: the player's (left) */
+    int32_t finiteStock;   /* buying: a row can't be chosen past its count */
+    int32_t busy;          /* a trade is running: only close is sent */
+    uint32_t balance;      /* the player's currency */
+    uint32_t balanceCap;   /* selling: the balance may not pass it (0 none) */
+    const char* currency;  /* icon key, e.g. "currency.scrip" */
+    const char* title;     /* corner plate */
+    const char* playerTitle, *otherTitle; /* the panels' headers */
+    const char* help;      /* detail shown while nothing is focused */
+    const char* notice;    /* line under the detail */
+    const char* warning;   /* the accept confirmation's warning line; NULL none */
+    uint32_t rowCount;
+    const FUSIONHUD_ExchangeRow* rows;
+} FUSIONHUD_ExchangeFrame;
 
 /* ---- Inspect card (UI thread: ExamineMenu's frame) ---- */
 
@@ -455,13 +605,17 @@ typedef struct FUSIONHUD_InspectEffectSink {
 /* What the card shows beyond vanilla data. `stars` 0..5 legendary rank; `condition` 0..2 the CND meter (above 1 is
    overcharged), < 0 none; `setItem` / `setActive` a set piece and its set bonus; `chargeScale` multiplies a charging
    weapon's minPowerPerShot into its Charge Bonus row (unclaimed: 1). */
-enum { FUSIONHUD_INSPECT_STARS = 1u, FUSIONHUD_INSPECT_CONDITION = 2u, FUSIONHUD_INSPECT_SET = 4u, FUSIONHUD_INSPECT_CHARGE_SCALE = 8u };
+enum {
+    FUSIONHUD_INSPECT_STARS = 1u, FUSIONHUD_INSPECT_CONDITION = 2u, FUSIONHUD_INSPECT_SET = 4u, FUSIONHUD_INSPECT_CHARGE_SCALE = 8u,
+    FUSIONHUD_INSPECT_UNIQUE = 16u
+};
 typedef struct FUSIONHUD_InspectItem {
     uint32_t size, set;
     int32_t stars;
     float condition;
     int32_t setItem, setActive;
     float chargeScale;
+    int32_t unique; /* != 0 shows the unique gem after the name and stars */
 } FUSIONHUD_InspectItem;
 
 /* A hint on the Inspect card, drawn before the stock Exit hint. `key` is the keycap text, `gamepad` a BSButtonHintData
@@ -487,40 +641,63 @@ typedef struct FUSIONHUD_InspectFrame {
     int32_t hide;
 } FUSIONHUD_InspectFrame;
 
-/* ---- Transfer window (main thread: ContainerMenu / BarterMenu's frame) ---- */
+/* ---- Item lists (Pip-Boy inventory, transfer window, quick loot, workbench; main thread) ---- */
 
-/* One stack of the container or vendor window: `object` RE::TESBoundObject*, `extra` RE::ExtraDataList* (NULL for
-   none), `owner` the RE::TESObjectREFR* holding it, `stackIndex` its index in the owner's item, `inContainer` != 0 for
-   the container or vendor's side. */
-typedef struct FUSIONHUD_TransferSubject {
+/* Which list a row is in. WORLD is the item under the crosshair (the hover card): `owner` is that reference, `extra` its
+   extra list, no container. */
+enum {
+    FUSIONHUD_LIST_PIPBOY = 0, FUSIONHUD_LIST_TRANSFER = 1, FUSIONHUD_LIST_QUICK_LOOT = 2, FUSIONHUD_LIST_WORKBENCH = 3,
+    FUSIONHUD_LIST_WORLD = 4
+};
+
+/* One stack in a list: `object` RE::TESBoundObject*, `extra` RE::ExtraDataList* (NULL for none), `owner` the
+   RE::TESObjectREFR* holding it, `stackIndex` its index in the owner's item, `inContainer` != 0 for the container or
+   vendor's side of the transfer window (and every quick-loot row). `container` is the transfer window's container or
+   vendor, or the quick-loot target (RE::TESObjectREFR*, NULL elsewhere). */
+typedef struct FUSIONHUD_ItemSubject {
     uint32_t size;
     const void* object;
     const void* extra;
     const void* owner;
-    const void* container;  /* the menu's container or vendor (RE::TESObjectREFR*) */
+    const void* container;
     uint32_t stackIndex;
     int32_t inContainer;
-} FUSIONHUD_TransferSubject;
+    int32_t list;
+} FUSIONHUD_ItemSubject;
 
-/* What a provider adds to a row. `locked`: the player can't hand it over (the LOCK hint shows for providers that
-   implement transferLock). `levelLocked` greys the row. `freshness` 0..1 a meter on the row (spoilage), < 0 none.
-   `icon` a fixed fusionui icon key ("currency.caps"); `art` a key for icon() (a rendered item icon). `weight` the
-   weight of one item as the provider shows it. `previewSize` caps the 3D preview's size (fraction of the screen). */
+/* What a provider adds to a row. `levelLocked` greys the row (the player is below the item's level). `freshness` 0..1
+   a meter on the row (spoilage), < 0 none. `icon` a fixed fusionui icon key ("currency.caps"); `art` a key for icon()
+   (a rendered item icon). `weight` the weight of one item as the provider shows it. `previewSize` caps the transfer
+   window's 3D preview (fraction of the screen). `condition` 0..2 a CND meter (quick loot, the hover card, the Pip-Boy
+   ITEM card, which shows `freshness` when no condition is claimed), < 0 none. `stars` 0..5 the legendary rank.
+   `unique` != 0 the unique gem after the name and stars. Item locks are Fusion HUD's own (the host API's itemLocked). */
 enum {
-    FUSIONHUD_TRANSFER_LOCKED = 1u, FUSIONHUD_TRANSFER_LEVEL_LOCKED = 2u, FUSIONHUD_TRANSFER_FRESHNESS = 4u,
-    FUSIONHUD_TRANSFER_ICON = 8u, FUSIONHUD_TRANSFER_ART = 16u, FUSIONHUD_TRANSFER_WEIGHT = 32u,
-    FUSIONHUD_TRANSFER_PREVIEW_SIZE = 64u
+    FUSIONHUD_ITEM_LEVEL_LOCKED = 1u, FUSIONHUD_ITEM_FRESHNESS = 2u, FUSIONHUD_ITEM_ICON = 4u, FUSIONHUD_ITEM_ART = 8u,
+    FUSIONHUD_ITEM_WEIGHT = 16u, FUSIONHUD_ITEM_PREVIEW_SIZE = 32u, FUSIONHUD_ITEM_CONDITION = 64u, FUSIONHUD_ITEM_STARS = 128u,
+    FUSIONHUD_ITEM_UNIQUE = 256u
 };
-typedef struct FUSIONHUD_TransferRow {
+typedef struct FUSIONHUD_ItemRow {
     uint32_t size, set;
-    int32_t locked;
     int32_t levelLocked;
     float freshness;
     const char* icon;
     const char* art;
     float weight;
     float previewSize;
-} FUSIONHUD_TransferRow;
+    float condition;
+    int32_t stars;
+    int32_t unique;
+} FUSIONHUD_ItemRow;
+
+/* [ItemLists] in FusionHUD.toml (and each list's own switch): the list tools' switches (host API listOptions). `sort` 0 game, 1 name, 2 unit
+   weight, 3 unit value, 4 value / weight, 5 count, 6 stack weight, 7 damage, 8 DPS, 9 armor, 10 fire rate, 11 range,
+   12 accuracy, 13 health, 14 radiation. */
+typedef struct FUSIONHUD_ListOptions {
+    uint32_t size;
+    int32_t enabled, columns, icons, iconColors, search;
+    int32_t pipboy, container, trade, quickLoot;
+    int32_t sort, descending, remember;
+} FUSIONHUD_ListOptions;
 
 /* ---- Workshop menu (UI thread: WorkshopMenu's AdvanceMovie) ---- */
 
@@ -783,12 +960,14 @@ typedef struct FUSIONHUD_FavoritesSubject {
 } FUSIONHUD_FavoritesSubject;
 
 /* What a provider adds to a slot. `condition` 0..2 the CND meter (above 1 is over-repaired), < 0 none; `art` a key for
-   icon() (the item's rendered silhouette), drawn instead of its type icon. */
-enum { FUSIONHUD_FAVORITES_CONDITION = 1u, FUSIONHUD_FAVORITES_ART = 2u };
+   icon() (the item's rendered silhouette), drawn instead of its type icon. `leftHand` != 0: the wheel's Left Hand button
+   acts on the slot (favoritesAction "leftHand"); check `size` before writing it, an older host passes a shorter struct. */
+enum { FUSIONHUD_FAVORITES_CONDITION = 1u, FUSIONHUD_FAVORITES_ART = 2u, FUSIONHUD_FAVORITES_LEFT_HAND = 4u };
 typedef struct FUSIONHUD_FavoritesSlot {
     uint32_t size, set;
     float condition;
     const char* art;
+    int32_t leftHand;
 } FUSIONHUD_FavoritesSlot;
 
 /* ---- The provider ---- */
@@ -846,10 +1025,12 @@ typedef struct FUSIONHUD_Provider {
                          FUSIONHUD_InspectHintSink* hints);
     void (*inspectHint)(void* user, const char* id);
 
-    /* Transfer window, main thread. transferRow runs for each row the window shows, a few times a second;
-       transferLock toggles the player's stack's lock and returns non-zero when the provider handled it. */
-    void (*transferRow)(void* user, const FUSIONHUD_TransferSubject* subject, FUSIONHUD_TransferRow* out);
-    int32_t (*transferLock)(void* user, const FUSIONHUD_TransferSubject* subject);
+    /* Item lists, main thread. itemRow runs for each row a list shows (Pip-Boy inventory, transfer window, quick loot,
+       workbench) when the list changes, and a few times a second in the transfer window: keep it cheap. For the world
+       item under the crosshair (list WORLD) it runs on the UI thread, once each time the pick changes. */
+    void (*itemRow)(void* user, const FUSIONHUD_ItemSubject* subject, FUSIONHUD_ItemRow* out);
+    /* Was transferLock (locks are Fusion HUD's now): kept so the fields after it don't move. Leave it NULL. */
+    void* retired0;
 
     /* Workshop menu, UI thread, while Fusion HUD's menu stands in for WorkshopMenu. workshopCategory runs for each
        engine category and workshopRecipe for each recipe of the open folder, every refresh (a few times a second):
@@ -881,11 +1062,59 @@ typedef struct FUSIONHUD_Provider {
     void (*menuMedia)(void* user, FUSIONHUD_MenuMedia* out, FUSIONHUD_MenuArtSink* art);
 
     /* Load screen, the thread that opens LoadingMenu: runs each time it loads its movie while the native load screen
-       draws ([Menus] bLoadScreen). The first provider (priority order) that sets pixels gives the backdrop. */
+       draws ([LoadScreen] bEnabled). The first provider (priority order) that sets pixels gives the backdrop. */
     void (*loadScreen)(void* user, FUSIONHUD_LoadScreen* out);
 
     /* Sample thread: the magicka bar (FUSIONHUD_Magicka has the enable rule). */
     void (*magicka)(void* user, FUSIONHUD_Magicka* out);
+
+    /* Pip-Boy, main thread: every inventory row the Pip-Boy builds (FUSIONHUD_PipboyRow). Keep it cheap. */
+    void (*pipboyRow)(void* user, const FUSIONHUD_PipboyRow* row);
+
+    /* Quick loot, main thread. Fusion HUD owns HUDQuickContainerDataModel's hooks; `model` is that model (layout in
+       docs/PROVIDER_API.md) and `target` the RE::ObjectRefHandle* it is about to show. quickLootUpdate runs with
+       `phase` 0 before each UpdateInventoryInterface (a provider may set the interface's entriesInvalid), 1 when the
+       entries are about to be rebuilt and 2 once they were (a provider may add or merge entries); Fusion HUD sorts,
+       filters and groups the keys after phase 2. quickLootTake runs when the player takes the selected row
+       (`activate` != 0: from the activate key); return non-zero when the provider took it, through the host's
+       quickLootTakeSelected. */
+    void (*quickLootUpdate)(void* user, void* model, const void* target, int32_t phase);
+    int32_t (*quickLootTake)(void* user, void* model, int32_t activate);
+
+    /* Pip-Boy, UI thread: every Pip-Boy frame while its map page shows, the areas to draw (FUSIONHUD_MapArea). */
+    void (*mapAreas)(void* user, FUSIONHUD_MapAreaSink* sink);
+
+    /* Pip-Boy, UI thread: the provider's STAT tabs (FUSIONHUD_PipboyTab), asked each time the STAT page is built.
+       pipboyTab fills one tab's rows, the detail lines of row `selected` (0 before any row is) and its hints, twice a
+       second while it shows and after each action. pipboyTabAction: "select" (the cursor moved onto `row`), "toggle"
+       (accept on a header row), "accept" (accept on another row), "hide" (the tab stopped showing) or a hint's action. */
+    void (*pipboyTabs)(void* user, FUSIONHUD_PipboyTabListSink* sink);
+    void (*pipboyTab)(void* user, const char* tab, uint32_t selected, FUSIONHUD_PipboyTabSink* sink);
+    void (*pipboyTabAction)(void* user, const char* tab, const char* action, uint32_t row);
+
+    /* Main thread: the player acted in the provider's exchange window (FUSIONHUD_Api::exchangeShow). `revision` is the
+       frame's the press was made on. "add" / "addAll" (a source row, one or all left), "remove" / "removeAll" (a chosen
+       row), "accept" (confirmed), "clear", "close" (the player left; the provider calls exchangeHide) and "closed" (the
+       window went away without exchangeHide: another exchange, a load). The provider answers with exchangeShow. */
+    void (*exchangeAction)(void* user, uint64_t revision, const char* action, uint32_t row);
+
+    /* Main thread: a container's items are about to be listed (`container` RE::TESObjectREFR*), so a provider can add the
+       items looting it hands out first. `opened` != 0: the player opened it (transfer menu) or looks at it (quick loot);
+       0: area loot lists it as another nearby corpse. `corpse` is the dead RE::Actor* behind it (the actor, or the one an
+       ash/goo pile stands for), NULL for anything else. */
+    void (*lootContainer)(void* user, const void* container, const void* corpse, int32_t opened);
+
+    /* Main thread: the heal hotkey ([Heal]) is about to use a healing item for `key` (a BS_BUTTON_CODE; keyboard codes are
+       Windows VKs, D-pad Right on a gamepad). Non-zero keeps the press for the provider's own use (Tales while fishing). */
+    int32_t (*healBlocked)(void* user, int32_t key);
+
+    /* Workshop menu, UI thread: the recipe (RE::BGSConstructibleObject*) Modify's Lock spends for `level` (-1 removes a
+       lock, 0..3 Novice to Master). The first provider that answers prices it; with none a lock costs nothing. */
+    const void* (*workshopLockRecipe)(void* user, int32_t level);
+
+    /* Favorites, main thread: the player pressed one of the provider's wheel buttons on a slot. "leftHand": the Left
+       Hand button, on a slot the provider marked FUSIONHUD_FAVORITES_LEFT_HAND. The wheel reads its slots again after. */
+    void (*favoritesAction)(void* user, const FUSIONHUD_FavoritesSubject* subject, const char* action);
 } FUSIONHUD_Provider;
 
 /* ---- The host ---- */
@@ -907,19 +1136,73 @@ typedef struct FUSIONHUD_Api {
     /* The Pip-Boy NEW tab: up to `capacity` base form IDs the player picked up, most recent first. Returns how many
        it wrote; 0 while the NEW tab is off. */
     uint32_t (*newItems)(uint32_t* out, uint32_t capacity);
-    /* Fusion HUD's card replaces Inspect's own ([PipBoy] bInspectCard): a provider leaves the stock card alone. */
+    /* Fusion HUD's card replaces Inspect's own ([InspectCard] bEnabled): a provider leaves the stock card alone. */
     int32_t (*inspectCard)(void);
-    /* Fusion HUD's workshop menu stands in for WorkshopMenu now ([Menus] bWorkshop): a provider keeps its own build
+    /* Fusion HUD's workshop menu stands in for WorkshopMenu now ([Workshop] bEnabled): a provider keeps its own build
        menu closed. */
     int32_t (*workshopMenu)(void);
-    /* Fusion HUD draws the death screen ([Menus] bDeathScreen): a provider shows its death flow through deathFrame. */
+    /* Fusion HUD draws the death screen ([DeathScreen] bEnabled): a provider shows its death flow through deathFrame. */
     int32_t (*deathScreen)(void);
-    /* Fusion HUD draws the load screen ([Menus] bLoadScreen): a provider gives its backdrop through loadScreen instead of
+    /* Fusion HUD draws the load screen ([LoadScreen] bEnabled): a provider gives its backdrop through loadScreen instead of
        drawing its own. */
     int32_t (*loadScreen)(void);
     /* Fusion HUD shows providers' rewards (advance's reward): its toasts draw, or did when a menu opened over them.
        While 0 a provider gives its rewards to the game's own popups instead. */
     int32_t (*rewardsShown)(void);
+    /* Fusion HUD's item icons: a stack's catalog icon (Data/F4SE/Plugins/FusionHUD/icons), else its own model rendered
+       (weapons with their attachments, power armor no catalog knows). itemIconKey writes the key of a stack's icon
+       (`object` RE::TESBoundObject*, `extra` RE::ExtraDataList* or NULL) like objectText and returns its full length; 0:
+       no icon, draw a type glyph. `request` != 0 queues the render the key needs. The key works wherever this ABI takes
+       an icon key (weapon iconKey, transfer and favorites art). Any thread. */
+    uint32_t (*itemIconKey)(const void* object, const void* extra, int32_t request, char* out, uint32_t capacity);
+    /* A key's runs on a `grid` x `grid` raster: 64 for list rows, 128 for larger art. PENDING while its render is
+       queued; neither flag for an unknown key. `runs` stays valid until the thread's next call. Any thread. */
+    void (*itemIcon)(const char* key, uint32_t grid, FUSIONHUD_Icon* out);
+    /* Moves each time a queued render finishes: lists that cache icons refresh then. */
+    uint64_t (*itemIconRevision)(void);
+    /* Fusion HUD's item locks: the stack (`object` RE::TESBoundObject*, `extra` RE::ExtraDataList* or NULL) is locked,
+       so it can't be dropped, sold, scrapped or handed over. Any thread. */
+    int32_t (*itemLocked)(const void* object, const void* extra);
+    /* Adds locks from another co-save record: `count` (owner form ID, object form ID, unique ID) triples, the form IDs
+       already resolved for the loaded game. Call it from a co-save load callback (after Fusion HUD's revert). */
+    void (*importItemLocks)(const uint32_t* triples, uint32_t count);
+    /* [ItemLists]: the list tools' switches, for a provider's own lists. Any thread. */
+    void (*listOptions)(FUSIONHUD_ListOptions* out);
+    /* Quick loot: takes the selected row as the game does, for a provider's quickLootTake. Main thread. */
+    void (*quickLootTakeSelected)(void* model);
+    /* The provider's exchange window (FUSIONHUD_ExchangeFrame): opens it, or shows a newer frame; the frame is copied.
+       Another provider's open exchange is closed ("closed"). exchangeHide closes it. Main thread. */
+    void (*exchangeShow)(const char* provider, const FUSIONHUD_ExchangeFrame* frame);
+    void (*exchangeHide)(const char* provider);
+    /* An item's 3D model over the screen, placed and turned as FO76's reward fanfare: previewCreate makes a preview the
+       provider keeps (previewDestroy frees it). previewShow loads `object` (RE::TESBoundObject*, `extra`
+       RE::ExtraDataList* or NULL) and centres its bound on (x, y), 0..1 of the screen, `screenSize` of the screen height,
+       on its own renderer `renderer` at RE::UI_DEPTH_PRIORITY `depth`; it returns non-zero once the model shows.
+       previewDisplay draws it (each frame), previewHide stops drawing, previewClose drops the model and renderer.
+       previewModel loads the model for an icon render and never draws it; NULL (an RE::NiAVObject* otherwise) until
+       loaded. Main thread. */
+    void* (*previewCreate)(void);
+    void (*previewDestroy)(void* preview);
+    int32_t (*previewShow)(void* preview, const void* object, const void* extra, float x, float y, float screenSize,
+                           const char* renderer, int32_t depth, int32_t postAA);
+    void (*previewDisplay)(void* preview);
+    void (*previewHide)(void* preview);
+    void (*previewClose)(void* preview);
+    void* (*previewModel)(void* preview, const void* object, const void* extra, const char* renderer);
+
+    /* Workshop, any thread: non-zero while Modify's Replace or a blueprint placement drives the placement ghost (a
+       provider's own placement rules step aside), and while Fusion HUD's build camera owns the view. */
+    int32_t (*workshopPlacing)(void);
+    int32_t (*workshopCamera)(void);
+
+    /* Workshop, UI thread: the file of the picture Fusion HUD bakes of `form` (a TESForm*), for a provider tile's
+       thumbnailFile; NULL until it is baked, and the call asks for it. Valid until the next call. */
+    const char* (*workshopThumbnail)(const void* form);
+
+    /* The Pip-Boy inventory's selected row, for a provider hint that acts on it (equip in the left hand): non-zero and
+       `out` filled while the INV page has a row selected, no menu is over it and its search is not typing. UI thread
+       (pipboyHotkeys, pipboyHotkey) or the provider's own key handler. */
+    int32_t (*pipboySelection)(FUSIONHUD_PipboySelection* out);
 } FUSIONHUD_Api;
 
 typedef const FUSIONHUD_Api* (*FUSIONHUD_GetApiFn)(void);

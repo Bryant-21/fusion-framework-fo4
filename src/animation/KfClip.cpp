@@ -655,7 +655,7 @@ namespace bridge::kf
             }
             sequence.Read<float>();
             const auto textKeyIndex = sequence.Read<std::int32_t>();
-            clip.cycle = sequence.Read<std::uint32_t>();
+            clip.cycle = static_cast<Cycle>(sequence.Read<std::uint32_t>());
             clip.frequency = sequence.Read<float>();
             clip.start = sequence.Read<float>();
             clip.stop = sequence.Read<float>();

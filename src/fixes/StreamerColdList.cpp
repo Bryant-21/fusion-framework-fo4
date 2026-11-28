@@ -21,7 +21,7 @@ namespace fusionfixes::coldlist
             return;
         const bool og = *runtime;
         using namespace fusionframework::ids::StreamerColdList;
-        const auto base = og ? REL::Relocation<std::uintptr_t>{ GetEntryOg }.address() :
+        const auto base = og ? REL::Relocation<std::uintptr_t>{ RE::ID::BSSystemFileStreamer::GetEntry }.address() :
             REL::Relocation<std::uintptr_t>{ fusionframework::ids::StreamerSlots::RunControl }.address();
         const auto scan = base + (og ? kScanOgOffset : kScanAeOffset);
         const auto head = base + (og ? kHeadOgOffset : kHeadAeOffset);

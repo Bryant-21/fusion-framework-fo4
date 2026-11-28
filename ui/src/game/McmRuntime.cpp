@@ -11,6 +11,7 @@
 #include "fusionui/modern/Widgets.h"
 #include "client/McmView.h"
 #include "core/Mcm.h"
+#include "fusionframework/FormLookup.h"
 
 #include <Windows.h>
 #include <spdlog/spdlog.h>
@@ -57,7 +58,7 @@ namespace fusionui::game::McmRuntime {
             if (bar == identifier.npos) return nullptr;
             try {
                 auto* data = RE::TESDataHandler::GetSingleton();
-                return data ? data->LookupForm(static_cast<std::uint32_t>(std::stoul(std::string(identifier.substr(bar + 1)), nullptr, 16)), identifier.substr(0, bar)) : nullptr;
+                return data ? fusionframework::forms::LookupForm(static_cast<std::uint32_t>(std::stoul(std::string(identifier.substr(bar + 1)), nullptr, 16)), identifier.substr(0, bar)) : nullptr;
             } catch (...) { return nullptr; }
         }
         RE::BSTSmartPointer<RE::BSScript::Object> Script(const Json& source) {
@@ -167,7 +168,7 @@ namespace fusionui::game::McmRuntime {
         public:
             bool Installed(std::string_view plugin) override {
                 auto* data = RE::TESDataHandler::GetSingleton();
-                const auto* file = data ? data->LookupModByName(plugin) : nullptr;
+                const auto* file = data ? fusionframework::forms::LoadedFile(plugin) : nullptr;
                 return file && file->compileIndex != 0xFF;
             }
             std::string Text(std::string_view text) override {

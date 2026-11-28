@@ -31,11 +31,19 @@ namespace fusionui::styles::menus {
             if (value > 1) frames::Bar(x, y, width, 3, value - 1, ink);
         }
 
+        // The left-hand weapon's mark, the Pip-Boy list's boxed L (FusionInventoryList.as DrawHand): x, y its top left.
+        void HandMark(float x, float y, float size, ImU32 ink) {
+            kit::Canvas()->AddRect(At(x, y), At(x + size, y + size), ink, 0, 0, Px(size * 0.12F));
+            const ImVec2 l[] = {At(x + size * 0.36F, y + size * 0.2F), At(x + size * 0.36F, y + size * 0.78F), At(x + size * 0.74F, y + size * 0.78F)};
+            kit::Canvas()->AddPolyline(l, 3, ink, ImDrawFlags_None, Px(size * 0.16F));
+        }
+
         void Info(const wheel::Slot& slot, float center, float top, ImU32 ink, float width) {
             if (slot.name.empty()) return;
-            const std::string name = slot.name + (slot.count > 1 ? std::format(" ({})", slot.count) : "");
+            const std::string name = wheel::Title(slot);
             float y = Wrapped(center, top, 24, width, name, ink, true, kit::Align::Center);
-            if (slot.equipped) { Icon("item.equipped", center - 12, y + 10, 16, ink); y += 24; }
+            if (slot.leftHand) { HandMark(center - 8, y + 2, 16, ink); y += 24; }
+            else if (slot.equipped) { Icon("item.equipped", center - 12, y + 10, 16, ink); y += 24; }
             if (!slot.ammo.empty()) { Text(center, y, 16, std::format("{} ({})", slot.ammo, slot.ammoCount), ink, kit::Align::Center); y += 25; }
             if (slot.condition >= 0) { Text(center - 105, y, 13, "CND", ink, kit::Align::Right, false); Condition(center - 90, y + 8, 190, slot.condition, ink); }
         }
@@ -58,6 +66,7 @@ namespace fusionui::styles::menus {
                 case rules::Hint::Back: hints.push_back({FUSIONUI_PAD_B, "Tab", "Back"}); break;
                 case rules::Hint::Wheel: hints.push_back({FUSIONUI_PAD_LB, "Mouse wheel", "Wheel"}); break;
                 case rules::Hint::Rename: hints.push_back({common::kNoPad, "R", model.renaming ? "Done" : "Rename"}); break;
+                case rules::Hint::LeftHand: hints.push_back({FUSIONUI_PAD_LS, "G", "Left Hand"}); break;
                 case rules::Hint::Category: hints.push_back({FUSIONUI_PAD_LB, "Left/Right", "Category"}); break;
                 case rules::Hint::Sort: hints.push_back({FUSIONUI_PAD_X, "F1", "Sort"}); break;
                 }
@@ -221,7 +230,7 @@ namespace fusionui::styles::menus {
                 if (selected < 0 || selected >= rules::kSlots) return;
                 const auto& slot = model.slots[static_cast<std::size_t>(selected)];
                 if (slot.name.empty()) return;
-                const auto name = slot.count > 1 ? std::format("{} ({})", slot.name, slot.count) : slot.name;
+                const auto name = wheel::Title(slot);
                 const auto nameAt = ToStage(-406.5F + 198, -557);
                 Label(nameAt.x, nameAt.y, 28 * kScale, name, ink, true, kit::Align::Center, 396 * kScale);
                 if (!slot.ammo.empty()) {
@@ -273,7 +282,7 @@ namespace fusionui::styles::menus {
                     }
                     Text(x + 7, y + 4, 15, rules::HotkeyLabel(index), color, kit::Align::Left, false);
                     if (slot.equipped) Icon("item.equipped", x + 36, y + height / 2, 13, color);
-                    const auto name = slot.name.empty() ? std::string("—") : slot.name + (slot.count > 1 ? std::format(" ({})", slot.count) : "");
+                    const auto name = slot.name.empty() ? std::string("—") : wheel::Title(slot);
                     // The Pip-Boy 3000's item lists are left aligned after the equipped mark; Skyrim's favorites hug the right.
                     if (skyrim) Text(x + width - 9, y + 4, 18, name, color, kit::Align::Right, active, width - 65, 1);
                     else Text(x + 52, y + 4, 19, name, color, kit::Align::Left, active, width - 61);
@@ -298,7 +307,8 @@ namespace fusionui::styles::menus {
                 if (!slot.name.empty()) Silhouette(slot, x, y - 2, 30.0F, color);
                 Text(x - 21, y - 25, 11, rules::HotkeyLabel(i), color, kit::Align::Left, false);
                 if (slot.count > 1) Text(x + 21, y + 10, 11, std::to_string(slot.count), color, kit::Align::Right, false);
-                if (slot.equipped) Icon("item.equipped", x + 18, y - 16, 10, color);
+                if (slot.leftHand) HandMark(x + 12, y - 22, 12, color);
+                else if (slot.equipped) Icon("item.equipped", x + 18, y - 16, 10, color);
                 if (slot.condition >= 0) Condition(x - 21, y + 22, 42, slot.condition, color);
             }
             Text(640, 85.0F, 20, model.tab, slotAccent, kit::Align::Center, true, 330);
@@ -362,7 +372,9 @@ namespace fusionui::styles::menus {
             const float x = kCx + kIconR * std::cos(theta), y = kCy + kIconR * std::sin(theta);
             const auto color = active && inverted ? IM_COL32_BLACK : Fade(active ? slotAccent : slotInk, active ? 1.0F : 0.8F);
             if (!slot.name.empty()) Silhouette(slot, x, y, kIcon, color, active && inverted);
-            if (slot.equipped) Icon("item.equipped", x + 16, y - 14, 10, color);
+            // The left-hand weapon gets the Pip-Boy's boxed L where the equipped mark goes.
+            if (slot.leftHand) HandMark(x + 18, y - 30, 16, color);
+            else if (slot.equipped) Icon("item.equipped", x + 16, y - 14, 10, color);
             Text(kCx + kHotkey * std::cos(theta), kCy + kHotkey * std::sin(theta) - 7, 12, rules::HotkeyLabel(i), slotInk, kit::Align::Center, false);
         }
         const int count = static_cast<int>(model.wheels.size());
@@ -381,8 +393,9 @@ namespace fusionui::styles::menus {
             const auto& slot = model.slots[static_cast<std::size_t>(selected)];
             if (!slot.name.empty()) {
                 Silhouette(slot, kCx, kCy - 14, 64, slotInk);
+                if (slot.leftHand) HandMark(kCx + 44, kCy - 62, 22, slotInk);
                 if (slot.condition >= 0) Condition(kCx - 40, kCy + 34, 80, slot.condition, slotInk);
-                const std::string name = slot.name + (slot.count > 1 ? std::format(" ({})", slot.count) : "");
+                const std::string name = wheel::Title(slot);
                 Text(kCx, kCy + kTabOut + 10, 22, name, slotAccent, kit::Align::Center, true, 520);
                 if (!slot.ammo.empty())
                     Text(kCx, kCy + kTabOut + 38, 15, std::format("{} ({})", slot.ammo, slot.ammoCount), slotInk, kit::Align::Center, false);

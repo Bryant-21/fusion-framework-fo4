@@ -6,8 +6,15 @@
 #include <fstream>
 #include <sstream>
 #include <system_error>
+#include <unordered_map>
 
 namespace fusionframework::config {
+namespace {
+// Consumer DLLs construct Store with their own copy of its layout, so the stamp of each cached file lives here.
+std::mutex stampMutex;
+std::unordered_map<const Store*, std::filesystem::file_time_type> stamps;
+}
+
 std::optional<std::string> ReadFile(const std::filesystem::path& path)
 {
     try {
@@ -77,6 +84,17 @@ Document Store::Load()
         if (cached_ && now - cachedAt_ < std::chrono::seconds(1)) return *cached_;
         generation = cacheGeneration_;
     }
+    // Game threads call this every frame: past the 1 s window only a timestamp check, not a read and parse.
+    std::error_code stampError;
+    const auto stamp = std::filesystem::last_write_time(path_, stampError);
+    if (!stampError) {
+        std::scoped_lock lock(cacheMutex_, stampMutex);
+        const auto known = stamps.find(this);
+        if (cached_ && generation == cacheGeneration_ && known != stamps.end() && known->second == stamp) {
+            cachedAt_ = now;
+            return *cached_;
+        }
+    }
     std::string error;
     auto doc = Document::TryParse(ReadText(), &error, path_.filename().string());
     if (!error.empty()) {
@@ -88,6 +106,10 @@ Document Store::Load()
     if (generation == cacheGeneration_) {
         cached_ = doc;
         cachedAt_ = now;
+        // Stamped before the read, so a write that lands during it is read again next time.
+        const std::scoped_lock stampLock(stampMutex);
+        if (stampError) stamps.erase(this);
+        else stamps[this] = stamp;
     }
     return doc;
 }

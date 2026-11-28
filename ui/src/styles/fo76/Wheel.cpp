@@ -91,6 +91,14 @@ namespace fusionui::fo76::wheel {
             }
         }
 
+        // The left-hand weapon's mark, the Pip-Boy list's boxed L (FusionInventoryList.as DrawHand): x, y its top left.
+        void HandMark(float x, float y, float size, ImU32 ink) {
+            fo4::Canvas()->AddRect(fo4::Stage(x, y), fo4::Stage(x + size, y + size), ink, 0.0F, 0, fo4::Px(size * 0.12F));
+            const ImVec2 l[] = {fo4::Stage(x + size * 0.36F, y + size * 0.2F), fo4::Stage(x + size * 0.36F, y + size * 0.78F),
+                                fo4::Stage(x + size * 0.74F, y + size * 0.78F)};
+            fo4::Canvas()->AddPolyline(l, 3, ink, ImDrawFlags_None, fo4::Px(size * 0.16F));
+        }
+
         // The slot's art (silhouette, else its icon key) with radialCategoryIconContainer's gold glow.
         void ItemArt(const Slot& slot, float cx, float cy, float box, ImU32 tint, ImU32 glowColor, float glow, float alpha) {
             const auto art = [&](float dx, float dy, ImU32 color, float a) {
@@ -139,6 +147,7 @@ namespace fusionui::fo76::wheel {
                 if (!slot.name.empty()) {
                     const auto pose = cw::IconPoseAt(selected, age);
                     ItemArt(slot, ix, iy, kIconBox, Scale(slot.tint ? slot.tint : p.ink, pose.brightness), p.accent, pose.glow, alpha);
+                    if (slot.leftHand) HandMark(ix + 22, iy - 36, 18, Alpha(p.ink, alpha));
                 }
                 // Hotkey_tf shows only for keyboard and mouse (showKeyLabels).
                 if (!keyboard) continue;
@@ -154,6 +163,7 @@ namespace fusionui::fo76::wheel {
             const auto& slot = m.slots[static_cast<std::size_t>(s)];
             // IconContainer_mc at clipScale 1.7: the art measures ~115 across in the reference render.
             ItemArt(slot, 959.8F, 540.9F, slot.runs.empty() ? 92.0F : 118.0F, slot.tint ? slot.tint : p.ink, p.accent, 0.0F, alpha);
+            if (slot.leftHand) HandMark(1012.0F, 468.0F, 26.0F, Alpha(p.ink, alpha));
             if (slot.condition >= 0.0F) {
                 // ConditionBar_mc at 0.61: dark backing, "CND", the meter frame and its fill.
                 Box(885.9F, 625.6F, 1037.3F, 648.6F, Alpha(kBacker, 0.3F * alpha));
@@ -165,7 +175,7 @@ namespace fusionui::fo76::wheel {
                 if (fill.dim > 0.0F) Box(x0, 632.1F, x0 + w * fill.dim - 1, 642.7F, Alpha(p.ink, 0.45F * alpha));
                 if (fill.bright > 0.0F) Box(x0, 632.1F, x0 + w * fill.bright - 1, 642.7F, Alpha(p.ink, alpha));
             }
-            const auto title = slot.count > 1 ? std::format("{} ({})", slot.name, slot.count) : slot.name;
+            const auto title = screens::wheel::Title(slot);
             // The bottom wheel tab's name sits where FO76 puts the item name, so several wheels push it down.
             const float drop = m.wheels.size() > 1 ? 60.0F : 0.0F;
             FilteredCaps(kShadow, 954.7F, 836.0F + drop, 32.7F, title, p.accent, alpha, true, Align::Center);
@@ -218,6 +228,7 @@ namespace fusionui::fo76::wheel {
                 case cw::Hint::Rename: row.push_back({"R)", m.renaming ? "Done" : "Rename"}); break;
                 case cw::Hint::Category: row.push_back({"Left/Right)", "Category", true, FUSIONUI_PAD_LB}); break;
                 case cw::Hint::Sort: row.push_back({"F1)", "Sort", true, FUSIONUI_PAD_X}); break;
+                case cw::Hint::LeftHand: row.push_back({"G)", "Left Hand", true, FUSIONUI_PAD_LS}); break;
                 }
             }
             return row;
@@ -320,6 +331,7 @@ namespace fusionui::fo76::wheel {
         facts.change = model.change;
         facts.inspect = model.inspect;
         facts.tent = model.tent;
+        for (std::size_t i = 0; i < model.slots.size(); ++i) facts.toLeftHand[i] = facts.occupied[i] && model.slots[i].toLeftHand;
         facts.rows = model.rows;
         return facts;
     }

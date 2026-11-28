@@ -6,8 +6,16 @@
 #include "fusionui/FusionUI.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
+#include "kit/Settings.h"
 
 #include <algorithm>
+#include <initializer_list>
+#include <string>
+#include <utility>
+
+namespace fusionframework::perksystem {
+void RegisterPage();
+}
 
 namespace fusionframework::fixespage {
 namespace {
@@ -18,6 +26,22 @@ using config::Document;
 void Toggle(bool value, const char* key, const char* label, const char* section = "Fixes")
 {
     if (w::Switch(label, value)) FrameworkToml().Update([&](Document& d) { d.Set(section, key, !value); });
+}
+
+// A FusionUI.toml [Gamepad] key as a combo of (value, label); an unknown value shows as the first option, the default.
+void GamepadChoice(const char* id, const char* key, std::initializer_list<std::pair<const char*, const char*>> options)
+{
+    auto& store = fusionui::settings::Shared();
+    const auto value = store.Load().GetString("Gamepad", key, options.begin()->first);
+    const auto* current = options.begin();
+    for (const auto& option : options)
+        if (value == option.first) current = &option;
+    ImGui::SetNextItemWidth(-1);
+    if (!ImGui::BeginCombo(id, current->second)) return;
+    for (const auto& option : options)
+        if (ImGui::Selectable(option.second, &option == current) && &option != current)
+            store.Update([&](Document& d) { d.Set("Gamepad", key, option.first); });
+    ImGui::EndCombo();
 }
 
 class Page final : public fusionui::Client
@@ -44,6 +68,14 @@ public:
         Toggle(formats.skyrimArchives, "bSkyrimArchives", "Skyrim SE BSA archives", "Archives");
         w::Heading("Precombines");
         Toggle(fixes.precombineOverflowIndex, "bOverflowIndex", "Large precombine mods", "Precombines");
+        w::Heading("Gameplay");
+        Toggle(toml.GetBool("QuickTrade", "bEnabled", true), "bEnabled", "Quick trade with vendors", "QuickTrade");
+        Toggle(toml.GetBool("Bows", "bEnabled", true), "bEnabled", "Elder Scrolls bows and crossbows", "Bows");
+        Toggle(toml.GetBool("Bows", "bStagger", true), "bStagger", "Skyrim bow stagger", "Bows");
+        Toggle(toml.GetBool("HandCasting", "bEnabled", true), "bEnabled", "Elder Scrolls hand casting", "HandCasting");
+        w::Heading("Diagnostics");
+        Toggle(toml.GetBool("AnimationBridge", "bTailRestPoseOnly", false), "bTailRestPoseOnly",
+               "Converted tails hold their rest pose", "AnimationBridge");
         ImGui::EndChild();
     }
 };
@@ -76,6 +108,25 @@ public:
     }
 };
 NewGamePage newGamePage;
+
+class ControllerPage final : public fusionui::Client
+{
+public:
+    void Draw(const fusionui::FrameContext&) override
+    {
+        ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
+        ImGui::BeginChild("frameworkController", { -theme::Px(24), -theme::Px(16) });
+        w::Title("Controller");
+        w::Muted("Button icons in Fusion menus and hints. The game's own menus always show Xbox buttons.");
+        w::Heading("Button icons");
+        GamepadChoice("##padGlyphs", "sPadGlyphs", { { "auto", "Match the connected controller" }, { "xbox", "Xbox" }, { "playstation", "PlayStation" } });
+        w::Heading("PlayStation icon colours");
+        GamepadChoice("##padGlyphColors", "sPadGlyphColors", { { "hud", "HUD colour" }, { "colored", "Controller colours" } });
+        w::Muted("Icon colours take effect on the next game launch.");
+        ImGui::EndChild();
+    }
+};
+ControllerPage controllerPage;
 }
 
 void Register()
@@ -84,5 +135,8 @@ void Register()
                                .settingsIcon = fusionui::modern::icon::Bugs, .settingsCategory = "Fusion" });
     fusionui::Register(newGamePage, { .name = "FusionFrameworkNewGame", .settings = true, .settingsLabel = "New Game",
                                       .settingsIcon = fusionui::modern::icon::Play, .settingsCategory = "Fusion" });
+    fusionui::Register(controllerPage, { .name = "FusionFrameworkController", .settings = true, .settingsLabel = "Controller",
+                                         .settingsIcon = fusionui::modern::icon::Gamepad, .settingsCategory = "Fusion" });
+    perksystem::RegisterPage();
 }
 }

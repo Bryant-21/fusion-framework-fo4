@@ -6,10 +6,14 @@
 #include "game/Host.h"
 #include "animation/AnimationBridge.h"
 #include "archives/ArchiveSettings.h"
+#include "fixes/AutoCalcHealth.h"
 #include "fixes/BSFilePrefetch.h"
 #include "fixes/CombatAttackLocationFix.h"
 #include "fixes/FixSettings.h"
+#include "fixes/GrassShapeRace.h"
 #include "fixes/InteriorCoordinateLimit.h"
+#include "fixes/ObjectCloth.h"
+#include "fixes/PatrolStartAtNearest.h"
 #include "fixes/PrecombineIndex.h"
 #include "fixes/ScaleformFastStrings.h"
 #include "fixes/ScaleformFirstInit.h"
@@ -27,12 +31,22 @@ namespace fusionframework::vendors {
 void Save(const F4SE::SerializationInterface* serial);
 bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length);
 void Revert();
+namespace quicktrade {
+void Install();
+}
 }
 
 namespace fusionframework::alternatestart {
 void CheckSelection();
 void ApplySuppression();
 bool RegisterPapyrus();
+}
+
+namespace fusionframework::perksystem {
+void Save(const F4SE::SerializationInterface* serial);
+bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length);
+void Revert();
+void Refresh();
 }
 
 namespace fusionframework::pipboy {
@@ -48,12 +62,14 @@ const auto progression = fusionframework::tes::progression::CoSave();
 void Save(const F4SE::SerializationInterface* serial)
 {
     fusionframework::vendors::Save(serial);
+    fusionframework::perksystem::Save(serial);
     progression.save(serial);
 }
 
 void Revert(const F4SE::SerializationInterface*)
 {
     fusionframework::vendors::Revert();
+    fusionframework::perksystem::Revert();
     progression.revert();
 }
 
@@ -62,7 +78,9 @@ void Load(const F4SE::SerializationInterface* serial)
     Revert(serial);
     std::uint32_t type{}, version{}, length{};
     while (serial->GetNextRecordInfo(type, version, length))
-        if (!fusionframework::vendors::Load(serial, type, version, length)) progression.load(serial, type, version, length);
+        if (!fusionframework::vendors::Load(serial, type, version, length) &&
+            !fusionframework::perksystem::Load(serial, type, version, length))
+            progression.load(serial, type, version, length);
 }
 
 // Before Main::StartUp starts the streamer threads, as F4FS installed them.
@@ -88,16 +106,22 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
     case F4SE::MessagingInterface::kGameDataReady:
         fusionfixes::attacklocation::Install();
         fusionfixes::interiorlimit::Install();
+        fusionfixes::patrol::Install();
+        fusionfixes::objectcloth::Install();
+        fusionfixes::autocalchealth::Install();
         if (!fusionfixes::storyscope::Install()) spdlog::error("story condition scope unavailable");
+        fusionfixes::grassrace::Install();
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::Install();
         fusionframework::battlemusic::Install();
+        fusionframework::vendors::quicktrade::Install();
         break;
     case F4SE::MessagingInterface::kNewGame:
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::BeforeLoad();
         fusionframework::pipboy::AfterLoad();
+        fusionframework::perksystem::Refresh();
         break;
     case F4SE::MessagingInterface::kPreLoadGame:
         fusionframework::alternatestart::ApplySuppression();
@@ -105,6 +129,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         break;
     case F4SE::MessagingInterface::kPostLoadGame:
         if (message->data) fusionframework::pipboy::AfterLoad();
+        fusionframework::perksystem::Refresh();
         break;
     default:
         break;

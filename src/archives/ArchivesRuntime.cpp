@@ -645,7 +645,7 @@ namespace fusionframework::archives
 		}
 		if (skyrim) {
 			const auto loader = Address(gid::BsaLoaderCtor);
-			g_scrapBuffer = reinterpret_cast<ScrapBuffer_t>(Address(gid::AutoScrapBufferSized));
+			g_scrapBuffer = reinterpret_cast<ScrapBuffer_t>(Address(RE::ID::MemoryManager::AutoScrapBuffer::ctor2));
 			// `mov [rsp+18h], r8b; push rbp, rsi, rdi, r14, r15; mov rbp, rsp; sub rsp, 50h`: OG 163, AE 221 and 240.
 			constexpr std::array<std::uint8_t, 19> loaderBytes{ 0x44, 0x88, 0x44, 0x24, 0x18, 0x55, 0x56, 0x57, 0x41, 0x56,
 				0x41, 0x57, 0x48, 0x8B, 0xEC, 0x48, 0x83, 0xEC, 0x50 };

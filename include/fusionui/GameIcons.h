@@ -154,7 +154,7 @@ namespace fusionui::icons {
         GameIcon{"item.type.stimpak", {"item.type.stimpak", "fo4.pipboy.syringe", "skyrim.tales.syringe", "starfield.tales.syringe", "fo3.item.stimpack", "fnv.item.stimpack"}},
         GameIcon{"item.type.book", {"item.type.book", "fo4.pipboy.book", "skyrim.tales.book", "starfield.tales.book", "fo3.item.books", "fnv.item.books"}},
         GameIcon{"item.type.ammo", {"item.type.ammo", "fo4.pipboy.ammo", "skyrim.tales.ammo", "starfield.tales.ammo", "fo3.tales.ammo", "fnv.item.ammoswap"}},
-        GameIcon{"item.type.misc", {"item.type.misc", "item.type.misc", "skyrim.tales.dots", "starfield.tales.dots", "fo3.tales.dots", "item.type.misc"}},
+        GameIcon{"item.type.misc", {"item.type.misc", "fo76.tales.camp.category.misc", "skyrim.tales.dots", "starfield.tales.dots", "fo3.tales.dots", "fo3.tales.dots"}},
         GameIcon{"item.unique", {"item.unique", "item.unique", "skyrim.quest.diamond_filled", "starfield.tales.gem", "fo3.tales.gem", "item.unique"}},
         GameIcon{"item.type.holotape", {"item.type.book", "fo4.pipboy.book", "skyrim.tales.note", "starfield.tales.note", "fo3.tales.note", "fnv.item.books"}},
         GameIcon{"currency.caps.hud", {"currency.caps.hud", "fo4.pipboy.caps", "skyrim.tales.cap", "starfield.currency.credits", "currency.caps.hud", "currency.caps.hud"}},
@@ -333,6 +333,15 @@ namespace fusionui::icons {
         GameIcon{"fo76.crosshair.camera_20", {"fo76.crosshair.camera_20", "none", "none", "none", "none", "none"}},
         GameIcon{"fo76.crosshair.camera_21", {"fo76.crosshair.camera_21", "none", "none", "none", "none", "none"}},
         GameIcon{"fo76.crosshair.camera_22", {"fo76.crosshair.camera_22", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.automatic", {"fo76.crosshair.automatic", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.bow", {"fo76.crosshair.bow", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.heavy", {"fo76.crosshair.heavy", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.laser", {"fo76.crosshair.laser", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.launcher", {"fo76.crosshair.launcher", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.rifle", {"fo76.crosshair.rifle", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.shotgun", {"fo76.crosshair.shotgun", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.sniper", {"fo76.crosshair.sniper", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.crosshair.sniper_ring", {"fo76.crosshair.sniper_ring", "none", "none", "none", "none", "none"}},
     };
 
     constexpr std::string_view GameKey(std::string_view pack, std::string_view key) {

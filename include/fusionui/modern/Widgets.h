@@ -68,6 +68,9 @@ namespace fusionui::modern::w {
     bool Switch(const char* label, bool on, bool enabled = true);
     // A row of joined toggle buttons; returns the index clicked or -1.
     int Segmented(const char* id, std::span<const char* const> labels, int current);
+    // A hotkey button: press it, then a key. Esc or pad B cancels, Backspace or Delete unbinds (0). `vk` is a
+    // Windows virtual-key code; true on the frame it changed. `width` 0 sizes it to the key name.
+    bool Hotkey(const char* id, int& vk, float width = 0.0F);
     bool Search(const char* id, char* buffer, std::size_t size, const char* hint, float width);
     // Full-width sliders that always show the range they clamp to: the minimum and maximum sit
     // muted inside the frame's edges, the current value in its centre (all three in `format`).

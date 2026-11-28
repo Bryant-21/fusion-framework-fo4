@@ -19,7 +19,7 @@ namespace fusionui::core::hudlayout {
     enum class Id : std::uint8_t {
         None, Health, Ap, Needs, FusionCore, Experience, Team, Crosshair, Enemy, Stealth, Crit, Encounter,
         Compass, Quests, Notifications, Hold, Loot, Revive, Messages, Location, Subtitles, VaultBoy,
-        Fatigue, Flashlight, LimbCondition, PowerArmorWarning, Tutorial, Magicka, Dialogue, HintBar,
+        Fatigue, Flashlight, PowerArmorWarning, Tutorial, Magicka, Dialogue, HintBar,
         // In-world markers by FO4 marker type: shown or hidden only, never moved (they ride their world point).
         WorldQuest, WorldPlayerSet, WorldLocation, WorldCompanion, WorldPowerArmor, WorldEnemy, WorldRecon, Count
     };
@@ -46,7 +46,6 @@ namespace fusionui::core::hudlayout {
         {Id::Team, "team", "Team", Group::Status, false},
         {Id::Fatigue, "fatigue", "Fatigue warning", Group::Status, false},
         {Id::Flashlight, "flashlight", "Pip-Boy light", Group::Status, false},
-        {Id::LimbCondition, "limb_condition", "Limb condition", Group::Status, false},
         {Id::Crosshair, "crosshair", "Crosshair", Group::Combat, true},
         {Id::Enemy, "enemy", "Enemy target", Group::Combat, false},
         {Id::Stealth, "stealth", "Stealth", Group::Combat, false},
@@ -118,7 +117,7 @@ namespace fusionui::core::hudlayout {
         constexpr Fit kStatus{0.7F, 1040}, kBottom{0.75F, 1060}, kTop{0.75F, 0}, kTopSide{0.8F, 0}, kCentre{0.8F, 540};
         switch (id) {
         case Id::Health: case Id::Ap: case Id::Magicka: case Id::Needs: case Id::FusionCore: case Id::Location:
-        case Id::Team: case Id::Flashlight: case Id::LimbCondition:
+        case Id::Team: case Id::Flashlight:
             return kStatus;
         case Id::Fatigue: return {kStatus.scale, kStatus.pivotY, -20, 0};  // clear of the weapon icon now on its row
         case Id::Compass: case Id::Crit: case Id::Encounter: case Id::Experience: case Id::Subtitles: case Id::PowerArmorWarning:

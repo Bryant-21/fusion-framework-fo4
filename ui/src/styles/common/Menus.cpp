@@ -1,4 +1,5 @@
 #include "styles/common/Menus.h"
+#include "fusionui/fo76/Theme.h"
 #include "styles/Controls.h"
 #include "styles/Frames.h"
 #include "styles/PhotoOverlays.h"
@@ -36,7 +37,7 @@ namespace fusionui::styles::menus {
             auto result = model.Press(key);
             if (result.kind != screens::KeypadOutcome::Kind::None) outcome = std::move(result);
         };
-        const auto ink = common::HudColor();
+        const auto ink = fo76::theme::MenuInk();
         const bool skyrim = CurrentFamily() == Family::Skyrim;
         const float width = skyrim ? 410.0F : Classic() ? 400.0F : 360.0F;
         const Rect body{(Width() - width) / 2, skyrim ? 130.0F : 100.0F, width, skyrim ? 410.0F : 500.0F};
@@ -75,7 +76,7 @@ namespace fusionui::styles::menus {
         fusionui::styles::PhotoOverlays(view);
         const auto& model = view.model;
         if (!model.visible) return;
-        const auto ink = common::HudColor();
+        const auto ink = fo76::theme::MenuInk();
         const bool starfield = CurrentFamily() == Family::Starfield;
         const float width = starfield ? 555.0F / 1.5F : Classic() ? 410.0F : 350.0F;
         const float x = starfield ? 1332.0F / 1.5F : Width() - width - 30;

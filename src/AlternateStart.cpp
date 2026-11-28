@@ -180,11 +180,11 @@ void ApplySuppression()
 
 bool ChangeLooksMenuSex(RE::IMenu& looksMenu, std::uint32_t sex)
 {
-    const REL::Relocation<void**> utils{ids::CharacterCreation::ChargenUtils};
+    const REL::Relocation<void**> utils{RE::ID::BGSChargenUtils::Instances};
     auto* chargen = utils.get()[0];
     if (!chargen || utils.get()[1]) return false;
     const REL::Relocation<void (*)(void*, std::uint32_t)> change{ids::CharacterCreation::ChangeSex};
-    const REL::Relocation<void (*)(RE::IMenu*)> regions{ids::CharacterCreation::InitializeBoneRegions};
+    const REL::Relocation<void (*)(RE::IMenu*)> regions{RE::ID::LooksMenu::LoadCharacterParameters};
     change(chargen, sex);
     regions(&looksMenu);
     spdlog::info("alternate start: character sex changed to {}", sex);

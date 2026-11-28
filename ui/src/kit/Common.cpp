@@ -213,6 +213,10 @@ namespace fusionui::common {
             const auto now = ::GetTickCount64();
             if (now < next.load(std::memory_order_relaxed)) return;
             next = now + 2000;
+            if (const auto forced = core::PadFamilyNamed(settings::Shared().Load().GetString("Gamepad", "sPadGlyphs", "auto"))) {
+                core::CurrentPadFamily() = *forced;
+                return;
+            }
             UINT count = 0;
             if (::GetRawInputDeviceList(nullptr, &count, sizeof(RAWINPUTDEVICELIST)) != 0) return;
             std::vector<RAWINPUTDEVICELIST> devices(count);

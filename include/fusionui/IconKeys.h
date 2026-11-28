@@ -348,6 +348,15 @@ namespace fusionui::icons {
         {"fo76.crosshair.camera_20", ""},
         {"fo76.crosshair.camera_21", ""},
         {"fo76.crosshair.camera_22", ""},
+        {"fo76.crosshair.automatic", ""},
+        {"fo76.crosshair.bow", ""},
+        {"fo76.crosshair.heavy", ""},
+        {"fo76.crosshair.laser", ""},
+        {"fo76.crosshair.launcher", ""},
+        {"fo76.crosshair.rifle", ""},
+        {"fo76.crosshair.shotgun", ""},
+        {"fo76.crosshair.sniper", ""},
+        {"fo76.crosshair.sniper_ring", ""},
     };
 
     inline constexpr const char* kPlaceholderGlyph = "\xEF\x81\x99";  // circle-question

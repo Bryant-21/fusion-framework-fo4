@@ -27,16 +27,22 @@ void UpdateHook(RE::BarterMenu* menu, bool inContainer)
     originalUpdate(menu, inContainer);
     if (nested) return;
     Update update{menu};
-    std::vector<RE::TESFaction*> factions;
     const auto chest = menu->vendorChestRef.get();
     auto* data = RE::TESDataHandler::GetSingleton();
     if (chest && chest->inventoryList && data) {
-        std::optional<std::uint32_t> reset;
-        for (auto* faction : data->GetFormArray<RE::TESFaction>()) {
-            if (!faction || !(faction->data.flags & 0x4000) || faction->vendorData.merchantContainer != chest.get()) continue;
-            reset = std::max(reset.value_or(0), faction->vendorData.lastDayReset);
-            factions.push_back(faction);
+        // Which factions vend from a chest is static data: scan all factions once per chest, not on every menu update.
+        static std::uint32_t scannedChest{};
+        static std::vector<RE::TESFaction*> factions;
+        if (scannedChest != chest->formID) {
+            factions.clear();
+            for (auto* faction : data->GetFormArray<RE::TESFaction>()) {
+                if (!faction || !(faction->data.flags & 0x4000) || faction->vendorData.merchantContainer != chest.get()) continue;
+                factions.push_back(faction);
+            }
+            scannedChest = chest->formID;
         }
+        std::optional<std::uint32_t> reset;
+        for (const auto* faction : factions) reset = std::max(reset.value_or(0), faction->vendorData.lastDayReset);
         if (reset) {
             update.chest = chest.get();
             update.factions = factions;

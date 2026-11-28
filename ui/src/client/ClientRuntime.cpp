@@ -16,6 +16,10 @@
 #include <utility>
 #include <cstddef>
 
+namespace fusionui::common {
+    void WarmShaders(ID3D11Device* device);  // kit/ImageModes.cpp
+}
+
 namespace fusionui {
     namespace {
         // Clients draw one at a time on the render thread; Render reads it right after its client's Draw.
@@ -60,6 +64,7 @@ namespace fusionui::client {
             if (backend_) ImGui_ImplDX11_Shutdown();
             backend_ = ImGui_ImplDX11_Init(frame.device, frame.context);
             device_ = frame.device;
+            if (backend_) common::WarmShaders(frame.device);
         }
         if (!backend_) { ImGui::SetCurrentContext(previous); return; }
         auto& io = ImGui::GetIO();

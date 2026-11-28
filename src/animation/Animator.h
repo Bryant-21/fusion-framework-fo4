@@ -88,6 +88,8 @@ namespace bridge::anim
     std::vector<std::string_view> FlightEndEvents(Role role);
     // Weapon-type sets to try in order; WEAPON_TYPE values, 0xFF = nothing equipped.
     std::vector<std::string> SetsForWeapon(std::uint32_t weaponType);
+    // The FNV/FO3 gun set a converted WEAP's `B21_<game>_<Kind>_...WeaponAnimationKeyword` names, else empty.
+    std::string_view SetForLegacyGunKeyword(std::string_view editorID);
 
     struct Transform
     {
@@ -111,6 +113,9 @@ namespace bridge::anim
     float BlendOutSeconds(const kf::Clip& clip);
     // The clip of a catalog `hold_pose` entry: no tracks (the base pose shows through), 0.5 s, one Fire key.
     kf::Clip HoldPoseClip();
+    // FNV's AttackLoop (2ha rifles, 2hh miniguns): a looping sequence with no loop or shot (Fire, Release, Hit) key. The
+    // engine replayed all of it while the trigger was held and fired at the weapon's rate from its first frame.
+    bool IsAttackLoop(const kf::Clip& clip);
     // Scene-graph names to try for a clip's bone or property target, in order: as keyed, without the KF "##" prefix (Gutsy's
     // "##Buzzsawblad" is "Buzzsawblad" in gutsybuzzsaw.nif), and without a geometry ":<index>" suffix.
     std::array<std::string, 3> NodeSpellings(const std::string& name);
@@ -155,7 +160,19 @@ namespace bridge::anim
     {
         std::vector<std::string> sets;  // preferred first; "mt" and "default" are always tried after
         std::string variant{ "normal" };
+        float aimPitch{};  // radians up to the combat target; picks the Up/Down/level attack and aim clips
     };
+
+    // +1 for an `...Up` clip, -1 for `...Down`, 0 otherwise (a trailing `_a`/`_b` take letter ignored).
+    int PitchVariant(std::string_view clipName);
+    int WantedPitchVariant(float aimPitch);
+
+    // TESObjectREFR::TalkingSequenceUpdate (FO4 1.10.155 PDB, as FNV): a talking sequence is posed at mouth openness (0..1,
+    // the loudest lip phoneme at the voice's playback position) times its length.
+    float TalkTime(const kf::Clip& clip, float openness);
+    // Its fallback while the voice has no lip data: openness sweeps 0 -> 1 -> 0, each sweep taking the clip's
+    // length in seconds.
+    float TalkFlap(float openness, float seconds, float length, bool& opening);
 
     // What CombatBehaviorContextMelee::CalculateAnimationData takes from a graph's clip data for one attack
     // (BGSAttackData::GetAttackClipData): seconds to the HitFrame, accumulation-root travel up to it and over the clip
@@ -178,7 +195,12 @@ namespace bridge::anim
         const std::vector<kf::Clip>& Clips() const { return clips; }
         const ClipInfo& Info(std::size_t clip) const { return infos[clip]; }
         // Clips for a role under a style: exact set+variant, then the normal variant, then mt/default, then any set.
+        // Attack, aim and ranged roles keep the clips whose Up/Down/level name matches the style's aim pitch, when any does.
         std::vector<std::size_t> Candidates(Role role, const Style& style) const;
+        // Only the style's own sets and mt/default, never the any-set fallback.
+        std::vector<std::size_t> Styled(Role role, const Style& style) const;
+        // Styled, narrowed to the style's aim pitch like Candidates: the clips a stance layer may loop.
+        std::vector<std::size_t> Stance(Role role, const Style& style) const;
         bool Has(Role role) const { return !byRole[static_cast<std::size_t>(role)].empty(); }
         std::size_t Count(Role role) const { return byRole[static_cast<std::size_t>(role)].size(); }
         std::optional<std::size_t> ForEvent(Role role, std::string_view event) const;
@@ -186,10 +208,12 @@ namespace bridge::anim
         std::optional<AttackTiming> Timing(Role role, std::string_view event, const Style& style) const;
         float Speed(std::size_t clip) const { return speeds[clip]; }
         const kf::Track* Find(std::size_t clip, const std::string& bone) const;
-        // LoopStart/StartLoop .. LoopEnd/EndLoop/LoopStop region, if the clip has one.
+        // LoopStart/StartLoop .. LoopEnd/EndLoop/LoopStop region, if the clip has one; all of an attack_ranged AttackLoop.
         std::optional<std::pair<float, float>> LoopRegion(std::size_t clip) const { return loops[clip]; }
 
     private:
+        std::vector<std::size_t> Unpitched(Role role, const Style& style) const;
+
         std::vector<kf::Clip> clips;
         std::vector<ClipInfo> infos;
         std::vector<std::unordered_map<std::string, std::size_t>> trackIndex;
@@ -208,6 +232,8 @@ namespace bridge::anim
         bool backward{};
         bool sustain{};          // keep looping an action's loop region (gatling, held attack)
         bool driveLocomotion{};  // the engine is not moving the actor; locomotion root motion moves it
+        // A looping layer over the base, as FNV's weapon-out aim idle: per bone it wins where its priority >= the base's.
+        std::optional<Role> stance;
         Style style;
     };
 
@@ -235,12 +261,17 @@ namespace bridge::anim
         // Final local transform for a bone, falling back to its rest transform for unauthored channels.
         Transform Evaluate(const std::string& bone, const Transform& rest) const;
         float HeadTrack() const;
+        // Highest priority among the playing clips' tracks on the bone (0xFF counts as 0, as in Evaluate); 0 without one.
+        std::uint8_t Priority(const std::string& bone) const;
+        // Whether a playing clip (base, fading base, stance or action) has a track on the bone.
+        bool Keys(const std::string& bone) const;
         Role BaseRole() const { return baseRole; }
         std::optional<Role> ActionRole() const;
         // Death holds its last frame; true once it got there.
         bool Holding() const { return holding; }
         const kf::Clip* BaseClip() const { return current.clip == none ? nullptr : &set->Clips()[current.clip]; }
         const kf::Clip* ActionClip() const { return action.clip == none ? nullptr : &set->Clips()[action.clip]; }
+        const kf::Clip* StanceClip() const { return stance.clip == none ? nullptr : &set->Clips()[stance.clip]; }
         // The base clip's accumulation-root speed (units/s) and the playback rate the last Update gave it.
         float BaseSpeed() const { return current.clip == none ? 0.0F : set->Speed(current.clip); }
         float BaseRate() const { return baseRate; }
@@ -277,6 +308,8 @@ namespace bridge::anim
         Play previous;
         float previousWeight{};
         float fadeSeconds{ 0.2F };
+        Play stance;
+        float stanceWeight{};
         Play action;
         Role actionRole{};
         float actionWeight{};

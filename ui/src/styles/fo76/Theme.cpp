@@ -20,10 +20,20 @@ namespace fusionui::fo76 {
             static std::atomic<theme::ColorScheme> scheme{theme::ColorScheme::Hud};
             return scheme;
         }
+        std::atomic<ImU32>& HighlightStore() {
+            static std::atomic<ImU32> highlight{};
+            return highlight;
+        }
     }
     theme::ColorScheme theme::Scheme() { return SchemeStore().load(std::memory_order_relaxed); }
     void theme::SetScheme(ColorScheme scheme) { SchemeStore().store(scheme, std::memory_order_relaxed); }
-    ImU32 theme::Hud(ImU32 fo76) { return SchemeInk(Scheme(), fo76, common::HudColor()); }
+    ImU32 theme::Highlight() { return HighlightStore().load(std::memory_order_relaxed); }
+    void theme::SetHighlight(ImU32 highlight) { HighlightStore().store(highlight, std::memory_order_relaxed); }
+    ImU32 theme::Hud(ImU32 fo76) { return SchemeInk(Scheme(), fo76, common::HudColor(), Highlight()); }
+    bool theme::Fo76Inks() {
+        return Scheme() == ColorScheme::Fo76 && modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout76;
+    }
+    ImU32 theme::MenuInk(ImU32 fo76) { return Fo76Inks() ? fo76 : common::HudColor(); }
 
     using fo4::Align;
     using fo4::Canvas;
@@ -84,13 +94,6 @@ namespace fusionui::fo76 {
             icons::Draw(Canvas(), key, {centre.x + offset.x, centre.y + offset.y}, Px(size), color, 1.0F, false, angle);
         });
         icons::Draw(Canvas(), key, centre, Px(size), tint, 1.0F, false, angle);
-    }
-
-    void ShadowGlyph(ImVec2 center, float radius, std::uint32_t padButton, ImU32 color) {
-        ShadowLayers(kTextShadow, AlphaOf(color), [&](ImVec2 offset, ImU32 tint) {
-            common::PadGlyph(Canvas(), {center.x + offset.x, center.y + offset.y}, radius, padButton, tint);
-        });
-        common::PadGlyph(Canvas(), center, radius, padButton, color);
     }
 
     void Window(float x0, float y0, float x1, float y1, float alpha) {
@@ -200,13 +203,10 @@ namespace fusionui::fo76 {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) clicked = static_cast<int>(i);
             }
             const ImU32 ink = hover ? IM_COL32(0, 0, 0, 255) : WithAlpha(baseInk, enabled ? 1.0F : 0.5F);
-            if (glyph(hints[i]) && hover) common::PadGlyph(Canvas(), Stage(x + keyWidths[i] / 2, top + kHeight / 2), Px(kGlyph), hints[i].padButton, ink);
-            else if (glyph(hints[i])) ShadowGlyph(Stage(x + keyWidths[i] / 2, top + kHeight / 2), Px(kGlyph), hints[i].padButton, ink);
-            else if (hover) fo4::Text(x, top + kTextDy, kKeySize, keys[i], ink);
-            else ShadowText(x, top + kTextDy, kKeySize, keys[i], ink);
-            const float lx = x + keyWidths[i] + kKeyGap;
-            if (hover) fo4::Text(lx, top + kTextDy, kLabelSize, labels[i], ink, boldLabels);
-            else ShadowText(lx, top + kTextDy, kLabelSize, labels[i], ink, boldLabels);
+            // bsbuttonhintbar.swf sets no filter; a drop shadow under a glyph or label read as a second, offset copy.
+            if (glyph(hints[i])) common::PadGlyph(Canvas(), Stage(x + keyWidths[i] / 2, top + kHeight / 2), Px(kGlyph), hints[i].padButton, ink);
+            else fo4::Text(x, top + kTextDy, kKeySize, keys[i], ink);
+            fo4::Text(x + keyWidths[i] + kKeyGap, top + kTextDy, kLabelSize, labels[i], ink, boldLabels);
             x += widths[i] + kSpacing;
         }
         return clicked;
@@ -275,8 +275,9 @@ namespace fusionui::fo76 {
         if (!m.value.empty()) {
             const float vw = TextWidth(32.0F, m.value, true), w = 26.0F + 6.0F + vw;
             const float x = 960.0F - w / 2;
-            ShadowIcon(m.currency, x + 13.0F, 496.0F, 26.0F, theme::Hud(theme::Ink));
-            ShadowText(x + 32.0F, 474.3F, 32.0F, m.value, theme::Hud(theme::Ink), true);
+            // The price keeps its place under the item line, which a warning pushes down.
+            ShadowIcon(m.currency, x + 13.0F, lineY + 56.2F, 26.0F, theme::Hud(theme::Ink));
+            ShadowText(x + 32.0F, lineY + 34.5F, 32.0F, m.value, theme::Hud(theme::Ink), true);
         }
 
         const int count = static_cast<int>(m.buttons.size());

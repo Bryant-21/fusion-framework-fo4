@@ -108,7 +108,7 @@ void Increase(const Owner& owner, std::uint32_t skill, float newLevel)
     const auto sequence = increases.load();
     ring[sequence % kRing] = {skill, newLevel};
     increases = sequence + 1;
-    spdlog::info("progression: {} -> {}", value->formEditorID.c_str(), newLevel);
+    spdlog::info("progression: {} -> {}", value->formEditorID.c_str() ? value->formEditorID.c_str() : "", newLevel);
     AddCharacterProgress(owner, owner.rules.onSkillIncrease(owner.rules.context, skill, newLevel));
 }
 
@@ -334,7 +334,7 @@ bool MakeLegendary(const AV* value)
         auto& state = skills[value->GetFormID()];
         state.experience = 0.0F;
         ++state.legendary;
-        spdlog::info("progression: {} legendary #{} (reset to {})", value->formEditorID.c_str(), state.legendary, reset);
+        spdlog::info("progression: {} legendary #{} (reset to {})", value->formEditorID.c_str() ? value->formEditorID.c_str() : "", state.legendary, reset);
         return true;
     });
 }

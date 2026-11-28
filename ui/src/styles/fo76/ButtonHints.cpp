@@ -20,12 +20,13 @@ namespace fusionui::fo76 {
         for (const auto& h : hints) {
             const auto color = h.enabled ? ink : Fade(ink, 0.5F);
             const float keyW = keyWidth(h);
+            // No drop shadow, as bsbuttonhintbar.swf: one read as a second, offset copy of each glyph and label.
             if (pad && h.padButton != common::kNoPad)
-                ShadowGlyph(fo4::Stage(x + keyW / 2, plateTop + kPlateHeight / 2), fo4::Px(kGlyphRadius), h.padButton, color);
-            else Caps(x, plateTop + 14 + kDy, kKeyCap, h.key, color, false, Align::Left, 0.0F, kDrop);
+                common::PadGlyph(fo4::Canvas(), fo4::Stage(x + keyW / 2, plateTop + kPlateHeight / 2), fo4::Px(kGlyphRadius), h.padButton, color);
+            else Caps(x, plateTop + 14 + kDy, kKeyCap, h.key, color);
             x += keyW + kKeyGap;
             const auto label = Upper(h.label);
-            Caps(x, plateTop + 9 + kDy, kLabelCap, label, color, true, Align::Left, 0.0F, kDrop);
+            Caps(x, plateTop + 9 + kDy, kLabelCap, label, color, true);
             x += CapsWidth(kLabelCap, label, true) + kHintGap;
         }
     }

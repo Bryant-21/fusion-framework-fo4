@@ -12,11 +12,10 @@ std::mutex mutex;
 std::vector<RE::ObjectRefHandle> doors;
 std::atomic_int answer{-2};  // -2 open, -1 cancelled, else an index into doors
 
-RE::TESObjectREFR* LinkedDoor(const RE::TESObjectREFR& door)
+const RE::DoorTeleportData* Teleport(const RE::TESObjectREFR& door)
 {
     const auto* extra = door.extraList ? door.extraList->GetByType<RE::ExtraTeleport>() : nullptr;
-    const auto* data = extra ? extra->teleportData : nullptr;
-    return data ? data->linkedDoor.get().get() : nullptr;
+    return extra ? extra->teleportData : nullptr;
 }
 
 RE::TESWorldSpace* WorldOf(const RE::TESObjectREFR& ref)
@@ -25,10 +24,22 @@ RE::TESWorldSpace* WorldOf(const RE::TESObjectREFR& ref)
     return cell && cell->IsExterior() ? cell->worldSpace : nullptr;
 }
 
-std::string Label(const RE::TESObjectREFR& target, const RE::TESWorldSpace& world)
+// The linked door's world, else the world of the transition cell the engine resolved for the door.
+// A persistent door in a world that has not loaded has no parent cell; its save cell (the world's
+// persistent cell) still names the world, as TESObjectREFR::GetWorldSpace falls back to.
+RE::TESWorldSpace* TargetWorld(const RE::DoorTeleportData& data, const RE::TESObjectREFR* target)
+{
+    const auto* cell = target ? target->GetParentCell() : nullptr;
+    if (!cell && target) cell = target->GetSaveParentCell();
+    if (cell && cell->worldSpace) return cell->worldSpace;
+    return data.transitionCell ? data.transitionCell->worldSpace : nullptr;
+}
+
+std::string Label(const RE::TESObjectREFR* target, const RE::TESWorldSpace& world)
 {
     if (auto name = RE::TESFullName::GetFullName(world); !name.empty()) return std::string{name};
-    if (auto name = RE::TESFullName::GetFullName(target); !name.empty()) return std::string{name};
+    if (target)
+        if (auto name = RE::TESFullName::GetFullName(*target); !name.empty()) return std::string{name};
     return world.GetFormEditorID();
 }
 
@@ -47,12 +58,19 @@ bool ShowDestinationsNative(std::monostate, RE::TESObjectREFR* hub, float radius
     if (!home) return false;
     std::vector<RE::ObjectRefHandle> handles;
     std::vector<Destination> found;
+    int scanned = 0;
     const auto visit = [&](RE::TESObjectREFR* door) {
-        if (auto* target = door ? LinkedDoor(*door) : nullptr)
-            if (auto* world = WorldOf(*target); world && world != home) {
-                found.push_back({handles.size(), world, Label(*target, *world)});
-                handles.push_back(door->GetHandle());
-            }
+        ++scanned;
+        const auto* data = door ? Teleport(*door) : nullptr;
+        if (!data) return RE::BSContainer::ForEachResult::kContinue;
+        const auto* target = data->linkedDoor.get().get();
+        auto* world = TargetWorld(*data, target);
+        spdlog::info("travel: door {:08X} -> {:08X} in {}", door->GetFormID(), target ? target->GetFormID() : 0,
+                     world ? world->GetFormEditorID() : "no world");
+        if (world && world != home) {
+            found.push_back({handles.size(), world, Label(target, *world)});
+            handles.push_back(door->GetHandle());
+        }
         return RE::BSContainer::ForEachResult::kContinue;
     };
     // Load doors are persistent: they live in the world's persistent cell until their own cell attaches.
@@ -60,7 +78,11 @@ bool ShowDestinationsNative(std::monostate, RE::TESObjectREFR* hub, float radius
     if (auto* cell = hub->GetParentCell()) cell->ForEachReferenceInRange(origin, radius, visit);
     if (home->persistentCell) home->persistentCell->ForEachReferenceInRange(origin, radius, visit);
     const auto rows = Unique(std::move(found));
-    if (rows.empty()) return false;
+    if (rows.empty()) {
+        spdlog::warn("travel: no destinations near {:08X}: {} refs in range, persistent cell {}", hub->GetFormID(), scanned,
+                     home->persistentCell ? "scanned" : "missing");
+        return false;
+    }
 
     std::vector<std::string> labels;
     {

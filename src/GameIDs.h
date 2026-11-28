@@ -12,12 +12,25 @@ namespace LeftHand {
 namespace Explosion {
     inline constexpr REL::VariantID SpawnExplosion{ 1013178, 2236642 };
 }
+namespace PerkSystem {
+    // GameScript mem_Actor_HasPerk (Papyrus Actor.HasPerk native). Moved from Tales (PerkGates, in game there);
+    // Tales docs/re/PERK_CARD_VANILLA_GATES_AUDIT_2026-10-16.md.
+    inline constexpr REL::VariantID PapyrusActorHasPerk{ 581736, 2251564 };
+}
+namespace QuickTrade {
+    // bool Actor::CalculateOffersServices(): the vendor test behind the GetOffersServicesNow condition (a current vendor
+    // faction within its hours, conditions and location, with a buy/sell list or "everything not in list"). OG manual95;
+    // AE callgraph45, body identical (vendor faction at +0x330) and the only caller is Script::GetOffersServiceCondition
+    // Function on 1.11.221/240. OG id only in 1.10.163, AE id only in 1.11.x.
+    inline constexpr REL::VariantID CalculateOffersServices{ 870693, 2230004 };
+    // static void BarterMenu::OpenBarterMenu(Actor&): what Papyrus Actor.ShowBarterMenu (the dialogue Trade fragments) and
+    // the ShowBarterMenu console command call; stops the actor's dialogue and queues OpenBarterMenuMessage. OG exact_match;
+    // AE: Script::ShowBarterMenu's only callee on 1.11.221/240, same body. OG id only in 1.10.163, AE id only in 1.11.x.
+    inline constexpr REL::VariantID OpenBarterMenu{ 1391806, 2222699 };
+}
 namespace CharacterCreation {
-    // Moved from Tales (in-game proven there): the chargen utility pair (object, busy flag), its sex switch and
-    // LooksMenu's bone-region rebuild.
-    inline constexpr REL::VariantID ChargenUtils{ 933771, 4803944 };
+    // Moved from Tales (in-game proven there): the chargen sex switch.
     inline constexpr REL::VariantID ChangeSex{ 723837, 2227266 };
-    inline constexpr REL::VariantID InitializeBoneRegions{ 513878, 2223356 };
 }
 namespace Damage {
     // void ActorUtils::CalculateDamageTypeResistances(Actor*): rebuilds the typed resistances from the
@@ -40,17 +53,23 @@ namespace PrecombineIndex {
     inline constexpr REL::VariantID CursorGoto{ 939871, 2199354 };     // BPTree::CursorGoto
 }
 // Fusion Fixes (src/fixes); each is byte-verified before patching.
-namespace CombatPathingAE {
-    // Next-gen only (absent from the OG database); docs/fixes/combat-attack-location.md.
-    inline constexpr REL::ID FindAttackLocationFlood{ 2240643 };
-}
 namespace InteriorCell {
     // TESObjectCELL::CalcRefCenterPoint's calcMinMaxFunc lambda (1.10.155 PDB); docs/fixes/interior-coordinate-limit.md.
     inline constexpr REL::VariantID CalcRefCenterMinMax{ 1486690, 2200549 };
 }
-namespace Conditions {
-    // TESCondition::IsTrue(ConditionCheckParams&); docs/fixes/STORY_CONDITION_SCOPE.md.
-    inline constexpr REL::VariantID IsTrueScoped{ 743921, 2211990 };
+namespace GrassRace {
+    // BGSGrassManager / TES (1.10.155 PDB names; OG 0x18FF20 / 0x1915B0 / 0xF5D60, AE 1.11.240 0x33A690 / 0x33BFE0 /
+    // 0x2CE0F0); docs/fixes/grass-shape-race.md.
+    inline constexpr REL::VariantID AddCellGrass{ 171173, 2193854 };
+    inline constexpr REL::VariantID RemoveCellGrass{ 334567, 2193857 };
+    inline constexpr REL::VariantID HandleQueuedLoadedAreaShift{ 431181, 2192025 };
+}
+namespace Patrol {
+    // PatrolActorPackageData (1.10.155 PDB; NG ids by caller on 1.11.240); docs/fixes/patrol-start-at-nearest.md.
+    inline constexpr REL::VariantID StartAtNearestPoint{ 720250, 2235059 };
+    inline constexpr REL::VariantID SetCurrentReference{ 1172305, 2235058 };
+    inline constexpr REL::VariantID GetSpace{ 57718, 2201165 };                 // TESObjectREFR::GetSpace
+    inline constexpr REL::VariantID GetPatrolRefCanBeUsedBy{ 17487, 2190441 };  // ExtraDataList
 }
 // Moved from F4FS [EngineFixes] (FusionFramework.toml [Fixes]); redb al/decomp + original bytes on 1.10.163 /
 // 1.11.221 / 1.11.240, each byte-gated before patching (docs/fixes/streamer-stability.md and the papyrus/scaleform docs).
@@ -62,8 +81,7 @@ namespace StreamerSlots {
     inline constexpr std::ptrdiff_t kLookupAeOffset = 0x4F6;
 }
 namespace StreamerColdList {
-    // OG GetEntry is inlined into AE RunControl; redb al and original bodies.
-    inline constexpr REL::ID GetEntryOg{ 1308512 };
+    // OG GetEntry (RE::ID::BSSystemFileStreamer::GetEntry) is inlined into AE RunControl.
     // Original GetEntry (OG) / inlined RunControl (AE), byte-identical AE offsets on 221 / 240.
     inline constexpr std::ptrdiff_t kScanOgOffset = 0x251;
     inline constexpr std::ptrdiff_t kScanAeOffset = 0xB93;
@@ -80,11 +98,9 @@ namespace StreamerAtomicSignal {
 namespace BSFilePrefetch {
     // AE inlines Close in both destructors.
     inline constexpr REL::VariantID Close{ 940676, 2268937 };
-    inline constexpr REL::VariantID Destroy{ 1313661, 2268934 };
     inline constexpr REL::VariantID ScalarDestroy{ 772883, 2268962 };
-    inline constexpr REL::VariantID CacheDestroy{ 719458, 2268928 };
     inline constexpr REL::VariantID Prefetch{ 710441, 2268954 };
-    // AE shared refcount-release helper contains an inlined PageCache destructor; OG calls CacheDestroy.
+    // AE shared refcount-release helper contains an inlined PageCache destructor; OG calls BSFile_PageCache::Dtor.
     inline constexpr REL::ID CacheReleaseAe{ 2268966 };
     // AE CacheReleaseAe past its null test + je rel32 (capstone 221/240): `push rbx; sub rsp, 0x20`, 5 movable bytes.
     inline constexpr std::ptrdiff_t kCacheReleaseBodyAeOffset = 9;
@@ -100,9 +116,8 @@ namespace ScaleformFastStrings {
     inline constexpr REL::VariantID SetInteger{ 577919, 2286610 };
 }
 namespace ScaleformFirstInit {
-    // redb: Main::Swap (163 0xD38700, 221 0xC32EC0, 240 0xC33250). Its first statement calls
-    // BSScaleformRenderer::Initialize while the renderer is uninitialised: `call rel32` at +0x24 on all three (redb xrefs).
-    inline constexpr REL::VariantID MainSwap{ 1075087, 2228913 };
+    // Main::Swap's first statement calls BSScaleformRenderer::Initialize while the renderer is uninitialised:
+    // `call rel32` at +0x24 on 163, 221 and 240 (redb xrefs).
     inline constexpr std::ptrdiff_t kInitializeCallOffset = 0x24;
 }
 // [Archives] (src/archives), moved from F4FS: redb (1.10.155 PDB names bridged to 163; AE ids from AL, checked on
@@ -122,9 +137,6 @@ namespace Archives {
     // Archive2::BSALoader::BSALoader(const BSTSmartPointer<Stream>&, bool stringsOnly), called by RegisterBSA (the
     // "BSA\0" branch of Register) and IterateArchivePathStrings: OG 0x1b740c0, AE 221 0x169fa30, AE 240 0x169fd90.
     inline constexpr REL::VariantID BsaLoaderCtor{ 485331, 2269339 };
-    // MemoryManager::AutoScrapBuffer::AutoScrapBuffer(size, alignment): OG 0x1b0ecc0, AE 240 0x1657af0. The default
-    // constructor is CommonLibF4's RE::MemoryManager::AutoScrapBuffer.
-    inline constexpr REL::VariantID AutoScrapBufferSized{ 1305199, 2267866 };
     // Archive2::ReaderStream::spSource (redb ctor/DoOpen/DoClone: OG 163 size 0x40, AE 240 size 0x48; the fields after
     // it keep their order). Flags: "standard" (zlib) context, platform context, embedded name (BSA).
     inline constexpr std::size_t kReaderSourceOg = 0x10;
@@ -141,8 +153,6 @@ namespace PipboyModel {
     // the role-4 Pip-Boy subgraph into player+0x8C8 with these two calls; same arguments on 1.10.155 and 1.11.240.
     inline constexpr REL::VariantID RequestAnimationSubGraph{ 185117, 2236382 };  // (Actor, Manager, Role, keywords, priority, handles, ids)
     inline constexpr REL::VariantID ReleaseSubGraph{ 143557, 2236386 };           // (Actor, handles, bool)
-    // QSource<TESEquipEvent>, between EnterSneaking and EscortWaitStart in both id-spaces.
-    inline constexpr REL::VariantID EquipEventSource{ 1251703, 2201838 };
 }
 // Battle swap (src/music); evidence in docs/re/battle-music.md.
 namespace BattleMusic {
@@ -153,6 +163,11 @@ namespace BattleMusic {
     // BGSMusicType* BGSAudio::QBattleMusic(): the battle music default object (BTMS, slot 8). OG 1.10.163 0x82FD60 (PDB
     // name), AE 1.11.240 0x828FA0 (`DefaultObject(8)`, the call in AE UpdateCombatMusic).
     inline constexpr REL::VariantID QBattleMusic{ 172779, 2214787 };
+    // BGSAudio::QDeathMusic() (default object 9; OG 0x82FD90, AE 0x828FC0), added by BGSPlayerMusicChanger's
+    // BGSActorDeathEvent sink when the player dies, and BGSAudio::QDungeonClearedMusic() (default object 10; OG 0x82FD30,
+    // AE 0x828F80), added by BGSLocation::CheckLocationCleared. Both are MMT_ADD through ProcessMusicEvent; nothing removes them.
+    inline constexpr REL::VariantID QDeathMusic{ 1489111, 2214788 };
+    inline constexpr REL::VariantID QDungeonClearedMusic{ 438275, 2214786 };
 }
 // Moved from B21_TES (src/tes).
 namespace Magic {
@@ -170,17 +185,51 @@ namespace Player {
 // Moved from B21_AnimationBridge (src/animation, reached there as bridge::ids).
 namespace AnimationBridge {
     inline constexpr REL::ID SystemTimeClock{ 689807, 2234046, 2234046 };
+    // BipedAnim::RemovePart(BIPOBJECT*, bool queue3DTasks): OG 0x1BDF50 exact_match (official PDB name), AE 1.11.240
+    // 0x358AB0 exact_match, same body. For a held WEAP whose 3D hangs from a plain node of the actor it queues a detach
+    // of every child of that node (Biped3DDetach), not only the weapon. OG id only in 1.10.163, AE id only in 1.11.x.
+    inline constexpr REL::VariantID RemovePart{ 575576, 2194342 };
     // HitFrameHandler::executeHandler(Actor&, const BSFixedString& payload): the engine's "HitFrame" graph-event
     // handler. OG 0xF6B920 (exact_match 85), AE 0xDFCD90 (bsim 65, decompiles to the same body). It ignores
     // `this`; an empty payload means the actor's current melee equip index. It queues Actor::MeleeAttack.
     inline constexpr REL::ID HitFrame{ 88020, 2235282, 2235282 };
-    // static TESObjectWEAP::Fire(const BGSObjectInstanceT<TESObjectWEAP>&, TESObjectREFR*, BGSEquipIndex, TESAmmo*,
-    // AlchemyItem*): addrlib 90 on both. WeaponFireHandler::executeHandler passes the equip index as a plain uint32.
-    inline constexpr REL::ID WeaponFire{ 1056037, 2198960, 2198960 };
+    // kNVSE clip overrides (ClipOverrides.cpp). hkbAnimationBindingWithTriggers* AnimationFileManagerSingleton::
+    // GetBindingForClipGeneratorImpl(this, const hkbContext*, hkbClipGenerator*): OG 0x16A6F90 exact_match, AE 1.11.240
+    // 0x13689A0 (redb class match; decompiles to the OG body: GetGraphFromContext, context->m_behavior->m_userData,
+    // clip + 0x90 animation name, then BSBehaviorGraphSwapSingleton::GetClipGeneratorBinding).
+    inline constexpr REL::VariantID GetBindingForClipGenerator{ 684039, 2257432 };
+    // BShkbAnimationGraphHelpers::GetGraphFromContext(const hkbContext&): OG 0x1627DA0 exact_match, AE 0x13282E0 bsim (the
+    // call at the top of AE GetBindingForClipGeneratorImpl).
+    inline constexpr REL::VariantID GetGraphFromContext{ 675502, 2256907 };
+    // hkObjectResource* hkSerializeUtil::loadOnHeap(const void*, int, ErrorDetails*, LoadOptions): OG 0x1501130 exact_match
+    // (PDB name ?loadOnHeap@...PEBXH...), AE 0x12940B0 (same class; wraps the buffer in a memory reader, calls the stream form).
+    inline constexpr REL::VariantID LoadOnHeap{ 1467788, 2256100 };
+    // hkbAnimationBindingWithTriggers::hkbAnimationBindingWithTriggers(): OG 0x1878470 exact_match, AE 0x14894E0 callgraph.
+    inline constexpr REL::VariantID BindingWithTriggersCtor{ 374483, 2260595 };
+    // void BShkbUtils::ConvertAnimationAnnotations(const BSTHashMap<BSFixedString,int>& eventIds, hkbAnimationBindingWithTriggers&,
+    // const char* clip, const char* graph): OG 0x1705430 exact_match (PDB name), AE 1.11.240 0x139A590 (the call after the
+    // constructor in AE GetBindingForDynamicClipImpl 0x1368A10, same body: annotation tracks at animation +0x28, 24-byte
+    // triggers, "Event.payload" split at the dot). Both callers pass BShkbAnimationGraph::pProjectDBData (+0x370) + 0xA8.
+    inline constexpr REL::VariantID ConvertAnimationAnnotations{ 1225653, 2258077 };
+    // bool AIProcess::SetupSpecialIdle(Actor&, DEFAULT_OBJECT, TESIdleForm*, bool testConditions, TESObjectREFR*), what
+    // CommonLib's PlayIdle calls: OG 0xE35510, AE 1.11.240 0xCFB0D0 (redb function class 169626). CommonLib 98f464a's AE
+    // id 2231705 is StopCurrentIdle, so its PlayIdle starts nothing on AE.
+    inline constexpr REL::VariantID SetupSpecialIdle{ 1446774, 2231704 };
     // void EquippedWeaponData::StopLoopingFireSounds(EquippedWeaponData*): stops hAttackSound/hReverbSound when looping.
     // OG 0xE6F5D0 (exact_match 85, AL 815659), AE 0xD30A80 (bsim 65, AL 2232277, same body). Actor::SetAttackState calls it
     // when the state leaves 16; a graphless gun creature never leaves it, so its loop played on after the burst and death.
     inline constexpr REL::ID StopLoopingFireSounds{ 815659, 2232277, 2232277 };
+    // Creature talk clips (TESObjectREFR::TalkingSequenceUpdate's recipe). Actor::SpeakSoundFunction loads the line's lip file into
+    // HighProcessData+0x4A0 for any actor with 3D (no FaceGen check) and plays the voice into soundHandle[0] (+0x3CC, same on AE).
+    // const LipSynchAnim* AIProcess::GetLipAnim(AIProcess*): null until the lip entry is loaded. OG exact_match, AE exact_match
+    // (same body: high +0x10, handle +0x4A0, entry Data +0x20).
+    inline constexpr REL::VariantID GetLipAnim{ 378523, 2231859 };
+    // bool LipSynchAnim::GetPhonemesForTime(LipSynchAnim*, float seconds, float* out, uint32 count, SEX): OG exact_match; AE 0x36AB20
+    // (1.11.240), the function after IsOldVersion (versionNumber +0x2C) as in OG, same signature, 177 vs 175 bytes.
+    inline constexpr REL::VariantID GetPhonemesForTime{ 1111855, 2194621 };
+    // uint32 BSSoundHandle::GetPlaybackPosition(BSSoundHandle*) in ms: OG manual, AE exact_match (BSAudioManager::GetPlaybackPosition
+    // wrapper on both).
+    inline constexpr REL::VariantID GetPlaybackPosition{ 115053, 2267069 };
 
     // bool ActorMediator::DoAction(ActorMediator*, BGSActionData*): OG exact_match 85; AE 0xCE97A0 exact_match 70, the jump
     // target of TESActionData::DoIt (AE exact_match 75), decompiles to OG's body with GetEvent/RunEvent inlined.
@@ -193,9 +242,6 @@ namespace AnimationBridge {
     // static void ActorStateManager::SetStatesAfterAction(BGSActionData&, bool started): OG exact_match 85; AE 0xCEC9B0, called by
     // AE DoAction with the graph result.
     inline constexpr REL::VariantID SetStatesAfterAction{ 267243, 2231478 };
-    // static bool bhkWorld::SetMotion(NiAVObject*, hknpMotionPropertiesId::Preset {1 dynamic, 2 keyframed}, bool recurse,
-    // bool force, bool allowActivate): addrlib 90 on both; Actor::KillImpl's graphless death path calls it (DYNAMIC, 1, 1, 1).
-    inline constexpr REL::VariantID SetMotion{ 357289, 2277723 };
     // void AIProcess::DoKnockExplosion(AIProcess*, Actor*, const NiPoint3* source, float magnitude): OG 0xE83A60 exact_match 85;
     // AE 0xD46AB0 (AL 2232584, the AE caller of CanKnockDown with the same body: knockState 2, SetMotion, AddExplosionImpulse).
     // Without a graph ragdoll it only gives the char controller a velocity modifier and never ragdolls.
@@ -213,10 +259,6 @@ namespace AnimationBridge {
     // static bool TESHavokUtilities::NotifyReferenceOfDynamicMovement(TESObjectREFR&, bool): OG 0x63BBE0 exact_match 85; AE
     // 0x6AD3E0, the call in AE KillDying. KillImpl's graphless death path calls it (true) before SetMotion(DYNAMIC).
     inline constexpr REL::VariantID NotifyDynamicMovement{ 1134010, 2208695 };
-    // Actor's IAnimationGraphManagerHolder vtable (RE::VTABLE::Actor[5]): OG 0x2D3FDB8, AE 0x2568DB0, same id in both spaces.
-    // Slots 16-21 are the GetGraphVariableImpl overloads (id/float, id/bool, id/int, name/float, name/int, name/bool),
-    // verified against the 1.10.155 PDB bodies and the redb vtable dumps of 1.10.163 and 1.11.240.
-    inline constexpr REL::ID ActorGraphHolderVtable{ 453840, 453840, 453840 };
 
     // void Actor::UpdateMovement_Primary(Actor*, float): OG 0xD7CEB0 (fan_pdb/T1 match of the 1.10.155 PDB body), AE 0xC66910 (the
     // call in AE Actor::UpdateMovement 2229753, same body). It runs MovementControllerNPC::UpdateSmallDelta (vtable slot 7: the
@@ -261,5 +303,107 @@ namespace AnimationBridge {
     // GetFireLocationData(stance key), false + zero offset without it). Callers on both: AIProcess::UpdateGunState,
     // Actor::GetCurrentFireLocation, CombatProjectileAimController::CalculateFireLocationOffset.
     inline constexpr REL::VariantID GetFireLocationOffset{ 210509, 2231168 };
+}
+// Moved from Northern Fables with its bow runtime (in game there). Ported from the recovered B21_ConversionRuntime (official
+// 155 PDB names, OG exact matches, AE decompilation), re-checked with redb: every OG id resolves to the named PDB function;
+// AE ids match redb's cross-version class.
+namespace Bows {
+    // STAGGER_MAGNITUDE HitData::CalculateStagger(HitData*, Actor* aggressor, Actor* target). OG exact_match;
+    // AE 2236854 is the bsim match whose only caller is HitData::InitializeHitData (AE 2236843), as on OG.
+    inline constexpr REL::VariantID CalculateStagger{ 271587, 2236854 };
+    inline constexpr REL::VariantID HitCopy{ 123210, 2236860 };                     // HitData::Copy
+    inline constexpr REL::VariantID HitDestroy{ 1292566, 2236841 };                 // HitData::~HitData
+    inline constexpr REL::VariantID ActorStagger{ 1140790, 2230135 };               // Actor::Stagger. AE by callers (DoHitMe, StaggerEffect::Start) + SetStaggerMagnitude callee
+    // AIProcess::SetStaggerMagnitude. AE 0xD01600 writes the same middle-high +0x35C float as OG.
+    inline constexpr REL::VariantID SetMagnitude{ 820386, 2231846 };
+    inline constexpr REL::VariantID BlockDrain{ 1015274, 2209016 };                 // CombatFormulas::CalcBlockActionPointsDrain
+    inline constexpr REL::VariantID IsBashing{ 113793, 2231126 };                   // Actor::
+    inline constexpr REL::VariantID WeaponEquipIndex{ 652104, 2231095 };            // Actor::GetWeaponEquipIndex. AE by callers (AimAtTarget, Arrow*Handler)
+}
+// Moved from Northern Fables with its hand casting (src/tes/HandCasting.cpp; in game there), each checked against redb there.
+namespace HandCasting {
+    inline constexpr REL::VariantID StartCharge{ 873891, 2226329 };         // MagicCaster::
+    inline constexpr REL::VariantID StartCast{ 1219769, 2226331 };          // MagicCaster::
+    inline constexpr REL::VariantID ReleaseCast{ 549963, 2226293 };         // MagicCaster::
+    inline constexpr REL::VariantID InterruptCast{ 788485, 2226294 };       // MagicCaster::
+    inline constexpr REL::VariantID GetMagicNode{ 392772, 2226058 };        // ActorMagicCaster::
+    // ActorMagicCaster::GetIsDualCasting (uiFlags & 1). exact_match75 on OG and AE, same 10-byte body.
+    inline constexpr REL::VariantID GetIsDualCasting{ 587287, 2226065 };
+    inline constexpr REL::VariantID HandleRightAttack{ 300076, 2234896 };   // AttackBlockHandler::HandleRightAttackEvent; AE same body in redb
+    // Projectile::Launch(handle*, const ProjectileLaunchData&). AE has no name in redb: it is the call
+    // TESDataHandler::CreateProjectileAtLocation (2192305) makes after building the launch data, as OG, with the
+    // same projectile-type switch.
+    inline constexpr REL::VariantID LaunchProjectile{ 1452334, 2236958 };
+    // Projectile::SetOriginAndDirection(ProjectileLaunchData&): the gun aim, also run every frame for a held flame
+    // or beam. OG and AE named in redb.
+    inline constexpr REL::VariantID AimProjectile{ 1314608, 2236960 };
+    // SourceActionMap::DoAction(Actor*, DEFAULT_OBJECT). OG exact_match. AE 2226114 is redb callgraph-named; same body
+    // (ActionInput + TESActionData::DoIt, result 0) and the same callers (the ActorMagicCaster Request/Charge/Ready/
+    // Cast/Interrupt impls, FailCast, the casting animation helpers).
+    inline constexpr REL::VariantID SourceActionDoAction{ 816575, 2226114 };
+    // Actor::GetMagicCastingSource(const BGSEquipSlot*) and (BGSEquipIndex): 6-byte `return 1` stubs (FO4 dropped
+    // the left hand). Actor::GetMagicEquipSlot(CastingSource) returns the default equip index's slot. OG manual95;
+    // AE callgraph45, checked: same bodies and the same caller sets (DoEquip/DoUnequip, ToggleEquipSpell,
+    // CombatInventoryItemMagic; DoHitMe, UnequipObject, the strike-enchantment lambda; EquipSpell, GetDesiredEquipSlot).
+    inline constexpr REL::VariantID CastingSourceForSlot{ 1255266, 2718366 };
+    inline constexpr REL::VariantID CastingSourceForIndex{ 111722, 2718367 };
+    inline constexpr REL::VariantID MagicEquipSlot{ 377702, 2231265 };
+    // Actor::CombatHit's per-enchantment lambda (closure: Actor*, BGSEquipIndex*, target**, weapon**). Manual95 both.
+    inline constexpr REL::VariantID StrikeEnchantment{ 945838, 2231208 };
+    // ExtraDataList::SetCurrentCharge(float). OG exact_match (1.10.163 0x87160). AE 2190127 (1.11.240 0x27B710) is unnamed in
+    // redb: the callee of AE TESObjectREFR::SetCurrentCharge 2202602 at the same spot, same body (ExtraCharge 0x28, +0x18).
+    inline constexpr REL::VariantID SetCurrentCharge{ 648722, 2190127 };
+    // staffRelease. MagicCaster::CastSpellImmediate(MagicItem*, bool noHitEffectArt, TESObjectREFR* target, float
+    // effectiveness, bool hostileEffectivenessOnly, float magnitudeOverride, Actor* blame), vfunc 2: OG 0xC63390
+    // exact_match, AE 1.11.240 0xB823D0 exact_match. It sets the desired target only when one is passed.
+    inline constexpr REL::VariantID CastSpellImmediate{ 152390, 2226290 };
+    // MagicCaster::SetDesiredTarget(TESObjectREFR*): null stores the invalid handle. OG 0xC66310 exact_match, AE 1.11.240
+    // 0xB85810 bsim. FireProjectileFromSource aims at this target.
+    inline constexpr REL::VariantID SetDesiredTarget{ 1329374, 2226311 };
+    // MagicCaster::PrepareCastingSounds(MagicItem*) and PlayReleaseSound(MagicItem*): NonActorMagicCaster::CastSpellImmediate
+    // runs both after the base immediate cast, which plays no sound. OG 0xC668F0 / 0xC67CF0, AE 1.11.240 0xB85E30 / 0xB873C0,
+    // exact_match on both.
+    inline constexpr REL::VariantID PrepareCastingSounds{ 1433285, 2226324 };
+    inline constexpr REL::VariantID PlayReleaseSound{ 1013036, 2226340 };
+}
+namespace ChildWorldLod {
+    // BGSTerrainNode::CheckIntersectsLoadedRange (1.10.155 PDB; OG 0x7C5FA0, AE 1.11.221 0x7DABA0, 1.11.240 0x7DAEB0,
+    // 197 bytes each) clears the node's loaded-range flag 0x4000 unless pManager->pWorld == TES::GetWorldSpace(tes);
+    // without that flag BGSTerrainNode::Update never runs UpdateBlockVisibility, the per-cell hide of level-4 object
+    // LOD. redb xrefs: `call TES::GetWorldSpace` at +0x1B on all three. Evidence: docs/status/tes.md (2026-11-15).
+    inline constexpr REL::VariantID CheckIntersectsLoadedRange{ 663765, 2213659 };
+    inline constexpr std::ptrdiff_t kGetWorldSpaceCallOffset = 0x1B;
+    // AE only: BGSTerrainNode::Update (1.11.221 0x7D9A80, 1.11.240 0x7D9D90) inlines the same check, with its
+    // `call TES::GetWorldSpace` at +0x3B on both (redb xrefs); only BGSTerrainManager::Update still calls the
+    // function. OG 1.10.163's BGSTerrainNode::Update (0x7C51B0) calls CheckIntersectsLoadedRange instead.
+    inline constexpr REL::ID TerrainNodeUpdateAE{ 2213650 };
+    inline constexpr std::ptrdiff_t kNodeUpdateGetWorldSpaceCallOffsetAE = 0x3B;
+    // TES::GetWorldSpace (OG 0xF7A80, AE 1.11.221 0x2D0100, 1.11.240 0x2D0420), the call the gate checks.
+    inline constexpr REL::VariantID GetWorldSpace{ 778800, 2192045 };
+}
+namespace ObjectCloth {
+    // TESObjectREFR::InitHavok (OG 0x402680 exact_match; AE 1.11.221 0x509E00, 1.11.240 0x50A120 exact_match):
+    // `xor r9d, r9d` (no skeleton root) at +0x58C OG / +0x5FB AE, then `call BSClothUtils::CreateClothFor3d` at
+    // +0x59E OG / +0x60D AE. docs/fixes/object-cloth.md.
+    inline constexpr REL::VariantID InitHavok{ 1576827, 2201042 };
+    inline constexpr std::ptrdiff_t kCreateClothCallOg = 0x59E;
+    inline constexpr std::ptrdiff_t kCreateClothCallAe = 0x60D;
+    // BSClothUtils::CreateClothFor3d(NiAVObject& cloth3d, const char* model, const NiTransform& root, NiAVObject* skeletonRoot):
+    // OG 0x1DAAE30 exact_match; AE 0x18A2AC0 / 0x18A2F80, the InitHavok call target on both.
+    inline constexpr REL::VariantID CreateClothFor3d{ 1322043, 2278338 };
+    // BSClothExtraData::SetWorld(hclBSWorld*): OG 0x1DA6C30 exact_match; AE 0x18A08E0 / 0x18A0DA0, InitHavok's call after
+    // TESObjectCELL::GetbhkWorld on both.
+    inline constexpr REL::VariantID SetWorld{ 19064, 2278307 };
+    // BipedAnim::AttachBipedWeapon(const BGSObjectInstanceT<TESObjectWEAP>&, BGSEquipIndex): OG 0x1C0040 exact_match;
+    // AE 0x35AB20 / 0x35AE40, called twice by TESObjectREFR::AttachWeapon on every runtime.
+    inline constexpr REL::VariantID AttachBipedWeapon{ 788361, 2194353 };
+}
+namespace CombatInventory {
+    // bool CombatInventory::AddCompositeItem(const BGSObjectInstance& weapon, TESForm* ammo): OG 0x1041A90 exact_match;
+    // AE 1.11.221 0xEA8660 / 1.11.240 0xEA89F0 (bsim 65, same body). Calls AddRangedWeapon only when the weapon's ammo is
+    // `ammo`. AddRangedWeapon(const BGSObjectInstanceT<TESObjectWEAP>&, TESAmmo*): OG 0x1041E40 manual95; AE 0xEA8A90 /
+    // 0xEA8E20, AddCompositeItem's call target on both. Both read the actor through CombatController +0x68/+0x178.
+    inline constexpr REL::VariantID AddCompositeItem{ 1191310, 2238356 };
+    inline constexpr REL::VariantID AddRangedWeapon{ 179476, 2238360 };
 }
 }

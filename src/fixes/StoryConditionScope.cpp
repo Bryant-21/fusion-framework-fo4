@@ -36,7 +36,7 @@ bool Install()
     }
     if (owners.empty()) return true;
 
-    scoped = REL::Relocation<EvaluateScoped>{ fusionframework::ids::Conditions::IsTrueScoped }.get();
+    scoped = REL::Relocation<EvaluateScoped>{ RE::ID::TESCondition::IsTrue_Params }.get();
     const fusionframework::hooks::Hook hook{ reinterpret_cast<std::uintptr_t>(scoped),
         reinterpret_cast<void*>(&EvaluateWithQuest), reinterpret_cast<void**>(&scoped) };
     if (!fusionframework::hooks::Install(hook, "story condition scope")) return false;
