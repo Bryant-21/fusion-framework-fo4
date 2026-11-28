@@ -22,6 +22,7 @@ namespace fusionui::client {
         bool fullscreen_{};
         bool autoExpand_{};
         bool navigationExpanded_{};
+        bool modPages_{};  // the open mod drew pages of its own last frame
         bool navigationRestored_{};
         bool panelFilters_{};  // the panel read SettingsSearch() last time it drew, so it filters its own rows
         bool panelProbed_{};

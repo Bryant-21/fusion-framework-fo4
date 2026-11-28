@@ -17,7 +17,7 @@ namespace fusionui::fo4::hud {
         state.uiReady = ui != nullptr;
         if (ui) {
             state.hudMenuOpen = Open(*ui, "HUDMenu");
-            state.menusHidden = !ui->menuSystemVisible;
+            state.menusHidden = !ui->GetRuntimeData().menuSystemVisible;
             state.loading = Open(*ui, "LoadingMenu");
             state.mainMenu = Open(*ui, "MainMenu");
             state.blockingMenus = core::hud::BlockingMenus([&](std::string_view name) { return Open(*ui, name); });

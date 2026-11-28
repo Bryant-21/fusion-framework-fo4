@@ -7,21 +7,38 @@ sStart = "vanilla"
 
 [Fixes]
 # bScaleformFastStrings: Use equivalent ASCII paths for Scaleform length, charAt, substring and indexOf; other inputs retain engine behavior. Requires restart.
-bScaleformFastStrings = false
+bScaleformFastStrings = true
 # bStreamerTombstoneRebuild: Rebuild the stock page-cache table periodically to remove tombstones. Requires restart.
-bStreamerTombstoneRebuild = false
+bStreamerTombstoneRebuild = true
 # bStreamerColdListFix: Fix a null eviction cursor and a detached singleton remaining on the hot list. Requires restart.
 bStreamerColdListFix = true
 # bStreamerAtomicSignal: Make physical-read completion counters atomic. Requires restart.
 bStreamerAtomicSignal = true
 # bBSFilePrefetchLifetime: Wait for page-cache prefetches before file/cache destruction; skip uncached prefetch. Requires restart.
-bBSFilePrefetchLifetime = false
+bBSFilePrefetchLifetime = true
+# bScaleformFirstInit: Bind the frame buffer when the first frame starts the Scaleform renderer with no render target
+# (a crash before the main menu). Requires restart.
+bScaleformFirstInit = true
+# bAutoCalcHealth: Auto-calculated NPCs above 32767 health keep their true health instead of spawning negative. Requires restart.
+bAutoCalcHealth = true
+# bCombatAttackLocation: Reload a stale array pointer in the combat attack-location navmesh search (a freed-memory read). Requires restart.
+bCombatAttackLocation = true
+# bInteriorCoordinateLimit: Large interiors keep objects placed past 30,000 units instead of moving them to the arrival point. Requires restart.
+bInteriorCoordinateLimit = true
+# bObjectCloth: Placed objects, furniture and held weapons simulate their cloth instead of crashing or staying rigid. Requires restart.
+bObjectCloth = true
+# bPatrolStartAtNearest: A patrol set to "Start At Nearest" starts at the point nearest the actor. Requires restart.
+bPatrolStartAtNearest = true
+# bStoryConditionScope: Story Manager start conditions on quest aliases see their quest. Requires restart.
+bStoryConditionScope = true
+# bGrassShapeRace: Keep a shared grass shape alive while a fast grid shift builds and removes its cells' grass. Requires restart.
+bGrassShapeRace = true
 
 [Precombines]
 # bOverflowIndex: Experimental. A mod whose <plugin>.cdx would overflow the game's precombine index (a startup crash in
 # CDX::Register) gets a separate index instead; its rows for Fallout4.esm CELLs are dropped. Every plugin's
 # "<plugin> - Exterior.cdx" loads either way. Requires restart.
-bOverflowIndex = false
+bOverflowIndex = true
 
 # Archives in other games' formats, loaded like Fallout 4's own: by a plugin's "<Plugin> - Main.ba2" name or from the
 # INI archive lists. Fallout 4's own archives are read as before; a switch that is off installs nothing.

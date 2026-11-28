@@ -61,8 +61,17 @@ public:
         Toggle(fixes.streamerAtomicSignal, "bStreamerAtomicSignal", "Atomic read counters");
         Toggle(fixes.streamerTombstoneRebuild, "bStreamerTombstoneRebuild", "Rebuild page-cache table");
         Toggle(fixes.bsFilePrefetchLifetime, "bBSFilePrefetchLifetime", "Prefetch lifetime fix");
+        Toggle(fixes.grassShapeRace, "bGrassShapeRace", "Grass shape race on fast grid shifts");
         w::Heading("Interface");
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", "Fast Scaleform strings");
+        Toggle(fixes.scaleformFirstInit, "bScaleformFirstInit", "Scaleform first-frame render target");
+        w::Heading("World and actors");
+        Toggle(fixes.autoCalcHealth, "bAutoCalcHealth", "Auto-calculated health above 32767");
+        Toggle(fixes.combatAttackLocation, "bCombatAttackLocation", "Combat attack-location search");
+        Toggle(fixes.interiorCoordinateLimit, "bInteriorCoordinateLimit", "Large interior coordinates");
+        Toggle(fixes.objectCloth, "bObjectCloth", "Cloth on placed objects and held weapons");
+        Toggle(fixes.patrolStartAtNearest, "bPatrolStartAtNearest", "Patrol \"Start At Nearest\"");
+        Toggle(fixes.storyConditionScope, "bStoryConditionScope", "Story Manager alias conditions");
         w::Heading("Archives");
         Toggle(formats.starfieldArchives, "bStarfieldArchives", "Starfield BA2 archives", "Archives");
         Toggle(formats.skyrimArchives, "bSkyrimArchives", "Skyrim SE BSA archives", "Archives");

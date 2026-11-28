@@ -3,7 +3,7 @@
 #include <mutex>
 
 namespace fusionui::core {
-    // The UI host is dormant until a client registers: a framework-only install pays for no hooks or D3D.
+    // Start stages run once a client wants the host (the framework itself wants it at kPostLoad).
     // Each call returns the start stages to run now, each at most once: those reached while a client exists.
     class StartGate {
     public:

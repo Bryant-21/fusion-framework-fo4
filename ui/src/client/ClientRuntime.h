@@ -24,6 +24,7 @@ namespace fusionui::client {
         void DeviceLost();
         void FocusChanged(bool focused);
         [[nodiscard]] const std::string& Name() const { return name_; }
+        [[nodiscard]] ImGuiContext* Context() const { return context_; }
 
     private:
         FrameContext Context(const FUSIONUI_Frame& frame) const;

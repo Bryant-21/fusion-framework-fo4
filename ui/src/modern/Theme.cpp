@@ -274,6 +274,15 @@ namespace fusionui::modern::theme {
                 s.ChildRounding = s.FrameRounding = s.PopupRounding = s.GrabRounding = s.TabRounding = s.ScrollbarRounding = 0;
             }
             switch (family) {
+            case Family::Modern:
+                // Compact, like the settings skin (Skin.h: 27 px rows): tighter frames and rows, same type size.
+                s.WindowPadding = {12, 12};
+                s.FramePadding = {8, 4};
+                s.ItemSpacing = {8, 6};
+                s.ItemInnerSpacing = {5, 4};
+                s.CellPadding = {8, 4};
+                s.ScrollbarSize = 10;
+                break;
             case Family::Fallout4:
                 s.FramePadding = {8, 4};
                 s.ItemSpacing = {12, 7};

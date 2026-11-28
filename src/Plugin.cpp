@@ -83,11 +83,13 @@ void Load(const F4SE::SerializationInterface* serial)
             progression.load(serial, type, version, length);
 }
 
+fusionfixes::Settings fixes;
+
 // Before Main::StartUp starts the streamer threads, as F4FS installed them.
 void InstallSwitchedFixes()
 {
     const auto toml = fusionframework::config::LoadPluginToml("FusionFramework");
-    const auto fixes = fusionfixes::ReadSettings(toml);
+    fixes = fusionfixes::ReadSettings(toml);
     fusionfixes::slots::Install(fixes.streamerTombstoneRebuild);
     fusionfixes::coldlist::Install(fixes.streamerColdListFix);
     fusionfixes::atomicsignal::Install(fixes.streamerAtomicSignal);
@@ -96,21 +98,22 @@ void InstallSwitchedFixes()
     fusionframework::archives::Install(fusionframework::archives::ReadSettings(toml));
     // The engine registers every plugin's CDX during data init, long before kGameDataReady.
     fusionfixes::precombineindex::Install(fixes.precombineOverflowIndex);
-    // Always on: the first Main::Swap runs before kGameDataReady.
-    fusionfixes::scaleforminit::Install();
+    // The first Main::Swap runs before kGameDataReady.
+    if (fixes.scaleformFirstInit) fusionfixes::scaleforminit::Install();
 }
 
 void OnMessage(F4SE::MessagingInterface::Message* message)
 {
     switch (message->type) {
     case F4SE::MessagingInterface::kGameDataReady:
-        fusionfixes::attacklocation::Install();
-        fusionfixes::interiorlimit::Install();
-        fusionfixes::patrol::Install();
-        fusionfixes::objectcloth::Install();
-        fusionfixes::autocalchealth::Install();
-        if (!fusionfixes::storyscope::Install()) spdlog::error("story condition scope unavailable");
-        fusionfixes::grassrace::Install();
+        if (fixes.combatAttackLocation) fusionfixes::attacklocation::Install();
+        if (fixes.interiorCoordinateLimit) fusionfixes::interiorlimit::Install();
+        if (fixes.patrolStartAtNearest) fusionfixes::patrol::Install();
+        if (fixes.objectCloth) fusionfixes::objectcloth::Install();
+        if (fixes.autoCalcHealth) fusionfixes::autocalchealth::Install();
+        if (fixes.storyConditionScope && !fusionfixes::storyscope::Install())
+            spdlog::error("story condition scope unavailable");
+        if (fixes.grassShapeRace) fusionfixes::grassrace::Install();
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::Install();

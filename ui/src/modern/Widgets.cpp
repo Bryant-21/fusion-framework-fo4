@@ -2,6 +2,7 @@
 
 #include "fusionui/modern/Layout.h"
 #include "fusionui/modern/GameArt.h"
+#include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/Icons.h"
 #include "fusionui/Crosshairs.h"
 #include "fusionui/Common.h"
@@ -27,6 +28,10 @@ namespace fusionui::modern::w {
     namespace {
         // Full pill radius in the Modern family, square in the game families.
         float Pill(float height) { return theme::CurrentAppearance().family == theme::Family::Modern ? height / 2 : 0.0F; }
+        // Row heights: Modern is compact (its own style), the game families keep their own rhythm.
+        float RowHeight(float normal, float compact) {
+            return theme::CurrentAppearance().family == theme::Family::Modern ? theme::Px(compact) : theme::Px(normal);
+        }
 
         void Glyph(ImDrawList* list, const char* glyph, ImVec2 center, float size, ImU32 color) {
             const auto& appearance = theme::CurrentAppearance();
@@ -208,11 +213,41 @@ namespace fusionui::modern::w {
     }
 
     void Title(std::string_view text) {
+        if (skin::Active()) {
+            // CORE title: CAPS kTitleSize bold, accent, the skin's edge copies
+            const std::string caps = skin::Caps(text);
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float h = skin::Px(skin::kTitleSize) + skin::S(6);
+            ImGui::Dummy({skin::TextW(skin::kTitleSize, caps, true, skin::kTitleSpacing), h});
+            skin::Words(ImGui::GetWindowDrawList(), at.x, at.y + h / 2, skin::kTitleSize, caps, skin::P().accent, true,
+                        skin::Al::Left, skin::kTitleSpacing);
+            return;
+        }
         FontScope font(theme::CurrentFonts().bold, theme::TitleSize);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
     }
 
     void Heading(std::string_view text, int count) {
+        if (skin::Active()) {
+            // a fold-head bar across the line: CAPS name, the count as a badge
+            const auto* window = ImGui::GetCurrentWindow();
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float h = skin::S(skin::kHeadH), x1 = window->WorkRect.Max.x;
+            ImGui::Dummy({std::max(1.0F, x1 - at.x), h});
+            auto* dl = ImGui::GetWindowDrawList();
+            skin::Head(dl, at.x, at.y, x1, at.y + h);
+            const std::string caps = skin::Caps(text);
+            skin::Words(dl, at.x + skin::S(skin::kHeadTextX), at.y + h / 2, skin::kTextSize, caps,
+                        skin::Fo4() ? skin::P().text : skin::P().accent, true);
+            if (count >= 0) {
+                const float tx = at.x + skin::S(skin::kHeadTextX) + skin::TextW(skin::kTextSize, caps, true) + skin::S(skin::kBadgeGap);
+                const ImVec2 back = ImGui::GetCursorScreenPos();
+                ImGui::SetCursorScreenPos({tx, at.y + (h - std::max(skin::S(skin::kBadgeH), ImGui::GetFrameHeight())) / 2});
+                skin::BadgeItem(std::to_string(count), 0);
+                ImGui::SetCursorScreenPos(back);
+            }
+            return;
+        }
         ImGui::Dummy({0, theme::Px(2)});
         {
             FontScope font(theme::CurrentFonts().bold, theme::SmallSize);
@@ -255,13 +290,17 @@ namespace fusionui::modern::w {
         ImGui::SetCursorScreenPos({left, min.y});
         const bool pressed = ImGui::InvisibleButton(id, {right - left, max.y - min.y}, ImGuiButtonFlags_EnableNav);
         const float size = theme::Px(theme::SmallSize);
-        Glyph(window->DrawList, collapsed ? icon::Right : icon::Down, {right - size, (min.y + max.y) / 2}, size,
-              ImGui::IsItemHovered() ? theme::Text : theme::Muted);
+        if (skin::Active())
+            skin::Caret(window->DrawList, right - skin::S(skin::kHeadTextX), (min.y + max.y) / 2, !collapsed, skin::P().accent);
+        else
+            Glyph(window->DrawList, collapsed ? icon::Right : icon::Down, {right - size, (min.y + max.y) / 2}, size,
+                  ImGui::IsItemHovered() ? theme::Text : theme::Muted);
         Tooltip(collapsed ? "Show mods" : "Hide mods");
         return pressed;
     }
 
     void Muted(std::string_view text) {
+        if (skin::Active()) return skin::TextItem(text, skin::P().dim, true);
         ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
         ImGui::PushTextWrapPos(0.0F);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
@@ -270,6 +309,7 @@ namespace fusionui::modern::w {
     }
 
     void Wrapped(std::string_view text, ImU32 color) {
+        if (skin::Active()) return skin::TextItem(text, skin::P().text, true);
         ImGui::PushStyleColor(ImGuiCol_Text, color);
         ImGui::PushTextWrapPos(0.0F);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
@@ -279,12 +319,13 @@ namespace fusionui::modern::w {
 
     void Mono(std::string_view text, ImU32 color) {
         FontScope font(theme::CurrentFonts().mono, theme::MonoSize);
-        ImGui::PushStyleColor(ImGuiCol_Text, color);
+        ImGui::PushStyleColor(ImGuiCol_Text, skin::Active() ? skin::P().text : color);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
         ImGui::PopStyleColor();
     }
 
     void Badge(std::string_view text, Tone tone) {
+        if (skin::Active()) return skin::BadgeItem(text, static_cast<int>(tone));
         FontScope font(theme::CurrentFonts().bold, 12.5F);
         const auto color = tone == Tone::Neutral ? theme::Muted : ToneColor(tone);
         const ImVec2 pad{theme::Px(7), theme::Px(2)};
@@ -298,6 +339,7 @@ namespace fusionui::modern::w {
     }
 
     void Callout(std::string_view text, Tone tone) {
+        if (skin::Active()) return skin::CalloutItem(text, static_cast<int>(tone));
         const auto color = ToneColor(tone);
         const auto* window = ImGui::GetCurrentWindow();
         const float width = window->WorkRect.Max.x - ImGui::GetCursorScreenPos().x;
@@ -326,7 +368,7 @@ namespace fusionui::modern::w {
         const auto size = ImGui::CalcTextSize(text.data(), text.data() + text.size(), false, avail.x * 0.8F);
         ImGui::SetCursorPos({ImGui::GetCursorPosX() + std::max(0.0F, (avail.x - size.x) / 2),
                              ImGui::GetCursorPosY() + std::max(theme::Px(12), std::min(avail.y * 0.3F, theme::Px(80)))});
-        ImGui::PushStyleColor(ImGuiCol_Text, theme::Faint);
+        ImGui::PushStyleColor(ImGuiCol_Text, skin::Active() ? skin::P().dim : theme::Faint);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + avail.x * 0.8F);
         ImGui::TextUnformatted(text.data(), text.data() + text.size());
         ImGui::PopTextWrapPos();
@@ -334,6 +376,7 @@ namespace fusionui::modern::w {
     }
 
     bool Button(const char* label, bool enabled, ImVec2 size) {
+        if (skin::Active()) return skin::ButtonItem(label, enabled, size, false, false);
         ImGui::BeginDisabled(!enabled);
         const bool pressed = ImGui::Button(label, size);
         ImGui::EndDisabled();
@@ -341,16 +384,34 @@ namespace fusionui::modern::w {
     }
 
     bool Primary(const char* label, bool enabled, ImVec2 size) {
+        if (skin::Active()) return skin::ButtonItem(label, enabled, size, false, true);
         return Styled(label, enabled, size, theme::Accent, theme::AccentHover, theme::AccentMuted, theme::OnAccent);
     }
 
     bool Danger(const char* label, bool enabled, ImVec2 size) {
+        if (skin::Active()) return skin::ButtonItem(label, enabled, size, true, false);
         return Styled(label, enabled, size, theme::ErrorFill, Alpha(theme::Error, 0.30F), Alpha(theme::Error, 0.45F), theme::Error);
     }
 
     namespace {
     bool IconTinted(const char* id, const char* glyph, const char* tooltip, bool active, bool enabled, ImU32 ink) {
         const float side = ImGui::GetFrameHeight();
+        if (skin::Active()) {
+            ImGui::PushID(id);
+            ImGui::BeginDisabled(!enabled);
+            const bool pressed = ImGui::InvisibleButton("##icon", {side, side}, ImGuiButtonFlags_EnableNav);
+            const bool hover = ImGui::IsItemHovered();
+            ImGui::EndDisabled();
+            const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
+            auto* dl = ImGui::GetWindowDrawList();
+            skin::IconMark(dl, mn, mx, active, hover, enabled);
+            const auto& p = skin::P();
+            Glyph(dl, glyph, {(mn.x + mx.x) / 2, (mn.y + mx.y) / 2}, skin::Px(skin::kTextSize),
+                  !enabled ? p.dim : (active || hover) ? p.accent : p.text);
+            if (tooltip) Tooltip(tooltip);
+            ImGui::PopID();
+            return pressed && enabled;
+        }
         ImGui::PushID(id);
         ImGui::PushStyleColor(ImGuiCol_Button, active ? theme::AccentSoft : IM_COL32(0, 0, 0, 0));
         ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 0));
@@ -375,9 +436,17 @@ namespace fusionui::modern::w {
     }
 
     bool NavigationItem(const char* id, const char* label, const char* glyph, bool selected, bool* expanded) {
+        if (skin::Active() && !expanded) {
+            const bool pressed = skin::NavPage(id, label, selected);
+            if (selected) {
+                ImGui::SetItemDefaultFocus();
+                client::settingsnav::NoteSelected();
+            }
+            return pressed;
+        }
         if (expanded) ImGui::BeginGroup();
         const auto pos = ImGui::GetCursorScreenPos();
-        const float width = ImGui::GetContentRegionAvail().x, height = theme::Px(44);
+        const float width = ImGui::GetContentRegionAvail().x, height = RowHeight(44, 32);
         const float toggleWidth = expanded ? height : 0.0F;
         ImGui::PushStyleColor(ImGuiCol_Header, {0, 0, 0, 0});
         ImGui::PushStyleColor(ImGuiCol_HeaderHovered, {0, 0, 0, 0});
@@ -416,6 +485,7 @@ namespace fusionui::modern::w {
     }
 
     bool Switch(const char* label, bool on, bool enabled) {
+        if (skin::Active()) return skin::SwitchItem(label, on, enabled);
         const float height = theme::Px(18), width = theme::Px(32);
         const auto pos = ImGui::GetCursorScreenPos();
         const auto labelSize = ImGui::CalcTextSize(label, nullptr, true);
@@ -477,7 +547,10 @@ namespace fusionui::modern::w {
         const bool changed = ImGui::InputTextWithHint(id, hint, buffer, size);
         ImGui::PopStyleVar();
         const float height = ImGui::GetItemRectSize().y;
-        Glyph(ImGui::GetWindowDrawList(), icon::Search, {pos.x + iconSpace / 2, pos.y + height / 2}, ImGui::GetFontSize(), theme::Muted);
+        if (skin::Active())
+            skin::Frame1(ImGui::GetWindowDrawList(), pos.x, pos.y, ImGui::GetItemRectMax().x, ImGui::GetItemRectMax().y, skin::P().edge);
+        Glyph(ImGui::GetWindowDrawList(), icon::Search, {pos.x + iconSpace / 2, pos.y + height / 2}, ImGui::GetFontSize(),
+              skin::Active() ? skin::P().dim : theme::Muted);
         return changed;
     }
 
@@ -494,11 +567,14 @@ namespace fusionui::modern::w {
         }
         auto* list = ImGui::GetWindowDrawList();
         const float y = (frameMin.y + frameMax.y - size) / 2;
-        list->AddText(font, size, {frameMin.x + padding, y}, theme::Muted, minText);
-        list->AddText(font, size, {frameMax.x - padding - width(maxText), y}, theme::Muted, maxText);
+        const ImU32 ink = skin::Active() ? skin::P().dim : theme::Muted;
+        if (skin::Active()) skin::Frame1(list, frameMin.x, frameMin.y, frameMax.x, frameMax.y, skin::P().edge);
+        list->AddText(font, size, {frameMin.x + padding, y}, ink, minText);
+        list->AddText(font, size, {frameMax.x - padding - width(maxText), y}, ink, maxText);
     }
 
     bool SliderFloat(const char* id, float& value, float min, float max, const char* format, ImGuiSliderFlags flags) {
+        if (skin::Active()) return skin::SliderFloatItem(id, value, min, max, format, flags);
         ImGui::SetNextItemWidth(-FLT_MIN);
         const bool changed = ImGui::SliderFloat(id, &value, min, max, format, flags);
         char low[32], high[32], current[32];
@@ -510,6 +586,7 @@ namespace fusionui::modern::w {
     }
 
     bool SliderInt(const char* id, int& value, int min, int max, const char* format, ImGuiSliderFlags flags) {
+        if (skin::Active()) return skin::SliderIntItem(id, value, min, max, format, flags);
         ImGui::SetNextItemWidth(-FLT_MIN);
         const bool changed = ImGui::SliderInt(id, &value, min, max, format, flags);
         char low[32], high[32], current[32];
@@ -607,7 +684,8 @@ namespace fusionui::modern::w {
     void Property(std::string_view label, std::string_view value, bool mono, ImU32 color) {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
-        ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
+        if (skin::Active() && color == theme::Text) color = skin::P().text;
+        ImGui::PushStyleColor(ImGuiCol_Text, skin::Active() ? skin::P().dim : theme::Muted);
         ImGui::TextUnformatted(label.data(), label.data() + label.size());
         ImGui::PopStyleColor();
         ImGui::TableSetColumnIndex(1);
@@ -851,7 +929,7 @@ namespace fusionui::modern::w {
                 rect = *stored;
             } else {
                 rect.width = std::min(defaultSize.x, display.x * 0.92F);
-                rect.height = std::min(defaultSize.y, display.y * 0.90F);
+                rect.height = std::min(defaultSize.y, display.y * 0.94F);
                 rect.x = (display.x - rect.width) / 2;
                 rect.y = (display.y - rect.height) / 2;
             }
@@ -979,7 +1057,7 @@ namespace fusionui::modern::w {
             const bool selected = i == active;
             ImGui::PushID(item.id);
             const auto pos = ImGui::GetCursorScreenPos();
-            const float height = theme::Px(34);
+            const float height = RowHeight(34, 30);
             ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(0, 0, 0, 0));
             ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(0, 0, 0, 0));
             ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32(0, 0, 0, 0));
@@ -1048,7 +1126,87 @@ namespace fusionui::modern::w {
         return switched;
     }
 
+    namespace {
+        // The skin's top row (Skin.h LayOut): a title pane kSideW wide, then the bar pane with the search box from the
+        // left and the right cluster at kBarRight; the version sits dim before the cluster.
+        TopBarEvents DrawSkinTopBar(const TopBar& bar) {
+            TopBarEvents events;
+            auto* dl = ImGui::GetWindowDrawList();
+            const auto origin = ImGui::GetCursorScreenPos();
+            const float width = ImGui::GetContentRegionAvail().x;
+            const auto panes = skin::LayOut(origin.x, origin.y, width, skin::S(skin::kTopBarH) * 2, skin::S(1));
+            skin::Pane(dl, panes.title);
+            skin::Pane(dl, panes.bar);
+            const float cy = std::floor((panes.bar.y0 + panes.bar.y1) / 2), fh = ImGui::GetFrameHeight(), gap = skin::S(4);
+            ImGui::BeginChild("##topBar", {width, panes.bar.y1 - panes.bar.y0}, ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoScrollbar);
+            float titleX0 = panes.title.x0;
+            if (bar.leading) {
+                ImGui::SetCursorScreenPos({panes.title.x0 + skin::S(skin::kPaneGap), cy - fh / 2});
+                bar.leading();
+                titleX0 = ImGui::GetItemRectMax().x;
+            }
+            skin::Words(dl, std::floor((titleX0 + panes.title.x1) / 2), cy, skin::kTitleSize, skin::Caps(bar.title), skin::P().accent, true,
+                        skin::Al::Centre, skin::kTitleSpacing);
+
+            const bool launcher = bar.launcherSelf && !InstalledWindows(bar.launcherId).empty();
+            const int icons = (bar.quick ? 1 : 0) + (launcher ? 1 : 0) + (bar.fullscreen ? 1 : 0) + (bar.closeTooltip ? 1 : 0);
+            float right = panes.bar.x1 - skin::S(skin::kBarRight) - bar.actionsWidth - fh * icons - gap * std::max(0, icons - 1);
+            if (bar.actionsWidth > 0 && icons > 0) right -= gap;
+            const float clusterX = right;
+            if (!bar.version.empty()) {
+                right -= skin::S(skin::kSearchToDev) + skin::TextW(skin::kTextSize, bar.version, false);
+                skin::Words(dl, right, cy, skin::kTextSize, bar.version, skin::P().dim, false);
+            }
+            if (bar.search) {
+                const float after = bar.afterSearch ? bar.afterSearchWidth + skin::S(10) : 0.0F;
+                const float x0 = panes.bar.x0 + skin::S(skin::kSearchLeft);
+                const float searchWidth = std::max(skin::S(140), right - skin::S(skin::kSearchToDev) - after - x0);
+                ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                                    {ImGui::GetStyle().FramePadding.x, std::max(0.0F, (skin::S(skin::kSearchH) - ImGui::GetFontSize()) / 2)});
+                ImGui::SetCursorScreenPos({x0, cy - skin::S(skin::kSearchH) / 2});
+                if (bar.focusSearch) ImGui::SetKeyboardFocusHere();
+                events.searchChanged = Search("##search", bar.search, bar.searchSize, bar.searchHint, searchWidth);
+                events.searchId = ImGui::GetItemID();
+                ImGui::PopStyleVar();
+                if (bar.afterSearch) {
+                    ImGui::SetCursorScreenPos({x0 + searchWidth + skin::S(10), cy - fh / 2});
+                    bar.afterSearch();
+                }
+            }
+            ImGui::SetCursorScreenPos({clusterX, cy - fh / 2});
+            bool first = true;
+            const auto next = [&] {
+                if (!first) ImGui::SameLine(0, gap);
+                first = false;
+            };
+            if (bar.actions) {
+                next();
+                bar.actions();
+            }
+            if (bar.quick) {
+                next();
+                QuickSettings("quickSettings", *bar.quick, bar.quickRows, bar.quickTooltip, bar.quickWidth);
+            }
+            if (launcher) {
+                next();
+                events.switchedWindow = WindowLauncher(*bar.launcherSelf, bar.launcherId);
+            }
+            if (bar.fullscreen) {
+                next();
+                events.fullscreenToggled = FullscreenToggle(*bar.fullscreen);
+            }
+            if (bar.closeTooltip) {
+                next();
+                events.close = Icon("close", icon::Close, bar.closeTooltip);
+            }
+            ImGui::EndChild();
+            ImGui::SetCursorScreenPos({origin.x, panes.bar.y1 + skin::S(skin::kPaneGap)});
+            return events;
+        }
+    }
+
     TopBarEvents DrawTopBar(const TopBar& bar) {
+        if (skin::Active()) return DrawSkinTopBar(bar);
         TopBarEvents events;
         auto* list = ImGui::GetWindowDrawList();
         const auto origin = ImGui::GetCursorScreenPos();
@@ -1166,9 +1324,10 @@ namespace fusionui::modern::w {
         const float monoSize = textSize * theme::MonoSize / theme::BodySize;
         {
             FontScope font(theme::CurrentFonts().bold, textSize * theme::SmallSize / theme::BodySize);
-            ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
+            ImGui::PushStyleColor(ImGuiCol_Text, skin::Active() ? skin::P().text : theme::Muted);
+            ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, skin::Active() ? skin::P().headBar : ImGui::GetColorU32(ImGuiCol_TableHeaderBg));
             ImGui::TableHeadersRow();
-            ImGui::PopStyleColor();
+            ImGui::PopStyleColor(2);
         }
 
         if (auto* specs = ImGui::TableGetSortSpecs(); specs && specs->SpecsDirty) {
@@ -1202,9 +1361,10 @@ namespace fusionui::modern::w {
                     const auto label = std::format("{}##row", text.empty() ? "(unnamed)" : text);
                     // The Selectable only covers the cell content rect (inside CellPadding), so its own
                     // highlight left bands at the row's top and bottom; the row background fills the row.
-                    const ImU32 selectedColor = ImGui::GetColorU32(ImGuiCol_Header);
-                    const ImU32 hoveredColor = ImGui::GetColorU32(ImGuiCol_HeaderHovered);
-                    const ImU32 activeColor = ImGui::GetColorU32(ImGuiCol_HeaderActive);
+                    const bool skinned = skin::Active();
+                    const ImU32 selectedColor = skinned ? (skin::Fo4() ? skin::P().sel : skin::P().faint) : ImGui::GetColorU32(ImGuiCol_Header);
+                    const ImU32 hoveredColor = skinned ? (skin::Fo4() ? skin::P().faint : skin::P().cardBg) : ImGui::GetColorU32(ImGuiCol_HeaderHovered);
+                    const ImU32 activeColor = skinned ? selectedColor : ImGui::GetColorU32(ImGuiCol_HeaderActive);
                     ImGui::PushStyleColor(ImGuiCol_Header, 0u);
                     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, 0u);
                     ImGui::PushStyleColor(ImGuiCol_HeaderActive, 0u);
@@ -1237,11 +1397,13 @@ namespace fusionui::modern::w {
                 ImGui::AlignTextToFramePadding();
                 if (column.mono) {
                     FontScope mono(theme::CurrentFonts().mono, monoSize);
-                    ImGui::PushStyleColor(ImGuiCol_Text, text == "—" ? theme::Faint : theme::Muted);
+                    ImGui::PushStyleColor(ImGuiCol_Text, skin::Active() ? (text == "—" ? skin::P().dim : skin::P().text)
+                                                                         : text == "—" ? theme::Faint : theme::Muted);
                     ImGui::TextUnformatted(text.c_str());
                     ImGui::PopStyleColor();
                 } else {
-                    ImGui::PushStyleColor(ImGuiCol_Text, text == "—" ? theme::Faint : theme::Text);
+                    ImGui::PushStyleColor(ImGuiCol_Text, skin::Active() ? (text == "—" ? skin::P().dim : skin::P().text)
+                                                                         : text == "—" ? theme::Faint : theme::Text);
                     ImGui::TextUnformatted(text.c_str());
                     ImGui::PopStyleColor();
                 }

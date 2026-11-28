@@ -54,7 +54,7 @@ specializations into the DLL, so every translation unit has to see them.
 A shared Dear ImGui UI for Fallout 4 F4SE plugins, built into `FusionFramework.dll` (sources in
 `ui/`, headers in `include/fusionui`). Every plugin draws as a **client** of the one host: all
 windows share one cursor, one input owner and one look that follows the player's HUD colour. The
-host stays dormant until a plugin registers a UI client. Shared widgets and screens draw in
+host always starts, since the framework's own Engine Fixes and New Game pages are clients. Shared widgets and screens draw in
 **Modern, Fallout 4, Fallout 76, Skyrim, Starfield and Fallout 3 / New Vegas** styles, switched
 live in **Quick settings → Appearance → Theme**.
 
@@ -73,21 +73,23 @@ codec and capture writers.
 ## Fusion Fixes
 
 Includes the following engine fixes (the Papyrus ones, buffered script reads and the overflow stack-dump limit, live
-in Fusion Papyrus and its `FusionPapyrus.toml`):
+in Fusion Papyrus and its `FusionPapyrus.toml`). All are on by default; turn one off on the in-game Engine Fixes page (Fusion
+settings) or with its key in `FusionFramework.toml`, then restart the game:
 
-* AutoCalcHealth - The game stores an auto-calculated NPC's health in 16 bits, so an NPC above 32767 health spawns with a negative value, dead on arrival or unkillable; the fix restores the true health when the actor loads.
-* BSFilePrefetchLifetime - A file or its page cache can be destroyed while its prefetch reads are still in flight; the fix waits for them first and skips prefetches that have no cache (off by default, `[Fixes] bBSFilePrefetchLifetime`).
-* CombatAttackLocationFix - The combat attack-location navmesh search keeps a stale pointer to an array it can grow, then reads freed memory; the fix reloads the pointer after each append.
-* InteriorCoordinateLimit - Before an interior builds its physics world, the engine moves every placed object past ±30,000 units onto the arrival point; the fix lifts that limit so large interiors keep their layout.
-* ObjectCloth - The game runs cloth physics only on clothes an actor wears: a placed object with cloth (a flag, banner, curtain, furniture or a dropped weapon) crashes as its cell loads, and a weapon an actor holds keeps its cloth rigid. The fix gives that cloth the object's own model as its skeleton, so it simulates; cloth that would still have no skeleton stays rigid instead of crashing.
-* PatrolStartAtNearest - A patrol set to "Start At Nearest" measures the actor's distance to its first point on every pass, so it always restarts there and walks back to the start of its route after every interruption; the fix picks the point nearest the actor (the vanilla Patrol template has it on by default).
-* PrecombineIndex - The game keeps every plugin's precombine CDX rows in one three-level index, which a large exterior set overflows, a startup crash in CDX::Register; the fix loads each plugin's `<plugin> - Exterior.cdx` into an index of its own, and can do the same for any other `<plugin>.cdx` that would overflow (experimental, off by default, `[Precombines] bOverflowIndex`).
-* ScaleformFastStrings - Scaleform walks UTF-8 for every length, charAt, substring and indexOf; the fix answers plain-ASCII strings directly and leaves every other input to the engine (off by default, `[Fixes] bScaleformFastStrings`).
-* ScaleformFirstInit - The first frame can start the Scaleform renderer with no render target bound when the loading-screen thread starts too late at launch, a null read that closes the game before the main menu; the fix binds the frame buffer for that call.
-* StoryConditionScope - Story Manager checks a quest's start conditions without the quest, so a condition on a quest alias reads the alias number as a pointer; the fix supplies the owning quest.
-* StreamerAtomicSignal - The file streamer counts finished physical reads with a plain increment that concurrent reads can lose; the fix makes it atomic (on by default, `[Fixes] bStreamerAtomicSignal`).
-* StreamerColdListFix - The file streamer's eviction scan can loop forever on a null cursor, and removing the last hot entry revives it; the fix ends the scan and keeps the entry detached (on by default, `[Fixes] bStreamerColdListFix`).
-* StreamerTombstoneRebuild - Deleted entries pile up in the file streamer's page-cache table and slow every lookup; the fix rebuilds the table once a quarter of it is tombstones (off by default, `[Fixes] bStreamerTombstoneRebuild`).
+* AutoCalcHealth (`[Fixes] bAutoCalcHealth = true`) - The game stores an auto-calculated NPC's health in 16 bits, so an NPC above 32767 health spawns with a negative value, dead on arrival or unkillable; the fix restores the true health when the actor loads.
+* BSFilePrefetchLifetime (`[Fixes] bBSFilePrefetchLifetime = true`) - A file or its page cache can be destroyed while its prefetch reads are still in flight; the fix waits for them first and skips prefetches that have no cache.
+* CombatAttackLocationFix (`[Fixes] bCombatAttackLocation = true`) - The combat attack-location navmesh search keeps a stale pointer to an array it can grow, then reads freed memory; the fix reloads the pointer after each append.
+* GrassShapeRace (`[Fixes] bGrassShapeRace = true`) - When the cell grid catches up several cells in one shift (a vehicle, a fast scripted move), an IO thread can still be adding grass to a shared grass shape that the main thread has just freed; the fix keeps the shape alive until that build finishes.
+* InteriorCoordinateLimit (`[Fixes] bInteriorCoordinateLimit = true`) - Before an interior builds its physics world, the engine moves every placed object past ±30,000 units onto the arrival point; the fix lifts that limit so large interiors keep their layout.
+* ObjectCloth (`[Fixes] bObjectCloth = true`) - The game runs cloth physics only on clothes an actor wears: a placed object with cloth (a flag, banner, curtain, furniture or a dropped weapon) crashes as its cell loads, and a weapon an actor holds keeps its cloth rigid. The fix gives that cloth the object's own model as its skeleton, so it simulates; cloth that would still have no skeleton stays rigid instead of crashing.
+* PatrolStartAtNearest (`[Fixes] bPatrolStartAtNearest = true`) - A patrol set to "Start At Nearest" measures the actor's distance to its first point on every pass, so it always restarts there and walks back to the start of its route after every interruption; the fix picks the point nearest the actor (the vanilla Patrol template has it on by default).
+* PrecombineIndex (`[Precombines] bOverflowIndex = true`) - The game keeps every plugin's precombine CDX rows in one three-level index, which a large exterior set overflows, a startup crash in CDX::Register; the fix loads each plugin's `<plugin> - Exterior.cdx` into an index of its own, and can do the same for any other `<plugin>.cdx` that would overflow. Experimental.
+* ScaleformFastStrings (`[Fixes] bScaleformFastStrings = true`) - Scaleform walks UTF-8 for every length, charAt, substring and indexOf; the fix answers plain-ASCII strings directly and leaves every other input to the engine.
+* ScaleformFirstInit (`[Fixes] bScaleformFirstInit = true`) - The first frame can start the Scaleform renderer with no render target bound when the loading-screen thread starts too late at launch, a null read that closes the game before the main menu; the fix binds the frame buffer for that call.
+* StoryConditionScope (`[Fixes] bStoryConditionScope = true`) - Story Manager checks a quest's start conditions without the quest, so a condition on a quest alias reads the alias number as a pointer; the fix supplies the owning quest.
+* StreamerAtomicSignal (`[Fixes] bStreamerAtomicSignal = true`) - The file streamer counts finished physical reads with a plain increment that concurrent reads can lose; the fix makes it atomic.
+* StreamerColdListFix (`[Fixes] bStreamerColdListFix = true`) - The file streamer's eviction scan can loop forever on a null cursor, and removing the last hot entry revives it; the fix ends the scan and keeps the entry detached.
+* StreamerTombstoneRebuild (`[Fixes] bStreamerTombstoneRebuild = true`) - Deleted entries pile up in the file streamer's page-cache table and slow every lookup; the fix rebuilds the table once a quarter of it is tombstones.
 
 ## License
 

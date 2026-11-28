@@ -3,6 +3,7 @@
 #include "fusionui/Common.h"
 #include "fusionui/Settings.h"
 #include "fusionui/Texture.h"
+#include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
 
@@ -49,6 +50,7 @@ namespace fusionui::client {
         void DrawSearchResults(const std::vector<FUSIONUI_SettingsPanel>& panels) {
             namespace theme = modern::theme;
             namespace w = modern::w;
+            namespace sk = modern::w::skin;
             const auto hits = SearchSettings(settingsSearch);
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {theme::Px(24), theme::Px(20)});
             ImGui::BeginChild("##searchResults", {0, 0}, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
@@ -77,10 +79,10 @@ namespace fusionui::client {
                     }
                     auto* list = ImGui::GetWindowDrawList();
                     const float size = theme::Px(theme::BodySize), y = pos.y + (height - size) / 2;
-                    list->AddText(theme::CurrentFonts().body, size, {pos.x + theme::Px(12), y}, theme::Text, hit.label);
+                    list->AddText(theme::CurrentFonts().body, size, {pos.x + theme::Px(12), y}, sk::P().text, hit.label);
                     const char* where = hit.section[0] ? hit.section : "All settings";
                     const float whereWidth = theme::CurrentFonts().body->CalcTextSizeA(size, FLT_MAX, 0, where).x;
-                    list->AddText(theme::CurrentFonts().body, size, {pos.x + width - theme::Px(12) - whereWidth, y}, theme::Muted, where);
+                    list->AddText(theme::CurrentFonts().body, size, {pos.x + width - theme::Px(12) - whereWidth, y}, sk::P().dim, where);
                     ImGui::PopID();
                 }
                 ImGui::Dummy({0, theme::Px(16)});
@@ -99,6 +101,7 @@ namespace fusionui::client {
     void SettingsHost::Draw(Client& client, const FrameContext& frame, bool familyControlled) {
         namespace theme = modern::theme;
         namespace w = modern::w;
+        namespace sk = modern::w::skin;
         appearance_.familyControlled = familyControlled;
         theme::Apply(common::UiScale());
         if (!std::exchange(navigationRestored_, true)) {
@@ -116,9 +119,17 @@ namespace fusionui::client {
         const bool armed = closeArmed_;
         if (!ImGui::IsKeyDown(ImGuiKey_Escape) && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceRight)) closeArmed_ = true;
         ImGui::PushFont(theme::CurrentFonts().body, theme::Px(theme::BodySize));
+        // Every family draws the settings skin (F4FS's menu): FO4 skin 0, FO76 skin 1, the rest skin 1 in their colours.
+        sk::Begin(common::HudColor());
+        sk::PushStyle();
         ImVec2 size;
-        if (w::BeginAppWindow("##fusionuiSettings", {frame.width, frame.height}, fullscreen_, {theme::Px(1500), theme::Px(900)}, size)) {
-            const auto bar = w::DrawTopBar({.glyph = modern::icon::Gear, .title = "Fusion settings", .version = title_,
+        if (w::BeginAppWindow("##fusionuiSettings", {frame.width, frame.height}, fullscreen_, {sk::S(sk::kWindowW), sk::S(sk::kWindowH)}, size)) {
+            const auto origin = ImGui::GetWindowPos();
+            const auto panes = sk::LayOut(origin.x, origin.y, size.x, size.y, sk::S(1));
+            auto* dl = ImGui::GetWindowDrawList();
+            sk::SidePane(dl, panes.list);
+            sk::Pane(dl, panes.page);
+            const auto bar = w::DrawTopBar({.title = "Fusion settings", .version = title_,
                 .search = settingsSearch, .searchSize = sizeof(settingsSearch), .searchHint = "Search settings",
                 .quick = &appearance_,
                 .quickRows = [&] {
@@ -134,12 +145,12 @@ namespace fusionui::client {
             close = bar.close;
             settingsnav::NoteSearch(bar.searchId);
 
-            const float sidebarWidth = std::min(theme::Px(270), ImGui::GetContentRegionAvail().x * 0.3F);
-            ImGui::PushStyleColor(ImGuiCol_ChildBg, theme::Translucent(theme::Sidebar));
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {theme::Px(14), theme::Px(20)});
-            ImGui::BeginChild("##settingsMods", {sidebarWidth, 0}, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
+            const float gap = sk::S(sk::kPaneGap);
+            ImGui::SetCursorScreenPos({panes.list.x0 + gap, panes.list.y0 + gap});
+            ImGui::BeginChild("##settingsMods", {panes.list.x1 - panes.list.x0 - gap * 2, panes.list.y1 - panes.list.y0 - gap * 2},
+                              ImGuiChildFlags_NavFlattened);
             settingsnav::BeginSidebar();
-            ImGui::PopStyleVar();
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 0});
             auto panels = SettingsPanels();
             const auto lower = [](std::string text) {
                 std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -162,31 +173,51 @@ namespace fusionui::client {
                 return found != favorites_.end() ? found->second
                                                  : favorites_.emplace(key, theme::SavedWindowFlag("FUSIONUI_Settings", key)).first->second;
             };
+            // A mod is a page row. The open mod's caret (left, where a group's sits) folds its own pages under it; the
+            // star (right) shows while it is a favourite or the row is hovered.
             const auto drawPanel = [&](const auto& panel) {
                 ImGui::PushID(static_cast<int>(panel.id));
                 const bool favorite = isFavorite(panel);
-                const float side = ImGui::GetFrameHeight();
-                ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {0, 0});
-                if (ImGui::BeginTable("##row", 2, ImGuiTableFlags_NoSavedSettings)) {
-                    ImGui::TableSetupColumn("mod", ImGuiTableColumnFlags_WidthStretch);
-                    ImGui::TableSetupColumn("favorite", ImGuiTableColumnFlags_WidthFixed, side + theme::Px(4));
-                    ImGui::TableNextColumn();
-                    if (w::NavigationItem("##mod", panel.label, panel.icon, panel.selected != 0,
-                                          panel.selected ? &navigationExpanded_ : nullptr)) OpenSettings(panel.id);
-                    ImGui::TableNextColumn();
-                    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (theme::Px(44) - side) / 2);
-                    if (w::Icon("favorite", modern::icon::Star, favorite ? "Remove from favorites" : "Add to favorites", favorite))
-                    {
-                        favorites_[favoriteKey(panel)] = !favorite;
-                        theme::SaveWindowFlag("FUSIONUI_Settings", favoriteKey(panel), !favorite);
-                    }
-                    ImGui::EndTable();
+                const bool selected = panel.selected != 0;
+                // The band marks the open page: the mod's own row only while none of its pages shows under it.
+                const bool banded = selected && !(navigationExpanded_ && modPages_);
+                ImGui::SetNextItemAllowOverlap();
+                if (w::NavigationItem("##mod", panel.label, nullptr, banded)) OpenSettings(panel.id);
+                const bool rowHovered = ImGui::IsItemHovered();
+                const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
+                const float h = mx.y - mn.y, cy = (mn.y + mx.y) / 2;
+                const ImU32 onRow = banded ? sk::P().inkOnSel : sk::P().text;
+                auto* rowList = ImGui::GetWindowDrawList();
+                const auto after = ImGui::GetCursorScreenPos();
+                if (selected) {
+                    ImGui::SetCursorScreenPos(mn);
+                    if (ImGui::InvisibleButton("##pages", {sk::S(sk::kNavTextX), h})) navigationExpanded_ = !navigationExpanded_;
+                    w::Tooltip(navigationExpanded_ ? "Hide pages" : "Show pages");
+                    sk::Caret(rowList, mn.x + sk::S(sk::kNavCaretX), cy, navigationExpanded_, onRow, false);
                 }
-                ImGui::PopStyleVar();
-                if (panel.selected && navigationExpanded_) {
-                    ImGui::Indent(theme::Px(14));
-                    client.DrawSettingsNavigation(frame);
-                    ImGui::Unindent(theme::Px(14));
+                ImGui::SetCursorScreenPos({mx.x - h, mn.y});
+                if (ImGui::InvisibleButton("##favorite", {h, h})) {
+                    favorites_[favoriteKey(panel)] = !favorite;
+                    theme::SaveWindowFlag("FUSIONUI_Settings", favoriteKey(panel), !favorite);
+                }
+                const bool starHovered = ImGui::IsItemHovered();
+                w::Tooltip(favorite ? "Remove from favorites" : "Add to favorites");
+                if (favorite || rowHovered || starHovered) {
+                    auto* font = theme::CurrentFonts().body;
+                    const float glyph = sk::Px(sk::kTextSize);
+                    const auto extent = font->CalcTextSizeA(glyph, FLT_MAX, 0, modern::icon::Star);
+                    const ImU32 ink = banded ? onRow : favorite || starHovered ? sk::P().accent : sk::P().dim;
+                    rowList->AddText(font, glyph, {mx.x - h / 2 - extent.x / 2, cy - extent.y / 2}, ink, modern::icon::Star);
+                }
+                ImGui::SetCursorScreenPos(after);
+                if (selected) {
+                    const float top = ImGui::GetCursorPosY();
+                    if (navigationExpanded_) {
+                        ImGui::Indent(sk::S(sk::kSubIndent));
+                        client.DrawSettingsNavigation(frame);
+                        ImGui::Unindent(sk::S(sk::kSubIndent));
+                        modPages_ = ImGui::GetCursorPosY() > top;
+                    }
                 }
                 ImGui::PopID();
             };
@@ -203,13 +234,13 @@ namespace fusionui::client {
                 auto found = collapsed_.find(key);
                 if (found == collapsed_.end()) found = collapsed_.emplace(key, theme::SavedWindowFlag("FUSIONUI_Settings", key)).first;
                 const bool collapsed = found->second;
-                const bool toggled = w::HeadingToggle(("##" + key).c_str(), group, collapsed);
+                const bool open = w::NavGroup(("##" + key).c_str(), group, !collapsed);
                 // B and Left from the page land on the heading while the open mod's row is hidden.
                 if (collapsed && std::ranges::any_of(panels, [&](const auto& panel) { return listed(panel) && panel.selected; })) {
                     ImGui::SetItemDefaultFocus();
                     settingsnav::NoteSelected();
                 }
-                if (toggled) {
+                if (open == collapsed) {
                     found->second = !collapsed;
                     theme::SaveWindowFlag("FUSIONUI_Settings", key, !collapsed);
                 }
@@ -218,30 +249,23 @@ namespace fusionui::client {
             if (std::ranges::any_of(panels, isFavorite)) {
                 const bool collapsed = drawGroup("Favorites", isFavorite);
                 for (const auto& panel : panels) if (isFavorite(panel) && (!collapsed || searchFinds(panel))) drawPanel(panel);
-                ImGui::Dummy({0, theme::Px(12)});
             }
             for (const auto& category : categories) {
                 const auto listed = [&](const auto& panel) { return category == SettingsCategory(panel.id) && !isFavorite(panel); };
                 if (!std::ranges::any_of(panels, listed)) continue;
-                const auto* logo = CategoryLogo(frame.d3d, category);
-                const float logoSide = theme::Px(22), logoGap = theme::Px(8);
-                const float left = ImGui::GetCursorScreenPos().x;
-                if (logo) ImGui::Indent(logoSide + logoGap);
                 const bool collapsed = drawGroup(category, listed);
-                if (logo) {
-                    ImGui::Unindent(logoSide + logoGap);
-                    const float mid = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) / 2;
-                    ImGui::GetWindowDrawList()->AddImage(logo->Id(), {left, mid - logoSide / 2}, {left + logoSide, mid + logoSide / 2});
+                if (const auto* logo = CategoryLogo(frame.d3d, category)) {
+                    const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
+                    const float side = sk::S(18), mid = (mn.y + mx.y) / 2, x1 = mx.x - sk::S(sk::kNavCaretX) + side / 2;
+                    ImGui::GetWindowDrawList()->AddImage(logo->Id(), {x1 - side, mid - side / 2}, {x1, mid + side / 2});
                 }
                 for (const auto& panel : panels) if (listed(panel) && (!collapsed || searchFinds(panel))) drawPanel(panel);
-                ImGui::Dummy({0, theme::Px(12)});
             }
+            ImGui::PopStyleVar();
             ImGui::EndChild();
-            ImGui::PopStyleColor();
-            const auto sidebarMax = ImGui::GetItemRectMax();
-            ImGui::GetWindowDrawList()->AddLine({sidebarMax.x, ImGui::GetItemRectMin().y}, sidebarMax, theme::Border);
-            ImGui::SameLine(0, 0);
-            ImGui::BeginChild("##settingsBody", {0, 0}, ImGuiChildFlags_NavFlattened);
+            ImGui::SetCursorScreenPos({panes.page.x0 + gap, panes.page.y0 + gap});
+            ImGui::BeginChild("##settingsBody", {panes.page.x1 - panes.page.x0 - gap * 2, panes.page.y1 - panes.page.y0 - gap * 2},
+                              ImGuiChildFlags_NavFlattened);
             settingsnav::BeginBody();
             // The panel draws at least once before the host decides it does not filter.
             if (settingsSearch[0] && panelProbed_ && !panelFilters_) {
@@ -253,8 +277,13 @@ namespace fusionui::client {
                 panelProbed_ = true;
             }
             ImGui::EndChild();
+            const float hintCy = std::floor((panes.hintY0 + panes.hintY1) / 2);
+            const char* key = frame.device == Device::Gamepad ? "B" : "ESC";
+            w::KeyHint(dl, std::floor(origin.x + (size.x - w::KeyHintWidth(key, "CLOSE")) / 2), hintCy, key, "CLOSE");
         }
         ImGui::End();
+        sk::PopStyle();
+        sk::End();
         const auto back = [](ImGuiKey key) {
             return ImGui::TestKeyOwner(key, ImGuiKeyOwner_NoOwner) && ImGui::IsKeyPressed(key, false);
         };

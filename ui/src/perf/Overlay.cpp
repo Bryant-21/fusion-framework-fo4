@@ -1,8 +1,10 @@
 #include "perf/Overlay.h"
 #include "perf/PerfHost.h"
+#include "game/GameState.h"
 #include "fusionui/Common.h"
 #include "fusionui/Paths.h"
 #include "fusionui/Perf.h"
+#include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
 
@@ -100,8 +102,9 @@ namespace fusionui::perf {
             ImGui::PopID();
             const ImVec2 min{origin.x + gutter, origin.y + textHeight * 0.5F};
             const ImVec2 max{origin.x + width, origin.y + height - axisHeight};
-            list->AddRectFilled(min, max, IM_COL32(0, 0, 0, 90));
-            const ImU32 grid = IM_COL32(255, 255, 255, 28);
+            const auto& sp = w::skin::P();
+            list->AddRectFilled(min, max, sp.field);
+            const ImU32 grid = w::skin::Fo4() ? sp.line : sp.rowSep;
             for (int i = 0; i <= 4; ++i) {
                 const float y = max.y + (min.y - max.y) * static_cast<float>(i) / 4.0F;
                 list->AddLine({min.x, y}, {max.x, y}, grid);
@@ -110,17 +113,20 @@ namespace fusionui::perf {
                 const float x = min.x + (max.x - min.x) * static_cast<float>(i) / 5.0F;
                 list->AddLine({x, min.y}, {x, max.y}, grid);
             }
+            ImFont* axisFont = ImGui::GetFont();
+            const float axisSize = ImGui::GetFontSize();
             const auto axis = [&](float value, float y) {
                 const auto text = std::format("{:.0f}", value);
-                list->AddText({origin.x + gutter - theme::Px(4) - ImGui::CalcTextSize(text.c_str()).x, y - textHeight * 0.5F}, theme::Muted,
-                              text.c_str());
+                w::skin::DrawShadowedText(list, axisFont, axisSize,
+                                          {origin.x + gutter - theme::Px(4) - ImGui::CalcTextSize(text.c_str()).x, y - textHeight * 0.5F},
+                                          sp.dim, text);
             };
             axis(top, min.y);
             axis(top * 0.5F, (min.y + max.y) * 0.5F);
             axis(0.0F, max.y);
             const auto windowText = std::format("{:.0f}s", windowSeconds);
-            list->AddText({min.x, max.y + theme::Px(1)}, theme::Muted, windowText.c_str());
-            list->AddText({max.x - ImGui::CalcTextSize("0").x, max.y + theme::Px(1)}, theme::Muted, "0");
+            w::skin::DrawShadowedText(list, axisFont, axisSize, {min.x, max.y + theme::Px(1)}, sp.dim, windowText);
+            w::skin::DrawShadowedText(list, axisFont, axisSize, {max.x - ImGui::CalcTextSize("0").x, max.y + theme::Px(1)}, sp.dim, "0");
 
             list->PushClipRect(min, max, true);
             bool first = true;
@@ -144,7 +150,7 @@ namespace fusionui::perf {
                 first = false;
             }
             list->PopClipRect();
-            list->AddRect(min, max, IM_COL32(255, 255, 255, 40));
+            list->AddRect(min, max, sp.edge);
         }
 
         // A colour swatch, a name and a right-aligned value, the way PresentMon lists its series.
@@ -154,12 +160,10 @@ namespace fusionui::perf {
             ImGui::GetWindowDrawList()->AddRectFilled({pos.x, pos.y + (ImGui::GetTextLineHeight() - side) * 0.5F},
                                                       {pos.x + side, pos.y + (ImGui::GetTextLineHeight() + side) * 0.5F}, color);
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + side + theme::Px(6));
-            ImGui::PushStyleColor(ImGuiCol_Text, theme::Text);
-            ImGui::TextUnformatted(label);
-            ImGui::PopStyleColor();
+            w::skin::ShadowTextItem(label, w::skin::P().text);
             ImGui::SameLine();
             ImGui::SetCursorPosX(valueX);
-            w::Mono(value, color);
+            w::skin::ShadowTextItem(value, color);
         }
 
         std::string ReadoutText(const SeriesStats& stats, const char* unit, int decimals) {
@@ -174,21 +178,19 @@ namespace fusionui::perf {
             // Measured from where the lines start, so a column of the full list lines up too.
             const float startX = ImGui::GetCursorPosX();
             labelWidth += theme::Px(16);
+            const auto& sp = w::skin::P();
+            (void)hud;
             for (const auto& line : lines) {
                 if (line.header) {
                     ImGui::Dummy({0, theme::Px(2)});
                     w::FontScope bold(theme::CurrentFonts().bold, theme::SmallSize - 2.0F);
-                    ImGui::PushStyleColor(ImGuiCol_Text, Fade(hud, 0.85F));
-                    ImGui::TextUnformatted(line.label.c_str());
-                    ImGui::PopStyleColor();
+                    w::skin::ShadowTextItem(line.label, sp.accent);
                     continue;
                 }
-                ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
-                ImGui::TextUnformatted(line.label.c_str());
-                ImGui::PopStyleColor();
+                w::skin::ShadowTextItem(line.label, sp.dim);
                 ImGui::SameLine();
                 ImGui::SetCursorPosX(startX + labelWidth);
-                w::Mono(line.value);
+                w::skin::ShadowTextItem(line.value, sp.text);
             }
         }
 
@@ -225,6 +227,8 @@ namespace fusionui::perf {
                 auto& host = Host::Get();
                 const auto mode = host.Mode();
                 if (mode == FUSIONUI_PERF_MODE_OFF) return;
+                // No interface behind an open FusionUI modal (the settings menu): the overlay returns when it closes.
+                if (game::GameState::Active()) return;
                 theme::SetAppearanceClient("FUSIONUI_Performance");
                 theme::Apply(common::UiScale());
                 const auto settings = host.Settings();
@@ -232,12 +236,14 @@ namespace fusionui::perf {
                 auto& store = host.Store();
                 const auto& core = host.CoreIds();
 
+                w::skin::Begin(hud);
+                w::skin::PushStyle();
+                const auto& sp = w::skin::P();
                 ImGui::PushFont(theme::CurrentFonts().body, theme::Px(theme::SmallSize));
                 const float margin = theme::Px(14);
                 ImGui::SetNextWindowPos({margin + (frame.width - 2 * margin) * settings.anchorX,
                                          margin + (frame.height - 2 * margin) * settings.anchorY},
                                         ImGuiCond_Always, {settings.anchorX, settings.anchorY});
-                ImGui::SetNextWindowBgAlpha(settings.overlayOpacity);
                 if (mode >= FUSIONUI_PERF_MODE_FULL) {
                     const float width = (frame.width - 2 * margin) * settings.overlayWidth;
                     ImGui::SetNextWindowSizeConstraints({width, 0}, {width, frame.height - 2 * margin});
@@ -251,6 +257,9 @@ namespace fusionui::perf {
                                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
                                        ImGuiWindowFlags_NoBringToFrontOnFocus;
                 if (ImGui::Begin("##fusionuiPerformance", nullptr, flags)) {
+                    const ImVec2 winPos = ImGui::GetWindowPos(), winSz = ImGui::GetWindowSize();
+                    w::skin::PaneWithAlpha(ImGui::GetWindowDrawList(), {winPos.x, winPos.y, winPos.x + winSz.x, winPos.y + winSz.y},
+                                           settings.overlayOpacity);
                     history_.resize(MetricStore::kHistory);
                     history_.resize(store.History(core.frameMs, history_.data(), MetricStore::kHistory));
                     const double average = RecentAverage(history_);
@@ -258,30 +267,30 @@ namespace fusionui::perf {
                     gpuHistory_.resize(store.History(core.gpuMs, gpuHistory_.data(), MetricStore::kHistory));
                     const double gpu = gpuHistory_.empty() ? std::numeric_limits<double>::quiet_NaN() : RecentAverage(gpuHistory_);
                     {
-                        w::FontScope bold(theme::CurrentFonts().bold, theme::HeadingSize);
-                        ImGui::PushStyleColor(ImGuiCol_Text, hud);
-                        ImGui::Text("%.0f", average > 0.0 ? 1000.0 / average : 0.0);
-                        ImGui::PopStyleColor();
+                        // Numbers in Regular (rules.md:140); accent ink follows the skin.
+                        w::FontScope reg(theme::CurrentFonts().body, theme::HeadingSize);
+                        w::skin::ShadowTextItem(std::format("{:.0f}", average > 0.0 ? 1000.0 / average : 0.0), sp.accent);
                     }
                     ImGui::SameLine();
                     ImGui::AlignTextToFramePadding();
-                    ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
                     // The 60-frame average beside the FPS it explains: one raw frame made the text flicker.
-                    if (std::isfinite(gpu)) ImGui::Text("FPS \xC2\xB7 %.2f ms \xC2\xB7 GPU %.2f ms", average, gpu);
-                    else ImGui::Text("FPS \xC2\xB7 %.2f ms", average);
-                    ImGui::PopStyleColor();
+                    if (std::isfinite(gpu))
+                        w::skin::ShadowTextItem(std::format("FPS \xC2\xB7 {:.2f} ms \xC2\xB7 GPU {:.2f} ms", average, gpu), sp.text);
+                    else
+                        w::skin::ShadowTextItem(std::format("FPS \xC2\xB7 {:.2f} ms", average), sp.text);
                     if (const auto state = host.Capture().state; state != FUSIONUI_CAPTURE_IDLE) {
                         ImGui::SameLine();
-                        ImGui::PushStyleColor(ImGuiCol_Text, state == FUSIONUI_CAPTURE_RECORDING ? theme::Error : theme::Warn);
-                        ImGui::TextUnformatted(state == FUSIONUI_CAPTURE_RECORDING ? "\xE2\x97\x8F REC" :
-                                               state == FUSIONUI_CAPTURE_WAITING ? "WAIT" : "SAVING");
-                        ImGui::PopStyleColor();
+                        const ImU32 recInk = state == FUSIONUI_CAPTURE_RECORDING ? sp.red : sp.accent;
+                        w::skin::ShadowTextItem(state == FUSIONUI_CAPTURE_RECORDING ? "\xE2\x97\x8F REC" :
+                                                state == FUSIONUI_CAPTURE_WAITING ? "WAIT" : "SAVING", recInk);
                     }
                     if (mode >= FUSIONUI_PERF_MODE_EXPANDED) DrawExpanded(host, mode, hud);
                 }
                 ImGui::End();
                 ImGui::PopStyleVar(2);
                 ImGui::PopFont();
+                w::skin::PopStyle();
+                w::skin::End();
             }
 
         private:
@@ -299,17 +308,16 @@ namespace fusionui::perf {
                     for (std::size_t i = 0; i < series.size(); ++i) fps[i] = series[i] > 0.0F ? 1000.0F / series[i] : 0.0F;
                     const auto fpsStats = StatsOf(fps);
                     const auto lows = FrameLows(history_);
+                    const auto& sp = w::skin::P();
                     const float valueX = ImGui::GetCursorPosX() + theme::Px(150);
                     ImGui::Dummy({0, theme::Px(2)});
-                    DrawLegendRow(hud, "FPS (avg)", std::format("{:.1f} fps", fpsStats.average), valueX);
-                    DrawLegendRow(theme::Error, "FPS (1% low)", std::format("{:.1f} fps", lows.low1Fps), valueX);
-                    DrawLegendRow(theme::Warn, "FPS (0.1% low)", std::format("{:.1f} fps", lows.low01Fps), valueX);
+                    DrawLegendRow(sp.accent, "FPS (avg)", std::format("{:.1f} fps", fpsStats.average), valueX);
+                    DrawLegendRow(sp.red, "FPS (1% low)", std::format("{:.1f} fps", lows.low1Fps), valueX);
+                    DrawLegendRow(sp.red, "FPS (0.1% low)", std::format("{:.1f} fps", lows.low01Fps), valueX);
                     const float graphWidth = std::max(theme::Px(300), ImGui::GetContentRegionAvail().x);
                     const float fpsTop = std::max(GraphTop(fpsStats.high, 30.0F), 60.0F);
-                    DrawGraph("fps", {{fps, hud}}, fpsTop, static_cast<float>(kGraphWindowSeconds), graphWidth, theme::Px(92));
-                    ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
-                    ImGui::TextUnformatted(ReadoutText(fpsStats, "fps", 0).c_str());
-                    ImGui::PopStyleColor();
+                    DrawGraph("fps", {{fps, sp.accent}}, fpsTop, static_cast<float>(kGraphWindowSeconds), graphWidth, theme::Px(92));
+                    w::skin::ShadowTextItem(ReadoutText(fpsStats, "fps", 0), sp.dim);
 
                     gpuTimedValues_.resize(MetricStore::kHistory);
                     gpuTimedTimes_.resize(MetricStore::kHistory);
@@ -320,14 +328,12 @@ namespace fusionui::perf {
                     const auto msStats = StatsOf(series);
                     const auto gpuStats = StatsOf(gpuSeries);
                     ImGui::Dummy({0, theme::Px(6)});
-                    DrawLegendRow(hud, "Frame time (avg)", std::format("{:.2f} ms", msStats.average), valueX);
-                    if (!gpuSeries.empty()) DrawLegendRow(theme::Warn, "GPU busy (avg)", std::format("{:.2f} ms", gpuStats.average), valueX);
+                    DrawLegendRow(sp.accent, "Frame time (avg)", std::format("{:.2f} ms", msStats.average), valueX);
+                    if (!gpuSeries.empty()) DrawLegendRow(sp.red, "GPU busy (avg)", std::format("{:.2f} ms", gpuStats.average), valueX);
                     const float msTop = std::max(GraphTop(std::max(msStats.high, gpuStats.high), 16.7F), 33.4F);
-                    DrawGraph("frametime", {{series, hud}, {gpuSeries, theme::Warn}}, msTop, static_cast<float>(kGraphWindowSeconds), graphWidth,
+                    DrawGraph("frametime", {{series, sp.accent}, {gpuSeries, sp.red}}, msTop, static_cast<float>(kGraphWindowSeconds), graphWidth,
                               theme::Px(92));
-                    ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
-                    ImGui::TextUnformatted(ReadoutText(msStats, "ms", 1).c_str());
-                    ImGui::PopStyleColor();
+                    w::skin::ShadowTextItem(ReadoutText(msStats, "ms", 1), sp.dim);
                 }
                 // Text is rebuilt four times a second: formatting every metric each frame cost more than the
                 // overlay draw, and values that change every frame cannot be read anyway.

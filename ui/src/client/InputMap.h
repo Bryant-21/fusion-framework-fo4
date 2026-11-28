@@ -10,6 +10,10 @@ namespace fusionui::client {
         float ly{};
         float rx{};
         float ry{};
+        std::uint8_t ctrlMask{};
+        std::uint8_t shiftMask{};
+        std::uint8_t altMask{};
+        std::uint8_t superMask{};
     };
 
     ImGuiKey KeyFromVk(std::uint32_t vk);

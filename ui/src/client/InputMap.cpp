@@ -19,6 +19,7 @@ namespace fusionui::client {
         case 0x10: case 0xA0: return ImGuiKey_LeftShift;   case 0xA1: return ImGuiKey_RightShift;
         case 0x11: case 0xA2: return ImGuiKey_LeftCtrl;    case 0xA3: return ImGuiKey_RightCtrl;
         case 0x12: case 0xA4: return ImGuiKey_LeftAlt;     case 0xA5: return ImGuiKey_RightAlt;
+        case 0x5B: return ImGuiKey_LeftSuper;              case 0x5C: return ImGuiKey_RightSuper;
         case 0xBA: return ImGuiKey_Semicolon;   case 0xBB: return ImGuiKey_Equal;
         case 0xBC: return ImGuiKey_Comma;       case 0xBD: return ImGuiKey_Minus;
         case 0xBE: return ImGuiKey_Period;      case 0xBF: return ImGuiKey_Slash;
@@ -53,6 +54,29 @@ namespace fusionui::client {
     }
 
     namespace {
+        void SetModBit(ImGuiIO& io, std::uint8_t& mask, std::uint8_t bit, bool down, ImGuiKey mod) {
+            if (down) mask = static_cast<std::uint8_t>(mask | bit);
+            else mask = static_cast<std::uint8_t>(mask & ~bit);
+            io.AddKeyEvent(mod, mask != 0);
+        }
+
+        void UpdateMod(ImGuiIO& io, std::uint32_t vk, bool down, StickState& sticks) {
+            switch (vk) {
+            case 0x11: SetModBit(io, sticks.ctrlMask, 1u, down, ImGuiMod_Ctrl); break;
+            case 0xA2: SetModBit(io, sticks.ctrlMask, 2u, down, ImGuiMod_Ctrl); break;
+            case 0xA3: SetModBit(io, sticks.ctrlMask, 4u, down, ImGuiMod_Ctrl); break;
+            case 0x10: SetModBit(io, sticks.shiftMask, 1u, down, ImGuiMod_Shift); break;
+            case 0xA0: SetModBit(io, sticks.shiftMask, 2u, down, ImGuiMod_Shift); break;
+            case 0xA1: SetModBit(io, sticks.shiftMask, 4u, down, ImGuiMod_Shift); break;
+            case 0x12: SetModBit(io, sticks.altMask, 1u, down, ImGuiMod_Alt); break;
+            case 0xA4: SetModBit(io, sticks.altMask, 2u, down, ImGuiMod_Alt); break;
+            case 0xA5: SetModBit(io, sticks.altMask, 4u, down, ImGuiMod_Alt); break;
+            case 0x5B: SetModBit(io, sticks.superMask, 1u, down, ImGuiMod_Super); break;
+            case 0x5C: SetModBit(io, sticks.superMask, 2u, down, ImGuiMod_Super); break;
+            default: break;
+            }
+        }
+
         void Stick(ImGuiIO& io, float x, float y, float deadzone, ImGuiKey left, ImGuiKey right, ImGuiKey up, ImGuiKey down) {
             x = core::Deadzone(x, deadzone);
             y = core::Deadzone(y, deadzone);
@@ -72,9 +96,12 @@ namespace fusionui::client {
                 if (e.code < ImGuiMouseButton_COUNT) io.AddMouseButtonEvent(static_cast<int>(e.code), e.down != 0);
                 break;
             case FUSIONUI_EV_MOUSE_WHEEL: io.AddMouseWheelEvent(0.0F, e.y); break;
-            case FUSIONUI_EV_KEY:
-                if (const auto key = KeyFromVk(e.code); key != ImGuiKey_None) io.AddKeyEvent(key, e.down != 0);
+            case FUSIONUI_EV_KEY: {
+                const bool down = e.down != 0;
+                UpdateMod(io, e.code, down, sticks);
+                if (const auto key = KeyFromVk(e.code); key != ImGuiKey_None) io.AddKeyEvent(key, down);
                 break;
+            }
             case FUSIONUI_EV_CHAR: io.AddInputCharacterUTF16(static_cast<ImWchar16>(e.code)); break;
             case FUSIONUI_EV_PAD_BUTTON:
                 if (const auto key = KeyFromPad(e.code); key != ImGuiKey_None)
@@ -91,7 +118,16 @@ namespace fusionui::client {
                           ImGuiKey_GamepadRStickUp, ImGuiKey_GamepadRStickDown);
                 }
                 break;
-            case FUSIONUI_EV_FOCUS: io.AddFocusEvent(e.down != 0); break;
+            case FUSIONUI_EV_FOCUS:
+                if (e.down == 0) {
+                    sticks.ctrlMask = sticks.shiftMask = sticks.altMask = sticks.superMask = 0;
+                    io.AddKeyEvent(ImGuiMod_Ctrl, false);
+                    io.AddKeyEvent(ImGuiMod_Shift, false);
+                    io.AddKeyEvent(ImGuiMod_Alt, false);
+                    io.AddKeyEvent(ImGuiMod_Super, false);
+                }
+                io.AddFocusEvent(e.down != 0);
+                break;
             default: break;
             }
         }

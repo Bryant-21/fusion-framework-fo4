@@ -295,6 +295,9 @@ namespace fusionui {
                 for (auto& r : clients) RegisterWithHost(*r);
                 for (auto& p : keyProviders) RegisterKeysWithHost(*p);
             }
+            // The framework's own settings pages (Engine Fixes, New Game) are a client, so the host starts even when
+            // no other Fusion mod registers one.
+            startGate.Want();
             RunStages(startGate.Reach(core::StartGate::kPostLoad));
             break;
         }
