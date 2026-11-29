@@ -2,11 +2,28 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/Paths.h"
 
+#include <algorithm>
 #include <format>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 namespace fusionframework::translations {
+
+namespace detail {
+    // Per DLL: each mod's lookups are cleared by its own Load.
+    struct TextCache {
+        std::mutex lock;
+        std::unordered_map<std::string, std::string> text;
+    };
+    inline TextCache& Cache()
+    {
+        static TextCache cache;
+        return cache;
+    }
+}
 
 // Adds Data/F4SE/Plugins/<table>_en.txt (required) and <table>_<sLanguage>.txt (optional) to the
 // Scaleform translator. Loose tables, so the file can sit outside any archive. Call at kGameDataReady.
@@ -43,28 +60,54 @@ inline void Load(std::string_view table)
         if (!language.empty() && _stricmp(language.c_str(), "en") != 0) load(language, false);
     }
     translator->Release();
+    // Text looked up before this table loaded fell back to English.
+    std::scoped_lock guard{detail::Cache().lock};
+    detail::Cache().text.clear();
+}
+
+namespace detail {
+    // Nullopt while the translator is unavailable; the key's entry or `fallback` otherwise.
+    inline std::optional<std::string> Lookup(std::string_view key, std::string_view fallback)
+    {
+        auto* manager = RE::BSScaleformManager::GetSingleton();
+        auto* translator = manager ? manager->GetTranslator() : nullptr;
+        if (!translator) return std::nullopt;
+        std::string result{fallback};
+        const auto wideCount = ::MultiByteToWideChar(CP_UTF8, 0, key.data(), static_cast<int>(key.size()), nullptr, 0);
+        std::wstring wideKey(static_cast<std::size_t>(std::max(wideCount, 0)), L'\0');
+        ::MultiByteToWideChar(CP_UTF8, 0, key.data(), static_cast<int>(key.size()), wideKey.data(), wideCount);
+        const auto& map = translator->translator.translationMap;
+        if (const auto found = map.find(RE::BSFixedStringWCS{wideKey.c_str()}); found != map.end()) {
+            const std::wstring_view value{found->second.c_str(), found->second.size()};
+            const auto count = ::WideCharToMultiByte(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
+            if (count > 0) {
+                result.assign(static_cast<std::size_t>(count), '\0');
+                ::WideCharToMultiByte(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), result.data(), count, nullptr, nullptr);
+            }
+        }
+        translator->Release();
+        return result;
+    }
 }
 
 // Movies that set text in fontconfig aliases ($MAIN_Font...) draw a $ key GFx translates inside
 // such a field as missing glyphs in game, so movies receive the translated text instead.
 inline std::string Translate(std::string_view key)
 {
-    std::string result{key};
-    auto* manager = RE::BSScaleformManager::GetSingleton();
-    auto* translator = manager ? manager->GetTranslator() : nullptr;
-    if (!translator) return result;
-    const std::wstring wideKey(key.begin(), key.end());
-    const auto& map = translator->translator.translationMap;
-    if (const auto found = map.find(RE::BSFixedStringWCS{wideKey.c_str()}); found != map.end()) {
-        const std::wstring_view value{found->second.c_str(), found->second.size()};
-        const auto count = ::WideCharToMultiByte(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
-        if (count > 0) {
-            result.assign(static_cast<std::size_t>(count), '\0');
-            ::WideCharToMultiByte(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), result.data(), count, nullptr, nullptr);
-        }
-    }
-    translator->Release();
-    return result;
+    return detail::Lookup(key, key).value_or(std::string{key});
+}
+
+// Native UI text: `key` ("$MOD_Name", or one of FO4's own "$KEY"s) in the game's language, `english`
+// when no loaded table has it. `modkit mod translate-ui` collects these calls into <table>_en.txt
+// and machine-translates it, so both arguments must be string literals. Cached; any thread.
+inline std::string Text(std::string_view key, std::string_view english)
+{
+    auto& cache = detail::Cache();
+    std::scoped_lock guard{cache.lock};
+    if (const auto found = cache.text.find(std::string{key}); found != cache.text.end()) return found->second;
+    auto text = detail::Lookup(key, english);
+    if (!text) return std::string{english};
+    return cache.text.emplace(key, std::move(*text)).first->second;
 }
 
 }

@@ -108,7 +108,9 @@ void Increase(const Owner& owner, std::uint32_t skill, float newLevel)
     const auto sequence = increases.load();
     ring[sequence % kRing] = {skill, newLevel};
     increases = sequence + 1;
-    spdlog::info("progression: {} -> {}", value->formEditorID.c_str() ? value->formEditorID.c_str() : "", newLevel);
+    // GetFormEditorID, not CommonLib's AVIF formEditorID member: that is the AE offset (0x88); OG keeps it at 0x68.
+    const char* editorID = value->GetFormEditorID();
+    spdlog::info("progression: {} -> {}", editorID ? editorID : "", newLevel);
     AddCharacterProgress(owner, owner.rules.onSkillIncrease(owner.rules.context, skill, newLevel));
 }
 
@@ -334,7 +336,8 @@ bool MakeLegendary(const AV* value)
         auto& state = skills[value->GetFormID()];
         state.experience = 0.0F;
         ++state.legendary;
-        spdlog::info("progression: {} legendary #{} (reset to {})", value->formEditorID.c_str() ? value->formEditorID.c_str() : "", state.legendary, reset);
+        const char* editorID = value->GetFormEditorID();
+        spdlog::info("progression: {} legendary #{} (reset to {})", editorID ? editorID : "", state.legendary, reset);
         return true;
     });
 }

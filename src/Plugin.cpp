@@ -2,6 +2,7 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/PluginToml.h"
 #include "fusionframework/Require.h"
+#include "fusionframework/Translations.h"
 #include "fusionframework/Travel.h"
 #include "game/Host.h"
 #include "animation/AnimationBridge.h"
@@ -106,6 +107,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
 {
     switch (message->type) {
     case F4SE::MessagingInterface::kGameDataReady:
+        fusionframework::translations::Load("FusionFramework");
         if (fixes.combatAttackLocation) fusionfixes::attacklocation::Install();
         if (fixes.interiorCoordinateLimit) fusionfixes::interiorlimit::Install();
         if (fixes.patrolStartAtNearest) fusionfixes::patrol::Install();

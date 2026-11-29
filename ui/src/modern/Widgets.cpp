@@ -404,10 +404,10 @@ namespace fusionui::modern::w {
             ImGui::EndDisabled();
             const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
             auto* dl = ImGui::GetWindowDrawList();
-            skin::IconMark(dl, mn, mx, active, hover, enabled);
+            // A bare glyph, no box; `ink` (when given) keeps its colour, as the close cross keeps red.
             const auto& p = skin::P();
             Glyph(dl, glyph, {(mn.x + mx.x) / 2, (mn.y + mx.y) / 2}, skin::Px(skin::kTextSize),
-                  !enabled ? p.dim : (active || hover) ? p.accent : p.text);
+                  !enabled ? p.dim : ink ? ink : (active || hover) ? p.accent : p.text);
             if (tooltip) Tooltip(tooltip);
             ImGui::PopID();
             return pressed && enabled;
@@ -432,7 +432,7 @@ namespace fusionui::modern::w {
     }
 
     bool Icon(const char* id, const char* glyph, const char* tooltip, bool active, bool enabled) {
-        return IconTinted(id, glyph, tooltip, active, enabled, active ? theme::Accent : theme::Muted);
+        return IconTinted(id, glyph, tooltip, active, enabled, skin::Active() ? 0 : active ? theme::Accent : theme::Muted);
     }
 
     bool NavigationItem(const char* id, const char* label, const char* glyph, bool selected, bool* expanded) {
@@ -477,7 +477,7 @@ namespace fusionui::modern::w {
             ImGui::PushID(id);
             if (IconTinted("pages", *expanded ? icon::Down : icon::Right,
                            *expanded ? "Hide pages" : "Show pages", false, true,
-                           selected ? theme::SelectionText() : theme::Muted)) *expanded = !*expanded;
+                           skin::Active() ? 0 : selected ? theme::SelectionText() : theme::Muted)) *expanded = !*expanded;
             ImGui::PopID();
             ImGui::EndGroup();
         }
@@ -1197,7 +1197,7 @@ namespace fusionui::modern::w {
             }
             if (bar.closeTooltip) {
                 next();
-                events.close = Icon("close", icon::Close, bar.closeTooltip);
+                events.close = IconTinted("close", icon::Close, bar.closeTooltip, false, true, skin::Active() ? skin::P().red : theme::Error);
             }
             ImGui::EndChild();
             ImGui::SetCursorScreenPos({origin.x, panes.bar.y1 + skin::S(skin::kPaneGap)});
@@ -1288,7 +1288,7 @@ namespace fusionui::modern::w {
         }
         if (bar.closeTooltip) {
             next(gap);
-            events.close = Icon("close", icon::Close, bar.closeTooltip);
+            events.close = IconTinted("close", icon::Close, bar.closeTooltip, false, true, skin::Active() ? skin::P().red : theme::Error);
         }
         ImGui::EndChild();
         list->AddLine({origin.x, origin.y + height}, {origin.x + width, origin.y + height}, theme::Border);

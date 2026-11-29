@@ -56,12 +56,12 @@ namespace fusionui::modern::skin
 			const auto k = [&](float a_k, float a_a = 1.0F) {
 				return Hud(a_hud, static_cast<int>(18 * a_k + 0.5F), static_cast<int>(255 * a_k + 0.5F), static_cast<int>(21 * a_k + 0.5F), a_a);
 			};
-			p.glass = k(30.0F / 255.0F, 0.62F);
+			p.glass = k(30.0F / 255.0F, 0.86F);
 			p.sideGlass = p.glass;
 			p.cardBg = 0;
 			p.text = k(1.0F);
 			p.accent = k(1.0F);
-			p.dim = k(0.46F);
+			p.dim = k(0.72F);
 			p.faint = k(77.0F / 255.0F);
 			p.edge = Hud(a_hud, 0x0c, 0x9d, 0x10);
 			p.sel = Hud(a_hud, 0x09, 0x5c, 0x0e);
@@ -90,12 +90,12 @@ namespace fusionui::modern::skin
 			p.brackets = true;
 			return p;
 		}
-		p.glass = Rgba(24, 28, 29, 0.647F);
-		p.sideGlass = Rgba(15, 18, 19, 0.74F);
+		p.glass = Rgba(24, 28, 29, 0.88F);
+		p.sideGlass = Rgba(15, 18, 19, 0.92F);
 		p.cardBg = Rgba(220, 236, 238, 0.055F);
 		p.text = Rgba(0xff, 0xff, 0xcb);
 		p.accent = Rgba(0xf5, 0xcb, 0x5b);
-		p.dim = Rgba(0x56, 0x61, 0x67);
+		p.dim = Rgba(0x9a, 0xa4, 0xa9);
 		p.faint = Rgba(255, 255, 203, 0.25F);
 		p.edge = Rgba(255, 255, 203, 0.6F);
 		p.sel = 0;
@@ -143,14 +143,14 @@ namespace fusionui::modern::skin
 	{
 		constexpr Col black = Rgba(0, 0, 0), white = Rgba(255, 255, 255);
 		const Col solid = WithA(a_t.background, 255);
-		const int glassA = ChA(a_t.background);
+		const int glassA = std::max(ChA(a_t.background), 0xDC);
 		Palette p{};
-		p.glass = a_t.background;
+		p.glass = WithA(a_t.background, glassA);
 		p.sideGlass = WithA(Mix(solid, black, 0.25F), glassA);
 		p.cardBg = WithA(a_t.text, 14);
 		p.text = a_t.text;
 		p.accent = a_t.accent;
-		p.dim = a_t.faint;
+		p.dim = Mix(a_t.faint, a_t.text, 0.35F);
 		p.faint = WithA(a_t.text, 64);
 		p.edge = WithA(a_t.text, 153);
 		p.sel = 0;

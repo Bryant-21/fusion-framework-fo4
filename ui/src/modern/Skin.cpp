@@ -271,14 +271,13 @@ namespace fusionui::modern::w::skin {
 
     void CheckMark(ImDrawList* dl, float x, float cy, bool on, bool grey, bool head) {
         const auto& p = P();
-        const float s = S(kCheck);
-        Box(dl, x, cy - s / 2, x + s, cy + s / 2, p.field);
-        Frame1(dl, x, cy - s / 2, x + s, cy + s / 2, grey ? p.faint : head ? p.accent : p.edge);
-        if (on) {
-            const float ox = x + S(1), oy = cy - S(6);
-            const ImVec2 pts[3] = {{ox + S(2.5F), oy + S(6.4F)}, {ox + S(4.9F), oy + S(9)}, {ox + S(9.5F), oy + S(3.4F)}};
-            dl->AddPolyline(pts, 3, grey ? p.dim : head ? p.accent : p.text, 0, S(2));
-        }
+        // A square toggle, two checks wide: on fills the track and moves the knob right.
+        const float s = S(kCheck), w = s * 2, y0 = cy - s / 2, y1 = cy + s / 2, inset = S(3);
+        const ImU32 lit = grey ? p.dim : p.accent;
+        Box(dl, x, y0, x + w, y1, on ? lit : p.field);
+        Frame1(dl, x, y0, x + w, y1, on ? lit : grey ? p.faint : head ? p.accent : p.edge);
+        const float k = s - inset * 2, kx = on ? x + w - inset - k : x + inset;
+        Box(dl, kx, y0 + inset, kx + k, y0 + inset + k, on ? p.inkOnSel : grey ? p.faint : p.dim);
     }
 
     // The CORE button: CAPS 13 px, 22 tall, 1 px edge; danger = red, primary = accent.
@@ -287,14 +286,23 @@ namespace fusionui::modern::w::skin {
         const auto& p = P();
         const bool fo4 = Fo4();
         const float h = S(kButtonH);
-        const ImU32 ink = !enabled ? p.dim : danger ? p.red : primary ? p.accent : p.text;
-        const ImU32 edge = !enabled ? p.faint : danger ? p.red : (hover || primary) ? p.accent : fo4 ? p.edge : p.text;
+        // Filled like Modern's buttons: a tint of the button's colour under caps in that colour; deeper on hover.
+        const ImU32 tone = danger ? p.red : (hover || primary) ? p.accent : p.text;
+        const ImU32 ink = !enabled ? p.dim : tone;
+        const ImU32 edge = !enabled ? p.faint : tone;
         Box(dl, x, cy - h / 2, x + w, cy + h / 2, fo4 ? p.field : p.bg);
+        if (enabled) Box(dl, x, cy - h / 2, x + w, cy + h / 2, (tone & ~IM_COL32_A_MASK) | (hover ? 0x60u : 0x38u) << IM_COL32_A_SHIFT);
         if (!fo4) {
             Frame1(dl, x + S(2), cy - h / 2 + S(2), x + w + S(2), cy + h / 2 + S(2), p.e2);
             Frame1(dl, x + S(1), cy - h / 2 + S(1), x + w + S(1), cy + h / 2 + S(1), p.e1);
         }
         Frame1(dl, x, cy - h / 2, x + w, cy + h / 2, edge);
+        // The primary (and a segmented row's chosen) button is solid, so the pick reads at a glance.
+        if (primary && enabled && !danger) {
+            Box(dl, x, cy - h / 2, x + w, cy + h / 2, p.accent);
+            Words(dl, x + w / 2, cy, kButtonText, caps, p.inkOnSel, false, Al::Centre, 0, false);
+            return;
+        }
         Words(dl, x + w / 2, cy, kButtonText, caps, ink, false, Al::Centre);
     }
     float ButtonWidth(std::string_view label) {
@@ -597,7 +605,7 @@ namespace fusionui::modern::w {
         using namespace skin;
         const float s = S(kCheck);
         const float h = std::max(s, ImGui::GetFrameHeight());
-        const bool pressed = ImGui::InvisibleButton(id, {s, h}, ImGuiButtonFlags_EnableNav);
+        const bool pressed = ImGui::InvisibleButton(id, {s * 2, h}, ImGuiButtonFlags_EnableNav);
         const ImVec2 mn = ImGui::GetItemRectMin();
         CheckMark(ImGui::GetWindowDrawList(), mn.x, (mn.y + ImGui::GetItemRectMax().y) / 2, on, grey, head);
         return pressed;

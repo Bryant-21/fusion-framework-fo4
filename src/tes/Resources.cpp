@@ -10,6 +10,7 @@
 #include "Shields.h"
 #include "Tes.h"
 #include "fusionframework/ActorUpdate.h"
+#include "fusionframework/ActorValues.h"
 #include "fusionframework/Hooks.h"
 #include "fusionhud/Provider.h"
 
@@ -195,11 +196,9 @@ bool Register(const char* owner, const ResourcePool* entries, std::uint32_t coun
     effects.swap(nextEffects);
     for (auto& pool : added) {
         auto* resource = pool.get();
-        auto previous = resource->value->modifiedCallback;
-        resource->value->modifiedCallback = [resource, previous](RE::Actor* actor, const AV& value, float original, float delta, RE::Actor* source) {
-            if (previous) previous(actor, value, original, delta, source);
+        fusionframework::actorvalues::ChainModifiedCallback(*resource->value, [resource](RE::Actor* actor, const AV&, float, float delta, RE::Actor*) {
             if (actor && delta < 0.0F) actor->SetBaseActorValue(*resource->delay, resource->damageDelay);
-        };
+        });
         pools.push_back(std::move(pool));
     }
     owners.insert(owner);
