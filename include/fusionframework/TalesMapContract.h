@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-// Tales -> FullScreenMap over F4SE messaging (receiver "B21_FullScreenMap"), plus one export
+// Tales -> Fusion Map over F4SE messaging (receiver "FusionMap"), plus one export
 // Tales resolves with GetProcAddress. Everything is versioned JSON so either side can add
 // fields without a lockstep release.
 namespace fusionframework::tales_map {
@@ -29,8 +29,8 @@ namespace fusionframework::tales_map {
     //   {"op":"respawnClose","version":1,"sequence":N}
     //   {"op":"notice","version":1,"text":"..."}
 
-    // Exported by B21_FullScreenMap.dll: map-marker discovery state for a full FormID
+    // Exported by FusionMap.dll: map-marker discovery state for a full FormID
     // (0 unknown, 1 sighted, 2 discovered). Safe from the game thread only.
-    inline constexpr const char* kMarkerStateExport = "B21_GetMapMarkerStateV1";
+    inline constexpr const char* kMarkerStateExport = "FusionMap_GetMapMarkerStateV1";
     using MarkerStateFn = std::uint32_t (*)(std::uint32_t fullFormID);
 }

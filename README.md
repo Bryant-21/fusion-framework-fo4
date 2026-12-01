@@ -145,7 +145,7 @@ settings) or with its key in `FusionFramework.toml`, then restart the game:
 
 ## License
 
-Copyright (C) 2026 Bryant-21
+Copyright (C) 2026 Bryant21
 
 Fusion Framework is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3 of the

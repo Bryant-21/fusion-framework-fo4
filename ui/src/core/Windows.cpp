@@ -11,7 +11,7 @@ namespace fusionui {
             Window{"talesConfig", "Tales from Appalachia", "\xEF\x85\x8E", L"B21_TalesFromAppalachia.dll", "B21_TalesFromAppalachia"},
             Window{"autoConflictResolver", "Auto Conflict Resolver", "\xEF\x8E\x87", L"AutoConflictResolver.dll",
                    "AutoConflictResolver"},
-            Window{"fullScreenMap", "Full Screen Map", "\xEF\x89\xB9", L"B21_FullScreenMap.dll", "B21_FullScreenMap"},
+            Window{"fullScreenMap", "Fusion Map", "\xEF\x89\xB9", L"FusionMap.dll", "FusionMap"},
             Window{"musicPlayer", "Music Player", "\xEF\x80\x81", L"B21_MusicPlayer.dll", "B21_MusicPlayer"},
         };
     }
