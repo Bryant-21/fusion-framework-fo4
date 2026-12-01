@@ -187,6 +187,7 @@ namespace fusionui::screens {
         std::vector<std::string> headings;  // over Item::cells, right-aligned
         std::span<const WorkbenchRow> rows;
         const WorkbenchLayout* layout = nullptr;  // FO76's bench screen round the rows; null draws the rows alone
+        bool moreAbove = false, moreBelow = false;  // the list holds entries scrolled out of view
     };
     void WorkbenchItems(const WorkbenchList& list);
 

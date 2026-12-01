@@ -373,8 +373,10 @@ namespace fusionui::modern::theme {
         if (!skyrim.bold) skyrim.bold = skyrim.body ? skyrim.body : condensed.bold;
         if (!skyrim.body) skyrim.body = condensed.body;
         auto& starfield = current.starfield;
-        starfield.body = Load(dir / "ChakraPetch-Light.ttf", dir);
-        starfield.bold = Load(dir / "Barlow-SemiBold.ttf", dir);
+        // Starfield's $MAIN_Font_Bold is the squared NB Architekt (HUD, titles, list captions) and its body face the
+        // rounded NB Grotesk Semibold (subtitles, message and dialogue text): Chakra Petch and Barlow stand in for them.
+        starfield.body = Load(dir / "Barlow-SemiBold.ttf", dir);
+        starfield.bold = Load(dir / "ChakraPetch-Light.ttf", dir);
         starfield.mono = terminal;
         if (!starfield.body) starfield.body = fonts.body;
         if (!starfield.bold) starfield.bold = fonts.bold;

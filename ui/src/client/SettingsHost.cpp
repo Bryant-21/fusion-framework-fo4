@@ -21,15 +21,17 @@ namespace fusionui::client {
 
         // Section logos; device-level, so every settings host shares them.
         const Texture* CategoryLogo(ID3D11Device* device, std::string_view category) {
-            static std::optional<Texture> fusion, bacup;
+            static std::optional<Texture> fusion, bacup, b21;
             static bool loaded{};
             if (!loaded && device) {
                 loaded = true;
                 fusion = LoadImageFile(device, std::as_bytes(std::span(kFusionLogoPng)));
                 bacup = LoadImageFile(device, std::as_bytes(std::span(kBacupLogoPng)));
+                b21 = LoadImageFile(device, std::as_bytes(std::span(kB21LogoPng)));
             }
             if (category == "Fusion" && fusion) return &*fusion;
             if (category == "BACUP" && bacup) return &*bacup;
+            if (category == "B21" && b21) return &*b21;
             return nullptr;
         }
     }
@@ -180,6 +182,7 @@ namespace fusionui::client {
             }
             std::ranges::stable_sort(categories, {}, lower);
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Script Extender"; });
+            std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "B21"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Fusion"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "BACUP"; });
             const auto favoriteKey = [](const auto& panel) { return std::string("Favorite:") + (panel.label ? panel.label : ""); };

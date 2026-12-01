@@ -4,16 +4,21 @@
 #include "fusionframework/Require.h"
 #include "fusionframework/Translations.h"
 #include "fusionframework/Travel.h"
+#include "FrameworkToml.h"
 #include "game/Host.h"
 #include "animation/AnimationBridge.h"
 #include "archives/ArchiveSettings.h"
 #include "fixes/AutoCalcHealth.h"
 #include "fixes/BSFilePrefetch.h"
+#include "fixes/CollisionMarkerOverlap.h"
 #include "fixes/CombatAttackLocationFix.h"
 #include "fixes/FixSettings.h"
 #include "fixes/GrassShapeRace.h"
 #include "fixes/InteriorCoordinateLimit.h"
 #include "fixes/ObjectCloth.h"
+#include "fixes/ClothOffScreen.h"
+#include "fixes/MusicContinuity.h"
+#include "fixes/DialogueConditionScope.h"
 #include "fixes/PatrolStartAtNearest.h"
 #include "fixes/PrecombineIndex.h"
 #include "fixes/ScaleformFastStrings.h"
@@ -22,6 +27,7 @@
 #include "fixes/StreamerAtomicSignal.h"
 #include "fixes/StreamerColdList.h"
 #include "fixes/StreamerSlots.h"
+#include "modelswap/ModelSwap.h"
 #include "music/BattleMusic.h"
 #include "tes/Progression.h"
 #include "tes/Tes.h"
@@ -112,14 +118,22 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fixes.interiorCoordinateLimit) fusionfixes::interiorlimit::Install();
         if (fixes.patrolStartAtNearest) fusionfixes::patrol::Install();
         if (fixes.objectCloth) fusionfixes::objectcloth::Install();
+        if (fixes.clothOffScreen) fusionfixes::clothoffscreen::Install();
+        if (fixes.musicContinuity) fusionfixes::musiccontinuity::Install();
+        if (fixes.dialogueConditionScope && !fusionfixes::dialoguescope::Install())
+            spdlog::error("dialogue condition scope unavailable");
         if (fixes.autoCalcHealth) fusionfixes::autocalchealth::Install();
         if (fixes.storyConditionScope && !fusionfixes::storyscope::Install())
             spdlog::error("story condition scope unavailable");
         if (fixes.grassShapeRace) fusionfixes::grassrace::Install();
+        if (fixes.collisionMarkerOverlap) fusionfixes::markeroverlap::Install();
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::Install();
-        fusionframework::battlemusic::Install();
+        if (fusionframework::FrameworkToml().Load().GetBool("BattleMusic", "bEnabled", true))
+            fusionframework::battlemusic::Install();
+        if (fusionframework::FrameworkToml().Load().GetBool("ModelSwaps", "bEnabled", true))
+            fusionframework::modelswap::Install();
         fusionframework::vendors::quicktrade::Install();
         break;
     case F4SE::MessagingInterface::kNewGame:
@@ -134,6 +148,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         break;
     case F4SE::MessagingInterface::kPostLoadGame:
         if (message->data) fusionframework::pipboy::AfterLoad();
+        if (message->data) fusionframework::modelswap::OnGameLoaded();
         fusionframework::perksystem::Refresh();
         break;
     default:

@@ -140,6 +140,49 @@ namespace fusionfixes::objectcloth {
                     setWorld(created, world->m_clothWorld.get());
             }
         }
+
+        bool StartAttachedCloth(RE::NiAVObject& a_3d, RE::NiNode* a_skeleton, void* a_world)
+        {
+            bool started = false;
+            const auto* cloth = Cloth(a_3d);
+            if (cloth && cloth->instances.empty() && Instantiable(*cloth)) {
+                if (auto* created = g_createCloth(a_3d, "", a_skeleton->world, a_skeleton)) {
+                    static REL::Relocation<void (*)(ClothExtraData*, void*)> setWorld{ fusionframework::ids::ObjectCloth::SetWorld };
+                    setWorld(created, a_world);
+                    started = true;
+                }
+            }
+            if (auto* node = a_3d.IsNode()) {
+                for (auto& child : node->children) {
+                    if (child)
+                        started |= StartAttachedCloth(*child, a_skeleton, a_world);
+                }
+            }
+            return started;
+        }
+
+        // Object-mod models attach through connect points after LoadBipedParts has started the part's cloth, and that path
+        // never creates any: FO76 backpack flairs hung rigid. Like AttachSkinnedObject, cloth found under the attach node
+        // binds to the biped's skeleton and joins the cell's cloth world, then the actor's cloth cache refreshes.
+        using AttachModsFn = const void* (*)(std::uint32_t, RE::Actor&, RE::NiNode*, const void*, bool, const void*, void*);
+        void* g_attachMods = nullptr;
+
+        const void* AttachModsWithCloth(std::uint32_t a_part, RE::Actor& a_actor, RE::NiNode* a_attachNode, const void* a_args,
+            bool a_firstPerson, const void* a_instance, void* a_handles)
+        {
+            const auto* result = reinterpret_cast<AttachModsFn>(g_attachMods)(a_part, a_actor, a_attachNode, a_args, a_firstPerson, a_instance, a_handles);
+            auto* player = a_firstPerson ? RE::PlayerCharacter::GetSingleton() : nullptr;
+            const auto& biped = player && std::addressof(a_actor) == player ? player->firstPersonBipedAnim : a_actor.biped;
+            auto* skeleton = biped ? biped->root : nullptr;
+            auto* cell = a_actor.GetParentCell();
+            auto* world = cell ? cell->GetbhkWorld() : nullptr;
+            if (a_attachNode && skeleton && world && world->m_clothWorld && StartAttachedCloth(*a_attachNode, skeleton, world->m_clothWorld.get()) &&
+                a_actor.currentProcess) {
+                static REL::Relocation<void (*)(RE::AIProcess*, const RE::Actor&)> refresh{ fusionframework::ids::ObjectCloth::RefreshClothExtraDataCache };
+                refresh(a_actor.currentProcess, a_actor);
+            }
+            return result;
+        }
     }
 
     void Install()
@@ -166,5 +209,13 @@ namespace fusionfixes::objectcloth {
         const fusionframework::hooks::Hook hook{ attach, reinterpret_cast<void*>(&AttachBipedWeaponWithCloth), &g_attachBipedWeapon };
         if (fusionframework::hooks::Install(hook, "object cloth (held weapons)"))
             spdlog::info("object cloth installed: weapons actors hold simulate their cloth");
+
+        constexpr std::array<std::uint8_t, 10> kAttachMods{ 0x48, 0x89, 0x6C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x20 };
+        const auto attachMods = REL::Relocation<std::uintptr_t>{ AttachModsForBipedObject }.address();
+        if (!VerifySite("object cloth (attached mods)", attachMods, kAttachMods))
+            return;
+        const fusionframework::hooks::Hook modsHook{ attachMods, reinterpret_cast<void*>(&AttachModsWithCloth), &g_attachMods };
+        if (fusionframework::hooks::Install(modsHook, "object cloth (attached mods)"))
+            spdlog::info("object cloth installed: object-mod models worn at connect points simulate their cloth");
     }
 }

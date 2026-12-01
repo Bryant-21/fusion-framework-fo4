@@ -86,8 +86,10 @@ namespace fusionui::styles::hudDraw {
     void TextShadowed(ImU32 color, Paint&& paint) {
         const auto family = modern::theme::CurrentAppearance().family;
         const float inkAlpha = static_cast<float>(color >> IM_COL32_A_SHIFT) / 255;
-        // Black ink (a highlighted row on its plate) gets no black shadow: it only smeared the letters bold.
-        const bool blackInk = (color & ~IM_COL32_A_MASK) == 0;
+        // Black or near-black ink (a highlighted row on its plate, Starfield's #2B2B2B on grey) gets no black shadow: it
+        // only smeared the letters bold.
+        const auto channel = [&](int shift) { return (color >> shift & 0xFF) < 0x40; };
+        const bool blackInk = channel(IM_COL32_R_SHIFT) && channel(IM_COL32_G_SHIFT) && channel(IM_COL32_B_SHIFT);
         if (blackInk || CurrentTextShadow() == TextShadow::None) {
             // no shadow
         } else if (CurrentTextShadow() == TextShadow::Outline && ClassicFamily()) {

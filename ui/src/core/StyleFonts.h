@@ -9,7 +9,7 @@ namespace fusionui::core::styles {
         case Family::Fallout3:
         case Family::NewVegas: return 1127.0F / 1000;
         case Family::Skyrim: return 1445.0F / 1000;
-        case Family::Starfield: return bold ? 1200.0F / 1000 : 1300.0F / 1000;
+        case Family::Starfield: return bold ? 1300.0F / 1000 : 1200.0F / 1000;
         default: return 2400.0F / 2048;
         }
     }

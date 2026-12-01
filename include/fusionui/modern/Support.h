@@ -1,6 +1,6 @@
 #pragma once
 // A "Support the author" page: link cards that open in the browser, each with a copy button. The
-// consuming mod supplies the links in fusionui_support_links.inc (see README).
+/// links live in ui/src/modern/fusionui_support_links.inc, compiled into FusionFramework.dll.
 
 #include <cstdint>
 #include <span>

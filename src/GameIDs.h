@@ -71,6 +71,12 @@ namespace Patrol {
     inline constexpr REL::VariantID GetSpace{ 57718, 2201165 };                 // TESObjectREFR::GetSpace
     inline constexpr REL::VariantID GetPatrolRefCanBeUsedBy{ 17487, 2190441 };  // ExtraDataList
 }
+namespace CollisionMarkerOverlap {
+    // vtable slot 0x85 (1.10.155 PDB names; addrlib on 1.10.163 / 1.11.221 / 1.11.240): TESObjectREFR::InitHavok OG 0x402680,
+    // AE 0x50A120; Actor::InitHavok OG 0xD76000, AE 0xC5F600. docs/fixes/collision-marker-overlap.md.
+    inline constexpr REL::VariantID RefrInitHavok{ 1576827, 2201042 };
+    inline constexpr REL::VariantID ActorInitHavok{ 1338178, 2229704 };
+}
 // Moved from F4FS [EngineFixes] (FusionFramework.toml [Fixes]); redb al/decomp + original bytes on 1.10.163 /
 // 1.11.221 / 1.11.240, each byte-gated before patching (docs/fixes/streamer-stability.md and the papyrus/scaleform docs).
 namespace StreamerSlots {
@@ -168,6 +174,20 @@ namespace BattleMusic {
     // AE 0x828F80), added by BGSLocation::CheckLocationCleared. Both are MMT_ADD through ProcessMusicEvent; nothing removes them.
     inline constexpr REL::VariantID QDeathMusic{ 1489111, 2214788 };
     inline constexpr REL::VariantID QDungeonClearedMusic{ 438275, 2214786 };
+}
+// Model swaps (src/modelswap), moved from Tales.
+namespace ModelSwap {
+    // AE IDs for the two BGSObjectInstanceExtra functions matched by decompile against the
+    // 1.10.155 PDB (QueueData Attach3D, 8-argument LoadAndAttach3D); the rest are redb addrlib.
+    inline constexpr REL::VariantID LoadAndAttach3D{ 1578610, 2189024 };
+    inline constexpr REL::VariantID Attach3D{ 808188, 2189023 };
+    inline constexpr REL::VariantID LoadAndAttachAddOn{ 243985, 2194371 };
+    inline constexpr REL::VariantID ModelRequest{ 202895, 2275152 };
+    inline constexpr REL::VariantID PreviewRequestHandles{ 254525, 2249123 };
+    // BSModelDB::QueuedHandles::AddRequest, the queued path placed and dropped refs load through;
+    // AE id matched by decompile of TESModelDB::TESQueuedHandles::AddRequest.
+    inline constexpr REL::VariantID ModelQueuedAddRequest{ 1436314, 2275160 };
+    inline constexpr REL::VariantID ModelExistsIn{ 629469, 2192609 };
 }
 // Moved from B21_TES (src/tes).
 namespace Magic {
@@ -397,6 +417,34 @@ namespace ObjectCloth {
     // BipedAnim::AttachBipedWeapon(const BGSObjectInstanceT<TESObjectWEAP>&, BGSEquipIndex): OG 0x1C0040 exact_match;
     // AE 0x35AB20 / 0x35AE40, called twice by TESObjectREFR::AttachWeapon on every runtime.
     inline constexpr REL::VariantID AttachBipedWeapon{ 788361, 2194353 };
+    // AttachModsForBipedObject(BIPED_OBJECT, Actor&, NiNode* attachNode, const ArgsType&, bool firstPerson,
+    // const BGSObjectInstance&, HandleListHead*): OG 0x1C4CD0 exact_match; AE 1.11.221 0x35F230 / 1.11.240 0x35F550,
+    // same prologue on all three. Called by BipedAnim::LoadBipedParts and LoadAndAttachAddOn.
+    inline constexpr REL::VariantID AttachModsForBipedObject{ 291335, 2194392 };
+    // AIProcess::RefreshClothExtraDataCache(const Actor&): OG 0xE78FB0; AE 1.11.221 0xD3B090 / 1.11.240 0xD3B420.
+    inline constexpr REL::VariantID RefreshClothExtraDataCache{ 340568, 2232486 };
+}
+namespace ClothOffScreen {
+    // ProcessLists::UpdateClothLOD(Actor&, float distSqr, float invThreads, uint32_t& count, float& timing): OG 0xF0CC10
+    // exact_match; AE 1.11.221 0xDB36B0 / 1.11.240 0xDB3A40, same body (the BSClothExtraData::SetWorld caller right after
+    // RunActorPrePhysicsUpdates, 2234078, as on OG). The per-cloth loop tests visibility at +0x2EE OG / +0x34C AE; its "no cloth
+    // world" branch lands at +0x351 OG / +0x3B7 AE. docs/fixes/cloth-off-screen.md.
+    inline constexpr REL::VariantID UpdateClothLOD{ 440241, 2234079 };
+    inline constexpr std::ptrdiff_t kVisibleTestOg = 0x2EE;
+    inline constexpr std::ptrdiff_t kVisibleTestAe = 0x34C;
+    inline constexpr std::ptrdiff_t kNoWorldOg = 0x351;
+    inline constexpr std::ptrdiff_t kNoWorldAe = 0x3B7;
+}
+// Moved from Tales (ExplorationMusic). Music events go through BattleMusic::ProcessMusicEvent, as vanilla's do.
+namespace MusicContinuity {
+    // BGSPlayerMusicChanger's BSTEventSink<BGSActorCellEvent> vtable. CommonLib only carries AE ids;
+    // OG is the 1.10.155 PDB ??_7 RVA 0x2D33EE8 (unchanged on 163), AE resolves 1.11.137-240.
+    inline constexpr REL::VariantID PlayerMusicChangerCellSinkVtable{ 1116857, 4824099 };
+    // BGSPlayerMusicChanger::ProcessEvent(const BGSActorCellEvent&, ...), that vtable's slot 1: OG 1.10.163 0xE8FF20
+    // (1.10.155 PDB 0xE8FF10), AE 1.11.221 0xD4CC70 / 1.11.240 0xD4D000.
+    inline constexpr REL::VariantID ProcessCellEvent{ 683186, 2232681 };
+    // ?GetMusicType@TESObjectCELL@@: OG 1.10.155 0x3B50E0 bridged +0x10; AE 1.11.221 0x4CAEA0.
+    inline constexpr REL::VariantID CellGetMusicType{ 445431, 2200270 };
 }
 namespace CombatInventory {
     // bool CombatInventory::AddCompositeItem(const BGSObjectInstance& weapon, TESForm* ammo): OG 0x1041A90 exact_match;

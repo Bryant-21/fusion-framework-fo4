@@ -22,6 +22,7 @@ Fusion Framework, shared F4SE tooling for all Fusion family mods, shipped as one
 | `fusionframework/PapyrusCompat.h` | safe `PackVariable`/`UnpackVariable` specializations; include it in every TU (pch) |
 | `fusionframework/tes/ResourceAPI.h`, `fusionframework/tes/ProgressionAPI.h` | shared Elder Scrolls runtime: `tes::FindResources()` (export `FusionFramework_GetResourceAPI`) registers resource pools, spell bindings and cost callbacks (cast-phase consumption, regeneration with delay, the Fusion HUD magicka provider); `tes::FindProgression()` (export `FusionFramework_GetProgressionAPI`) runs a game's skill/level rules on detected uses (co-save record `TPRG`, Papyrus through Fusion Papyrus `Fusion:Skyrim.IncrementSkill`); one-handed weapon + converted shield selection from the `B21_TES_ShieldEquipment` / `B21_TES_WeaponShieldActive` keywords. Hooks go in only once a consumer registers or a plugin carries those keywords |
 | `fusionframework/AnimationBridgeAPI.h` | the animation bridge: plays converted creatures from their source clips and springs beast tails; export `FusionFramework_GetAnimationBridgeAPI`; catalogs in `Data/F4SE/Plugins/FusionFramework/AnimationBridge/*.json`, idle without one ([docs/animation-bridge.md](docs/animation-bridge.md)) |
+| `fusionframework/ModelSwapRules.h` | model swaps: a skin OMOD replaces meshes of the weapon or armor it is attached to; catalogs in `Data/F4SE/Plugins/FusionFramework/ModelSwaps/<plugin>.json`, idle without one (see [Model swaps](#model-swaps)) |
 | `fusion-framework-minhook` | MinHook static library target |
 
 ## Use
@@ -49,12 +50,46 @@ The consumer provides CommonLibF4, spdlog and nlohmann_json, and its pch must in
 `fusionframework/PapyrusCompat.h` (after `RE/Fallout.h`): the framework compiles those Papyrus
 specializations into the DLL, so every translation unit has to see them.
 
+## Model swaps
+
+A skin mod (an OMOD) can replace any mesh of the weapon or armor it is attached to, on the actor, in the workbench,
+the inventory preview and on the ground. No hooks are installed until a catalog names a loaded plugin and one of its
+skins is a loaded OMOD, or while players turn it off (`[ModelSwaps] bEnabled`).
+
+Ship one catalog per plugin at `Data/F4SE/Plugins/FusionFramework/ModelSwaps/<plugin file>.json` (e.g. `MyMod.esp.json`):
+
+```json
+{
+  "version": 1,
+  "skins": [
+    {
+      "form": "MyMod.esp:000F99",
+      "editor_id": "mod_MyRifle_Skin_Gold",
+      "models": [
+        ["Weapons\MyRifle\Receiver.nif", "Weapons\MyRifle\Gold\Receiver.nif"],
+        ["Weapons\MyRifle\MyRifle_go.nif", "Weapons\MyRifle\Gold\MyRifle_go.nif"]
+      ]
+    }
+  ]
+}
+```
+
+- `form` is the skin OMOD (`Plugin:ObjectID`, the load-order index left out); `editor_id` is only for people reading
+  the file.
+- `models` pairs each original mesh with its replacement. Paths are relative to `Meshes\` (a leading `Meshes\` is
+  dropped), and case and slash direction don't matter. A pair whose two paths are the same is ignored.
+- Catalogs merge in load order: a later plugin's row for the same `form` replaces the earlier one, and
+  `"remove": true` drops it.
+- One skin applies at a time: when several catalogued skins are attached, the first one wins.
+- After a save loads, the player's 3D is rebuilt once if worn armor carries a catalogued skin, so a swapped worn
+  model doesn't come back half-built.
+
 ## Fusion UI
 
 A shared Dear ImGui UI for Fallout 4 F4SE plugins, built into `FusionFramework.dll` (sources in
 `ui/`, headers in `include/fusionui`). Every plugin draws as a **client** of the one host: all
 windows share one cursor, one input owner and one look that follows the player's HUD colour. The
-host always starts, since the framework's own Engine Fixes and New Game pages are clients. Shared widgets and screens draw in
+host always starts, since the framework's own Engine Fixes, Features and New Game pages are clients. Shared widgets and screens draw in
 **Modern, Fallout 4, Fallout 76, Skyrim, Starfield and Fallout 3 / New Vegas** styles, switched
 live in **Quick settings → Appearance → Theme**.
 
@@ -70,6 +105,20 @@ The tests cover input translation, focus, the deferred task queue, D3D11 state s
 WARP), DDS parsing, the gamepad keyboard and pointer, and the performance metric store, lows, pin
 codec and capture writers.
 
+## Features
+
+All are on by default except the other-game archives. Each has a key in `FusionFramework.toml` and a control in Fusion
+settings, on the Features page unless another page is named. Each entry says whether a change needs a restart.
+
+* AlternateStart (`[AlternateStart] sStart = "vanilla"`, New Game page) - Picks the new-game start for the whole load order: Fallout 4's prewar intro and Vault 111, or an installed converted game's own start (Vault 76, the Mojave, the Capital Wasteland, Skyrim, Cyrodiil). No restart needed: applies to the next new game; existing saves keep their start.
+* BattleMusic (`[BattleMusic] bEnabled = true`) - Converted worlds play their own combat, death and dungeon cleared music; the Commonwealth keeps Fallout 4's. Works for any mod that ships a battle music catalog. Restart required.
+* Bows (`[Bows] bEnabled = true`, `bStagger = true`) - Bows and crossbows of converted Elder Scrolls games fire when the arrow is released and use their own arrows and bolts; `bStagger` adds Skyrim's stagger to bow hits. Restart required.
+* HandCasting (`[HandCasting] bEnabled = true`) - Spells, staffs and enchantments of converted Elder Scrolls games cast from the hands, left-hand spells included, with the item's charge kept on the item. Restart required.
+* ModelSwaps (`[ModelSwaps] bEnabled = true`) - A skin mod replaces the meshes of the weapon or armor it is attached to: worn, in the workbench, in the inventory preview and on the ground (see [Model swaps](#model-swaps)). Restart required.
+* OtherGameArchives (`[Archives] bStarfieldArchives = false`, `bSkyrimArchives = false`) - Loads Starfield BA2 and Skyrim Special Edition BSA archives like Fallout 4's own. Off by default. Restart required.
+* PerkSystems (`[PerkSystem] fo76 = "own"`, `legends = "beside"`, `skyrim = "own"`, Perk Systems page) - A converted game's own progression (FO76 perk cards, FNV/FO3 skills, perks and traits, Skyrim skills and perks) replaces Fallout 4's perk chart, runs beside it, or is left out (`fo4`). Restart required.
+* QuickTrade (`[QuickTrade] bEnabled = true`) - FO76's quick trade: looking at a vendor shows a second prompt, R) Trade (X on a controller), that opens barter without the dialogue. Restart required.
+
 ## Fusion Fixes
 
 Includes the following engine fixes (the Papyrus ones, buffered script reads and the overflow stack-dump limit, live
@@ -78,10 +127,13 @@ settings) or with its key in `FusionFramework.toml`, then restart the game:
 
 * AutoCalcHealth (`[Fixes] bAutoCalcHealth = true`) - The game stores an auto-calculated NPC's health in 16 bits, so an NPC above 32767 health spawns with a negative value, dead on arrival or unkillable; the fix restores the true health when the actor loads.
 * BSFilePrefetchLifetime (`[Fixes] bBSFilePrefetchLifetime = true`) - A file or its page cache can be destroyed while its prefetch reads are still in flight; the fix waits for them first and skips prefetches that have no cache.
+* ClothOffScreen (`[Fixes] bClothOffScreen = true`) - The game stops an NPC's cloth while the NPC is out of view and restarts it from its rest pose when the NPC is seen again, so a coat or backpack flair snaps straight when you look back; the fix keeps cloth within the game's full-simulation radius (about 2,200 units) running out of view, under the game's own cloth budget.
 * CombatAttackLocationFix (`[Fixes] bCombatAttackLocation = true`) - The combat attack-location navmesh search keeps a stale pointer to an array it can grow, then reads freed memory; the fix reloads the pointer after each append.
+* DialogueConditionScope (`[Fixes] bDialogueConditionScope = true`) - With XDI installed, XDI evaluates dialogue lines itself and leaves out the quest the game's own check passes, so conditions on quest aliases (GetIsAliasRef, run on an alias) fail and choices or replies vanish; the fix supplies the line's quest. Affects every plugin's dialogue: Fallout 4 and its DLCs, and converted Fallout 76, Skyrim and Starfield dialogue.
 * GrassShapeRace (`[Fixes] bGrassShapeRace = true`) - When the cell grid catches up several cells in one shift (a vehicle, a fast scripted move), an IO thread can still be adding grass to a shared grass shape that the main thread has just freed; the fix keeps the shape alive until that build finishes.
 * InteriorCoordinateLimit (`[Fixes] bInteriorCoordinateLimit = true`) - Before an interior builds its physics world, the engine moves every placed object past ±30,000 units onto the arrival point; the fix lifts that limit so large interiors keep their layout.
-* ObjectCloth (`[Fixes] bObjectCloth = true`) - The game runs cloth physics only on clothes an actor wears: a placed object with cloth (a flag, banner, curtain, furniture or a dropped weapon) crashes as its cell loads, and a weapon an actor holds keeps its cloth rigid. The fix gives that cloth the object's own model as its skeleton, so it simulates; cloth that would still have no skeleton stays rigid instead of crashing.
+* MusicContinuity (`[Fixes] bMusicContinuity = true`) - On each cell change the game looks the cell's music up a second time without a lock, often gets no music or the previous region's, and restarts the track, so the music starts over at most cell changes even inside one music region; the fix decides from one lookup and keeps the track playing while the new cell uses the same music. A cell with other music or none switches as before.
+* ObjectCloth (`[Fixes] bObjectCloth = true`) - The game runs cloth physics only on clothes an actor wears: a placed object with cloth (a flag, banner, curtain, furniture or a dropped weapon) crashes as its cell loads, a weapon an actor holds keeps its cloth rigid, and so does an armor mod's model attached at a connect point (a backpack flair on a chain). The fix gives placed cloth the object's own model as its skeleton and attached cloth the actor's, so it simulates; cloth that would still have no skeleton stays rigid instead of crashing.
 * PatrolStartAtNearest (`[Fixes] bPatrolStartAtNearest = true`) - A patrol set to "Start At Nearest" measures the actor's distance to its first point on every pass, so it always restarts there and walks back to the start of its route after every interruption; the fix picks the point nearest the actor (the vanilla Patrol template has it on by default).
 * PrecombineIndex (`[Precombines] bOverflowIndex = true`) - The game keeps every plugin's precombine CDX rows in one three-level index, which a large exterior set overflows, a startup crash in CDX::Register; the fix loads each plugin's `<plugin> - Exterior.cdx` into an index of its own, and can do the same for any other `<plugin>.cdx` that would overflow. Experimental.
 * ScaleformFastStrings (`[Fixes] bScaleformFastStrings = true`) - Scaleform walks UTF-8 for every length, charAt, substring and indexOf; the fix answers plain-ASCII strings directly and leaves every other input to the engine.

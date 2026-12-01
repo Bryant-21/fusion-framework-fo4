@@ -25,14 +25,26 @@ bAutoCalcHealth = true
 bCombatAttackLocation = true
 # bInteriorCoordinateLimit: Large interiors keep objects placed past 30,000 units instead of moving them to the arrival point. Requires restart.
 bInteriorCoordinateLimit = true
-# bObjectCloth: Placed objects, furniture and held weapons simulate their cloth instead of crashing or staying rigid. Requires restart.
+# bObjectCloth: Placed objects, furniture, held weapons and worn mod parts (backpack flairs) simulate their cloth instead of crashing or staying rigid. Requires restart.
 bObjectCloth = true
+# bClothOffScreen: NPC cloth near the camera keeps simulating while out of view, instead of snapping back to its rest pose
+# when seen again. Requires restart.
+bClothOffScreen = true
+# bMusicContinuity: The music track keeps playing across cells that use the same music instead of restarting on a new
+# track at most cell changes. Requires restart.
+bMusicContinuity = true
+# bDialogueConditionScope: Dialogue that XDI evaluates sees its quest, so alias conditions (GetIsAliasRef) pass as in
+# the game's own check instead of hiding choices and replies. Requires restart.
+bDialogueConditionScope = true
 # bPatrolStartAtNearest: A patrol set to "Start At Nearest" starts at the point nearest the actor. Requires restart.
 bPatrolStartAtNearest = true
 # bStoryConditionScope: Story Manager start conditions on quest aliases see their quest. Requires restart.
 bStoryConditionScope = true
 # bGrassShapeRace: Keep a shared grass shape alive while a fast grid shift builds and removes its cells' grass. Requires restart.
 bGrassShapeRace = true
+# bCollisionMarkerOverlap: An actor that loads inside a collision marker stays where it was placed instead of being pushed
+# out (FO76 turrets and bosses); the marker still blocks everyone else. Requires restart.
+bCollisionMarkerOverlap = true
 
 [Precombines]
 # bOverflowIndex: Experimental. A mod whose <plugin>.cdx would overflow the game's precombine index (a startup crash in
@@ -52,6 +64,16 @@ bSkyrimArchives = false
 # bEnabled: FO76's quick trade. Looking at a vendor shows a second prompt, R) Trade (X on a controller), that opens barter
 # without dialogue, on every vendor the game itself trades with. Mods' own trade screens keep their Trade prompt either
 # way. Requires restart.
+bEnabled = true
+
+[BattleMusic]
+# bEnabled: Converted worlds play their own combat, death and dungeon cleared music (catalogs in
+# Data/F4SE/Plugins/FusionFramework/BattleMusic/); off, Fallout 4's plays everywhere. Requires restart.
+bEnabled = true
+
+[ModelSwaps]
+# bEnabled: Skin mods replace the meshes of the weapon or armor they are attached to (catalogs in
+# Data/F4SE/Plugins/FusionFramework/ModelSwaps/); off, skinned items keep their base meshes. Requires restart.
 bEnabled = true
 
 # Bows and crossbows of converted Elder Scrolls games (catalogs in Data/F4SE/Plugins/FusionFramework/Weapons/).

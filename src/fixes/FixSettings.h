@@ -17,9 +17,13 @@ namespace fusionfixes {
         bool combatAttackLocation = true;
         bool interiorCoordinateLimit = true;
         bool objectCloth = true;
+        bool clothOffScreen = true;
+        bool musicContinuity = true;
+        bool dialogueConditionScope = true;
         bool patrolStartAtNearest = true;
         bool storyConditionScope = true;
         bool grassShapeRace = true;
+        bool collisionMarkerOverlap = true;
         bool precombineOverflowIndex = true;
     };
 
@@ -36,9 +40,13 @@ namespace fusionfixes {
         s.combatAttackLocation = a_doc.GetBool("Fixes", "bCombatAttackLocation", s.combatAttackLocation);
         s.interiorCoordinateLimit = a_doc.GetBool("Fixes", "bInteriorCoordinateLimit", s.interiorCoordinateLimit);
         s.objectCloth = a_doc.GetBool("Fixes", "bObjectCloth", s.objectCloth);
+        s.clothOffScreen = a_doc.GetBool("Fixes", "bClothOffScreen", s.clothOffScreen);
+        s.musicContinuity = a_doc.GetBool("Fixes", "bMusicContinuity", s.musicContinuity);
+        s.dialogueConditionScope = a_doc.GetBool("Fixes", "bDialogueConditionScope", s.dialogueConditionScope);
         s.patrolStartAtNearest = a_doc.GetBool("Fixes", "bPatrolStartAtNearest", s.patrolStartAtNearest);
         s.storyConditionScope = a_doc.GetBool("Fixes", "bStoryConditionScope", s.storyConditionScope);
         s.grassShapeRace = a_doc.GetBool("Fixes", "bGrassShapeRace", s.grassShapeRace);
+        s.collisionMarkerOverlap = a_doc.GetBool("Fixes", "bCollisionMarkerOverlap", s.collisionMarkerOverlap);
         s.precombineOverflowIndex = a_doc.GetBool("Precombines", "bOverflowIndex", s.precombineOverflowIndex);
         return s;
     }

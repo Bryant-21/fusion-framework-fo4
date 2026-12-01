@@ -4,6 +4,7 @@
 #include "core/FrameBacking.h"
 #include <span>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace fusionui::styles::controls {
@@ -24,10 +25,56 @@ namespace fusionui::styles::controls {
         return kit::HintBar(hints, y * s, style);
     }
 
+    // Starfield's ButtonBarComponent: each hint its action in capitals ($MAIN_Font_Bold) and then its key in a thin
+    // rounded box 36 units square (a pad's glyph without the box), hints 205 apart at most, the row 29 tall from `y`.
+    inline int StarfieldHints(std::span<const fo4::Hint> hints, float y, ImU32 ink, bool interactive, float anchor, fo4::Align align, bool pad) {
+        constexpr float kLabel = 12, kKey = 10, kBox = 24, kGap = 5, kSpacing = 18;
+        const auto upper = [](std::string_view text) {
+            std::string out(text);
+            for (auto& c : out)
+                if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+            return out;
+        };
+        const auto keyWidth = [&](const fo4::Hint& hint) {
+            if (pad && hint.padButton < FUSIONUI_PAD_COUNT) return common::PadGlyphWidth(Px(10), hint.padButton) / Px(1);
+            return std::max(kBox, TextWidth(kKey, upper(hint.key ? hint.key : ""), true) + 12);
+        };
+        std::vector<float> widths;
+        float total = 0;
+        for (const auto& hint : hints) {
+            widths.push_back(TextWidth(kLabel, upper(hint.label ? hint.label : ""), true) + kGap + keyWidth(hint));
+            total += widths.back() + (widths.size() > 1 ? kSpacing : 0);
+        }
+        const float stage = kit::CurrentStage().w / Scale();
+        float x = (anchor < 0 ? stage / 2 : anchor) - total * (align == fo4::Align::Right ? 1.0F : align == fo4::Align::Center ? 0.5F : 0.0F);
+        const float em = core::styles::FontEm(modern::theme::Family::Starfield, true), top = y + (29 - kBox) / 2;
+        int clicked = -1;
+        for (std::size_t i = 0; i < hints.size(); ++i) {
+            const auto& hint = hints[i];
+            const auto color = Fade(ink, hint.enabled ? 1.0F : 0.35F);
+            const Rect box{x - 3, top - 3, widths[i] + 6, kBox + 6};
+            if (hint.enabled && interactive && Hover(box)) Box(box.x, box.y, box.width, box.height, Fade(color, 0.12F));
+            const auto label = upper(hint.label ? hint.label : "");
+            Text(x, top + (kBox - kLabel * em) / 2, kLabel, label, color, Align::Left, true);
+            const float keyX = x + TextWidth(kLabel, label, true) + kGap, width = keyWidth(hint);
+            const auto keyInk = Fade(color, hint.flashing ? kit::HintFlash(ImGui::GetTime()) : 1.0F);
+            if (pad && hint.padButton < FUSIONUI_PAD_COUNT) {
+                common::PadGlyph(kit::Canvas(), At(keyX + width / 2, top + kBox / 2), Px(10), hint.padButton, keyInk);
+            } else {
+                kit::Canvas()->AddRect(At(keyX, top), At(keyX + width, top + kBox), keyInk, Px(4.5F), 0, Px(1));
+                Text(keyX + width / 2, top + (kBox - kKey * em) / 2, kKey, upper(hint.key ? hint.key : ""), keyInk, Align::Center, true);
+            }
+            if (hint.enabled && interactive && Click(box)) clicked = static_cast<int>(i);
+            x += widths[i] + kSpacing;
+        }
+        return clicked;
+    }
+
     inline int Hints(std::span<const fo4::Hint> hints, float y, ImU32 ink, bool interactive = true, float anchor = -1, fo4::Align align = fo4::Align::Center, std::optional<bool> gamepad = std::nullopt) {
         const auto family = modern::theme::CurrentAppearance().family;
         if (core::framebacking::UsesFo4HintBar(family)) return Fo4Hints(hints, y, anchor, gamepad);
         const bool pad = gamepad.value_or(common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD);
+        if (family == modern::theme::Family::Starfield) return StarfieldHints(hints, y, ink, interactive, anchor, align, pad);
         // FO3 / FNV write a hint as its label then the key and a parenthesis ("Accept  A)"), with no frame. Their menu font
         // (wide, thin monospace) ran the Pip-Boy's row across the screen and was lost over a bright world, so the row takes
         // FO4's hint-bar face (condensed bold) a little under FO4's hint size, over a tight dark drop shadow (the menus'

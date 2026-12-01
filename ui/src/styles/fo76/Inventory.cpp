@@ -351,10 +351,13 @@ namespace fusionui::fo76 {
             ShadowText(labelX, textY, kCardText, row.label, theme::Hud(theme::Ink));
             const float valueRight = box.right - 7.3F;
             ShadowText(valueRight, textY, kCardText, row.value, theme::Hud(theme::Ink), false, 0.0F, Align::Right);
-            if (!row.valueIcon.empty())
-                ShadowIcon(row.valueIcon, valueRight - TextWidth(kCardText, row.value) - 14.0F, cy, 22.0F, theme::Hud(theme::Ink));
+            const float iconX = valueRight - TextWidth(kCardText, row.value) - 14.0F;
+            if (!row.valueIcon.empty()) ShadowIcon(row.valueIcon, iconX, cy, 22.0F, theme::Hud(theme::Ink));
+            // Inside the row, left of the value: outside the card they ran under the workbench's centre panel.
+            const float marksRight = row.valueIcon.empty() ? iconX + 6.0F : iconX - 17.0F;
             if (row.compare != 0)
-                ShadowText(box.right + 20.0F, textY, kCardText, inv::CompareMarks(row.compare), row.compare > 0 ? theme::Hud(theme::Ink) : theme::Unavailable);
+                ShadowText(marksRight, textY, kCardText, inv::CompareMarks(row.compare), row.compare > 0 ? theme::Hud(theme::Ink) : theme::Unavailable,
+                           false, 0.0F, Align::Right);
         }
 
         // ---- inspect --------------------------------------------------------------------------------
@@ -408,10 +411,18 @@ namespace fusionui::fo76 {
                 ShadowText(961.5F, 483.6F, 24.0F, layout.unlocked, theme::Hud(theme::Ink), false, 0.0F, Align::Center, halo);
             Window(640.5F, 519.7F, 1282.4F, 930.1F);
             ShadowText(657.9F, 527.4F, 24.0F, Upper(layout.header), theme::Hud(theme::Gold), true, -0.4F, Align::Left, halo);
-            Window(1323.7F, 519.7F, 1613.9F, 930.2F);
-            ShadowText(1468.8F, 526.7F, 24.0F, Upper(layout.rightHeader), theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
-            for (const auto& row : layout.rightRows)
-                TradeRow(layout.rightX, row.top + (row.height - kTradeRowH) / 2, row.item, row.selected, false, layout.rightWidth);
+            // The right panel is built like the ITEM STATS card: its header strip and a band per row, filled to the bottom.
+            constexpr float kRightTop = 519.7F, kRightBottom = 930.2F, kRightMid = 1468.8F;
+            Window(kRightMid - kCardW / 2, kRightTop, kRightMid + kCardW / 2, kRightBottom);
+            Rect(kRightMid - kCardW / 2 + 1.9F, kRightTop + 1.0F, kRightMid + kCardW / 2 - 1.9F, kRightTop + 1.0F + kCardHeader, theme::CardHeader);
+            ShadowText(kRightMid, kRightTop + 7.0F, 24.0F, Upper(layout.rightHeader), theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
+            const CardBox box{kRightMid - kRowW / 2, kRightMid + kRowW / 2, kRightTop + 1.0F + kCardHeader};
+            const int bands = static_cast<int>((kRightBottom - kCardPad - box.firstRow) / kCardRowH);
+            for (int i = 0; i < bands; ++i) Rect(box.left, box.RowTop(i), box.right, box.RowTop(i) + kCardRowH - 2.0F, theme::CardRow);
+            for (int i = 0; i < std::min(bands, static_cast<int>(layout.rightRows.size())); ++i) {
+                const auto& row = layout.rightRows[static_cast<std::size_t>(i)];
+                TradeRow(layout.rightX, box.RowTop(i) + (kCardRowH - 2.0F - kTradeRowH) / 2, row.item, row.selected, false, layout.rightWidth);
+            }
             CornerPlate(layout.corner, kInspectCorner);
         }
 
@@ -905,7 +916,26 @@ namespace fusionui::fo76 {
                 ShadowText(right, y, label.size, label.text, ink, true, 0.7F, Align::Right);
             }
         }
+        // FO76's bench panel bands every row slot down to the panel's bottom, as the right panel and ITEM STATS do.
+        if (list.layout && !list.rows.empty()) {
+            const auto& first = list.rows.front();
+            const float pitch = list.rows.size() > 1 ? list.rows[1].top - first.top : first.height;
+            for (float top = first.top; pitch > 0 && top + first.height <= 930.1F - kCardPad / 2; top += pitch)
+                Rect(list.x, top, list.x + list.width, top + first.height - 2.0F, theme::CardRow);
+        }
         for (const auto& row : list.rows)
             TradeRow(list.x, row.top + (row.height - kTradeRowH) / 2, row.item, row.selected, false, list.width, kCellWidth);
+        // FO76's list arrow: a small gold triangle hanging off the panel's edge, outside it. Without the bench screen the
+        // edges are the rows' own.
+        if (!list.rows.empty()) {
+            const float mid = list.layout ? 961.5F : list.x + list.width / 2;
+            const float top = list.layout ? 519.7F : list.rows.front().top - 2.0F;
+            const float bottom = list.layout ? 930.1F : list.rows.back().top + list.rows.back().height + 2.0F;
+            const auto arrow = [&](float edge, float apex) {
+                Canvas()->AddTriangleFilled(Stage(mid - 8.0F, edge), Stage(mid + 8.0F, edge), Stage(mid, apex), theme::Hud(theme::Gold));
+            };
+            if (list.moreAbove) arrow(top, top - 8.0F);
+            if (list.moreBelow) arrow(bottom, bottom + 8.0F);
+        }
     }
 }

@@ -15,8 +15,8 @@
 
 namespace fusionui::modern {
     namespace {
-        // The links belong to the consumer, not the framework: a mod that shows the page puts
-        // fusionui_support_links.inc on its include path, one `SupportLink{...},` per line.
+        // This file is built into FusionFramework.dll, which never sees a mod's include path,
+        // so fusionui_support_links.inc sits beside it, one `SupportLink{...},` per line.
 #if __has_include("fusionui_support_links.inc")
         constexpr SupportLink kLinks[]{
 #include "fusionui_support_links.inc"

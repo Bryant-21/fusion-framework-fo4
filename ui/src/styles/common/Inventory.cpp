@@ -848,6 +848,13 @@ namespace fusionui::styles::inventory {
             ItemRow(target, row.item, row.selected, ink, false, metrics, target.y + (target.height - lines) / 2 - metrics.font * 0.1F,
                     row.subtitle, kCellWidth, false);
         }
+        // Entries scrolled out of view: a small arrow just outside the first / last row.
+        if (!list.rows.empty()) {
+            const float mid = x + width / 2, top = list.rows.front().top / scale - 2;
+            const float bottom = (list.rows.back().top + list.rows.back().height) / scale + 2;
+            if (list.moreAbove) kit::Canvas()->AddTriangleFilled(At(mid - 6, top), At(mid + 6, top), At(mid, top - 6), ink);
+            if (list.moreBelow) kit::Canvas()->AddTriangleFilled(At(mid - 6, bottom), At(mid + 6, bottom), At(mid, bottom + 6), ink);
+        }
     }
 
     void ButtonHintBar(std::span<const view::ButtonHint> hints, float centerX, float plateTop, ImU32 ink) {

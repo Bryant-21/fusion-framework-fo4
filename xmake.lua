@@ -142,7 +142,8 @@ target("FusionFramework")
     fusionui_dirs()
     add_files(path.join(fusionframework_root, "src/*.cpp"), path.join(fusionframework_root, "src/fixes/*.cpp"),
         path.join(fusionframework_root, "src/archives/*.cpp"), path.join(fusionframework_root, "src/tes/*.cpp"),
-        path.join(fusionframework_root, "src/animation/*.cpp"), path.join(fusionframework_root, "src/music/*.cpp"))
+        path.join(fusionframework_root, "src/animation/*.cpp"), path.join(fusionframework_root, "src/music/*.cpp"),
+        path.join(fusionframework_root, "src/modelswap/*.cpp"))
     add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"), path.join(fusionframework_root, "src/consumer/ActorUpdate.cpp"),
         path.join(fusionframework_root, "src/consumer/Task.cpp"), path.join(fusionframework_root, "src/consumer/ActorValues.cpp"))
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
