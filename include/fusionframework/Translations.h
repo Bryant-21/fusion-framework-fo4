@@ -3,6 +3,8 @@
 #include "fusionframework/Paths.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cstdint>
 #include <format>
 #include <mutex>
 #include <optional>
@@ -25,9 +27,9 @@ namespace detail {
     }
 }
 
-// Adds Data/F4SE/Plugins/<table>_en.txt (required) and <table>_<sLanguage>.txt (optional) to the
-// Scaleform translator. Loose tables, so the file can sit outside any archive. Call at kGameDataReady.
-inline void Load(std::string_view table)
+// Adds Data/F4SE/Plugins/<table>_en.txt (required) and the selected language table to Scaleform.
+// `auto` follows Fallout 4's sLanguage; a configured language overrides it for this plugin only.
+inline void Load(std::string_view table, std::string_view languageOverride = "auto")
 {
     auto* manager = RE::BSScaleformManager::GetSingleton();
     auto* translator = manager ? manager->GetTranslator() : nullptr;
@@ -41,23 +43,41 @@ inline void Load(std::string_view table)
         std::error_code error;
         if (!std::filesystem::is_regular_file(path, error)) {
             if (required) spdlog::error("translations: missing loose table {}", path.string());
-            return;
+            return false;
         }
         RE::BSResourceStreamParser stream(relative.c_str());
         if (!stream.Begin()) {
             spdlog::error("translations: cannot open loose table {}", relative);
-            return;
+            return false;
         }
         RE::BSStreamParser<wchar_t> parser(&stream);
         const auto before = translator->translator.translationMap.size();
         translator->AddTranslations(&parser);
         spdlog::info("translations: loaded {}; table entries {} -> {}", relative,
             before, translator->translator.translationMap.size());
+        return true;
     };
     load("en", true);
-    if (const auto* setting = RE::GetINISetting("sLanguage:General")) {
-        const std::string language{setting->GetString()};
-        if (!language.empty() && _stricmp(language.c_str(), "en") != 0) load(language, false);
+    std::string language{languageOverride};
+    auto normalized = language;
+    std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    if (normalized.empty() || normalized == "auto") {
+        language.clear();
+        if (const auto* setting = RE::GetINISetting("sLanguage:General")) language = setting->GetString();
+        normalized = language;
+        std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+    }
+    if (!normalized.empty() && normalized != "en") {
+        if (normalized == "zh" || normalized == "zh-cn" || normalized == "zh_cn" ||
+            normalized == "zh_hans" || normalized == "zh-hans") {
+            if (!load(language, false)) load("zhhans", false);
+        } else {
+            load(language, false);
+        }
     }
     translator->Release();
     // Text looked up before this table loaded fell back to English.
@@ -108,6 +128,18 @@ inline std::string Text(std::string_view key, std::string_view english)
     auto text = detail::Lookup(key, english);
     if (!text) return std::string{english};
     return cache.text.emplace(key, std::move(*text)).first->second;
+}
+
+// Text without a manually assigned key uses a stable key derived from its English fallback.
+// This is useful for data-driven labels such as the built-in crosshair catalog.
+inline std::string Text(std::string_view english)
+{
+    std::uint64_t hash = 14695981039346656037ull;
+    for (const auto byte : english) {
+        hash ^= static_cast<unsigned char>(byte);
+        hash *= 1099511628211ull;
+    }
+    return Text(std::format("$FF_{:016X}", hash), english);
 }
 
 }

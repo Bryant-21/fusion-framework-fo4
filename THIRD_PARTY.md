@@ -11,6 +11,7 @@
 | `ui/assets/fonts/Barlow-SemiBold.ttf` | Barlow 1.408, Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/Barlow-OFL.txt` |
 | `ui/assets/fonts/ShareTechMono-Regular.ttf` | Share Tech Mono 1.003, Copyright 2012 Carrois Type Design, Ralph du Carrois; Reserved Font Name: Share | SIL Open Font License 1.1 | `ui/assets/fonts/ShareTechMono-OFL.txt` |
 | `ui/assets/fonts/BreeSerif-Regular.ttf` | Bree Serif, Copyright 2011 TypeTogether; Reserved Font Names "Bree" and "Bree Serif" | SIL Open Font License 1.1 | `ui/assets/fonts/BreeSerif-OFL.txt` |
+| `ui/assets/fonts/FusionUI-CJK.ttf` | Noto Sans SC, Copyright 2014-2021 Adobe (http://www.adobe.com/); subsetted and renamed for the Fusion UI CJK fallback | SIL Open Font License 1.1 | `ui/assets/fonts/NotoSansSC-OFL.txt` |
 | `ui/assets/fonts/Font_Awesome_7_Free-Solid-900.otf`, `Font_Awesome_7_Brands-Regular-400.otf`; icon names in `assets/branding/Generator/fonts/FontAwesome-icons.txt` | Font Awesome Free 7, Fonticons, Inc. | Fonts: SIL OFL 1.1; icons: CC BY 4.0 | `ui/assets/fonts/FontAwesome-LICENSE.txt` |
 | `assets/branding/Generator/fonts/Audiowide-Regular.ttf` | Audiowide Regular, Brian J. Bonislawsky / Astigmatic | SIL Open Font License 1.1 | `Audiowide-OFL.txt` beside the font |
 | `ui/assets/pads/xbox/*.png` | Button Icons and Controls by Zacksly (CC BY 3.0 \| [zacksly.itch.io](https://zacksly.itch.io)), modified: "Buttons Full Solid" white 256 px art, cropped to its ink and renamed; drawn tinted | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `ui/assets/pads/xbox/LICENSE.txt` |
@@ -32,6 +33,11 @@ Game-style font provenance (unmodified upstream static TrueType files):
 
 Each Google Fonts OFL is copied from its font's directory at that revision. These open fonts
 approximate the games' typography; no proprietary game fonts are bundled.
+
+Fusion UI CJK is a subset of the Noto Sans SC variable font from
+[google/fonts, revision 38f49ace70adb7c6cfa5953562eba3fd59a01cb7](https://github.com/google/fonts/tree/38f49ace70adb7c6cfa5953562eba3fd59a01cb7/ofl/notosanssc).
+Its glyph set is generated from the Simplified Chinese UI translation table with
+`tools/localization/subset_ui_font.py`; the source font is not bundled.
 
 MinHook (`vendor/minhook` in the public tree; the framework's shared detours) keeps its own BSD 2-Clause license,
 `vendor/minhook/LICENSE.txt`.

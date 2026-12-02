@@ -7,6 +7,7 @@
 #include "fusionui/modern/Theme.h"
 #include "core/Crosshairs.h"
 #include "kit/DdsParse.h"
+#include "kit/Localization.h"
 
 #include <Windows.h>
 #include <objbase.h>
