@@ -6,6 +6,7 @@
 #include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
+#include "kit/Localization.h"
 
 #include <imgui_internal.h>
 
@@ -58,7 +59,7 @@ namespace fusionui::client {
             ImGui::BeginChild("##searchResults", {0, 0}, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
             ImGui::PopStyleVar();
             if (hits.empty()) {
-                w::EmptyState("No settings match this search");
+                w::EmptyState(localization::Text("No settings match this search"));
                 ImGui::EndChild();
                 return;
             }
@@ -82,9 +83,9 @@ namespace fusionui::client {
                     auto* list = ImGui::GetWindowDrawList();
                     const float size = theme::Px(theme::BodySize), y = pos.y + (height - size) / 2;
                     list->AddText(theme::CurrentFonts().body, size, {pos.x + theme::Px(12), y}, sk::Active() ? sk::P().text : theme::Text, hit.label);
-                    const char* where = hit.section[0] ? hit.section : "All settings";
-                    const float whereWidth = theme::CurrentFonts().body->CalcTextSizeA(size, FLT_MAX, 0, where).x;
-                    list->AddText(theme::CurrentFonts().body, size, {pos.x + width - theme::Px(12) - whereWidth, y}, sk::Active() ? sk::P().dim : theme::Muted, where);
+                    const std::string where = hit.section[0] ? std::string(hit.section) : localization::Text("All settings");
+                    const float whereWidth = theme::CurrentFonts().body->CalcTextSizeA(size, FLT_MAX, 0, where.c_str()).x;
+                    list->AddText(theme::CurrentFonts().body, size, {pos.x + width - theme::Px(12) - whereWidth, y}, sk::Active() ? sk::P().dim : theme::Muted, where.c_str());
                     ImGui::PopID();
                 }
                 ImGui::Dummy({0, theme::Px(16)});
@@ -138,18 +139,22 @@ namespace fusionui::client {
                 sk::SidePane(dl, panes.list);
                 sk::Pane(dl, panes.page);
             }
-            const auto bar = w::DrawTopBar({.glyph = skinned ? nullptr : modern::icon::Gear, .title = "Fusion settings", .version = title_,
-                .search = settingsSearch, .searchSize = sizeof(settingsSearch), .searchHint = "Search settings",
+            const auto barTitle = localization::Text("Fusion settings");
+            const auto searchHint = localization::Text("Search settings");
+            const auto quickTooltip = localization::Text("Settings appearance");
+            const auto closeTooltip = localization::Text("Close (Esc / B)");
+            const auto bar = w::DrawTopBar({.glyph = skinned ? nullptr : modern::icon::Gear, .title = barTitle.c_str(), .version = title_,
+                .search = settingsSearch, .searchSize = sizeof(settingsSearch), .searchHint = searchHint.c_str(),
                 .quick = &appearance_,
                 .quickRows = [&] {
-                    w::Heading("Mod list");
-                    if (w::Switch("Expand mod settings on open", autoExpand)) {
+                    w::Heading(localization::Text("Mod list"));
+                    if (w::Switch(localization::Text("Expand mod settings on open").c_str(), autoExpand)) {
                         theme::SaveWindowFlag("FUSIONUI_Settings", "ExpandModSettings", !autoExpand);
                         autoExpand_ = navigationExpanded_ = !autoExpand;
                     }
                 },
-                .quickTooltip = "Settings appearance", .launcherSelf = &client, .launcherId = "fusionuiSettings",
-                .fullscreen = &fullscreen_, .closeTooltip = "Close (Esc / B)"});
+                .quickTooltip = quickTooltip.c_str(), .launcherSelf = &client, .launcherId = "fusionuiSettings",
+                .fullscreen = &fullscreen_, .closeTooltip = closeTooltip.c_str()});
             if (bar.fullscreenToggled) theme::SaveFullscreen("FUSIONUI_Settings", fullscreen_);
             close = bar.close;
             settingsnav::NoteSearch(bar.searchId);
@@ -207,7 +212,7 @@ namespace fusionui::client {
                                           panel.selected ? &navigationExpanded_ : nullptr)) OpenSettings(panel.id);
                     ImGui::TableNextColumn();
                     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (theme::Px(44) - side) / 2);
-                    if (w::Icon("favorite", modern::icon::Star, favorite ? "Remove from favorites" : "Add to favorites", favorite))
+                    if (w::Icon("favorite", modern::icon::Star, localization::Text(favorite ? "Remove from favorites" : "Add to favorites").c_str(), favorite))
                     {
                         favorites_[favoriteKey(panel)] = !favorite;
                         theme::SaveWindowFlag("FUSIONUI_Settings", favoriteKey(panel), !favorite);
@@ -240,7 +245,7 @@ namespace fusionui::client {
                 if (selected) {
                     ImGui::SetCursorScreenPos(mn);
                     if (ImGui::InvisibleButton("##pages", {sk::S(sk::kNavTextX), h})) navigationExpanded_ = !navigationExpanded_;
-                    w::Tooltip(navigationExpanded_ ? "Hide pages" : "Show pages");
+                    w::Tooltip(localization::Text(navigationExpanded_ ? "Hide pages" : "Show pages").c_str());
                     sk::Caret(rowList, mn.x + sk::S(sk::kNavCaretX), cy, navigationExpanded_, onRow, false);
                 }
                 ImGui::SetCursorScreenPos({mx.x - h, mn.y});
@@ -249,7 +254,7 @@ namespace fusionui::client {
                     theme::SaveWindowFlag("FUSIONUI_Settings", favoriteKey(panel), !favorite);
                 }
                 const bool starHovered = ImGui::IsItemHovered();
-                w::Tooltip(favorite ? "Remove from favorites" : "Add to favorites");
+                w::Tooltip(localization::Text(favorite ? "Remove from favorites" : "Add to favorites").c_str());
                 if (favorite || rowHovered || starHovered) {
                     auto* font = theme::CurrentFonts().body;
                     const float glyph = sk::Px(sk::kTextSize);
@@ -296,7 +301,7 @@ namespace fusionui::client {
                 return collapsed;
             };
             if (std::ranges::any_of(panels, isFavorite)) {
-                const bool collapsed = drawGroup("Favorites", isFavorite);
+                const bool collapsed = drawGroup(localization::Text("Favorites"), isFavorite);
                 for (const auto& panel : panels) if (isFavorite(panel) && (!collapsed || searchFinds(panel))) drawPanel(panel);
                 if (!skinned) ImGui::Dummy({0, theme::Px(12)});
             }

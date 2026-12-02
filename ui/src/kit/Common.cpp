@@ -132,7 +132,8 @@ namespace fusionui::common {
         // Roboto Condensed has no arrows, stars or box glyphs; Segoe UI Symbol fills them in on Windows, and the shipped
         // Font Awesome Solid carries the marks drawn by code point (Proton has no Segoe UI Symbol).
         const std::array symbols{FontMerge{WindowsFont(L"seguisym.ttf")},
-                                 FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}}};
+                                 FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}},
+                                 FontMerge{fontDir / "FusionUI-CJK.ttf"}};
         auto& fonts = Current().fonts;
         fonts.regular = LoadFont(fontDir / "RobotoCondensed-Regular.ttf", symbols);
         fonts.bold = LoadFont(fontDir / "RobotoCondensed-Bold.ttf", symbols);

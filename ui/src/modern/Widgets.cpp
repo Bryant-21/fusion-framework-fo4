@@ -1,4 +1,5 @@
 #include "fusionui/modern/Widgets.h"
+#include "kit/Localization.h"
 
 #include "fusionui/modern/Layout.h"
 #include "fusionui/modern/GameArt.h"
@@ -600,7 +601,7 @@ namespace fusionui::modern::w {
     int Pager(const char* id, int page, int pageCount) {
         int delta = 0;
         ImGui::PushID(id);
-        if (Icon("prev", icon::Left, "Previous page", false, page > 0)) delta = -1;
+        if (Icon("prev", icon::Left, localization::Text("Previous page").c_str(), false, page > 0)) delta = -1;
         ImGui::SameLine(0, theme::Px(4));
         const auto label = std::format("{} / {}", page + 1, std::max(1, pageCount));
         ImGui::AlignTextToFramePadding();
@@ -608,7 +609,7 @@ namespace fusionui::modern::w {
         ImGui::TextUnformatted(label.c_str());
         ImGui::PopStyleColor();
         ImGui::SameLine(0, theme::Px(4));
-        if (Icon("next", icon::Right, "Next page", false, page + 1 < pageCount)) delta = 1;
+        if (Icon("next", icon::Right, localization::Text("Next page").c_str(), false, page + 1 < pageCount)) delta = 1;
         ImGui::PopID();
         return delta;
     }
@@ -662,12 +663,12 @@ namespace fusionui::modern::w {
         }
         if (offerHud) {
             ImGui::SameLine(0, theme::Px(6));
-            if (ImGui::ColorButton("HUD color", {hud[0], hud[1], hud[2], 1.0F}, ImGuiColorEditFlags_NoTooltip, {swatch, swatch})) rgb = hud;
-            Tooltip("HUD color");
-            if (Button("Match HUD", !same(rgb, hud))) rgb = hud;
+            if (ImGui::ColorButton(localization::Text("HUD color").c_str(), {hud[0], hud[1], hud[2], 1.0F}, ImGuiColorEditFlags_NoTooltip, {swatch, swatch})) rgb = hud;
+            Tooltip(localization::Text("HUD color").c_str());
+            if (Button(localization::Text("Match HUD").c_str(), !same(rgb, hud))) rgb = hud;
             ImGui::SameLine();
         }
-        if (Button("Reset", !same(rgb, fallback))) rgb = fallback;
+        if (Button(localization::Text("Reset").c_str(), !same(rgb, fallback))) rgb = fallback;
         Tooltip(std::format("Default #{:02X}{:02X}{:02X}", std::lround(fallback[0] * 255), std::lround(fallback[1] * 255), std::lround(fallback[2] * 255))
                     .c_str());
         ImGui::PopID();
@@ -707,7 +708,7 @@ namespace fusionui::modern::w {
         auto appearance = theme::CurrentAppearance();
         bool changed = false, commit = false;
         if (!familyControlled) {
-            ImGui::TextUnformatted("Theme");
+            ImGui::TextUnformatted(localization::Text("Theme").c_str());
             ImGui::SetNextItemWidth(-1);
             if (ImGui::BeginCombo("##theme", theme::FamilyLabel(appearance.family).data())) {
                 for (const auto& family : theme::Families) {
@@ -720,24 +721,26 @@ namespace fusionui::modern::w {
                 ImGui::EndCombo();
             }
             Muted(theme::FamilyDescription(appearance.family));
-            if (Button("Use this theme for all Fusion windows", true, {-1, 0})) theme::SetFamily(appearance.family, true);
-            Tooltip("Every Fusion window follows it, including ones that had their own theme.");
+            if (Button(localization::Text("Use this theme for all Fusion windows").c_str(), true, {-1, 0})) theme::SetFamily(appearance.family, true);
+            Tooltip(localization::Text("Every Fusion window follows it, including ones that had their own theme.").c_str());
         }
         const auto packPicker = [&](const char* label, std::string& choice, bool cursor) {
-            const auto name = [&](std::string_view key) -> std::string_view {
-                if (key == "theme") return "Follow theme";
-                if (key == "default") return cursor ? "Mod default" : "Font Awesome";
-                if (key == "simple") return "Simple";
+            const auto name = [&](std::string_view key) -> std::string {
+                if (key == "theme") return localization::Text("Follow theme");
+                if (key == "default") return localization::Text(cursor ? "Mod default" : "Font Awesome");
+                if (key == "simple") return localization::Text("Simple");
                 for (const auto& family : theme::Families)
-                    if (family.pack == key) return family.label;
-                return key;
+                    if (family.pack == key) return std::string(family.label);
+                return std::string(key);
             };
-            ImGui::TextUnformatted(label);
+            ImGui::TextUnformatted(localization::Text(label).c_str());
             ImGui::SetNextItemWidth(-1);
             ImGui::PushID(label);
-            if (ImGui::BeginCombo("##pack", name(choice).data())) {
+            const auto selectedName = name(choice);
+            if (ImGui::BeginCombo("##pack", selectedName.c_str())) {
                 const auto option = [&](std::string_view key) {
-                    if (ImGui::Selectable(name(key).data(), choice == key)) {
+                    const auto optionName = name(key);
+                    if (ImGui::Selectable(optionName.c_str(), choice == key)) {
                         choice = key;
                         changed = commit = true;
                     }
@@ -762,11 +765,12 @@ namespace fusionui::modern::w {
             }
             commit |= ImGui::IsItemDeactivatedAfterEdit();
         };
-        slider("Background opacity", appearance.backgroundOpacity, theme::MinBackgroundOpacity, 1.0F, 100.0F, "%.0f%%");
+        const auto backgroundOpacity = localization::Text("Background opacity");
+        slider(backgroundOpacity.c_str(), appearance.backgroundOpacity, theme::MinBackgroundOpacity, 1.0F, 100.0F, "%.0f%%");
         {
             const bool custom = appearance.backgroundColor >= 0;
-            ImGui::TextUnformatted("Background color");
-            if (Switch("Custom color (off: each style's own)", custom)) {
+            ImGui::TextUnformatted(localization::Text("Background color").c_str());
+            if (Switch(localization::Text("Custom color (off: each style's own)").c_str(), custom)) {
                 appearance.backgroundColor = custom ? -1 : 0x101114;
                 changed = commit = true;
             }
@@ -783,9 +787,10 @@ namespace fusionui::modern::w {
                 commit |= ImGui::IsItemDeactivatedAfterEdit();
             }
         }
-        slider("Text size", appearance.textScale, theme::MinTextScale, theme::MaxTextScale, 100.0F, "%.0f%%");
-        slider("Table text size", appearance.tableTextSize, theme::MinTableTextSize, theme::MaxTableTextSize, 1.0F, "%.0f px");
-        if (Button("Reset appearance", true, {-1, 0})) {
+        const auto textSize = localization::Text("Text size"), tableTextSize = localization::Text("Table text size");
+        slider(textSize.c_str(), appearance.textScale, theme::MinTextScale, theme::MaxTextScale, 100.0F, "%.0f%%");
+        slider(tableTextSize.c_str(), appearance.tableTextSize, theme::MinTableTextSize, theme::MaxTableTextSize, 1.0F, "%.0f px");
+        if (Button(localization::Text("Reset appearance").c_str(), true, {-1, 0})) {
             const auto family = appearance.family;
             appearance = theme::DefaultAppearance();
             appearance.family = family;
@@ -797,14 +802,14 @@ namespace fusionui::modern::w {
 
     bool CrosshairPicker(std::string& choice) {
         bool changed = false;
-        std::string label = choice == "theme" ? "Follow theme" : choice == "none" ? "None" : "Unavailable (using theme)";
+        std::string label = choice == "theme" ? localization::Text("Follow theme") : choice == "none" ? localization::Text("None") : localization::Text("Unavailable (using theme)");
         for (const auto& entry : crosshairs::Entries())
             if (entry.key == choice) label = entry.game + " / " + entry.label;
-        ImGui::TextUnformatted("Crosshair");
+        ImGui::TextUnformatted(localization::Text("Crosshair").c_str());
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##crosshair", label.c_str())) {
             for (const auto* option : {"theme", "none"}) {
-                if (ImGui::Selectable(std::string_view(option) == "theme" ? "Follow theme" : "None", choice == option)) {
+                if (ImGui::Selectable(localization::Text(std::string_view(option) == "theme" ? "Follow theme" : "None").c_str(), choice == option)) {
                     choice = option;
                     changed = true;
                 }
@@ -826,17 +831,17 @@ namespace fusionui::modern::w {
         auto* list = ImGui::GetWindowDrawList();
         list->AddRectFilled(pos, {pos.x + size.x, pos.y + size.y}, theme::Surface, theme::Round(4));
         if (!crosshairs::Draw(list, {pos.x + size.x / 2, pos.y + size.y / 2}, theme::Px(36), 0, choice) && choice != "none")
-            list->AddText({pos.x + theme::Px(10), pos.y + theme::Px(18)}, theme::Muted, "No art installed for this selection");
+            { const auto message = localization::Text("No art installed for this selection"); list->AddText({pos.x + theme::Px(10), pos.y + theme::Px(18)}, theme::Muted, message.c_str()); }
         ImGui::Dummy(size);
         struct FolderState { std::string error; };
         auto& folderError = common::ContextSlot<FolderState>().error;
-        if (Button("Open crosshair folder")) folderError = crosshairs::OpenDirectory() ? "" : "Could not open the crosshair folder.";
+        if (Button(localization::Text("Open crosshair folder").c_str())) folderError = crosshairs::OpenDirectory() ? "" : localization::Text("Could not open the crosshair folder.");
         ImGui::SameLine();
-        if (Button("Refresh")) crosshairs::Reload();
-        Wrapped("Add/remove white transparent PNG or DDS files in a game folder, then Refresh. default.png overrides Follow theme.", theme::Muted);
+        if (Button(localization::Text("Refresh").c_str())) crosshairs::Reload();
+        Wrapped(localization::Text("Add/remove white transparent PNG or DDS files in a game folder, then Refresh. default.png overrides Follow theme."), theme::Muted);
         if (!folderError.empty()) Wrapped(folderError, theme::Warn);
         if (!crosshairs::Diagnostics().empty()) {
-            Wrapped(std::format("Crosshair warnings ({})", crosshairs::Diagnostics().size()), theme::Warn);
+            Wrapped(localization::Text("Crosshair warnings") + " (" + std::to_string(crosshairs::Diagnostics().size()) + ")", theme::Warn);
             if (ImGui::IsItemHovered()) {
                 ImGui::BeginTooltip();
                 for (const auto& warning : crosshairs::Diagnostics()) ImGui::TextUnformatted(warning.c_str());
@@ -872,7 +877,7 @@ namespace fusionui::modern::w {
     bool FullscreenToggle(bool& fullscreen) {
         const bool shortcut = ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Enter, false);
         if (Icon("fullscreen", fullscreen ? icon::Compress : icon::Expand,
-                 fullscreen ? "Exit full screen (Ctrl+Enter)" : "Full screen (Ctrl+Enter)") ||
+                 localization::Text(fullscreen ? "Exit full screen (Ctrl+Enter)" : "Full screen (Ctrl+Enter)").c_str()) ||
             shortcut) {
             fullscreen = !fullscreen;
             return true;
@@ -980,12 +985,12 @@ namespace fusionui::modern::w {
         state.open = ImGui::BeginPopup("##quick", ImGuiWindowFlags_NoSavedSettings);
         if (state.open) {
             if (std::exchange(state.toggleRequested, false)) ImGui::CloseCurrentPopup();
-            Title("Quick settings");
+            Title(localization::Text("Quick settings"));
             if (rows) {
                 rows();
                 ImGui::Separator();
             }
-            Heading("Appearance");
+            Heading(localization::Text("Appearance"));
             AppearanceSettings(state.familyControlled);
             ImGui::EndPopup();
         }
@@ -1108,7 +1113,7 @@ namespace fusionui::modern::w {
     bool WindowLauncher(Client& self, std::string_view selfId) {
         const auto windows = InstalledWindows(selfId);
         if (windows.empty()) return false;
-        if (Icon("windows", icon::Launch, "Open another Fusion window")) {
+        if (Icon("windows", icon::Launch, localization::Text("Open another Fusion window").c_str())) {
             ImGui::OpenPopup("##windows");
         }
         bool switched = false;

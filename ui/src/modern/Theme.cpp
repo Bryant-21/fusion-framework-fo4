@@ -35,7 +35,8 @@ namespace fusionui::modern::theme {
         ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir) {
             const std::array merge{common::FontMerge{iconDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}},
                                    common::FontMerge{iconDir / "Font_Awesome_7_Brands-Regular-400.otf", {0.0F, 0.5F}},
-                                   common::FontMerge{common::WindowsFont(L"seguisym.ttf")}};
+                                   common::FontMerge{common::WindowsFont(L"seguisym.ttf")},
+                                   common::FontMerge{iconDir / "FusionUI-CJK.ttf"}};
             return common::LoadFont(file, iconDir.empty() ? std::span(merge).subspan(2) : std::span(merge));
         }
 

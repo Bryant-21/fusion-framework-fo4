@@ -3,6 +3,7 @@
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
 #include "client/PerfClient.h"
+#include "kit/Localization.h"
 #include "perf/PerfHost.h"
 #include "perf/PerfMath.h"
 
@@ -198,25 +199,26 @@ namespace fusionui::perf {
             const float spacing = ImGui::GetStyle().ItemSpacing.x;
             const float cardWidth = std::floor((ImGui::GetContentRegionAvail().x - 3 * spacing) / 4);
             ImGui::Dummy({0, theme::Px(4)});
-            Card("##fps", "FPS", recent.empty() ? "n/a" : std::format("{:.0f}", 1000.0 * static_cast<double>(recent.size()) / sum),
+            Card("##fps", localization::Text("FPS").c_str(), recent.empty() ? "n/a" : std::format("{:.0f}", 1000.0 * static_cast<double>(recent.size()) / sum),
                  cardWidth, common::HudColor());
             ImGui::SameLine();
-            Card("##frame", "Frame", CoreValue(rows, kFrameMs), cardWidth);
+            Card("##frame", localization::Text("Frame").c_str(), CoreValue(rows, kFrameMs), cardWidth);
             ImGui::SameLine();
-            Card("##low1", "1% low", frames.empty() ? "n/a" : std::format("{:.1f} FPS", lows.low1Fps), cardWidth);
+            Card("##low1", localization::Text("1% low").c_str(), frames.empty() ? "n/a" : std::format("{:.1f} FPS", lows.low1Fps), cardWidth);
             ImGui::SameLine();
-            Card("##low01", "0.1% low", frames.empty() ? "n/a" : std::format("{:.1f} FPS", lows.low01Fps), cardWidth);
-            Card("##gpu", "GPU frame", CoreValue(rows, kGpuMs), cardWidth);
+            Card("##low01", localization::Text("0.1% low").c_str(), frames.empty() ? "n/a" : std::format("{:.1f} FPS", lows.low01Fps), cardWidth);
+            Card("##gpu", localization::Text("GPU frame").c_str(), CoreValue(rows, kGpuMs), cardWidth);
             ImGui::SameLine();
-            Card("##cpu", "Process CPU", CoreValue(rows, kCpuPercent), cardWidth);
+            Card("##cpu", localization::Text("Process CPU").c_str(), CoreValue(rows, kCpuPercent), cardWidth);
             ImGui::SameLine();
-            Card("##ram", "Working set", CoreValue(rows, kRamMb), cardWidth);
+            Card("##ram", localization::Text("Working set").c_str(), CoreValue(rows, kRamMb), cardWidth);
             ImGui::SameLine();
-            Card("##vram", "VRAM", CoreValue(rows, kVramMb), cardWidth);
+            Card("##vram", localization::Text("VRAM").c_str(), CoreValue(rows, kVramMb), cardWidth);
 
             auto settings = GetSettings(h);
-            w::Heading("Overlay");
-            static constexpr std::array modes{"Off", "Compact", "Expanded", "Full"};
+            w::Heading(localization::Text("Overlay"));
+            const std::array<std::string, 4> modeText{localization::Text("Off"), localization::Text("Compact"), localization::Text("Expanded"), localization::Text("Full")};
+            const std::array<const char*, 4> modes{modeText[0].c_str(), modeText[1].c_str(), modeText[2].c_str(), modeText[3].c_str()};
             if (const int clicked = w::Segmented("##perfMode", modes, static_cast<int>(settings.mode)); clicked >= 0) {
                 settings.mode = static_cast<std::uint32_t>(clicked);
                 h->perfSetSettings(&settings);
@@ -229,17 +231,18 @@ namespace fusionui::perf {
                 ImGui::SetNextItemWidth(-FLT_MIN);
                 if (w::SliderFloat(id, value, 0.0F, 1.0F, "%.2f")) h->perfSetSettings(&settings);
             };
-            slider("Horizontal", "##anchorX", settings.anchorX);
-            slider("Vertical", "##anchorY", settings.anchorY);
+            const auto horizontal = localization::Text("Horizontal"), vertical = localization::Text("Vertical"), opacity = localization::Text("Opacity");
+            slider(horizontal.c_str(), "##anchorX", settings.anchorX);
+            slider(vertical.c_str(), "##anchorY", settings.anchorY);
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted("Full width");
+            ImGui::TextUnformatted(localization::Text("Full width").c_str());
             ImGui::SameLine(labelWidth);
             ImGui::SetNextItemWidth(-FLT_MIN);
             if (w::SliderFloat("##overlayWidth", settings.overlayWidth, 0.15F, 1.0F, "%.2f")) h->perfSetSettings(&settings);
-            ImGui::SetItemTooltip("Width of the Full overlay as a share of the screen.");
-            slider("Opacity", "##overlayOpacity", settings.overlayOpacity);
+            ImGui::SetItemTooltip("%s", localization::Text("Width of the Full overlay as a share of the screen.").c_str());
+            slider(opacity.c_str(), "##overlayOpacity", settings.overlayOpacity);
 
-            w::Heading("Frame time (ms)");
+            w::Heading(localization::Text("Frame time (ms)"));
             Graph("##frameGraph", frames, GraphSeries(h, frame ? frame->id : 0, frames), "frame", theme::Px(140));
             Graph("##gpuGraph", gpu, GraphSeries(h, gpuRow ? gpuRow->id : 0, gpu), "GPU", theme::Px(100));
         }
@@ -252,7 +255,7 @@ namespace fusionui::perf {
 
         void MetricsTab(const FUSIONUI_HostApi* h, const std::vector<Row>& rows, PageState& state) {
             ImGui::Dummy({0, theme::Px(4)});
-            w::Search("##perfSearch", state.search, sizeof(state.search), "Filter metrics", theme::Px(320));
+            w::Search("##perfSearch", state.search, sizeof(state.search), localization::Text("Filter metrics").c_str(), theme::Px(320));
             const auto query = Lower(state.search);
             const auto matches = [&](const Row& row) {
                 return query.empty() || Lower(row.key).contains(query) || Lower(row.label).contains(query) ||
@@ -265,7 +268,7 @@ namespace fusionui::perf {
             ImGui::AlignTextToFramePadding();
             w::Muted(std::format("{} metrics from {} owners", rows.size(), owners.size()));
             if (owners.empty()) {
-                w::EmptyState(rows.empty() ? "No metrics registered yet." : "No metric matches the filter.");
+                w::EmptyState(localization::Text(rows.empty() ? "No metrics registered yet." : "No metric matches the filter."));
                 return;
             }
             ImGui::BeginChild("##metricList", {0, ListHeight()});
@@ -277,12 +280,12 @@ namespace fusionui::perf {
                 w::Heading(owner, static_cast<int>(items.size()));
                 constexpr auto flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp;
                 if (!ImGui::BeginTable(owner.c_str(), 6, flags)) continue;
-                ImGui::TableSetupColumn("Metric", ImGuiTableColumnFlags_WidthStretch, 3.0F);
-                ImGui::TableSetupColumn("Current", ImGuiTableColumnFlags_WidthStretch, 1.2F);
-                ImGui::TableSetupColumn("Average", ImGuiTableColumnFlags_WidthStretch, 1.2F);
+                ImGui::TableSetupColumn(localization::Text("Metric").c_str(), ImGuiTableColumnFlags_WidthStretch, 3.0F);
+                ImGui::TableSetupColumn(localization::Text("Current").c_str(), ImGuiTableColumnFlags_WidthStretch, 1.2F);
+                ImGui::TableSetupColumn(localization::Text("Average").c_str(), ImGuiTableColumnFlags_WidthStretch, 1.2F);
                 ImGui::TableSetupColumn("P99", ImGuiTableColumnFlags_WidthStretch, 1.2F);
-                ImGui::TableSetupColumn("vs baseline", ImGuiTableColumnFlags_WidthStretch, 1.4F);
-                ImGui::TableSetupColumn("Pin", ImGuiTableColumnFlags_WidthFixed, theme::Px(40));
+                ImGui::TableSetupColumn(localization::Text("vs baseline").c_str(), ImGuiTableColumnFlags_WidthStretch, 1.4F);
+                ImGui::TableSetupColumn(localization::Text("Pin").c_str(), ImGuiTableColumnFlags_WidthFixed, theme::Px(40));
                 ImGui::TableHeadersRow();
                 std::string group = "\x01";
                 for (const auto* row : items) {
@@ -324,7 +327,7 @@ namespace fusionui::perf {
                     ImGui::TableSetColumnIndex(5);
                     bool pinned = row->pinned;
                     if (ImGui::Checkbox("##pin", &pinned)) h->perfSetPinned(row->id, pinned ? 1u : 0u);
-                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Show on the Expanded overlay");
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", localization::Text("Show on the Expanded overlay").c_str());
                     ImGui::PopID();
                 }
                 ImGui::EndTable();
@@ -333,12 +336,12 @@ namespace fusionui::perf {
             ImGui::EndChild();
         }
 
-        const char* StateName(std::uint32_t state) {
+        std::string StateName(std::uint32_t state) {
             switch (state) {
-            case FUSIONUI_CAPTURE_WAITING: return "Waiting for the delay";
-            case FUSIONUI_CAPTURE_RECORDING: return "Recording";
-            case FUSIONUI_CAPTURE_WRITING: return "Writing files";
-            default: return "Idle";
+            case FUSIONUI_CAPTURE_WAITING: return localization::Text("Waiting for the delay");
+            case FUSIONUI_CAPTURE_RECORDING: return localization::Text("Recording");
+            case FUSIONUI_CAPTURE_WRITING: return localization::Text("Writing files");
+            default: return localization::Text("Idle");
             }
         }
 
@@ -379,15 +382,17 @@ namespace fusionui::perf {
             };
             const bool busy = status.state != FUSIONUI_CAPTURE_IDLE;
             ImGui::BeginDisabled(busy);
-            slider("Duration", "##captureSeconds", settings.captureSeconds, 300.0F, settings.captureSeconds <= 0.0F ? "until stopped" : "%.0f s");
-            slider("Delay", "##captureDelay", settings.captureDelaySeconds, 30.0F, "%.0f s");
+            const auto duration = localization::Text("Duration"), delay = localization::Text("Delay");
+            const auto untilStopped = localization::Text("until stopped");
+            slider(duration.c_str(), "##captureSeconds", settings.captureSeconds, 300.0F, settings.captureSeconds <= 0.0F ? untilStopped.c_str() : "%.0f s");
+            slider(delay.c_str(), "##captureDelay", settings.captureDelaySeconds, 30.0F, "%.0f s");
             ImGui::EndDisabled();
 
             if (status.state == FUSIONUI_CAPTURE_IDLE) {
-                if (w::Primary("Start capture")) h->perfCaptureStart();
+                if (w::Primary(localization::Text("Start capture").c_str())) h->perfCaptureStart();
             } else if (status.state == FUSIONUI_CAPTURE_WRITING) {
-                w::Button("Writing...", false);
-            } else if (w::Danger(status.state == FUSIONUI_CAPTURE_WAITING ? "Cancel" : "Stop capture")) {
+                w::Button(localization::Text("Writing...").c_str(), false);
+            } else if (w::Danger(localization::Text(status.state == FUSIONUI_CAPTURE_WAITING ? "Cancel" : "Stop capture").c_str())) {
                 h->perfCaptureStop();
             }
             ImGui::SameLine();
@@ -401,24 +406,24 @@ namespace fusionui::perf {
                 const auto name = [](const std::string& path, const char* none) {
                     return path.empty() ? std::string(none) : ToUtf8(FromUtf8(path).filename());
                 };
-                w::Property("Last CSV", name(csv, "-"), true);
-                w::Property("Last summary", name(json, "-"), true);
-                w::Property("Baseline", name(baseline, "none"), true);
-                w::Property("Folder", ToUtf8(CaptureDirectory()), true);
+                w::Property(localization::Text("Last CSV").c_str(), name(csv, "-"), true);
+                w::Property(localization::Text("Last summary").c_str(), name(json, "-"), true);
+                w::Property(localization::Text("Baseline").c_str(), name(baseline, "none"), true);
+                w::Property(localization::Text("Folder").c_str(), ToUtf8(CaptureDirectory()), true);
                 w::EndProperties();
             }
-            if (w::Button("Open captures folder")) {
+            if (w::Button(localization::Text("Open captures folder").c_str())) {
                 const auto dir = CaptureDirectory();
                 std::error_code error;
                 std::filesystem::create_directories(dir, error);
                 ::ShellExecuteW(nullptr, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             }
             ImGui::SameLine();
-            if (w::Button("Clear baseline", !baseline.empty())) h->perfClearBaseline();
+            if (w::Button(localization::Text("Clear baseline").c_str(), !baseline.empty())) h->perfClearBaseline();
 
-            w::Heading("Past captures", static_cast<int>(state.files.size()));
+            w::Heading(localization::Text("Past captures"), static_cast<int>(state.files.size()));
             if (state.files.empty()) {
-                w::Muted(std::format("No captures in {} yet.", ToUtf8(CaptureDirectory())));
+                w::Muted(localization::Text("No captures in") + " " + ToUtf8(CaptureDirectory()) + ".");
                 return;
             }
             ImGui::BeginChild("##captureList", {0, ListHeight()});
@@ -428,8 +433,8 @@ namespace fusionui::perf {
                 ImGui::AlignTextToFramePadding();
                 w::Mono(file.name, current ? theme::Accent : theme::Text);
                 ImGui::SameLine(std::max(ImGui::GetContentRegionAvail().x - theme::Px(160), theme::Px(320)));
-                if (current) w::Badge("Baseline", w::Tone::Accent);
-                else if (w::Button("Load as baseline")) h->perfLoadBaseline(ToUtf8(file.json).c_str());
+                if (current) w::Badge(localization::Text("Baseline").c_str(), w::Tone::Accent);
+                else if (w::Button(localization::Text("Load as baseline").c_str())) h->perfLoadBaseline(ToUtf8(file.json).c_str());
                 ImGui::PopID();
             }
             ImGui::EndChild();
@@ -513,22 +518,22 @@ namespace fusionui::perf {
     void DrawPage(std::span<const PageTab> extraTabs) {
         const auto* h = Api();
         if (!FUSIONUI_HOST_HAS(h, perfClearBaseline)) {
-            w::Muted("Performance needs FusionUI 14+: the loaded FusionUI host is older.");
+            w::Muted(localization::Text("Performance needs FusionUI 14+: the loaded FusionUI host is older."));
             return;
         }
         h->perfPageVisible();
         auto& state = common::ContextSlot<PageState>();
         const auto rows = ReadRows(h);
         if (!ImGui::BeginTabBar("##fusionuiPerformanceTabs")) return;
-        if (ImGui::BeginTabItem("Live")) {
+        if (ImGui::BeginTabItem(localization::Text("Live").c_str())) {
             LiveTab(h, rows);
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Metrics")) {
+        if (ImGui::BeginTabItem(localization::Text("Metrics").c_str())) {
             MetricsTab(h, rows, state);
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Capture")) {
+        if (ImGui::BeginTabItem(localization::Text("Capture").c_str())) {
             CaptureTab(h, state);
             ImGui::EndTabItem();
         }

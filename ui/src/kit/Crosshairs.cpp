@@ -7,6 +7,7 @@
 #include "fusionui/modern/Theme.h"
 #include "core/Crosshairs.h"
 #include "kit/DdsParse.h"
+#include "kit/Localization.h"
 
 #include <Windows.h>
 #include <objbase.h>
@@ -198,7 +199,10 @@ namespace fusionui::crosshairs {
             std::string_view(reinterpret_cast<const char*>(shapes.data()), shapes.size()), nullptr, false));
         icons::Load(device);
         for (auto& entry : catalog.entries)
-            if (entry.game != "fo3" && icons::HasArt(entry.key)) store.entries.push_back(std::move(entry));
+            if (entry.game != "fo3" && icons::HasArt(entry.key)) {
+                entry.label = localization::Text(entry.label);
+                store.entries.push_back(std::move(entry));
+            }
         Customs(store);
         store.dirty = false;
     }
