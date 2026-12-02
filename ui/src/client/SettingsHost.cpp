@@ -1,5 +1,6 @@
 #include "client/SettingsHost.h"
 #include "client/SettingsNav.h"
+#include "../../../src/FrameworkToml.h"
 #include "fusionui/Common.h"
 #include "fusionui/Settings.h"
 #include "fusionui/Texture.h"
@@ -11,6 +12,7 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <string>
 #include <utility>
@@ -43,6 +45,7 @@ namespace fusionui::client {
         // does not, the host lists the matches from every mod's settings index instead.
         char settingsSearch[128]{};
         bool searchRead{};
+        bool languageLoaded{};
 
         bool ContainsFolded(std::string_view text, std::string_view query) {
             return !std::ranges::search(text, query, [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); })
@@ -105,6 +108,12 @@ namespace fusionui::client {
         namespace theme = modern::theme;
         namespace w = modern::w;
         namespace sk = modern::w::skin;
+        if (!languageLoaded) {
+            const auto language = fusionframework::FrameworkToml().Load().GetString("Localization", "sLanguage", "auto");
+            localization::SetLanguage(language == "en" ? localization::Language::English :
+                language == "zhhans" ? localization::Language::SimplifiedChinese : localization::Language::Auto);
+            languageLoaded = true;
+        }
         appearance_.familyControlled = familyControlled;
         theme::Apply(common::UiScale());
         if (!std::exchange(navigationRestored_, true)) {
@@ -147,6 +156,29 @@ namespace fusionui::client {
                 .search = settingsSearch, .searchSize = sizeof(settingsSearch), .searchHint = searchHint.c_str(),
                 .quick = &appearance_,
                 .quickRows = [&] {
+                    w::Heading(localization::Text("Language"));
+                    const auto language = localization::GetLanguage();
+                    const char* selected = language == localization::Language::English ? "English" :
+                        language == localization::Language::SimplifiedChinese ? "Simplified Chinese" : "Follow game language";
+                    ImGui::SetNextItemWidth(-1);
+                    if (ImGui::BeginCombo("##fusionLanguage", localization::Text(selected).c_str())) {
+                        constexpr std::array options{
+                            std::pair{localization::Language::Auto, "Follow game language"},
+                            std::pair{localization::Language::English, "English"},
+                            std::pair{localization::Language::SimplifiedChinese, "Simplified Chinese"}
+                        };
+                        for (const auto& [option, label] : options) {
+                            if (ImGui::Selectable(localization::Text(label).c_str(), language == option)) {
+                                localization::SetLanguage(option);
+                                const char* value = option == localization::Language::English ? "en" :
+                                    option == localization::Language::SimplifiedChinese ? "zhhans" : "auto";
+                                fusionframework::FrameworkToml().Update([&](fusionframework::config::Document& doc) {
+                                    doc.Set("Localization", "sLanguage", value);
+                                });
+                            }
+                        }
+                        ImGui::EndCombo();
+                    }
                     w::Heading(localization::Text("Mod list"));
                     if (w::Switch(localization::Text("Expand mod settings on open").c_str(), autoExpand)) {
                         theme::SaveWindowFlag("FUSIONUI_Settings", "ExpandModSettings", !autoExpand);

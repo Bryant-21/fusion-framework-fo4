@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generate Fallout 4 Scaleform translation tables for Fusion Framework UI."""
 
-import hashlib
 import json
 import re
 import sys
@@ -18,6 +17,7 @@ SOURCE_FILES = [
 CATALOG = ROOT / "ui/assets/crosshairs/builtin.json"
 DICTIONARY = ROOT / "tools/localization/ui-zhhans.json"
 OUTPUT = ROOT / "ui/assets/translations"
+GENERATED_HEADER = ROOT / "ui/src/kit/GeneratedTranslations.h"
 
 
 def key_for(text: str) -> str:
@@ -36,6 +36,7 @@ def main() -> int:
         source = file.read_text(encoding="utf-8")
         for call in re.findall(r"localization::Text\((.*?)\)", source, re.DOTALL):
             used.update(re.findall(r'"((?:[^"\\]|\\.)*)"', call))
+    used.update({"Follow game language", "English", "Simplified Chinese"})
     labels = {entry["label"] for entry in json.loads(CATALOG.read_text(encoding="utf-8"))["crosshairs"]}
     used.update(label for label in labels if label in translations)
     missing = sorted(used - translations.keys())
@@ -47,6 +48,19 @@ def main() -> int:
     for language, values in (("en", {text: text for text in used}), ("zhhans", translations)):
         lines = [f"{key_for(text)}\t{values[text]}" for text in sorted(used)]
         (OUTPUT / f"FusionFramework_{language}.txt").write_text("\n".join(lines) + "\n", encoding="utf-16")
+    entries = sorted(used)
+    header = [
+        "#pragma once",
+        "#include <array>",
+        "#include <string_view>",
+        "#include <utility>",
+        "",
+        "namespace fusionui::localization::generated {",
+        f"inline constexpr std::array<std::pair<std::string_view, std::string_view>, {len(entries)}> SimplifiedChinese{{{{",
+    ]
+    header.extend(f"    {{{json.dumps(text, ensure_ascii=False)}, {json.dumps(translations[text], ensure_ascii=False)}}}," for text in entries)
+    header.extend(["}};", "}", ""])
+    GENERATED_HEADER.write_text("\n".join(header), encoding="utf-8")
     print(f"Generated {len(used)} entries in {OUTPUT / 'FusionFramework_en.txt'} and FusionFramework_zhhans.txt")
     return 0
 

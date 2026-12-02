@@ -804,7 +804,7 @@ namespace fusionui::modern::w {
         bool changed = false;
         std::string label = choice == "theme" ? localization::Text("Follow theme") : choice == "none" ? localization::Text("None") : localization::Text("Unavailable (using theme)");
         for (const auto& entry : crosshairs::Entries())
-            if (entry.key == choice) label = entry.game + " / " + entry.label;
+            if (entry.key == choice) label = entry.game + " / " + localization::Text(entry.label);
         ImGui::TextUnformatted(localization::Text("Crosshair").c_str());
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##crosshair", label.c_str())) {
@@ -817,7 +817,7 @@ namespace fusionui::modern::w {
             for (const auto& entry : crosshairs::Entries()) {
                 if (!crosshairs::Pickable(entry)) continue;
                 ImGui::PushID(entry.key.c_str());
-                if (ImGui::Selectable((entry.game + " / " + entry.label).c_str(), entry.key == choice)) {
+                if (ImGui::Selectable((entry.game + " / " + localization::Text(entry.label)).c_str(), entry.key == choice)) {
                     choice = entry.key;
                     changed = true;
                 }

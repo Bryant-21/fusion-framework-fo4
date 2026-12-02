@@ -113,8 +113,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
 {
     switch (message->type) {
     case F4SE::MessagingInterface::kGameDataReady:
-        fusionframework::translations::Load("FusionFramework",
-            fusionframework::FrameworkToml().Load().GetString("Localization", "sLanguage", "auto"));
+        fusionframework::translations::Load("FusionFramework");
         if (fixes.combatAttackLocation) fusionfixes::attacklocation::Install();
         if (fixes.interiorCoordinateLimit) fusionfixes::interiorlimit::Install();
         if (fixes.patrolStartAtNearest) fusionfixes::patrol::Install();

@@ -61,8 +61,8 @@ bStarfieldArchives = false
 bSkyrimArchives = false
 
 # Language used by Fusion Framework's built-in UI tables. "auto" follows Fallout 4's sLanguage setting;
-# set this to "zhhans" to show the framework UI in Simplified Chinese while the rest of the game remains English.
-# Requires a game restart.
+# The Quick Settings language selector changes this immediately and saves the choice here.
+# "auto" follows the translation tables loaded for the game language; "en" and "zhhans" force a UI language.
 [Localization]
 sLanguage = "auto"
 
