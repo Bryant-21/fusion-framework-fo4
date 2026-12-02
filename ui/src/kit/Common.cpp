@@ -131,15 +131,18 @@ namespace fusionui::common {
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
         // Roboto Condensed has no arrows, stars or box glyphs; Segoe UI Symbol fills them in on Windows, and the shipped
         // Font Awesome Solid carries the marks drawn by code point (Proton has no Segoe UI Symbol).
-        const std::array symbols{FontMerge{WindowsFont(L"seguisym.ttf")},
-                                 FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}},
-                                 FontMerge{fontDir / "FusionUI-CJK.ttf"}};
+        const std::array symbolsRegular{FontMerge{WindowsFont(L"seguisym.ttf")},
+                                        FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}},
+                                        FontMerge{fontDir / "FusionUI-CJK.ttf"}};
+        const std::array symbolsBold{FontMerge{WindowsFont(L"seguisym.ttf")},
+                                     FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}},
+                                     FontMerge{fontDir / "FusionUI-CJK-Bold.ttf"}};
         auto& fonts = Current().fonts;
-        fonts.regular = LoadFont(fontDir / "RobotoCondensed-Regular.ttf", symbols);
-        fonts.bold = LoadFont(fontDir / "RobotoCondensed-Bold.ttf", symbols);
+        fonts.regular = LoadFont(fontDir / "RobotoCondensed-Regular.ttf", symbolsRegular);
+        fonts.bold = LoadFont(fontDir / "RobotoCondensed-Bold.ttf", symbolsBold);
         if (!fonts.regular) fonts.regular = io.Fonts->AddFontDefault();
         if (!fonts.bold) fonts.bold = fonts.regular;
-        fonts.wide = LoadFont(fontDir / "Roboto-Regular.ttf", symbols);
+        fonts.wide = LoadFont(fontDir / "Roboto-Regular.ttf", symbolsRegular);
         if (!fonts.wide) fonts.wide = fonts.regular;
         fonts.icons = LoadFont(fontDir / "Font_Awesome_7_Free-Solid-900.otf");
         return fonts;

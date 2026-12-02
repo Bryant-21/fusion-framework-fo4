@@ -32,11 +32,11 @@ namespace fusionui::modern::theme {
 
         // Font Awesome icons plus the arrows, stars and box glyphs the text fonts lack.
         // Font Awesome Solid and Brands share one code point space, so both merge into the text fonts.
-        ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir) {
+        ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir, bool bold = false) {
             const std::array merge{common::FontMerge{iconDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}},
                                    common::FontMerge{iconDir / "Font_Awesome_7_Brands-Regular-400.otf", {0.0F, 0.5F}},
                                    common::FontMerge{common::WindowsFont(L"seguisym.ttf")},
-                                   common::FontMerge{iconDir / "FusionUI-CJK.ttf"}};
+                                   common::FontMerge{iconDir / (bold ? "FusionUI-CJK-Bold.ttf" : "FusionUI-CJK.ttf")}};
             return common::LoadFont(file, iconDir.empty() ? std::span(merge).subspan(2) : std::span(merge));
         }
 
@@ -350,7 +350,7 @@ namespace fusionui::modern::theme {
         auto& current = Current();
         auto& fonts = current.fonts;
         fonts.body = Load(dir / "Roboto-Regular.ttf", dir);
-        fonts.bold = Load(dir / "Roboto-Bold.ttf", dir);
+        fonts.bold = Load(dir / "Roboto-Bold.ttf", dir, true);
         fonts.mono = Load(dir / "Inconsolata-Medium.ttf", dir);
         const auto& kit = common::CurrentFonts();
         if (!fonts.body) fonts.body = kit.regular ? kit.regular : ImGui::GetIO().Fonts->AddFontDefault();
@@ -358,7 +358,7 @@ namespace fusionui::modern::theme {
         if (!fonts.mono) fonts.mono = fonts.body;
         auto& condensed = current.condensed;
         condensed.body = Load(dir / "RobotoCondensed-Regular.ttf", dir);
-        condensed.bold = Load(dir / "RobotoCondensed-Bold.ttf", dir);
+        condensed.bold = Load(dir / "RobotoCondensed-Bold.ttf", dir, true);
         if (!condensed.body) condensed.body = fonts.body;
         if (!condensed.bold) condensed.bold = fonts.bold;
         condensed.card = Load(dir / "BreeSerif-Regular.ttf", dir);
@@ -369,14 +369,14 @@ namespace fusionui::modern::theme {
         current.terminal = {terminal, terminal, terminal};
         auto& skyrim = current.skyrim;
         skyrim.body = Load(dir / "Jost-Light.ttf", dir);
-        skyrim.bold = Load(dir / "Jost-Medium.ttf", dir);
+        skyrim.bold = Load(dir / "Jost-Medium.ttf", dir, true);
         skyrim.mono = fonts.mono;
         if (!skyrim.bold) skyrim.bold = skyrim.body ? skyrim.body : condensed.bold;
         if (!skyrim.body) skyrim.body = condensed.body;
         auto& starfield = current.starfield;
         // Starfield's $MAIN_Font_Bold is the squared NB Architekt (HUD, titles, list captions) and its body face the
         // rounded NB Grotesk Semibold (subtitles, message and dialogue text): Chakra Petch and Barlow stand in for them.
-        starfield.body = Load(dir / "Barlow-SemiBold.ttf", dir);
+        starfield.body = Load(dir / "Barlow-SemiBold.ttf", dir, true);
         starfield.bold = Load(dir / "ChakraPetch-Light.ttf", dir);
         starfield.mono = terminal;
         if (!starfield.body) starfield.body = fonts.body;
