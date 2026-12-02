@@ -6,7 +6,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "build/FusionFramework-zhhans-overlay-r3-20261202.zip"
+OUTPUT = ROOT / "build/FusionFramework-zhhans-overlay-r5-20261202.zip"
 FILES = {
     ROOT / "F4SE/Plugins/FusionFramework.dll": "F4SE/Plugins/FusionFramework.dll",
     ROOT / "F4SE/Plugins/FusionFramework_en.txt": "F4SE/Plugins/FusionFramework_en.txt",
@@ -18,7 +18,12 @@ README = """Fusion Framework 简体中文界面覆盖包
 
 安装：将压缩包内的 F4SE 文件夹合并到原版 Mod 根目录；提示覆盖时，仅替换包内列出的对应文件。
 卸载：恢复原版 FusionFramework.dll，并删除 FusionFramework_en.txt、FusionFramework_zhhans.txt 和 FusionUI/fonts/FusionUI-CJK.ttf。
-启用：游戏语言设置（`sLanguage:General`）需为简体中文；若仍为英语，框架会按英语加载并显示英文界面。
+启用：游戏仍可保持英语。在 `Data/F4SE/Plugins/FusionFramework.toml` 添加或修改为：
+
+[Localization]
+sLanguage = "zhhans"
+
+保存后重启游戏。
 
 说明：这不是纯翻译资源包。原版 DLL 不包含本包所需的翻译查表和中文字形加载代码，因此必须替换 DLL，并附带英文键表、简体中文表和 CJK 字体。此包只覆盖 DLL 与上述资源，不含 PDB。
 

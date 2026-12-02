@@ -27,9 +27,9 @@ namespace detail {
     }
 }
 
-// Adds Data/F4SE/Plugins/<table>_en.txt (required) and <table>_<sLanguage>.txt (optional) to the
-// Scaleform translator. Loose tables, so the file can sit outside any archive. Call at kGameDataReady.
-inline void Load(std::string_view table)
+// Adds Data/F4SE/Plugins/<table>_en.txt (required) and the selected language table to Scaleform.
+// `auto` follows Fallout 4's sLanguage; a configured language overrides it for this plugin only.
+inline void Load(std::string_view table, std::string_view languageOverride = "auto")
 {
     auto* manager = RE::BSScaleformManager::GetSingleton();
     auto* translator = manager ? manager->GetTranslator() : nullptr;
@@ -58,15 +58,25 @@ inline void Load(std::string_view table)
         return true;
     };
     load("en", true);
-    if (const auto* setting = RE::GetINISetting("sLanguage:General")) {
-        const std::string language{setting->GetString()};
-        if (!language.empty() && _stricmp(language.c_str(), "en") != 0 && !load(language, false)) {
-            auto normalized = language;
-            std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char c) {
-                return static_cast<char>(std::tolower(c));
-            });
-            if (normalized == "zh" || normalized == "zh-cn" || normalized == "zh_hans" || normalized == "zh-hans")
-                load("zhhans", false);
+    std::string language{languageOverride};
+    auto normalized = language;
+    std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    if (normalized.empty() || normalized == "auto") {
+        language.clear();
+        if (const auto* setting = RE::GetINISetting("sLanguage:General")) language = setting->GetString();
+        normalized = language;
+        std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+    }
+    if (!normalized.empty() && normalized != "en") {
+        if (normalized == "zh" || normalized == "zh-cn" || normalized == "zh_cn" ||
+            normalized == "zh_hans" || normalized == "zh-hans") {
+            if (!load(language, false)) load("zhhans", false);
+        } else {
+            load(language, false);
         }
     }
     translator->Release();

@@ -60,6 +60,12 @@ bStarfieldArchives = false
 # bSkyrimArchives: Load Skyrim Special Edition BSA archives (v105, LZ4-compressed files, with folder and file names). Requires restart.
 bSkyrimArchives = false
 
+# Language used by Fusion Framework's built-in UI tables. "auto" follows Fallout 4's sLanguage setting;
+# set this to "zhhans" to show the framework UI in Simplified Chinese while the rest of the game remains English.
+# Requires a game restart.
+[Localization]
+sLanguage = "auto"
+
 [QuickTrade]
 # bEnabled: FO76's quick trade. Looking at a vendor shows a second prompt, R) Trade (X on a controller), that opens barter
 # without dialogue, on every vendor the game itself trades with. Mods' own trade screens keep their Trade prompt either
