@@ -16,7 +16,7 @@ namespace fusionui::keys {
         }
         std::string Scope(const Binding& b) {
             std::string result;
-            for (const auto& c : b.contexts) { if (!result.empty()) result += ", "; result += c == "*" ? localization::Text("All states") : c; }
+            for (const auto& c : b.contexts) { if (!result.empty()) result += ", "; result += c == "*" ? localization::Text("All states") : localization::Text(c); }
             return result.empty() ? localization::Text("State unknown") : result;
         }
     }
@@ -60,8 +60,8 @@ namespace fusionui::keys {
             if (rows.empty()) ImGui::TextDisabled("%s", localization::Text("No discovered binding in this filter").c_str());
             for (const auto row : rows) {
                 const auto& item = snapshot.bindings[row];
-                ImGui::Text("%s  |  %s", item.label.c_str(), item.source.c_str());
-                ImGui::TextDisabled("%s  /  %s  /  %s", ChordName(item).c_str(), item.trigger.c_str(), Scope(item).c_str());
+                ImGui::Text("%s  |  %s", localization::Text(item.label).c_str(), localization::Text(item.source).c_str());
+                ImGui::TextDisabled("%s  /  %s  /  %s", ChordName(item).c_str(), localization::Text(item.trigger).c_str(), Scope(item).c_str());
             }
             ImGui::EndTooltip();
         }
@@ -115,8 +115,8 @@ namespace fusionui::keys {
             for (const auto i : visible) {
                 const auto& binding=snapshot.bindings[i]; if (binding.key!=selectedKey_) continue;
                 found=true; ImGui::Separator();
-                ImGui::Text("%s / %s",binding.label.c_str(),binding.source.c_str());
-                ImGui::TextDisabled("%s / %s",Scope(binding).c_str(),binding.trigger.c_str());
+                ImGui::Text("%s / %s",localization::Text(binding.label).c_str(),localization::Text(binding.source).c_str());
+                ImGui::TextDisabled("%s / %s",Scope(binding).c_str(),localization::Text(binding.trigger).c_str());
                 if (!binding.conditions.empty()) {
                     ImGui::PushTextWrapPos(ImGui::GetCursorPosX()+t::Px(430));
                     ImGui::TextUnformatted(binding.conditions.c_str()); ImGui::PopTextWrapPos();
@@ -124,7 +124,8 @@ namespace fusionui::keys {
                 for (const auto& conflict : snapshot.conflicts) if (conflict.first==i || conflict.second==i) {
                     const auto& peer=snapshot.bindings[conflict.first==i ? conflict.second : conflict.first];
                     if (InContext(peer,context_)) ImGui::TextColored(t::Vec(conflict.kind==Collision::Overlap ? t::Error : t::Warn),
-                        "%s: %s / %s (%s)",conflict.kind==Collision::Overlap ? "Overlap" : "Possible",peer.label.c_str(),peer.source.c_str(),peer.trigger.c_str());
+                        "%s: %s / %s (%s)",localization::Text(conflict.kind==Collision::Overlap ? "Overlap" : "Possible").c_str(),
+                        localization::Text(peer.label).c_str(),localization::Text(peer.source).c_str(),localization::Text(peer.trigger).c_str());
                 }
             }
             if (!found) ImGui::TextDisabled("%s", localization::Text("No discovered binding in this filter").c_str());
@@ -136,8 +137,8 @@ namespace fusionui::keys {
         ImGui::TextWrapped("%s", localization::Text("Fallout 4 control tables, MCM keybind definitions and native providers are discoverable. F4SE has no public registry of private native hotkeys. Plugins below may have additional bindings.").c_str());
         ImGui::Spacing();
         for (const auto& source : snapshot.sources) {
-            ImGui::Text("%s  (%zu bindings)", source.label.c_str(), source.count);
-            ImGui::TextDisabled("%s", source.status.c_str());
+            ImGui::Text("%s  (%zu bindings)", localization::Text(source.label).c_str(), source.count);
+            ImGui::TextDisabled("%s", localization::Text(source.status).c_str());
         }
         ImGui::Spacing(); w::Heading(localization::Text("Native plugins without published bindings"));
         if (snapshot.undisclosed.empty()) ImGui::TextDisabled("%s", localization::Text("None found. Papyrus/private handlers can still be undisclosed.").c_str());
@@ -228,20 +229,21 @@ namespace fusionui::keys {
             for (const auto i : visible) {
                 const auto& b=snapshot.bindings[i]; if (selectedKey_>=0 && selectedKey_!=b.key) continue;
                 ImGui::PushID(static_cast<int>(i)); ImGui::TableNextRow(); ImGui::TableNextColumn();
-                if (ImGui::Selectable(b.label.c_str())) ImGui::OpenPopup("details");
+                if (ImGui::Selectable(localization::Text(b.label).c_str())) ImGui::OpenPopup("details");
                 if (ImGui::BeginPopup("details")) {
-                    ImGui::TextUnformatted(b.label.c_str()); ImGui::TextDisabled("%s / %s", b.source.c_str(), Scope(b).c_str());
-                    ImGui::Text("%s (%s)",ChordName(b).c_str(),b.trigger.c_str());
+                    ImGui::TextUnformatted(localization::Text(b.label).c_str()); ImGui::TextDisabled("%s / %s", localization::Text(b.source).c_str(), localization::Text(Scope(b)).c_str());
+                    ImGui::Text("%s (%s)",ChordName(b).c_str(),localization::Text(b.trigger).c_str());
                     if (!b.conditions.empty()) { ImGui::PushTextWrapPos(ImGui::GetCursorPosX()+t::Px(480)); ImGui::TextUnformatted(b.conditions.c_str()); ImGui::PopTextWrapPos(); }
                     for (const auto& c : snapshot.conflicts) if (c.first==i || c.second==i) {
                         const auto& peer=snapshot.bindings[c.first==i ? c.second : c.first];
-                        if (InContext(peer,context_)) ImGui::BulletText("%s: %s / %s (%s; %s)",localization::Text(c.kind==Collision::Overlap ? "Overlap" : "Possible").c_str(),peer.label.c_str(),peer.source.c_str(),Scope(peer).c_str(),peer.trigger.c_str());
+                        if (InContext(peer,context_)) ImGui::BulletText("%s: %s / %s (%s; %s)",localization::Text(c.kind==Collision::Overlap ? "Overlap" : "Possible").c_str(),
+                            localization::Text(peer.label).c_str(),localization::Text(peer.source).c_str(),localization::Text(Scope(peer)).c_str(),localization::Text(peer.trigger).c_str());
                     }
                     ImGui::EndPopup();
                 }
                 ImGui::TableNextColumn(); ImGui::TextUnformatted(ChordName(b).c_str());
-                ImGui::TableNextColumn(); ImGui::TextWrapped("%s",b.trigger.c_str());
-                ImGui::TableNextColumn(); ImGui::TextUnformatted(b.source.c_str()); ImGui::TextDisabled("%s", Scope(b).c_str());
+                ImGui::TableNextColumn(); ImGui::TextWrapped("%s",localization::Text(b.trigger).c_str());
+                ImGui::TableNextColumn(); ImGui::TextUnformatted(localization::Text(b.source).c_str()); ImGui::TextDisabled("%s", localization::Text(Scope(b)).c_str());
                 ImGui::TableNextColumn(); const auto level=levels_[i];
                 ImGui::TextColored(t::Vec(level==Collision::Overlap ? t::Error : level==Collision::Possible ? t::Warn : t::Faint), "%s", localization::Text(level==Collision::Overlap ? "Overlap" : level==Collision::Possible ? "Possible" : "Clear").c_str());
                 ImGui::PopID();

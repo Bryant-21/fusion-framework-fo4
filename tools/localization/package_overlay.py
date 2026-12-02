@@ -6,7 +6,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "build/FusionFramework-zhhans-overlay-r7-20261202.zip"
+OUTPUT = ROOT / "build/FusionFramework-zhhans-overlay-r9-20261202.zip"
 FILES = {
     ROOT / "F4SE/Plugins/FusionFramework.dll": "F4SE/Plugins/FusionFramework.dll",
     ROOT / "F4SE/Plugins/FusionFramework_en.txt": "F4SE/Plugins/FusionFramework_en.txt",

@@ -1,4 +1,5 @@
 #include "client/KeybindingsView.h"
+#include "kit/Localization.h"
 #include "fusionui/modern/Widgets.h"
 #include "core/PadFamily.h"
 #include "kit/PadArt.h"
@@ -115,8 +116,8 @@ namespace fusionui::keys {
             if (rows.empty()) ImGui::TextDisabled("No discovered binding in this filter");
             for (const auto row : rows) {
                 const auto& item=snapshot.bindings[row];
-                ImGui::Text("%s / %s",item.label.c_str(),item.source.c_str());
-                ImGui::TextDisabled("%s / %s",item.trigger.c_str(),ChordName(item).c_str());
+                ImGui::Text("%s / %s",localization::Text(item.label).c_str(),localization::Text(item.source).c_str());
+                ImGui::TextDisabled("%s / %s",localization::Text(item.trigger).c_str(),ChordName(item).c_str());
             }
             ImGui::EndTooltip();
         }

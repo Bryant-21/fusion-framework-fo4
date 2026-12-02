@@ -85,7 +85,8 @@ namespace fusionui::client {
                     }
                     auto* list = ImGui::GetWindowDrawList();
                     const float size = theme::Px(theme::BodySize), y = pos.y + (height - size) / 2;
-                    list->AddText(theme::CurrentFonts().body, size, {pos.x + theme::Px(12), y}, sk::Active() ? sk::P().text : theme::Text, hit.label);
+                    const auto hitLabel = localization::Text(hit.label);
+                    list->AddText(theme::CurrentFonts().body, size, {pos.x + theme::Px(12), y}, sk::Active() ? sk::P().text : theme::Text, hitLabel.c_str());
                     const std::string where = hit.section[0] ? std::string(hit.section) : localization::Text("All settings");
                     const float whereWidth = theme::CurrentFonts().body->CalcTextSizeA(size, FLT_MAX, 0, where.c_str()).x;
                     list->AddText(theme::CurrentFonts().body, size, {pos.x + width - theme::Px(12) - whereWidth, y}, sk::Active() ? sk::P().dim : theme::Muted, where.c_str());
@@ -233,6 +234,7 @@ namespace fusionui::client {
             // star (right) shows while it is a favourite or the row is hovered.
             const auto drawModernPanel = [&](const auto& panel) {
                 ImGui::PushID(static_cast<int>(panel.id));
+                const auto panelLabel = localization::Text(panel.label ? panel.label : "");
                 const bool favorite = isFavorite(panel);
                 const float side = ImGui::GetFrameHeight();
                 ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {0, 0});
@@ -240,7 +242,7 @@ namespace fusionui::client {
                     ImGui::TableSetupColumn("mod", ImGuiTableColumnFlags_WidthStretch);
                     ImGui::TableSetupColumn("favorite", ImGuiTableColumnFlags_WidthFixed, side + theme::Px(4));
                     ImGui::TableNextColumn();
-                    if (w::NavigationItem("##mod", panel.label, panel.icon, panel.selected != 0,
+                    if (w::NavigationItem("##mod", panelLabel.c_str(), panel.icon, panel.selected != 0,
                                           panel.selected ? &navigationExpanded_ : nullptr)) OpenSettings(panel.id);
                     ImGui::TableNextColumn();
                     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (theme::Px(44) - side) / 2);
@@ -262,12 +264,13 @@ namespace fusionui::client {
             const auto drawPanel = [&](const auto& panel) {
                 if (!skinned) return drawModernPanel(panel);
                 ImGui::PushID(static_cast<int>(panel.id));
+                const auto panelLabel = localization::Text(panel.label ? panel.label : "");
                 const bool favorite = isFavorite(panel);
                 const bool selected = panel.selected != 0;
                 // The band marks the open page: the mod's own row only while none of its pages shows under it.
                 const bool banded = selected && !(navigationExpanded_ && modPages_);
                 ImGui::SetNextItemAllowOverlap();
-                if (w::NavigationItem("##mod", panel.label, nullptr, banded)) OpenSettings(panel.id);
+                if (w::NavigationItem("##mod", panelLabel.c_str(), nullptr, banded)) OpenSettings(panel.id);
                 const bool rowHovered = ImGui::IsItemHovered();
                 const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
                 const float h = mx.y - mn.y, cy = (mn.y + mx.y) / 2;
@@ -314,13 +317,15 @@ namespace fusionui::client {
                 return settingsSearch[0] && (std::ranges::find(searchHits, panel.id) != searchHits.end() ||
                                                 ContainsFolded(panel.label ? panel.label : "", settingsSearch));
             };
+            const auto categoryLabel = [](std::string_view value) { return localization::Text(value); };
             const auto drawGroup = [&](const std::string& group, const auto& listed) {
                 const auto key = "Collapsed:" + group;
                 auto found = collapsed_.find(key);
                 if (found == collapsed_.end()) found = collapsed_.emplace(key, theme::SavedWindowFlag("FUSIONUI_Settings", key)).first;
                 const bool collapsed = found->second;
-                const bool open = skinned ? w::NavGroup(("##" + key).c_str(), group, !collapsed)
-                                          : w::HeadingToggle(("##" + key).c_str(), group, collapsed) == collapsed;
+                const auto visibleGroup = categoryLabel(group);
+                const bool open = skinned ? w::NavGroup(("##" + key).c_str(), visibleGroup, !collapsed)
+                                          : w::HeadingToggle(("##" + key).c_str(), visibleGroup, collapsed) == collapsed;
                 // B and Left from the page land on the heading while the open mod's row is hidden.
                 if (collapsed && std::ranges::any_of(panels, [&](const auto& panel) { return listed(panel) && panel.selected; })) {
                     ImGui::SetItemDefaultFocus();

@@ -9,6 +9,7 @@
 #include "fusionui/FusionUI.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
+#include "kit/Localization.h"
 
 #include <atomic>
 #include <mutex>
@@ -206,18 +207,21 @@ public:
     {
         ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
         ImGui::BeginChild("frameworkPerkSystems", { -theme::Px(24), -theme::Px(16) });
-        w::Title("Perk Systems");
-        w::Muted("Each converted game's progression for its own characters. Own: it replaces Fallout 4's perk chart (Fallout 4 "
-                 "perks and points are set aside and come back when you switch). Beside: both run. Fallout 4 only: Fallout 4's "
-                 "SPECIAL and perks; the game's own skill and perk checks read values derived from them. Applies on the next launch.");
+        w::Title(fusionui::localization::Text("Perk Systems"));
+        w::Muted(fusionui::localization::Text("Each converted game's progression for its own characters. Own: it replaces Fallout 4's perk chart (Fallout 4 perks and points are set aside and come back when you switch). Beside: both run. Fallout 4 only: Fallout 4's SPECIAL and perks; the game's own skill and perk checks read values derived from them. Applies on the next launch."));
         const auto toml = FrameworkToml().Load();
         for (const auto& entry : systems) {
-            w::Heading(entry.system.name);
+            w::Heading(fusionui::localization::Text(entry.system.name));
             std::vector<const char*> labels;
+            std::vector<std::string> translatedLabels;
             std::vector<Mode> modes;
+            translatedLabels.reserve(3);
+            labels.reserve(3);
             for (auto mode : { Mode::kOwn, Mode::kBeside, Mode::kFo4 }) {
                 if (!(entry.system.modes & Bit(mode))) continue;
-                labels.push_back(mode == Mode::kOwn ? "Own perk chart" : mode == Mode::kBeside ? "Beside Fallout 4" : "Fallout 4 only");
+                translatedLabels.push_back(fusionui::localization::Text(mode == Mode::kOwn ? "Own perk chart" :
+                    mode == Mode::kBeside ? "Beside Fallout 4" : "Fallout 4 only"));
+                labels.push_back(translatedLabels.back().c_str());
                 modes.push_back(mode);
             }
             const auto configured = EffectiveMode(ParseMode(toml.GetString("PerkSystem", entry.id, "")), entry.system.modes,

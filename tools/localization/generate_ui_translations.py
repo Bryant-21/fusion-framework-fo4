@@ -9,8 +9,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_FILES = [
+    ROOT / "src/FixesPage.cpp",
+    ROOT / "src/PerkSystem.cpp",
     ROOT / "ui/src/client/SettingsHost.cpp",
     ROOT / "ui/src/client/KeybindingsView.cpp",
+    ROOT / "ui/src/client/InputDiagrams.cpp",
     ROOT / "ui/src/client/Perf.cpp",
     ROOT / "ui/src/modern/Widgets.cpp",
 ]
@@ -36,7 +39,10 @@ def main() -> int:
         source = file.read_text(encoding="utf-8")
         for call in re.findall(r"localization::Text\((.*?)\)", source, re.DOTALL):
             used.update(re.findall(r'"((?:[^"\\]|\\.)*)"', call))
+    # Also emit dictionary entries used through dynamic labels (settings metadata, binding names, and choice lists).
+    used.update(translations)
     used.update({"Follow game language", "English", "Simplified Chinese"})
+    used.discard("")
     labels = {entry["label"] for entry in json.loads(CATALOG.read_text(encoding="utf-8"))["crosshairs"]}
     used.update(label for label in labels if label in translations)
     missing = sorted(used - translations.keys())
