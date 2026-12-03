@@ -407,6 +407,9 @@ namespace fusionui::client {
                 client.Draw(frame);
                 panelFilters_ = searchRead;
                 panelProbed_ = true;
+                // A page that begins and ends its own skin (F4FS) leaves it ended and with its palette: the host's
+                // chrome after the page draws in the host's skin again.
+                if (skinned) sk::Begin(common::HudColor());
                 if (reset_) DrawResetAll();
             }
             ImGui::EndChild();

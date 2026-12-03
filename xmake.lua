@@ -28,6 +28,7 @@ add_requires("toml11 v4.4.0")
 add_requires("nlohmann_json")
 add_requires("imgui v1.92.7", { configs = { dx11 = true } })
 add_requires("stb")
+add_requires("libdeflate")
 
 local function fusionui_dirs()
     add_includedirs(path.join(fusionframework_root, "include"), path.join(fusionui_root, "src"))
@@ -149,7 +150,7 @@ target("FusionFramework")
         path.join(fusionframework_root, "src/consumer/Task.cpp"), path.join(fusionframework_root, "src/consumer/ActorValues.cpp"))
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
     add_deps("fusion-framework-minhook")
-    add_packages("toml11", "nlohmann_json", "imgui", "stb")
+    add_packages("toml11", "nlohmann_json", "imgui", "stb", "libdeflate")
     add_syslinks("d3d11", "d3dcompiler", "dxgi", "user32", "psapi", "shell32", "ole32", "version", "shcore")
     add_rules("utils.bin2c", { extensions = { ".toml" } })
     add_files(path.join(fusionframework_root, "FusionFramework.toml"))
@@ -208,7 +209,8 @@ end
 
 function fusionframework_use_pure()
     add_includedirs(path.join(fusionframework_root, "include"))
-    add_files(path.join(fusionframework_root, "src/Config.cpp"), path.join(fusionframework_root, "src/archives/Archives.cpp"))
-    add_packages("toml11")
+    add_files(path.join(fusionframework_root, "src/Config.cpp"), path.join(fusionframework_root, "src/archives/Archives.cpp"),
+        path.join(fusionframework_root, "src/archives/TextureArchive.cpp"))
+    add_packages("toml11", "libdeflate")
 end
 
