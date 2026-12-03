@@ -1,4 +1,5 @@
 #include "fusionui/modern/Widgets.h"
+#include "kit/Localization.h"
 
 #include "fusionui/modern/Layout.h"
 #include "fusionui/modern/GameArt.h"
@@ -34,6 +35,8 @@ namespace fusionui::modern::w {
         }
 
         void Glyph(ImDrawList* list, const char* glyph, ImVec2 center, float size, ImU32 color) {
+            // nullptr is "no icon" (F4FS's settings pages pass it); Modern's unskinned rows reach here with it.
+            if (!glyph) return;
             const auto& appearance = theme::CurrentAppearance();
             const auto key = art::IconKey(art::Pack(appearance.iconSet, appearance.family), glyph);
             if (!key.empty() && icons::HasArt(key)) {
@@ -55,28 +58,53 @@ namespace fusionui::modern::w {
                 const float mid = (min.x + max.x) / 2;
                 list->AddRectFilledMultiColor(min, {mid, max.y}, edge, light, light, edge);
                 list->AddRectFilledMultiColor({mid, min.y}, max, light, edge, edge, light);
-            } else {
+            } else if (family != theme::Family::Skyrim) {
                 list->AddRectFilled(min, max, theme::SelectionFill(), theme::Round(6));
             }
             switch (family) {
-            case theme::Family::Skyrim:
-                list->AddLine(min, {max.x, min.y}, theme::Border, line);
-                list->AddLine({min.x, max.y}, max, theme::Border, line);
+            case theme::Family::Skyrim: {
+                // Fusion HUD's Skyrim highlight (MenuParts Highlight): two fine rules 6 in from the ends, a diamond at each end
+                const float in = theme::Px(6), d = theme::Px(3), cy = std::floor((min.y + max.y) / 2);
+                list->AddLine({min.x + in, min.y}, {max.x - in, min.y}, theme::Border, line);
+                list->AddLine({min.x + in, max.y - line}, {max.x - in, max.y - line}, theme::Border, line);
+                for (const float x : {min.x + d + line, max.x - d - line})
+                    list->AddQuad({x, cy - d}, {x + d, cy}, {x, cy + d}, {x - d, cy}, theme::Accent, line);
                 break;
+            }
             case theme::Family::Starfield:
                 list->AddRectFilled({min.x, min.y}, {min.x + theme::Px(4), max.y}, theme::Text);
                 break;
             case theme::Family::Fallout3:
-                list->AddRect({min.x - line * 3, min.y}, {max.x + line * 3, max.y}, theme::Accent, 0, 0, line);
-                break;
             case theme::Family::NewVegas:
-                list->AddLine({min.x, max.y + line * 3}, {max.x, max.y + line * 3}, theme::Accent, line);
+                // the Pip-Boy's highlight box: a tint of the phosphor in a fine frame of it
+                list->AddRect(min, max, theme::Accent, 0, 0, line);
                 break;
             case theme::Family::Modern:
                 list->AddRectFilled({min.x, min.y + inset}, {min.x + line * 3, max.y - inset}, theme::Accent, theme::Round(2));
                 break;
             default: break;
             }
+        }
+
+        // Skyrim, Starfield and FO3 / FNV app windows wear Fusion HUD's panel frame (skin::FramePane) instead of ImGui's
+        // border, over the window background they then draw themselves (FO3 / FNV's fades out to its brackets).
+        ImU32 Alpha(ImU32 color, float alpha);
+
+        skin::Look FramedLook() {
+            // a skinned window (Fusion Settings) frames its own panes
+            if (skin::Active()) return skin::Look::Themed;
+            const auto look = skin::LookFor(theme::CurrentAppearance().family);
+            return skin::FramesItself(look) ? look : skin::Look::Themed;
+        }
+
+        void DrawWindowFrame(skin::Look look, ImU32 glass) {
+            const auto* window = ImGui::GetCurrentWindow();
+            auto* list = window->DrawList;
+            const ImVec2 min = window->Pos, max{window->Pos.x + window->Size.x, window->Pos.y + window->Size.y};
+            const ImU32 line = look == skin::Look::Skyrim ? theme::Border : look == skin::Look::Starfield ? Alpha(theme::Accent, 0.65F) : theme::Accent;
+            list->PushClipRect(min, max, false);
+            skin::FramePane(list, look, {min.x, min.y, max.x, max.y}, glass, line, theme::Accent, theme::Px(1));
+            list->PopClipRect();
         }
 
         void PositionPopover(const char* id, float width) {
@@ -224,7 +252,9 @@ namespace fusionui::modern::w {
             return;
         }
         FontScope font(theme::CurrentFonts().bold, theme::TitleSize);
-        ImGui::TextUnformatted(text.data(), text.data() + text.size());
+        // Starfield sets its titles in capitals.
+        const std::string shown = theme::CurrentAppearance().family == theme::Family::Starfield ? skin::Caps(text) : std::string(text);
+        ImGui::TextUnformatted(shown.c_str());
     }
 
     void Heading(std::string_view text, int count) {
@@ -252,9 +282,10 @@ namespace fusionui::modern::w {
         {
             FontScope font(theme::CurrentFonts().bold, theme::SmallSize);
             ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
-            // The game families keep their stencilled capitals; the modern look reads in sentence case.
+            // The game families keep their stencilled capitals but Skyrim (Skin.h Capitals); the modern look reads in sentence case.
             std::string shown(text);
-            if (theme::CurrentAppearance().family != theme::Family::Modern)
+            const auto family = theme::CurrentAppearance().family;
+            if (family != theme::Family::Modern && skin::Capitals(skin::LookFor(family)))
                 std::ranges::transform(shown, shown.begin(), [](char c) { return static_cast<char>(std::toupper(static_cast<unsigned char>(c))); });
             ImGui::TextUnformatted(shown.c_str());
             ImGui::PopStyleColor();
@@ -393,6 +424,34 @@ namespace fusionui::modern::w {
         return Styled(label, enabled, size, theme::ErrorFill, Alpha(theme::Error, 0.30F), Alpha(theme::Error, 0.45F), theme::Error);
     }
 
+    bool BeginConfirm(const char* id, std::string_view title, std::string_view text) {
+        const bool skinned = skin::Active();
+        const float pad = skinned ? skin::S(14) : theme::Px(18);
+        ImGui::SetNextWindowSize({skinned ? skin::S(360) : theme::Px(460), 0});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {pad, pad});
+        if (skinned) {
+            ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0);
+            ImGui::PushStyleColor(ImGuiCol_PopupBg, 0);
+        }
+        const bool open = ImGui::BeginPopup(id, ImGuiWindowFlags_NoSavedSettings);
+        if (skinned) {
+            ImGui::PopStyleColor();
+            ImGui::PopStyleVar();
+        }
+        ImGui::PopStyleVar();
+        if (!open) return false;
+        if (skinned) {
+            auto* dl = ImGui::GetWindowDrawList();
+            const auto pos = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+            skin::Box(dl, pos.x, pos.y, pos.x + size.x, pos.y + size.y, skin::P().bg);
+            skin::Pane(dl, {pos.x, pos.y, pos.x + size.x, pos.y + size.y});
+        }
+        Heading(title);
+        Wrapped(text);
+        ImGui::Dummy({0, pad / 2});
+        return true;
+    }
+
     namespace {
     bool IconTinted(const char* id, const char* glyph, const char* tooltip, bool active, bool enabled, ImU32 ink) {
         const float side = ImGui::GetFrameHeight();
@@ -515,7 +574,9 @@ namespace fusionui::modern::w {
             if (i > 0) ImGui::SameLine();
             ImGui::PushID(i);
             const bool selected = i == current;
-            if (selected ? Primary(labels[static_cast<std::size_t>(i)]) : Button(labels[static_cast<std::size_t>(i)])) clicked = i;
+            // Each button sits under PushID(i), so the translated label is safe as its id.
+            const auto label = localization::Text(labels[static_cast<std::size_t>(i)]);
+            if (selected ? Primary(label.c_str()) : Button(label.c_str())) clicked = i;
             ImGui::PopID();
         }
         ImGui::PopStyleVar();
@@ -600,7 +661,7 @@ namespace fusionui::modern::w {
     int Pager(const char* id, int page, int pageCount) {
         int delta = 0;
         ImGui::PushID(id);
-        if (Icon("prev", icon::Left, "Previous page", false, page > 0)) delta = -1;
+        if (Icon("prev", icon::Left, localization::Text("Previous page").c_str(), false, page > 0)) delta = -1;
         ImGui::SameLine(0, theme::Px(4));
         const auto label = std::format("{} / {}", page + 1, std::max(1, pageCount));
         ImGui::AlignTextToFramePadding();
@@ -608,7 +669,7 @@ namespace fusionui::modern::w {
         ImGui::TextUnformatted(label.c_str());
         ImGui::PopStyleColor();
         ImGui::SameLine(0, theme::Px(4));
-        if (Icon("next", icon::Right, "Next page", false, page + 1 < pageCount)) delta = 1;
+        if (Icon("next", icon::Right, localization::Text("Next page").c_str(), false, page + 1 < pageCount)) delta = 1;
         ImGui::PopID();
         return delta;
     }
@@ -662,12 +723,12 @@ namespace fusionui::modern::w {
         }
         if (offerHud) {
             ImGui::SameLine(0, theme::Px(6));
-            if (ImGui::ColorButton("HUD color", {hud[0], hud[1], hud[2], 1.0F}, ImGuiColorEditFlags_NoTooltip, {swatch, swatch})) rgb = hud;
-            Tooltip("HUD color");
-            if (Button("Match HUD", !same(rgb, hud))) rgb = hud;
+            if (ImGui::ColorButton(localization::Text("HUD color").c_str(), {hud[0], hud[1], hud[2], 1.0F}, ImGuiColorEditFlags_NoTooltip, {swatch, swatch})) rgb = hud;
+            Tooltip(localization::Text("HUD color").c_str());
+            if (Button(localization::Text("Match HUD").c_str(), !same(rgb, hud))) rgb = hud;
             ImGui::SameLine();
         }
-        if (Button("Reset", !same(rgb, fallback))) rgb = fallback;
+        if (Button(localization::Text("Reset").c_str(), !same(rgb, fallback))) rgb = fallback;
         Tooltip(std::format("Default #{:02X}{:02X}{:02X}", std::lround(fallback[0] * 255), std::lround(fallback[1] * 255), std::lround(fallback[2] * 255))
                     .c_str());
         ImGui::PopID();
@@ -707,11 +768,18 @@ namespace fusionui::modern::w {
         auto appearance = theme::CurrentAppearance();
         bool changed = false, commit = false;
         if (!familyControlled) {
-            ImGui::TextUnformatted("Theme");
+            ImGui::TextUnformatted(localization::Text("Theme").c_str());
             ImGui::SetNextItemWidth(-1);
-            if (ImGui::BeginCombo("##theme", theme::FamilyLabel(appearance.family).data())) {
+            const bool own = theme::OwnFamily();
+            const auto shown = own ? localization::Text(theme::FamilyLabel(appearance.family))
+                                   : std::format("{} ({})", localization::Text(theme::FollowLabel()), localization::Text(theme::FamilyLabel(appearance.family)));
+            if (ImGui::BeginCombo("##theme", shown.c_str())) {
+                if (ImGui::Selectable(localization::Text(theme::FollowLabel()).c_str(), !own) && own) {
+                    theme::FollowGameStyle();
+                    changed = true;
+                }
                 for (const auto& family : theme::Families) {
-                    if (ImGui::Selectable(family.label.data(), family.family == appearance.family)) {
+                    if (ImGui::Selectable(localization::Text(family.label).c_str(), own && family.family == appearance.family)) {
                         theme::SetFamily(family.family);
                         appearance.family = family.family;
                         changed = true;
@@ -719,25 +787,27 @@ namespace fusionui::modern::w {
                 }
                 ImGui::EndCombo();
             }
-            Muted(theme::FamilyDescription(appearance.family));
-            if (Button("Use this theme for all Fusion windows", true, {-1, 0})) theme::SetFamily(appearance.family, true);
-            Tooltip("Every Fusion window follows it, including ones that had their own theme.");
+            Muted(localization::Text(theme::FamilyDescription(appearance.family)));
+            if (Button(localization::Text("Use this theme for all Fusion windows").c_str(), true, {-1, 0})) theme::SetFamily(appearance.family, true);
+            Tooltip(localization::Text("Every Fusion window follows it, including ones that had their own theme.").c_str());
         }
         const auto packPicker = [&](const char* label, std::string& choice, bool cursor) {
-            const auto name = [&](std::string_view key) -> std::string_view {
-                if (key == "theme") return "Follow theme";
-                if (key == "default") return cursor ? "Mod default" : "Font Awesome";
-                if (key == "simple") return "Simple";
+            const auto name = [&](std::string_view key) -> std::string {
+                if (key == "theme") return localization::Text("Follow theme");
+                if (key == "default") return cursor ? localization::Text("Mod default") : localization::Text("Font Awesome");
+                if (key == "simple") return localization::Text("Simple");
                 for (const auto& family : theme::Families)
-                    if (family.pack == key) return family.label;
-                return key;
+                    if (family.pack == key) return std::string(family.label);
+                return std::string(key);
             };
-            ImGui::TextUnformatted(label);
+            ImGui::TextUnformatted(localization::Text(label).c_str());
             ImGui::SetNextItemWidth(-1);
             ImGui::PushID(label);
-            if (ImGui::BeginCombo("##pack", name(choice).data())) {
+            const auto selectedName = name(choice);
+            if (ImGui::BeginCombo("##pack", selectedName.c_str())) {
                 const auto option = [&](std::string_view key) {
-                    if (ImGui::Selectable(name(key).data(), choice == key)) {
+                    const auto optionName = name(key);
+                    if (ImGui::Selectable(optionName.c_str(), choice == key)) {
                         choice = key;
                         changed = commit = true;
                     }
@@ -762,11 +832,12 @@ namespace fusionui::modern::w {
             }
             commit |= ImGui::IsItemDeactivatedAfterEdit();
         };
-        slider("Background opacity", appearance.backgroundOpacity, theme::MinBackgroundOpacity, 1.0F, 100.0F, "%.0f%%");
+        const auto backgroundOpacity = localization::Text("Background opacity");
+        slider(backgroundOpacity.c_str(), appearance.backgroundOpacity, theme::MinBackgroundOpacity, 1.0F, 100.0F, "%.0f%%");
         {
             const bool custom = appearance.backgroundColor >= 0;
-            ImGui::TextUnformatted("Background color");
-            if (Switch("Custom color (off: each style's own)", custom)) {
+            ImGui::TextUnformatted(localization::Text("Background color").c_str());
+            if (Switch(localization::Text("Custom color (off: each style's own)").c_str(), custom)) {
                 appearance.backgroundColor = custom ? -1 : 0x101114;
                 changed = commit = true;
             }
@@ -783,9 +854,10 @@ namespace fusionui::modern::w {
                 commit |= ImGui::IsItemDeactivatedAfterEdit();
             }
         }
-        slider("Text size", appearance.textScale, theme::MinTextScale, theme::MaxTextScale, 100.0F, "%.0f%%");
-        slider("Table text size", appearance.tableTextSize, theme::MinTableTextSize, theme::MaxTableTextSize, 1.0F, "%.0f px");
-        if (Button("Reset appearance", true, {-1, 0})) {
+        const auto textSize = localization::Text("Text size"), tableTextSize = localization::Text("Table text size");
+        slider(textSize.c_str(), appearance.textScale, theme::MinTextScale, theme::MaxTextScale, 100.0F, "%.0f%%");
+        slider(tableTextSize.c_str(), appearance.tableTextSize, theme::MinTableTextSize, theme::MaxTableTextSize, 1.0F, "%.0f px");
+        if (Button(localization::Text("Reset appearance").c_str(), true, {-1, 0})) {
             const auto family = appearance.family;
             appearance = theme::DefaultAppearance();
             appearance.family = family;
@@ -797,14 +869,14 @@ namespace fusionui::modern::w {
 
     bool CrosshairPicker(std::string& choice) {
         bool changed = false;
-        std::string label = choice == "theme" ? "Follow theme" : choice == "none" ? "None" : "Unavailable (using theme)";
+        std::string label = choice == "theme" ? localization::Text("Follow theme") : choice == "none" ? localization::Text("None") : localization::Text("Unavailable (using theme)");
         for (const auto& entry : crosshairs::Entries())
-            if (entry.key == choice) label = entry.game + " / " + entry.label;
-        ImGui::TextUnformatted("Crosshair");
+            if (entry.key == choice) label = entry.game + " / " + localization::Text(entry.label);
+        ImGui::TextUnformatted(localization::Text("Crosshair").c_str());
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##crosshair", label.c_str())) {
             for (const auto* option : {"theme", "none"}) {
-                if (ImGui::Selectable(std::string_view(option) == "theme" ? "Follow theme" : "None", choice == option)) {
+                if (ImGui::Selectable((std::string_view(option) == "theme" ? localization::Text("Follow theme") : localization::Text("None")).c_str(), choice == option)) {
                     choice = option;
                     changed = true;
                 }
@@ -812,7 +884,7 @@ namespace fusionui::modern::w {
             for (const auto& entry : crosshairs::Entries()) {
                 if (!crosshairs::Pickable(entry)) continue;
                 ImGui::PushID(entry.key.c_str());
-                if (ImGui::Selectable((entry.game + " / " + entry.label).c_str(), entry.key == choice)) {
+                if (ImGui::Selectable((entry.game + " / " + localization::Text(entry.label)).c_str(), entry.key == choice)) {
                     choice = entry.key;
                     changed = true;
                 }
@@ -826,17 +898,17 @@ namespace fusionui::modern::w {
         auto* list = ImGui::GetWindowDrawList();
         list->AddRectFilled(pos, {pos.x + size.x, pos.y + size.y}, theme::Surface, theme::Round(4));
         if (!crosshairs::Draw(list, {pos.x + size.x / 2, pos.y + size.y / 2}, theme::Px(36), 0, choice) && choice != "none")
-            list->AddText({pos.x + theme::Px(10), pos.y + theme::Px(18)}, theme::Muted, "No art installed for this selection");
+            { const auto message = localization::Text("No art installed for this selection"); list->AddText({pos.x + theme::Px(10), pos.y + theme::Px(18)}, theme::Muted, message.c_str()); }
         ImGui::Dummy(size);
         struct FolderState { std::string error; };
         auto& folderError = common::ContextSlot<FolderState>().error;
-        if (Button("Open crosshair folder")) folderError = crosshairs::OpenDirectory() ? "" : "Could not open the crosshair folder.";
+        if (Button(localization::Text("Open crosshair folder").c_str())) folderError = crosshairs::OpenDirectory() ? "" : localization::Text("Could not open the crosshair folder.");
         ImGui::SameLine();
-        if (Button("Refresh")) crosshairs::Reload();
-        Wrapped("Add/remove white transparent PNG or DDS files in a game folder, then Refresh. default.png overrides Follow theme.", theme::Muted);
+        if (Button(localization::Text("Refresh").c_str())) crosshairs::Reload();
+        Wrapped(localization::Text("Add/remove white transparent PNG or DDS files in a game folder, then Refresh. default.png overrides Follow theme."), theme::Muted);
         if (!folderError.empty()) Wrapped(folderError, theme::Warn);
         if (!crosshairs::Diagnostics().empty()) {
-            Wrapped(std::format("Crosshair warnings ({})", crosshairs::Diagnostics().size()), theme::Warn);
+            Wrapped(localization::Format("Crosshair warnings ({})", crosshairs::Diagnostics().size()), theme::Warn);
             if (ImGui::IsItemHovered()) {
                 ImGui::BeginTooltip();
                 for (const auto& warning : crosshairs::Diagnostics()) ImGui::TextUnformatted(warning.c_str());
@@ -858,13 +930,21 @@ namespace fusionui::modern::w {
         ImGui::SetNextWindowPos({std::floor((display.x - size.x) / 2), std::floor((display.y - size.y) / 2)});
         ImGui::SetNextWindowSize(size);
         const auto& style = ImGui::GetStyle();
+        const auto framed = FramedLook();
+        const bool frame = framed != skin::Look::Themed;
+        const ImU32 glass = ImGui::GetColorU32(ImGuiCol_WindowBg);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, fullscreen ? 0.0F : style.WindowRounding);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, fullscreen ? 0.0F : style.WindowBorderSize);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, fullscreen || frame ? 0.0F : style.WindowBorderSize);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 0});
+        if (frame) ImGui::PushStyleColor(ImGuiCol_WindowBg, 0u);
         constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                                ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus;
         const bool open = ImGui::Begin(id, nullptr, flags);
+        if (frame) {
+            ImGui::PopStyleColor();
+            DrawWindowFrame(framed, glass);
+        }
         ImGui::PopStyleVar(4);
         return open;
     }
@@ -872,7 +952,7 @@ namespace fusionui::modern::w {
     bool FullscreenToggle(bool& fullscreen) {
         const bool shortcut = ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Enter, false);
         if (Icon("fullscreen", fullscreen ? icon::Compress : icon::Expand,
-                 fullscreen ? "Exit full screen (Ctrl+Enter)" : "Full screen (Ctrl+Enter)") ||
+                 (fullscreen ? localization::Text("Exit full screen (Ctrl+Enter)") : localization::Text("Full screen (Ctrl+Enter)")).c_str()) ||
             shortcut) {
             fullscreen = !fullscreen;
             return true;
@@ -941,12 +1021,20 @@ namespace fusionui::modern::w {
         }
         ImGui::SetNextWindowSizeConstraints(minimum, display);
         const auto& style = ImGui::GetStyle();
+        const auto framed = FramedLook();
+        const bool frame = framed != skin::Look::Themed;
+        const ImU32 glass = ImGui::GetColorU32(ImGuiCol_WindowBg);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 0});
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, style.WindowBorderSize);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, frame ? 0.0F : style.WindowBorderSize);
+        if (frame) ImGui::PushStyleColor(ImGuiCol_WindowBg, 0u);
         constexpr auto flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
                                ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus;
         const bool open = ImGui::Begin(id, nullptr, flags);
+        if (frame) {
+            ImGui::PopStyleColor();
+            DrawWindowFrame(framed, glass);
+        }
         ImGui::PopStyleVar(3);
         const auto pos = ImGui::GetWindowPos();
         size = ImGui::GetWindowSize();
@@ -980,12 +1068,12 @@ namespace fusionui::modern::w {
         state.open = ImGui::BeginPopup("##quick", ImGuiWindowFlags_NoSavedSettings);
         if (state.open) {
             if (std::exchange(state.toggleRequested, false)) ImGui::CloseCurrentPopup();
-            Title("Quick settings");
+            Title(localization::Text("Quick settings"));
             if (rows) {
                 rows();
                 ImGui::Separator();
             }
-            Heading("Appearance");
+            Heading(localization::Text("Appearance"));
             AppearanceSettings(state.familyControlled);
             ImGui::EndPopup();
         }
@@ -1108,7 +1196,7 @@ namespace fusionui::modern::w {
     bool WindowLauncher(Client& self, std::string_view selfId) {
         const auto windows = InstalledWindows(selfId);
         if (windows.empty()) return false;
-        if (Icon("windows", icon::Launch, "Open another Fusion window")) {
+        if (Icon("windows", icon::Launch, localization::Text("Open another Fusion window").c_str())) {
             ImGui::OpenPopup("##windows");
         }
         bool switched = false;
@@ -1315,7 +1403,7 @@ namespace fusionui::modern::w {
                 if (!table.ascending) columnFlags |= ImGuiTableColumnFlags_PreferSortDescending;
             }
             // Stretch columns: readable text (names) gets more of the width than mono IDs.
-            ImGui::TableSetupColumn(column.label, columnFlags, column.width > 0 ? theme::Px(column.width) : column.mono ? 0.7F : 1.3F);
+            ImGui::TableSetupColumn(localization::Text(column.label).c_str(), columnFlags, column.width > 0 ? theme::Px(column.width) : column.mono ? 0.7F : 1.3F);
         }
         if (trailing)
             ImGui::TableSetupColumn("##actions", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_NoResize,

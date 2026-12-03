@@ -1,4 +1,7 @@
 #include "fusionui/Common.h"
+#include "fusionui/GameStyle.h"
+#include "core/StyleFonts.h"
+#include "kit/Localization.h"
 #include "fusionui/Paths.h"
 #include "kit/Settings.h"
 #include "client/InputMap.h"
@@ -28,6 +31,7 @@ namespace fusionui::common {
     namespace {
         struct State {
             Fonts fonts;
+            Fonts london;  // gamestyle::LondonType: London's type over `fonts`
             float uiScale = 1.0F;
             std::uint32_t device = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
             ImU32 hud = IM_COL32(18, 255, 21, 255);
@@ -111,8 +115,12 @@ namespace fusionui::common {
         }
     }
 
-    ImFont* LoadFont(const std::filesystem::path& file, std::span<const FontMerge> merge) {
-        auto* font = AddFont(file);
+    ImFont* LoadFont(const std::filesystem::path& file, std::span<const FontMerge> merge) { return LoadFont(file, merge, 1.0F); }
+
+    ImFont* LoadFont(const std::filesystem::path& file, std::span<const FontMerge> merge, float sizeScale) {
+        ImFontConfig main;
+        main.ExtraSizeScale = sizeScale;
+        auto* font = AddFont(file, main);
         if (!font) return nullptr;
         for (const auto& extra : merge) {
             ImFontConfig config;
@@ -131,20 +139,36 @@ namespace fusionui::common {
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
         // Roboto Condensed has no arrows, stars or box glyphs; Segoe UI Symbol fills them in on Windows, and the shipped
         // Font Awesome Solid carries the marks drawn by code point (Proton has no Segoe UI Symbol).
-        const std::array symbols{FontMerge{WindowsFont(L"seguisym.ttf")},
-                                 FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}}};
+        const auto symbols = [&](bool bold) {
+            std::vector<FontMerge> merge{FontMerge{WindowsFont(L"seguisym.ttf")},
+                                         FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}}};
+            for (const auto& cjk : localization::CjkFonts(bold)) merge.push_back({fontDir / cjk});
+            return merge;
+        };
+        const auto symbolsRegular = symbols(false), symbolsBold = symbols(true);
         auto& fonts = Current().fonts;
-        fonts.regular = LoadFont(fontDir / "RobotoCondensed-Regular.ttf", symbols);
-        fonts.bold = LoadFont(fontDir / "RobotoCondensed-Bold.ttf", symbols);
+        fonts.regular = LoadFont(fontDir / "RobotoCondensed-Regular.ttf", symbolsRegular);
+        fonts.bold = LoadFont(fontDir / "RobotoCondensed-Bold.ttf", symbolsBold);
         if (!fonts.regular) fonts.regular = io.Fonts->AddFontDefault();
         if (!fonts.bold) fonts.bold = fonts.regular;
-        fonts.wide = LoadFont(fontDir / "Roboto-Regular.ttf", symbols);
+        fonts.wide = LoadFont(fontDir / "Roboto-Regular.ttf", symbolsRegular);
         if (!fonts.wide) fonts.wide = fonts.regular;
         fonts.icons = LoadFont(fontDir / "Font_Awesome_7_Free-Solid-900.otf");
+        // London's type at Roboto Condensed's em, Roboto Condensed filling what it lacks (Railway has no ASCII
+        // apostrophe or braces; neither face has Cyrillic).
+        const auto londonMerge = [&](bool bold) {
+            auto merge = symbols(bold);
+            merge.insert(merge.begin(), FontMerge{fontDir / (bold ? "RobotoCondensed-Bold.ttf" : "RobotoCondensed-Regular.ttf")});
+            return merge;
+        };
+        auto& london = Current().london;
+        london = fonts;
+        if (auto* regular = LoadFont(fontDir / "Railway.otf", londonMerge(false), core::styles::kRailwayScale)) london.regular = regular;
+        if (auto* bold = LoadFont(fontDir / "Cabin-Bold.ttf", londonMerge(true), core::styles::kCabinBoldScale)) london.bold = bold;
         return fonts;
     }
 
-    const Fonts& CurrentFonts() { return Current().fonts; }
+    const Fonts& CurrentFonts() { return gamestyle::LondonType() ? Current().london : Current().fonts; }
 
     void SetStyleRebuild(std::function<void(float)> rebuild) { Current().rebuild = std::move(rebuild); }
 

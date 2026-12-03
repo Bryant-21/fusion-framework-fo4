@@ -31,9 +31,9 @@ namespace fusionui {
 
 namespace fusionui::client {
     ClientRuntime::ClientRuntime(Client& client, std::string name, bool padPointer, bool scaleWithResolution, bool settings,
-                                 std::string settingsTitle)
+                                 std::string settingsTitle, std::string settingsLabel, void (*settingsReset)())
         : client_(client), name_(std::move(name)), scaleWithResolution_(scaleWithResolution), settings_(settings),
-          settingsHost_(std::move(settingsTitle)), pointer_(padPointer) {}
+          settingsHost_(std::move(settingsTitle), std::move(settingsLabel), settingsReset), pointer_(padPointer) {}
 
     ClientRuntime::~ClientRuntime() {
         if (!context_) return;

@@ -1,5 +1,6 @@
 #include "fusionui/fo4/Style.h"
 #include "fusionui/fo4/Hud.h"
+#include "fusionui/GameStyle.h"
 #include "fusionui/Paths.h"
 #include "fusionui/modern/Theme.h"
 #include "core/EdgeSnap.h"
@@ -24,9 +25,9 @@ namespace fusionui::fo4 {
         constexpr float kEmToImGui = 2400.0F / 2048.0F;
         // FO4's embedded Roboto Condensed (fonts_en.swf) has the TTF's glyph shapes and cap height but
         // tighter advances: its "Leather Chest Piece" is 7.413 em against the TTF's 7.892 (bold 7.484 /
-        // 8.038). Glyphs keep their size and are placed at FO4's advances.
+        // 8.038). Glyphs keep their size and are placed at FO4's advances. London's type keeps its own.
         constexpr float kAdvanceRegular = 7.413F / 7.892F, kAdvanceBold = 7.484F / 8.038F;
-        float AdvanceScale(bool bold) { return bold ? kAdvanceBold : kAdvanceRegular; }
+        float AdvanceScale(bool bold) { return gamestyle::LondonType() ? 1.0F : bold ? kAdvanceBold : kAdvanceRegular; }
         struct Frame {
             float scale = 1.0F;
             float base = 1.0F;  // scale before the current part's transform

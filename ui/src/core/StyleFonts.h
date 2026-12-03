@@ -13,4 +13,8 @@ namespace fusionui::core::styles {
         default: return 2400.0F / 2048;
         }
     }
+    // The london style's faces load at Roboto Condensed's em (ImFontConfig::ExtraSizeScale: their (ascent - descent) / em
+    // over Roboto Condensed's), so every Fallout 4 em above and in the fo4 kit holds for them.
+    inline constexpr float kRailwayScale = 1272.0F / 1000 / (2400.0F / 2048);
+    inline constexpr float kCabinBoldScale = 2430.0F / 2000 / (2400.0F / 2048);
 }

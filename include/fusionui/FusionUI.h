@@ -1,6 +1,7 @@
 #pragma once
 #include "fusionui/Abi.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace F4SE { class MessagingInterface; }
@@ -50,6 +51,10 @@ namespace fusionui {
         // Overlays hide while a save or cell loads and while the screen fades (they draw above LoadingMenu and
         // FaderMenu); only a client that draws the load screen itself opts out.
         bool drawsDuringLoad = false;
+        // Puts every setting on this page back to its default; the page header then shows "Reset all" with a confirm popup.
+        // Render thread.
+        void (*settingsReset)() = nullptr;
+        // New fields go here, at the end: Register reads only as much of this struct as the caller's headers had.
     };
 
     class Client {
@@ -69,8 +74,9 @@ namespace fusionui {
     };
 
     // Must be called before the game reaches kPostLoad completion or any time after; calls made
-    // before kPostLoad are queued. `client` must outlive the plugin.
-    bool Register(Client& client, const ClientOptions& options);
+    // before kPostLoad are queued. `client` must outlive the plugin. Leave `optionsSize` at its default: it tells the
+    // DLL how long the caller's ClientOptions is, so a plugin built against older headers keeps working on a newer DLL.
+    bool Register(Client& client, const ClientOptions& options, std::size_t optionsSize = sizeof(ClientOptions));
     // Main-thread safe from any thread (marshaled). Returns false if another modal holds focus
     // or no host is available.
     bool Open(Client& client);

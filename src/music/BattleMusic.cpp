@@ -30,6 +30,7 @@ struct LoadedWorld {
     std::vector<std::uint32_t> worldspaces;
     RE::BGSMusicType* death{};
     RE::BGSMusicType* dungeonCleared{};
+    std::vector<std::pair<const RE::BSIMusicType*, RE::BGSMusicType*>> swaps;
 };
 using Slot = RE::BGSMusicType* LoadedWorld::*;
 
@@ -83,12 +84,24 @@ bool AnyTrackPlayable(const RE::BGSMusicType& type)
     return std::ranges::any_of(type.tracks, [](const RE::BSIMusicTrack* track) { return track && track->TestCanPlay(); });
 }
 
-const RE::BSIMusicType* Choose(Slot slot, const char* what)
+RE::BGSMusicType* SwapIn(const LoadedWorld& world, const RE::BSIMusicType* type)
+{
+    const auto found = std::ranges::find(world.swaps, type, &decltype(world.swaps)::value_type::first);
+    return found == world.swaps.end() ? nullptr : found->second;
+}
+
+bool Swapped(const RE::BSIMusicType* type)
+{
+    return std::ranges::any_of(worlds, [type](const LoadedWorld& world) { return SwapIn(world, type); });
+}
+
+template <class Pick>
+const RE::BSIMusicType* Choose(Pick&& pick, const char* what)
 {
     auto* player = RE::PlayerCharacter::GetSingleton();
     auto* cell = player ? player->GetParentCell() : nullptr;
     const auto* world = cell ? WorldOf(*cell) : nullptr;
-    const auto* music = world ? world->*slot : nullptr;
+    const auto* music = world ? pick(*world) : nullptr;
     if (!music) return nullptr;
     if (!AnyTrackPlayable(*music)) {
         spdlog::info("battle music: no track of {}'s {} music {} can play at cell {}; Fallout 4's plays", world->plugin,
@@ -99,22 +112,40 @@ const RE::BSIMusicType* Choose(Slot slot, const char* what)
     return music;
 }
 
+void Send(const MusicEvent& event, const RE::BSIMusicType* type)
+{
+    auto copy = event;
+    copy.type = const_cast<RE::BSIMusicType*>(type);
+    original(&copy);
+}
+
 void ProcessEvent(const MusicEvent* event)
 {
     const RE::BSIMusicType* carried = event->type;
+    std::vector<const RE::BSIMusicType*> standIns;
     if (carried) {
         const std::scoped_lock guard{swapLock};
         const auto [slot, what] = event->message == kAdd ? OneShotSlot(carried) : std::pair<Slot, const char*>{};
         if (slot) {
-            if (const auto* standIn = Choose(slot, what)) carried = standIn;
-        } else {
-            carried = swap.Translate(carried, event->message, Fo4BattleMusic(), [] { return Choose(&LoadedWorld::music, "battle"); });
+            if (const auto* standIn = Choose([slot](const LoadedWorld& world) { return world.*slot; }, what)) carried = standIn;
+        } else if (carried == Fo4BattleMusic()) {
+            carried = swap.Translate(carried, event->message, Fo4BattleMusic(),
+                                     [] { return Choose([](const LoadedWorld& world) { return world.music; }, "battle"); });
+        } else if (Swapped(carried)) {
+            // Script and trigger music has no pairing to follow: an add plays the world's stand-in, and every other
+            // message also reaches each stand-in, which may still be queued after the player left its world.
+            if (event->message == kAdd) {
+                if (const auto* standIn = Choose([carried](const LoadedWorld& world) { return SwapIn(world, carried); }, "stand-in"))
+                    carried = standIn;
+            } else {
+                for (const auto& world : worlds)
+                    if (const auto* standIn = SwapIn(world, carried)) standIns.push_back(standIn);
+            }
         }
     }
+    for (const auto* standIn : standIns) Send(*event, standIn);
     if (carried == event->type) return original(event);
-    auto swapped = *event;
-    swapped.type = const_cast<RE::BSIMusicType*>(carried);
-    original(&swapped);
+    Send(*event, carried);
 }
 
 std::optional<LoadedWorld> Load(const catalog::CatalogDocument& document)
@@ -145,6 +176,14 @@ std::optional<LoadedWorld> Load(const catalog::CatalogDocument& document)
         loaded.*slot = forms::LookupForm<RE::BGSMusicType>(key->id, key->plugin);
         if (!(loaded.*slot)) spdlog::warn("battle music: {}: music {:06X}:{} is not loaded", document.plugin, key->id, key->plugin);
     }
+    for (const auto& [from, to] : world->swaps) {
+        const auto* type = forms::LookupForm<RE::BGSMusicType>(from.id, from.plugin);
+        auto* standIn = forms::LookupForm<RE::BGSMusicType>(to.id, to.plugin);
+        if (type && standIn)
+            loaded.swaps.emplace_back(AsMusicType(type), standIn);
+        else
+            spdlog::warn("battle music: {}: swap {:06X}:{} -> {:06X}:{} is not loaded", document.plugin, from.id, from.plugin, to.id, to.plugin);
+    }
     return loaded;
 }
 }
@@ -162,7 +201,7 @@ void Install()
         return;
     }
     for (const auto& world : worlds)
-        spdlog::info("battle music: {} plays {} in {}", world.plugin, Describe(world.music),
+        spdlog::info("battle music: {} plays {} and {} swapped type(s) in {}", world.plugin, Describe(world.music), world.swaps.size(),
                      world.worldspaces.empty() ? std::string("all of its cells") : std::format("{} worldspace(s)", world.worldspaces.size()));
 }
 }

@@ -26,7 +26,7 @@ inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Version"
 
 // Loads each DLL in order and checks it has the built-against major version and at least its minor.patch.
 // Empty when all pass; otherwise one player-facing line naming what to install or update, logged and shown
-// once on the HUD at the first kPostLoadGame / kNewGame (Check registers that F4SE listener itself, so call it
+// once in a message box the player dismisses with OK at the first kPostLoadGame / kNewGame (Check registers that F4SE listener itself, so call it
 // after F4SE::Init). Call it first in F4SEPlugin_Load and, when it fails, call nothing in these DLLs: a call
 // into a missing one crashes.
 std::string Check(std::string_view plugin, std::initializer_list<Dll> dlls);

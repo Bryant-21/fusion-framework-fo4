@@ -1,4 +1,5 @@
 #include "client/McmView.h"
+#include "kit/Localization.h"
 #include "client/InputMap.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
@@ -148,7 +149,7 @@ namespace fusionui::mcm {
                     capture_ = static_cast<int>(index); captureArmed_ = false;
                 }
                 ImGui::SameLine();
-                if (w::Button("Clear")) { capture_ = -1; submit(index, type == "hotkey" ? Json::array({0, 0}) : Json("0,0")); }
+                if (w::Button(localization::Text("Clear").c_str())) { capture_ = -1; submit(index, type == "hotkey" ? Json::array({0, 0}) : Json("0,0")); }
                 if (capture_ == static_cast<int>(index)) {
                     ImGui::SetKeyOwner(ImGuiKey_Escape, ImGuiKeyOwner_Any);
                     ImGui::SetKeyOwner(ImGuiKey_GamepadFaceRight, ImGuiKeyOwner_Any);
@@ -186,7 +187,7 @@ namespace fusionui::mcm {
                 }
             } else {
                 ImGui::TextWrapped("%s", row.text.c_str());
-                if (row.error.empty()) ImGui::TextDisabled("Unsupported MCM control: %s", type.c_str());
+                if (row.error.empty()) ImGui::TextUnformatted(localization::Format("Unsupported MCM control: {}", type).c_str());
             }
             ImGui::EndDisabled();
             if (!row.help.empty()) w::Tooltip(row.help.c_str());

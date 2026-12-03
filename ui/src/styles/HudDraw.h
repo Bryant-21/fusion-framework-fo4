@@ -1,5 +1,6 @@
 #pragma once
 #include "fusionui/Common.h"
+#include "fusionui/GameStyle.h"
 #include "fusionui/Icons.h"
 #include "fusionui/PadText.h"
 #include "fusionui/fo4/Hud.h"
@@ -155,7 +156,7 @@ namespace fusionui::styles::hudDraw {
     inline float WrappedHeight(float size, float width, std::string_view text, bool bold = false) {
         if (text.empty()) return 0;
         const auto family = modern::theme::CurrentAppearance().family;
-        const float advance = family == modern::theme::Family::Fallout4 ? (bold ? 7.484F / 8.038F : 7.413F / 7.892F) : 1;
+        const float advance = family == modern::theme::Family::Fallout4 && !gamestyle::LondonType() ? (bold ? 7.484F / 8.038F : 7.413F / 7.892F) : 1;
         const float pixels = Px(size * core::styles::FontEm(family, bold));
         const float height = Font(bold)->CalcTextSizeA(pixels, FLT_MAX, Px(width) / advance, text.data(), text.data() + text.size()).y;
         return std::round(height / pixels) * (size + 5);
@@ -167,7 +168,7 @@ namespace fusionui::styles::hudDraw {
         while (begin < end) {
             const auto newline = std::find(begin, end, '\n');
             const auto family = modern::theme::CurrentAppearance().family;
-            const float advance = family == modern::theme::Family::Fallout4 ? (bold ? 7.484F / 8.038F : 7.413F / 7.892F) : 1;
+            const float advance = family == modern::theme::Family::Fallout4 && !gamestyle::LondonType() ? (bold ? 7.484F / 8.038F : 7.413F / 7.892F) : 1;
             const char* next = font->CalcWordWrapPosition(Px(size * core::styles::FontEm(family, bold)), begin, newline, Px(width) / advance);
             if (next == begin && next != newline) {
                 ++next;

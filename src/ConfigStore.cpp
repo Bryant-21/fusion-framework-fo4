@@ -131,4 +131,16 @@ bool Store::Update(const std::function<void(Document&)>& edit)
     ++cacheGeneration_;
     return written;
 }
+
+bool Store::Reset()
+{
+    EnsureCurrent();
+    std::lock_guard lock(fileMutex_);
+    const bool written = WriteFile(path_, shipped_);
+    if (written) spdlog::info("config: reset {} to its defaults", path_.string());
+    std::lock_guard cacheLock(cacheMutex_);
+    cached_.reset();
+    ++cacheGeneration_;
+    return written;
+}
 }

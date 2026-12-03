@@ -5,7 +5,10 @@
 #include <cctype>
 #include <cmath>
 #include <fstream>
+#include <optional>
+#include <spdlog/spdlog.h>
 #include <sstream>
+#include <system_error>
 
 namespace fusionui::mcm {
     namespace {
@@ -317,11 +320,23 @@ namespace fusionui::mcm {
         mods_.clear();
         overrides_.clear();
         std::error_code error;
+        // path::string() throws on a mod folder name the ANSI code page cannot hold; that mod is skipped, not the rest.
+        const auto name = [](const std::filesystem::path& path) -> std::optional<std::string> {
+            try {
+                return path.string();
+            } catch (const std::system_error&) {
+                spdlog::warn("MCM: skipped {}: its name is not in the system code page",
+                    reinterpret_cast<const char*>(path.u8string().c_str()));
+                return std::nullopt;
+            }
+        };
         for (const auto& entry : std::filesystem::directory_iterator(root / "Config", error))
-            if (entry.is_directory()) ReadIni(entry.path().filename().string(), entry.path() / "settings.ini");
+            if (entry.is_directory())
+                if (const auto mod = name(entry.path().filename())) ReadIni(*mod, entry.path() / "settings.ini");
         error.clear();
         for (const auto& entry : std::filesystem::directory_iterator(root / "Settings", error))
-            if (entry.path().extension() == ".ini") ReadIni(entry.path().stem().string(), entry.path(), true);
+            if (entry.path().extension() == ".ini")
+                if (const auto mod = name(entry.path().stem())) ReadIni(*mod, entry.path(), true);
     }
     Json SettingsStore::Get(std::string_view mod, std::string_view id) const {
         std::scoped_lock guard(mutex_);

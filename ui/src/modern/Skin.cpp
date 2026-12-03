@@ -1,5 +1,6 @@
 #include "fusionui/modern/SkinWidgets.h"
 
+#include "core/StyleFonts.h"
 #include "fusionui/modern/Theme.h"
 
 #include <imgui_internal.h>
@@ -11,6 +12,7 @@
 #include <iterator>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 // The menu skins' paint and items (Skin.h numbers). The skin state lives here, in FusionFramework.dll only, and is
 // reached through these functions, so every client and every widget reads the same frame's skin.
@@ -24,6 +26,9 @@ namespace fusionui::modern::w::skin {
             int colours = 0;
             int vars = 0;
             int order = 0;  // first window Begin order under PushStyle (its scroll bars are painted at PopStyle)
+            // the counts an inner PushStyle replaced (a page skinned inside the skinned settings menu), back at its PopStyle
+            struct Counts { int colours, vars, order; };
+            std::vector<Counts> outer;
         };
         State& Cur() {
             static State state;
@@ -40,13 +45,15 @@ namespace fusionui::modern::w::skin {
         MarkCursorFrame(c.fo4);
     }
     void Begin(ImU32 hud) {
-        const auto family = theme::CurrentAppearance().family;
-        if (family == theme::Family::Fallout4 || family == theme::Family::Fallout76) {
-            Begin(family == theme::Family::Fallout4 ? 0 : 1, hud);
+        const auto look = LookFor(theme::CurrentAppearance().family);
+        if (look == Look::Fo4 || look == Look::Fo76) {
+            Begin(look == Look::Fo4 ? 0 : 1, hud);
             return;
         }
         auto& c = Cur();
-        c.p = FromTheme({theme::Background, theme::Input, theme::Text, theme::Accent, theme::OnAccent, theme::Faint, theme::Error});
+        c.p = look == Look::Themed
+                  ? FromTheme({theme::Background, theme::Input, theme::Text, theme::Accent, theme::OnAccent, theme::Faint, theme::Error})
+                  : ForLook(look, hud);
         c.fo4 = false;
         c.s = theme::Px(1.0F);
         c.active = true;
@@ -69,7 +76,8 @@ namespace fusionui::modern::w::skin {
             {ImGuiCol_FrameBg, p.field}, {ImGuiCol_FrameBgHovered, p.field}, {ImGuiCol_FrameBgActive, p.field},
             {ImGuiCol_SliderGrab, p.accent}, {ImGuiCol_SliderGrabActive, p.accent}, {ImGuiCol_CheckMark, p.text},
             {ImGuiCol_Button, fo4 ? p.field : p.bg}, {ImGuiCol_ButtonHovered, p.faint}, {ImGuiCol_ButtonActive, p.edge},
-            {ImGuiCol_Header, 0}, {ImGuiCol_HeaderHovered, fo4 ? p.faint : p.headBar}, {ImGuiCol_HeaderActive, fo4 ? p.sel : p.headBar},
+            {ImGuiCol_Header, 0}, {ImGuiCol_HeaderHovered, fo4 || !p.headBar ? p.faint : p.headBar},
+            {ImGuiCol_HeaderActive, fo4 ? p.sel : p.headBar ? p.headBar : p.faint},
             // the stock bar stays the input; PopStyle paints CORE's bar over it
             {ImGuiCol_ScrollbarBg, 0}, {ImGuiCol_ScrollbarGrab, 0}, {ImGuiCol_ScrollbarGrabHovered, 0}, {ImGuiCol_ScrollbarGrabActive, 0},
             {ImGuiCol_Separator, fo4 ? p.line : p.rowSep}, {ImGuiCol_TableRowBg, 0}, {ImGuiCol_TableRowBgAlt, 0},
@@ -86,6 +94,7 @@ namespace fusionui::modern::w::skin {
             {ImGuiStyleVar_GrabMinSize, S(kThumbW)}, {ImGuiStyleVar_ScrollbarSize, S(kScrollW)}, {ImGuiStyleVar_ScrollbarPadding, 0},
         };
         for (const auto& [var, value] : vars) ImGui::PushStyleVar(var, value);
+        Cur().outer.push_back({Cur().colours, Cur().vars, Cur().order});
         Cur().colours = static_cast<int>(std::size(colours));
         Cur().vars = static_cast<int>(std::size(vars));
         Cur().order = ImGui::GetCurrentContext()->WindowsActiveCount;
@@ -117,7 +126,12 @@ namespace fusionui::modern::w::skin {
         }
         ImGui::PopStyleVar(Cur().vars);
         ImGui::PopStyleColor(Cur().colours);
-        Cur().vars = Cur().colours = 0;
+        auto& c = Cur();
+        if (c.outer.empty()) return;
+        c.colours = c.outer.back().colours;
+        c.vars = c.outer.back().vars;
+        c.order = c.outer.back().order;
+        c.outer.pop_back();
     }
 
     void Box(ImDrawList* dl, float x0, float y0, float x1, float y1, ImU32 c) {
@@ -135,22 +149,31 @@ namespace fusionui::modern::w::skin {
         const auto& f = theme::CurrentFonts();
         return bold && f.bold ? f.bold : f.body;
     }
-    float Px(float css) { return R(S(css) * kEm); }
+    float Px(float css, bool bold) {
+        using theme::Family;
+        const auto look = P().look;
+        const float em = look == Look::Skyrim      ? core::styles::FontEm(Family::Skyrim, bold)
+                         : look == Look::Starfield ? core::styles::FontEm(Family::Starfield, bold)
+                         : look == Look::Classic   ? core::styles::FontEm(Family::NewVegas, bold)
+                                                   : kEm;
+        return R(S(css) * em);
+    }
     float TextW(float css, std::string_view t, bool bold, float spacing) {
         int n = 0;
         for (const char ch : t) n += (ch & 0xC0) != 0x80 ? 1 : 0;
-        return Font(bold)->CalcTextSizeA(Px(css), FLT_MAX, 0, t.data(), t.data() + t.size()).x +
+        return Font(bold)->CalcTextSizeA(Px(css, bold), FLT_MAX, 0, t.data(), t.data() + t.size()).x +
                S(spacing) * static_cast<float>(std::max(0, n - 1));
     }
     std::string Caps(std::string_view t) {
         std::string s(t);
+        if (!Capitals(P().look)) return s;
         for (auto& ch : s)
             if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
         return s;
     }
     void Words(ImDrawList* dl, float x0, float cy, float css, std::string_view t, ImU32 ink, bool bold, Al al, float spacing, bool edge) {
         ImFont* f = Font(bold);
-        const float px = Px(css);
+        const float px = Px(css, bold);
         const float w = TextW(css, t, bold, spacing);
         const float x = al == Al::Centre ? x0 - w / 2 : al == Al::Right ? x0 - w : x0;
         const ImFontGlyph* h = f->GetFontBaked(px)->FindGlyph('H');
@@ -203,36 +226,134 @@ namespace fusionui::modern::w::skin {
         for (const auto& r : pc) Box(dl, r[0], r[1], r[2], r[3], P().accent);
         dl->PopClipRect();
     }
+    namespace {
+        void Diamond(ImDrawList* dl, float cx, float cy, float r, ImU32 c, float line) {
+            dl->AddQuad({cx, cy - r}, {cx + r, cy}, {cx, cy + r}, {cx - r, cy}, c, std::max(1.0F, line));
+        }
+        void Diamond(ImDrawList* dl, float cx, float cy, float r, ImU32 c) { Diamond(dl, cx, cy, r, c, S(1)); }
+
+        // FO3 / FNV's solid_black.dds backing (styles/Frames.h SoftBacking): `c` over the inner box, each edge strip and
+        // corner fanning out to clear at the outer rim f further out.
+        void SoftBacking(ImDrawList* dl, float x, float y, float r, float b, float f, ImU32 c) {
+            const ImU32 clear = c & ~IM_COL32_A_MASK;
+            const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+            dl->AddRectFilled({x, y}, {r, b}, c);
+            const auto fan = [&](ImVec2 p0, ImVec2 p1, ImVec2 p2, ImVec2 p3, bool corner) {
+                dl->PrimReserve(6, 4);
+                const auto base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+                dl->PrimWriteVtx(p0, uv, c);
+                dl->PrimWriteVtx(p1, uv, corner ? clear : c);
+                dl->PrimWriteVtx(p2, uv, clear);
+                dl->PrimWriteVtx(p3, uv, clear);
+                for (const int j : {0, 1, 2, 0, 2, 3}) dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + j));
+            };
+            const float l = x - f, t = y - f, rr = r + f, bb = b + f;
+            fan({x, y}, {r, y}, {r, t}, {x, t}, false);
+            fan({r, y}, {r, b}, {rr, b}, {rr, y}, false);
+            fan({r, b}, {x, b}, {x, bb}, {r, bb}, false);
+            fan({x, b}, {x, y}, {l, y}, {l, b}, false);
+            fan({x, y}, {x, t}, {l, t}, {l, y}, true);
+            fan({r, y}, {rr, y}, {rr, t}, {r, t}, true);
+            fan({r, b}, {r, bb}, {rr, bb}, {rr, b}, true);
+            fan({x, b}, {l, b}, {l, bb}, {x, bb}, true);
+        }
+
+        void FramedPane(ImDrawList* dl, const Rc& r, ImU32 glass) {
+            const auto& p = P();
+            if (FramesItself(p.look)) return FramePane(dl, p.look, r, glass, p.paneLine, p.accent, Cur().s);
+            Box(dl, r.x0, r.y0, r.x1, r.y1, glass);
+            if (p.brackets)
+                Brackets(dl, r.x0, r.y0, r.x1, r.y1);
+            else
+                Frame1(dl, r.x0, r.y0, r.x1, r.y1, p.paneLine);
+        }
+    }
+
+    void FramePane(ImDrawList* dl, Look look, const Rc& r, ImU32 glass, ImU32 line, ImU32 ink, float s) {
+        const float o = std::max(1.0F, R(s));
+        switch (look) {
+        case Look::Skyrim: {
+            Box(dl, r.x0, r.y0, r.x1, r.y1, glass);
+            const float cy = R((r.y0 + r.y1) / 2), d = R(4 * s), in = R(8 * s);
+            for (const float inset : {0.0F, R(3 * s)}) {
+                Box(dl, r.x0 + in, r.y0 + inset, r.x1 - in, r.y0 + inset + o, line);
+                Box(dl, r.x0 + in, r.y1 - inset - o, r.x1 - in, r.y1 - inset, line);
+            }
+            // inside the edges, so panes side by side do not pair theirs up across the gap
+            Diamond(dl, r.x0 + d + o, cy, d, ink, o);
+            Diamond(dl, r.x1 - d - o, cy, d, ink, o);
+            return;
+        }
+        case Look::Starfield:
+            Box(dl, r.x0, r.y0, r.x1, r.y1, glass);
+            Box(dl, r.x0, r.y0, r.x1, r.y0 + o, line);
+            Box(dl, r.x0, r.y1 - o, r.x1, r.y1, line);
+            Box(dl, r.x1 - o, r.y0, r.x1, r.y1, line);
+            Box(dl, r.x0, r.y0, r.x0 + R(3 * s), r.y1, ink);
+            return;
+        case Look::Classic: {
+            // the backing fades to clear at the brackets, so it has no edge of its own
+            const float f = std::min({R(kClassicFeather * s), (r.x1 - r.x0) / 2, (r.y1 - r.y0) / 2});
+            SoftBacking(dl, r.x0 + f, r.y0 + f, r.x1 - f, r.y1 - f, f, glass);
+            const float l = R(2 * s), cap = R(8 * s);
+            for (const float x : {r.x0, r.x1 - l}) Box(dl, x, r.y0, x + l, r.y1, line);
+            Box(dl, r.x0, r.y0, r.x0 + cap, r.y0 + o, line);
+            Box(dl, r.x0, r.y1 - o, r.x0 + cap, r.y1, line);
+            Box(dl, r.x1 - cap, r.y0, r.x1, r.y0 + o, line);
+            Box(dl, r.x1 - cap, r.y1 - o, r.x1, r.y1, line);
+            return;
+        }
+        default:
+            Box(dl, r.x0, r.y0, r.x1, r.y1, glass);
+            Frame1(dl, r.x0, r.y0, r.x1, r.y1, line);
+        }
+    }
+
     // The glass follows the client's pane opacity (theme::Backdrop: unchanged at its default, solid at 100%).
-    void Pane(ImDrawList* dl, const Rc& r) {
-        Box(dl, r.x0, r.y0, r.x1, r.y1, theme::Backdrop(P().glass));
-        if (P().brackets)
-            Brackets(dl, r.x0, r.y0, r.x1, r.y1);
-        else
-            Frame1(dl, r.x0, r.y0, r.x1, r.y1, P().paneLine);
-    }
-    void SidePane(ImDrawList* dl, const Rc& r) {
-        Box(dl, r.x0, r.y0, r.x1, r.y1, theme::Backdrop(P().sideGlass));
-        if (P().brackets)
-            Brackets(dl, r.x0, r.y0, r.x1, r.y1);
-        else
-            Frame1(dl, r.x0, r.y0, r.x1, r.y1, P().paneLine);
-    }
+    void Pane(ImDrawList* dl, const Rc& r) { FramedPane(dl, r, theme::Backdrop(P().glass)); }
+    void SidePane(ImDrawList* dl, const Rc& r) { FramedPane(dl, r, theme::Backdrop(P().sideGlass)); }
     ImU32 CardBg() { return P().cardBg; }
     void PaneWithAlpha(ImDrawList* dl, const Rc& r, float alpha) {
         const ImU32 a = static_cast<ImU32>(std::clamp(alpha, 0.0F, 1.0F) * 255.0F + 0.5F);
-        Box(dl, r.x0, r.y0, r.x1, r.y1, (P().glass & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT));
-        if (P().brackets)
-            Brackets(dl, r.x0, r.y0, r.x1, r.y1);
-        else
-            Frame1(dl, r.x0, r.y0, r.x1, r.y1, P().paneLine);
+        FramedPane(dl, r, (P().glass & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT));
     }
     void Band(ImDrawList* dl, float x0, float y0, float x1, float y1) {
+        const auto& p = P();
+        if (p.look == Look::Skyrim) {
+            // MenuParts Highlight: two fine rules 6 in from the ends, a diamond at each end (kept inside the row's clip)
+            const float in = S(6), d = S(3), cy = R((y0 + y1) / 2);
+            Box(dl, x0 + in, y0, x1 - in, y0 + S(1), p.edge);
+            Box(dl, x0 + in, y1 - S(1), x1 - in, y1, p.edge);
+            Diamond(dl, x0 + d + S(1), cy, d, p.accent);
+            Diamond(dl, x1 - d - S(1), cy, d, p.accent);
+            return;
+        }
+        if (p.look == Look::Classic) {
+            Box(dl, x0, y0, x1, y1, p.band);
+            Frame1(dl, x0, y0, x1, y1, p.accent);
+            return;
+        }
         const float m = R((x0 + x1) / 2);
-        dl->AddRectFilledMultiColor({R(x0), R(y0)}, {m, R(y1)}, P().band, P().bandLight, P().bandLight, P().band);
-        dl->AddRectFilledMultiColor({m, R(y0)}, {R(x1), R(y1)}, P().bandLight, P().band, P().band, P().bandLight);
+        dl->AddRectFilledMultiColor({R(x0), R(y0)}, {m, R(y1)}, p.band, p.bandLight, p.bandLight, p.band);
+        dl->AddRectFilledMultiColor({m, R(y0)}, {R(x1), R(y1)}, p.bandLight, p.band, p.band, p.bandLight);
     }
-    void Head(ImDrawList* dl, float x0, float y0, float x1, float y1) { Box(dl, x0, y0, x1, y1, P().headBar); }
+    void Head(ImDrawList* dl, float x0, float y0, float x1, float y1) {
+        const auto& p = P();
+        Box(dl, x0, y0, x1, y1, p.headBar);
+        switch (p.look) {
+        case Look::Skyrim: {
+            // a fine rule under the head, a small diamond at each end
+            const float d = S(3), y = y1 - S(1);
+            Box(dl, x0 + d * 2, y, x1 - d * 2, y1, p.edge);
+            Diamond(dl, x0 + d + S(1), R(y + S(0.5F)), d, p.accent);
+            Diamond(dl, x1 - d - S(1), R(y + S(0.5F)), d, p.accent);
+            break;
+        }
+        case Look::Starfield: Box(dl, x0, y1 - S(1), x1, y1, p.railLine); break;
+        case Look::Classic: Box(dl, x0, y1 - S(1), x1, y1, p.edge); break;
+        default: break;
+        }
+    }
 
     void Caret(ImDrawList* dl, float cx, float cy, bool open, ImU32 c, bool edge) {
         const auto tri = [&](float o, ImU32 col) {
@@ -277,7 +398,7 @@ namespace fusionui::modern::w::skin {
         Box(dl, x, y0, x + w, y1, on ? lit : p.field);
         Frame1(dl, x, y0, x + w, y1, on ? lit : grey ? p.faint : head ? p.accent : p.edge);
         const float k = s - inset * 2, kx = on ? x + w - inset - k : x + inset;
-        Box(dl, kx, y0 + inset, kx + k, y0 + inset + k, on ? p.inkOnSel : grey ? p.faint : p.dim);
+        Box(dl, kx, y0 + inset, kx + k, y0 + inset + k, on ? p.onAccent : grey ? p.faint : p.dim);
     }
 
     // The CORE button: CAPS 13 px, 22 tall, 1 px edge; danger = red, primary = accent.
@@ -290,6 +411,20 @@ namespace fusionui::modern::w::skin {
         const ImU32 tone = danger ? p.red : (hover || primary) ? p.accent : p.text;
         const ImU32 ink = !enabled ? p.dim : tone;
         const ImU32 edge = !enabled ? p.faint : tone;
+        if (p.look == Look::Skyrim) {
+            // no box: a fine rule above and below, the primary closed by diamonds
+            const float y0 = cy - h / 2, y1 = cy + h / 2, d = S(3);
+            if (enabled && (hover || primary)) Box(dl, x, y0, x + w, y1, (tone & ~IM_COL32_A_MASK) | (hover ? 0x30u : 0x18u) << IM_COL32_A_SHIFT);
+            const ImU32 rule = !enabled ? p.faint : (hover || primary || danger) ? tone : p.edge;
+            Box(dl, x + d, y0, x + w - d, y0 + S(1), rule);
+            Box(dl, x + d, y1 - S(1), x + w - d, y1, rule);
+            if (primary && enabled) {
+                Diamond(dl, x + d, cy, d, rule);
+                Diamond(dl, x + w - d, cy, d, rule);
+            }
+            Words(dl, x + w / 2, cy, kButtonText, caps, ink, false, Al::Centre);
+            return;
+        }
         Box(dl, x, cy - h / 2, x + w, cy + h / 2, fo4 ? p.field : p.bg);
         if (enabled) Box(dl, x, cy - h / 2, x + w, cy + h / 2, (tone & ~IM_COL32_A_MASK) | (hover ? 0x60u : 0x38u) << IM_COL32_A_SHIFT);
         if (!fo4) {
@@ -299,8 +434,14 @@ namespace fusionui::modern::w::skin {
         Frame1(dl, x, cy - h / 2, x + w, cy + h / 2, edge);
         // The primary (and a segmented row's chosen) button is solid, so the pick reads at a glance.
         if (primary && enabled && !danger) {
+            // FO3 / FNV mark the pick with their highlight box, the others fill it solid
+            if (p.look == Look::Classic) {
+                Box(dl, x, cy - h / 2, x + w, cy + h / 2, p.band);
+                Words(dl, x + w / 2, cy, kButtonText, caps, p.accent, false, Al::Centre);
+                return;
+            }
             Box(dl, x, cy - h / 2, x + w, cy + h / 2, p.accent);
-            Words(dl, x + w / 2, cy, kButtonText, caps, p.inkOnSel, false, Al::Centre, 0, false);
+            Words(dl, x + w / 2, cy, kButtonText, caps, p.onAccent, false, Al::Centre, 0, false);
             return;
         }
         Words(dl, x + w / 2, cy, kButtonText, caps, ink, false, Al::Centre);
@@ -718,15 +859,31 @@ namespace fusionui::modern::w {
 
     float KeyHintWidth(std::string_view key, std::string_view label) {
         using namespace skin;
-        return KeyCapW(TextW(kTextSize, key, true), S(1)) + S(kKeyLabelGap) + TextW(kHintText, label, true);
+        return KeyCapW(TextW(kTextSize, key, true), S(1)) + S(kKeyLabelGap) + TextW(kHintText, Caps(label), true);
     }
 
     float KeyHint(ImDrawList* dl, float x, float cy, std::string_view key, std::string_view label) {
         using namespace skin;
         const auto& p = P();
         const bool fo4 = Fo4();
+        const std::string shown = Caps(label);
+        label = shown;
         const float kw = KeyCapW(TextW(kTextSize, key, true), S(1)), kh = S(kKeyH), y0 = cy - kh / 2, y1 = cy + kh / 2;
         Box(dl, x, y0, x + kw, y1, p.keyGlass);
+        switch (p.look) {
+        case Look::Skyrim:  // the key between two fine uprights
+            Box(dl, x, y0, x + S(1), y1, p.keyLine);
+            Box(dl, x + kw - S(1), y0, x + kw, y1, p.keyLine);
+            break;
+        case Look::Starfield: dl->AddRect({x, y0}, {x + kw, y1}, p.keyLine, S(4), 0, std::max(1.0F, S(1))); break;
+        case Look::Classic: Frame1(dl, x, y0, x + kw, y1, p.keyLine); break;
+        default: break;
+        }
+        if (FramesItself(p.look)) {
+            Words(dl, x + kw / 2, cy, kTextSize, key, p.text, true, Al::Centre);
+            Words(dl, x + kw + S(kKeyLabelGap), cy, kHintText, label, p.text, true);
+            return kw + S(kKeyLabelGap) + TextW(kHintText, label, true);
+        }
         const float l = S(2), t = S(kKeyTick);
         for (int pass = 0; pass < 3; ++pass) {
             const float o = pass == 0 ? S(2) : pass == 1 ? S(1) : 0.0F;

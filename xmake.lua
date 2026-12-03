@@ -131,6 +131,7 @@ rule_end()
 target("FusionFramework")
     add_rules("fusion.version_header")
     set_values("fusion.version_header", path.join(fusionframework_root, "include/fusionframework/Version.h"), "FUSIONFRAMEWORK_VERSION")
+    add_cxxflags("/utf-8", { force = true })
     add_rules("commonlibf4.plugin", {
         name = "FusionFramework",
         author = "B21",
@@ -143,7 +144,7 @@ target("FusionFramework")
     add_files(path.join(fusionframework_root, "src/*.cpp"), path.join(fusionframework_root, "src/fixes/*.cpp"),
         path.join(fusionframework_root, "src/archives/*.cpp"), path.join(fusionframework_root, "src/tes/*.cpp"),
         path.join(fusionframework_root, "src/animation/*.cpp"), path.join(fusionframework_root, "src/music/*.cpp"),
-        path.join(fusionframework_root, "src/modelswap/*.cpp"))
+        path.join(fusionframework_root, "src/modelswap/*.cpp"), path.join(fusionframework_root, "src/loadscreens/*.cpp"))
     add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"), path.join(fusionframework_root, "src/consumer/ActorUpdate.cpp"),
         path.join(fusionframework_root, "src/consumer/Task.cpp"), path.join(fusionframework_root, "src/consumer/ActorValues.cpp"))
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
@@ -156,6 +157,7 @@ target("FusionFramework")
     add_shflags("/PDBSTRIPPED:$(builddir)/FusionFramework.stripped.pdb", { force = true })
     add_installfiles(path.join(fusionui_root, "assets/fonts/*.ttf"), path.join(fusionui_root, "assets/fonts/*.otf"),
         path.join(fusionui_root, "assets/fonts/*.txt"), { prefixdir = "F4SE/Plugins/FusionUI/fonts" })
+    add_installfiles(path.join(fusionui_root, "assets/translations/FusionFramework_*.txt"), { prefixdir = "F4SE/Plugins" })
     for _, pack in ipairs({"fusion", "fo76", "fo4", "skyrim", "starfield", "fo3", "fnv", "map"}) do
         add_installfiles(path.join(fusionui_root, "assets/icons/" .. pack .. ".json"), path.join(fusionui_root, "assets/icons/" .. pack .. ".dds"),
             { prefixdir = "F4SE/Plugins/FusionUI/icons" })

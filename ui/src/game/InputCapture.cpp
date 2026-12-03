@@ -1,12 +1,12 @@
 #include <F4SE/F4SE.h>
 #include <RE/Fallout.h>
 
+#include "fusionframework/InputHandlers.h"
 #include "game/InputCapture.h"
 #include "game/GameState.h"
 #include "game/Host.h"
 #include "game/McmRuntime.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <mutex>
 #include <set>
@@ -85,13 +85,5 @@ namespace fusionui::game::InputCapture {
 
     void Install() { EnsureFront(); }
 
-    void EnsureFront() {
-        auto* controls = RE::MenuControls::GetSingleton();
-        if (!controls) return;
-        auto& handlers = controls->handlers;
-        auto* self = static_cast<RE::BSInputEventUser*>(&sink);
-        if (!handlers.empty() && handlers.front() == self) return;
-        if (const auto it = std::find(handlers.begin(), handlers.end(), self); it != handlers.end()) handlers.erase(it);
-        handlers.insert(handlers.begin(), self);
-    }
+    void EnsureFront() { fusionframework::input::RegisterFront(&sink); }
 }

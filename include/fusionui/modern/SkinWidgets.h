@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fusionui/modern/Skin.h"
+#include "fusionui/modern/Theme.h"
 
 #include <imgui.h>
 
@@ -18,8 +19,22 @@ namespace fusionui::modern::w::skin {
     // Text sizes are CSS px of the condensed face; ImGui px = css * kEm.
     inline constexpr float kEm = 2400.0F / 2048.0F;
 
-    // The skin of the active theme family (call after theme::Apply): Fallout 4 draws skin 0, Fallout 76 skin 1, every
-    // other family skin 1's layout in its own colours (Skin.h FromTheme). `hud` tints skin 0.
+    // The skin look a theme family draws: its game's look, Modern the theme's colours.
+    constexpr Look LookFor(theme::Family family) {
+        switch (family) {
+        case theme::Family::Fallout4: return Look::Fo4;
+        case theme::Family::Fallout76: return Look::Fo76;
+        case theme::Family::Skyrim: return Look::Skyrim;
+        case theme::Family::Starfield: return Look::Starfield;
+        case theme::Family::Fallout3:
+        case theme::Family::NewVegas: return Look::Classic;
+        default: return Look::Themed;
+        }
+    }
+
+    // The skin of the active theme family (call after theme::Apply, LookFor): Fallout 4 draws skin 0, Fallout 76 skin 1,
+    // Skyrim, Starfield and Fallout 3 / New Vegas their game's look (Skin.h ForLook), Modern skin 1's layout in its own
+    // colours (Skin.h FromTheme). `hud` tints every look but Fallout 76 and Modern.
     void Begin(ImU32 hud);
     // One numbered skin (0 FO4 skin, 1 second skin), whatever the theme.
     void Begin(int skin, ImU32 hud);
@@ -43,8 +58,11 @@ namespace fusionui::modern::w::skin {
 
     enum class Al { Left, Centre, Right };
     ImFont* Font(bool bold);
-    float Px(float css);
+    // ImGui px of css text in the look's face: the condensed face's kEm, the other games' faces at their own em
+    // (core/StyleFonts.h FontEm).
+    float Px(float css, bool bold = false);
     float TextW(float css, std::string_view text, bool bold, float spacing = 0);
+    // CAPS, except in a look set in mixed case (Skin.h Capitals).
     std::string Caps(std::string_view text);
     // Words placed by their capitals' ink centre on cy, with the skin's +2/+1 edge copies.
     void Words(ImDrawList* dl, float x, float cy, float css, std::string_view text, ImU32 ink, bool bold, Al al = Al::Left,
@@ -57,15 +75,20 @@ namespace fusionui::modern::w::skin {
     void Box(ImDrawList* dl, float x0, float y0, float x1, float y1, ImU32 c);
     void Frame1(ImDrawList* dl, float x0, float y0, float x1, float y1, ImU32 c);
     void Brackets(ImDrawList* dl, float x0, float y0, float x1, float y1);
-    // A pane: glass, then FO4 brackets or the second skin's one-line frame.
+    // A pane: glass, then the look's frame (FO4 brackets, Skyrim's double rules and diamonds, Starfield's rule and edge bar,
+    // FO3 / FNV's soft backing in side brackets) or the second skin's one-line frame.
     void Pane(ImDrawList* dl, const Rc& r);
+    // A rect in Fusion HUD's panel frame for a look that draws its own (Skin.h FramesItself; styles/Frames.h Panel): Skyrim's
+    // double rules and diamonds, Starfield's rule and edge bar, FO3 / FNV's soft backing in side brackets. `line` draws the
+    // rules / frame / brackets, `ink` the diamonds and the edge bar; `s` is the px scale. No skin need be begun (tool windows).
+    void FramePane(ImDrawList* dl, Look look, const Rc& r, ImU32 glass, ImU32 line, ImU32 ink, float s);
     // Sidebar pane: darker glass step in the second skin, same as Pane in FO4.
     void SidePane(ImDrawList* dl, const Rc& r);
     // Card/row body tint: subtle lift over page glass in the second skin, 0 in FO4.
     ImU32 CardBg();
     // A pane whose glass takes an explicit opacity (used by the perf overlays).
     void PaneWithAlpha(ImDrawList* dl, const Rc& r, float alpha);
-    // Second-skin selection band: gold, light in the middle.
+    // The selection band: gold, light in the middle (second skin); Skyrim's rules and diamonds, FO3 / FNV's tinted box.
     void Band(ImDrawList* dl, float x0, float y0, float x1, float y1);
     void Head(ImDrawList* dl, float x0, float y0, float x1, float y1);
     void Caret(ImDrawList* dl, float cx, float cy, bool open, ImU32 c, bool edge = true);

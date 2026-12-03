@@ -10,12 +10,17 @@ namespace fusionui::client {
     public:
         // "<label> <version>", or empty when the mod sets no version.
         static std::string Title(const char* label, const char* version);
-        explicit SettingsHost(std::string title = {}) : title_(std::move(title)) {}
+        explicit SettingsHost(std::string title = {}, std::string label = {}, void (*reset)() = nullptr)
+            : title_(std::move(title)), label_(std::move(label)), reset_(reset) {}
         void Draw(Client& client, const FrameContext& frame, bool familyControlled = false);
         void Reset() { closeArmed_ = false; popupWasOpen_ = false; activeWasSet_ = false; navigationRestored_ = false; }
 
     private:
+        void DrawResetAll();
+
         std::string title_;
+        std::string label_;
+        void (*reset_)() = nullptr;
         bool closeArmed_{};
         bool popupWasOpen_{};
         bool activeWasSet_{};

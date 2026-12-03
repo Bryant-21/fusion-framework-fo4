@@ -4,6 +4,7 @@
 #include "fusionframework/Require.h"
 #include "fusionframework/Translations.h"
 #include "fusionframework/Travel.h"
+#include "fusionframework/WorldStyle.h"
 #include "FrameworkToml.h"
 #include "game/Host.h"
 #include "animation/AnimationBridge.h"
@@ -28,6 +29,7 @@
 #include "fixes/StreamerColdList.h"
 #include "fixes/StreamerSlots.h"
 #include "modelswap/ModelSwap.h"
+#include "loadscreens/LoadScreens.h"
 #include "music/BattleMusic.h"
 #include "tes/Progression.h"
 #include "tes/Tes.h"
@@ -54,6 +56,10 @@ void Save(const F4SE::SerializationInterface* serial);
 bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length);
 void Revert();
 void Refresh();
+}
+
+namespace fusionframework::languages {
+void Init();
 }
 
 namespace fusionframework::pipboy {
@@ -130,8 +136,11 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::Install();
+        fusionui::gamestyle::SetWorldStyleSource(fusionframework::world::Style);
         if (fusionframework::FrameworkToml().Load().GetBool("BattleMusic", "bEnabled", true))
             fusionframework::battlemusic::Install();
+        if (fusionframework::FrameworkToml().Load().GetBool("LoadScreens", "bEnabled", true))
+            fusionframework::loadscreens::Install();
         if (fusionframework::FrameworkToml().Load().GetBool("ModelSwaps", "bEnabled", true))
             fusionframework::modelswap::Install();
         fusionframework::vendors::quicktrade::Install();
@@ -183,6 +192,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
     F4SE::Init(a_f4se, info);
     fusionframework::dll_log::Open("FusionFramework");
     InstallSwitchedFixes();
+    fusionframework::languages::Init();
     if (auto* serial = F4SE::GetSerializationInterface()) {
         serial->SetUniqueID('FFWK');
         serial->SetSaveCallback(Save);

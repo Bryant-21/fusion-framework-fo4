@@ -1,16 +1,21 @@
 #include "fusionui/modern/Theme.h"
 
 #include "fusionui/Common.h"
+#include "fusionui/GameStyle.h"
+#include "core/StyleFonts.h"
+#include "kit/Localization.h"
 #include "fusionui/fo76/Style.h"
 
 #include <algorithm>
 #include <array>
+#include <vector>
 
 namespace fusionui::modern::theme {
     namespace {
         struct ContextTheme {
             Fonts fonts;
             Fonts condensed;
+            Fonts london;  // gamestyle::LondonType: London's type over `condensed`
             Fonts skyrim;
             Fonts starfield;
             Fonts terminal;
@@ -32,11 +37,22 @@ namespace fusionui::modern::theme {
 
         // Font Awesome icons plus the arrows, stars and box glyphs the text fonts lack.
         // Font Awesome Solid and Brands share one code point space, so both merge into the text fonts.
-        ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir) {
-            const std::array merge{common::FontMerge{iconDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}},
-                                   common::FontMerge{iconDir / "Font_Awesome_7_Brands-Regular-400.otf", {0.0F, 0.5F}},
-                                   common::FontMerge{common::WindowsFont(L"seguisym.ttf")}};
-            return common::LoadFont(file, iconDir.empty() ? std::span(merge).subspan(2) : std::span(merge));
+        // Then Roboto for the Cyrillic and Latin Extended letters the game-style faces lack, then CJK. `under` fills
+        // `file`'s gaps ahead of all of them; `sizeScale` as common::LoadFont's.
+        ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir, bool bold = false,
+                     const std::filesystem::path& under = {}, float sizeScale = 1.0F) {
+            std::vector<common::FontMerge> merge;
+            if (!under.empty()) merge.push_back({under});
+            if (!iconDir.empty()) {
+                merge.push_back({iconDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}});
+                merge.push_back({iconDir / "Font_Awesome_7_Brands-Regular-400.otf", {0.0F, 0.5F}});
+            }
+            merge.push_back({common::WindowsFont(L"seguisym.ttf")});
+            if (!iconDir.empty()) {
+                merge.push_back({iconDir / (bold ? "Roboto-Bold.ttf" : "Roboto-Regular.ttf")});
+                for (const auto& cjk : localization::CjkFonts(bold)) merge.push_back({iconDir / cjk});
+            }
+            return common::LoadFont(file, merge, sizeScale);
         }
 
         ImVec4 Blend(ImU32 a, ImU32 b, float weight) {
@@ -125,10 +141,11 @@ namespace fusionui::modern::theme {
                 Sidebar = IM_COL32(0x13, 0x16, 0x19, 0xFF);
                 Surface = IM_COL32(0x1C, 0x20, 0x24, 0xFF);
                 Input = IM_COL32(0x26, 0x2A, 0x2F, 0xFF);
-                Border = IM_COL32(0x83, 0x88, 0x8B, 0xFF);
+                // Fusion HUD draws Skyrim's fine rules in the ink at 0.6
+                Border = Mix(black, hud, 0.6F);
                 Text = hud;
                 Muted = Mix(black, hud, 0.85F);
-                Faint = IM_COL32(0x86, 0x8A, 0x8D, 0xFF);
+                Faint = Mix(black, hud, 0.5F);
                 AssignAccent(hud, IM_COL32(0x15, 0x18, 0x1B, 0xFF));
                 AccentSoft = WithAlpha(Accent, 0x20);
                 Statuses(IM_COL32(0xBA, 0xD1, 0xB2, 0xFF), IM_COL32(0xD9, 0xC7, 0x9A, 0xFF), IM_COL32(0xEA, 0x8D, 0x88, 0xFF));
@@ -145,32 +162,21 @@ namespace fusionui::modern::theme {
                 AssignAccent(hud, IM_COL32(0x0B, 0x16, 0x22, 0xFF));
                 Statuses(IM_COL32(0x8E, 0xD0, 0xC6, 0xFF), IM_COL32(0xE5, 0xC5, 0x7A, 0xFF), IM_COL32(0xF0, 0x8A, 0x81, 0xFF));
                 break;
-            case Family::Fallout3: {
-                const ImU32 phosphor = hud;
-                Background = IM_COL32(0x04, 0x0C, 0x07, 0xFF);
-                Sidebar = IM_COL32(0x07, 0x16, 0x0C, 0xFF);
-                Surface = IM_COL32(0x0A, 0x20, 0x10, 0xFF);
-                Input = IM_COL32(0x0C, 0x2B, 0x16, 0xFF);
+            case Family::Fallout3:
+            case Family::NewVegas: {
+                // Pip-Boy 3000 phosphor in the HUD colour on Fusion HUD's neutral FO3 / FNV glass (styles/Frames.h: 13 13 13).
+                const ImU32 phosphor = hud, glass = IM_COL32(0x0D, 0x0D, 0x0D, 0xFF);
+                Background = glass;
+                Sidebar = IM_COL32(0x0A, 0x0A, 0x0A, 0xFF);
+                Surface = Mix(glass, phosphor, 0.08F);
+                Input = Mix(glass, phosphor, 0.14F);
                 Border = Mix(black, phosphor, 0.67F);
                 Text = phosphor;
                 Muted = Mix(black, phosphor, 0.78F);
                 Faint = Mix(black, phosphor, 0.56F);
                 AssignAccent(phosphor, Background);
+                AccentSoft = WithAlpha(phosphor, 40);
                 Statuses(phosphor, IM_COL32(0xE8, 0xD2, 0x74, 0xFF), IM_COL32(0xF5, 0x88, 0x75, 0xFF));
-                break;
-            }
-            case Family::NewVegas: {
-                const ImU32 amber = hud;
-                Background = IM_COL32(0x12, 0x0B, 0x04, 0xFF);
-                Sidebar = IM_COL32(0x20, 0x15, 0x09, 0xFF);
-                Surface = IM_COL32(0x2C, 0x1D, 0x0C, 0xFF);
-                Input = IM_COL32(0x39, 0x27, 0x10, 0xFF);
-                Border = Mix(black, amber, 0.70F);
-                Text = amber;
-                Muted = Mix(black, amber, 0.83F);
-                Faint = Mix(black, amber, 0.62F);
-                AssignAccent(amber, Background);
-                Statuses(IM_COL32(0xBA, 0xD7, 0x85, 0xFF), amber, IM_COL32(0xF2, 0x8A, 0x72, 0xFF));
                 break;
             }
             default:
@@ -349,7 +355,7 @@ namespace fusionui::modern::theme {
         auto& current = Current();
         auto& fonts = current.fonts;
         fonts.body = Load(dir / "Roboto-Regular.ttf", dir);
-        fonts.bold = Load(dir / "Roboto-Bold.ttf", dir);
+        fonts.bold = Load(dir / "Roboto-Bold.ttf", dir, true);
         fonts.mono = Load(dir / "Inconsolata-Medium.ttf", dir);
         const auto& kit = common::CurrentFonts();
         if (!fonts.body) fonts.body = kit.regular ? kit.regular : ImGui::GetIO().Fonts->AddFontDefault();
@@ -357,7 +363,7 @@ namespace fusionui::modern::theme {
         if (!fonts.mono) fonts.mono = fonts.body;
         auto& condensed = current.condensed;
         condensed.body = Load(dir / "RobotoCondensed-Regular.ttf", dir);
-        condensed.bold = Load(dir / "RobotoCondensed-Bold.ttf", dir);
+        condensed.bold = Load(dir / "RobotoCondensed-Bold.ttf", dir, true);
         if (!condensed.body) condensed.body = fonts.body;
         if (!condensed.bold) condensed.bold = fonts.bold;
         condensed.card = Load(dir / "BreeSerif-Regular.ttf", dir);
@@ -366,16 +372,23 @@ namespace fusionui::modern::theme {
         if (!terminal) terminal = fonts.mono;
         condensed.mono = terminal;
         current.terminal = {terminal, terminal, terminal};
+        // London's type at Roboto Condensed's em (core/StyleFonts.h), Roboto Condensed filling what it lacks.
+        auto& london = current.london;
+        london = condensed;
+        if (auto* body = Load(dir / "Railway.otf", dir, false, dir / "RobotoCondensed-Regular.ttf", core::styles::kRailwayScale))
+            london.body = body;
+        if (auto* bold = Load(dir / "Cabin-Bold.ttf", dir, true, dir / "RobotoCondensed-Bold.ttf", core::styles::kCabinBoldScale))
+            london.bold = bold;
         auto& skyrim = current.skyrim;
         skyrim.body = Load(dir / "Jost-Light.ttf", dir);
-        skyrim.bold = Load(dir / "Jost-Medium.ttf", dir);
+        skyrim.bold = Load(dir / "Jost-Medium.ttf", dir, true);
         skyrim.mono = fonts.mono;
         if (!skyrim.bold) skyrim.bold = skyrim.body ? skyrim.body : condensed.bold;
         if (!skyrim.body) skyrim.body = condensed.body;
         auto& starfield = current.starfield;
         // Starfield's $MAIN_Font_Bold is the squared NB Architekt (HUD, titles, list captions) and its body face the
         // rounded NB Grotesk Semibold (subtitles, message and dialogue text): Chakra Petch and Barlow stand in for them.
-        starfield.body = Load(dir / "Barlow-SemiBold.ttf", dir);
+        starfield.body = Load(dir / "Barlow-SemiBold.ttf", dir, true);
         starfield.bold = Load(dir / "ChakraPetch-Light.ttf", dir);
         starfield.mono = terminal;
         if (!starfield.body) starfield.body = fonts.body;
@@ -390,6 +403,8 @@ namespace fusionui::modern::theme {
         case Family::Fallout3:
         case Family::NewVegas: return current.terminal.body ? current.terminal : current.fonts;
         case Family::Fallout4:
+            if (gamestyle::LondonType() && current.london.body) return current.london;
+            [[fallthrough]];
         case Family::Fallout76: return current.condensed.body ? current.condensed : current.fonts;
         case Family::Skyrim: return current.skyrim.body ? current.skyrim : current.fonts;
         case Family::Starfield: return current.starfield.body ? current.starfield : current.fonts;
@@ -404,14 +419,17 @@ namespace fusionui::modern::theme {
 
     float Round(float value) { return CurrentAppearance().family == Family::Modern ? Px(value) : 0.0F; }
 
+    // Modern, Skyrim and FO3 / FNV tint a selection and keep its text; the others fill it solid.
     ImU32 SelectionFill() {
         const auto family = CurrentAppearance().family;
-        return family == Family::Modern || family == Family::Skyrim ? AccentSoft : Accent;
+        const bool tinted = family == Family::Modern || family == Family::Skyrim || family == Family::Fallout3 || family == Family::NewVegas;
+        return tinted ? AccentSoft : Accent;
     }
 
     ImU32 SelectionText() {
         const auto family = CurrentAppearance().family;
-        return family == Family::Modern || family == Family::Skyrim ? Text : OnAccent;
+        const bool tinted = family == Family::Modern || family == Family::Skyrim || family == Family::Fallout3 || family == Family::NewVegas;
+        return tinted ? Text : OnAccent;
     }
 
     std::array<ImU32, kColors.size()> SharedColors() {

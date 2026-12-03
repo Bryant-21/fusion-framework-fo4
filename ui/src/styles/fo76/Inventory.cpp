@@ -410,6 +410,8 @@ namespace fusionui::fo76 {
             if (!layout.unlocked.empty())
                 ShadowText(961.5F, 483.6F, 24.0F, layout.unlocked, theme::Hud(theme::Ink), false, 0.0F, Align::Center, halo);
             Window(640.5F, 519.7F, 1282.4F, 930.1F);
+            // Shape 411's header band: #111414 at 95 % over the body's 85 %, the 67 % layer that makes up the difference.
+            Rect(640.5F, 519.7F, 1282.4F, 519.7F + 40.25F, IM_COL32(0x11, 0x14, 0x14, 170));
             ShadowText(657.9F, 527.4F, 24.0F, Upper(layout.header), theme::Hud(theme::Gold), true, -0.4F, Align::Left, halo);
             // The right panel is built like the ITEM STATS card: its header strip and a band per row, filled to the bottom.
             constexpr float kRightTop = 519.7F, kRightBottom = 930.2F, kRightMid = 1468.8F;

@@ -8,6 +8,13 @@ namespace LeftHand {
     // of AE Actor::RemoveWeapon at OG's spot, with OG's buffered-object loop and RemovePart. Moved from Northern Fables
     // (in game there).
     inline constexpr REL::VariantID RemoveBipedWeapon{ 919473, 2194354 };
+    // BGSMod::DetachParentsAddedByNode(NiPointer<NiAVObject>* part, NiNode* root): for each of the part's mod attach
+    // points (P-Barrel...) detaches the first node of that name found under `root`. OG 0x2F3990, AE 1.11.240 0x4356F0.
+    inline constexpr REL::VariantID DetachParentsAddedByNode{ 1548116, 2197536 };
+    // Its call in BipedAnim::RemovePart (ids::AnimationBridge::RemovePart), which passes &BIPOBJECT::partClone and the
+    // biped's whole root (redb: OG 1.10.163 0x1BE2C6, AE 1.11.240 0x358DA9; AE checked on disk).
+    inline constexpr std::ptrdiff_t kRemovePartDetachCallOg = 0x376;
+    inline constexpr std::ptrdiff_t kRemovePartDetachCallAe = 0x2F9;
 }
 namespace Explosion {
     inline constexpr REL::VariantID SpawnExplosion{ 1013178, 2236642 };
@@ -174,6 +181,13 @@ namespace BattleMusic {
     // AE 0x828F80), added by BGSLocation::CheckLocationCleared. Both are MMT_ADD through ProcessMusicEvent; nothing removes them.
     inline constexpr REL::VariantID QDeathMusic{ 1489111, 2214788 };
     inline constexpr REL::VariantID QDungeonClearedMusic{ 438275, 2214786 };
+}
+// World load screens (src/loadscreens); evidence in docs/re/load-screens.md.
+namespace LoadScreens {
+    // bool TESLoadScreen::CanDisplay(): the screen's conditions on the player. Its one caller on both runtimes is
+    // LoadingMenu::PopulateLoadScreens' screen collector (OG 1.10.163 0x4DFF40 from 0x129B7EA; AE 1.11.240 0x5B0010
+    // from 0x1069FD6, the collector inlined into ForEachFormOfType AL 2249240). 19 bytes: player read, jmp IsTrue.
+    inline constexpr REL::VariantID CanDisplay{ 78520, 2204239 };
 }
 // Model swaps (src/modelswap), moved from Tales.
 namespace ModelSwap {

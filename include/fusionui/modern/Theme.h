@@ -114,6 +114,11 @@ namespace fusionui::modern::theme {
     // Switches the look live and saves it for this client, or (allWindows) as the shared choice that
     // every B21 window without its own follows, clearing the other clients' own choices.
     void SetFamily(Family family, bool allWindows = false);
+    // Whether this client has its own theme, and dropping it so it follows the shared game style again.
+    bool OwnFamily();
+    void FollowGameStyle();
+    // "Follow HUD style" in Fusion Settings (which follows the HUD's resolved style), else "Follow Fusion style".
+    std::string_view FollowLabel();
     // Corner radius for this family: `value` scaled in Modern, square otherwise.
     float Round(float value);
     ImU32 SelectionFill();

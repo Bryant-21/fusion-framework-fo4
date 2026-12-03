@@ -1,4 +1,5 @@
 #include "perf/Overlay.h"
+#include "kit/Localization.h"
 #include "perf/PerfHost.h"
 #include "game/GameState.h"
 #include "fusionui/Common.h"
@@ -408,7 +409,7 @@ namespace fusionui::perf {
             void Draw(const FrameContext&) override {
                 ImGui::SetCursorPos({theme::Px(24), theme::Px(20)});
                 ImGui::BeginChild("performanceContent", {-theme::Px(24), -theme::Px(16)});
-                w::Title("Performance");
+                w::Title(localization::Text("Performance"));
                 fusionui::perf::DrawPage();
                 ImGui::EndChild();
             }

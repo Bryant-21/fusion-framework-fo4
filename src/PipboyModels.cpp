@@ -4,6 +4,7 @@
 #include "fusionframework/PipboyModels.h"
 #include "fusionframework/PluginCatalog.h"
 #include "GameIDs.h"
+#include "fusionui/GameStyle.h"
 
 #include <atomic>
 #include <chrono>
@@ -241,6 +242,7 @@ void Publish(const WornSlot& slot)
     const auto found = std::find_if(models.begin(), models.end(), [&](const Model& m) { return index && m.addonIndex == index; });
     const std::scoped_lock lock{fittedLock};
     fitted = found == models.end() ? Fitted{} : Fitted{found->id, found->style};
+    fusionui::gamestyle::SetFittedPipboyStyle(fitted.style);
 }
 
 bool HasKeyword(const WornSlot& slot, RE::BGSKeyword* keyword)

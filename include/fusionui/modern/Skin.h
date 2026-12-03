@@ -38,6 +38,27 @@ namespace fusionui::modern::skin
 		return Rgba(ch(ChR(a_hud), a_r, kVanillaHud[0]), ch(ChG(a_hud), a_g, kVanillaHud[1]), ch(ChB(a_hud), a_b, kVanillaHud[2]), a_a);
 	}
 
+	// Which game's menus the skin draws. Fo4 / Fo76 are skins 0 / 1; Skyrim, Starfield and Classic (Fallout 3 / New Vegas)
+	// draw the skin's layout in Fusion HUD's look for that game (styles/Frames.h Panel, MenuParts Highlight); Themed is
+	// skin 1's layout in a theme's colours (FromTheme).
+	enum class Look
+	{
+		Fo4,
+		Fo76,
+		Skyrim,
+		Starfield,
+		Classic,
+		Themed
+	};
+
+	// Skyrim sets its menus in mixed case; the others keep the skin's capitals (Starfield's captions, FO3/FNV's tabs).
+	[[nodiscard]] constexpr bool Capitals(Look a_look) noexcept { return a_look != Look::Skyrim; }
+	// The looks whose panes (and tool windows) draw Fusion HUD's panel frame instead of a plain border.
+	[[nodiscard]] constexpr bool FramesItself(Look a_look) noexcept
+	{
+		return a_look == Look::Skyrim || a_look == Look::Starfield || a_look == Look::Classic;
+	}
+
 	struct Palette
 	{
 		Col glass, sideGlass, cardBg, text, accent, dim, faint, edge, sel, field, line, rowLine, stripe, red, e1, e2, bg;
@@ -45,6 +66,8 @@ namespace fusionui::modern::skin
 		Col scrollFill, scrollEdge, scrollThumb, scrollLine, keyGlass, keyLine;
 		Col band, bandLight, inkOnSel;  // the selection band (edges, centre) and the text on it
 		bool brackets;
+		Look look;
+		Col onAccent;  // text on a solid accent fill (a primary button, a switched-on knob)
 	};
 	inline constexpr Col kInkOnSel = Rgba(0x18, 0x1c, 0x1d);
 	inline constexpr Col kBandGold = Rgba(0xf5, 0xcb, 0x5b), kBandLight = Rgba(0xf9, 0xe1, 0x8c);
@@ -88,6 +111,8 @@ namespace fusionui::modern::skin
 			p.bandLight = p.accent;
 			p.inkOnSel = Rgba(0, 0, 0);
 			p.brackets = true;
+			p.look = Look::Fo4;
+			p.onAccent = p.inkOnSel;
 			return p;
 		}
 		p.glass = Rgba(24, 28, 29, 0.88F);
@@ -122,6 +147,8 @@ namespace fusionui::modern::skin
 		p.bandLight = kBandLight;
 		p.inkOnSel = kInkOnSel;
 		p.brackets = false;
+		p.look = Look::Fo76;
+		p.onAccent = kInkOnSel;
 		return p;
 	}
 
@@ -177,8 +204,113 @@ namespace fusionui::modern::skin
 		p.bandLight = Mix(a_t.accent, white, 0.35F);
 		p.inkOnSel = a_t.onAccent;
 		p.brackets = false;
+		p.look = Look::Themed;
+		p.onAccent = a_t.onAccent;
 		return p;
 	}
+
+	// Skyrim, Starfield and Classic in Fusion HUD's inks: the player's HUD colour on the game's own glass (styles/Frames.h
+	// Panel: Skyrim black at 190, Starfield navy 16 27 39 at 225, FO3 / FNV neutral 13 13 13 at 170). Skyrim and Classic
+	// mark a selection without filling it, so their band ink is the text; Starfield fills it solid.
+	[[nodiscard]] inline Palette ForLook(Look a_look, Col a_hud) noexcept
+	{
+		if (a_look == Look::Fo4 || a_look == Look::Fo76) return For(a_look == Look::Fo4 ? 0 : 1, a_hud);
+		constexpr Col black = Rgba(0, 0, 0);
+		const Col hud = WithA(a_hud, 255);
+		const auto shade = [&](float a_k, int a_a = 255) { return WithA(Mix(black, hud, a_k), a_a); };
+		Palette p{};
+		p.text = hud;
+		p.accent = hud;
+		p.red = Rgba(0xf0, 0x6e, 0x5a);
+		p.sel = 0;
+		p.line = 0;
+		p.rowLine = 0;
+		p.stripe = 0;
+		p.cardBg = 0;
+		p.scrollThumb = hud;
+		p.keyLine = hud;
+		p.brackets = false;
+		p.look = a_look;
+		switch (a_look) {
+		case Look::Skyrim:
+			p.glass = Rgba(0, 0, 0, 0.745F);
+			p.sideGlass = Rgba(0, 0, 0, 0.8F);
+			p.dim = shade(0.62F);
+			p.faint = WithA(hud, 64);
+			p.edge = WithA(hud, 153);
+			p.field = Rgba(0, 0, 0, 0.45F);
+			p.e1 = Rgba(0, 0, 0, 0.75F);
+			p.e2 = 0;
+			p.bg = Rgba(10, 10, 10);
+			p.headBar = 0;
+			p.paneLine = WithA(hud, 153);
+			p.rowSep = WithA(hud, 38);
+			p.railLine = WithA(hud, 153);
+			p.scrollFill = Rgba(0, 0, 0, 0.5F);
+			p.scrollEdge = WithA(hud, 90);
+			p.scrollLine = black;
+			p.keyGlass = 0;
+			p.band = 0;
+			p.bandLight = 0;
+			p.inkOnSel = hud;
+			p.onAccent = Rgba(10, 10, 10);
+			break;
+		case Look::Starfield:
+			p.glass = Rgba(16, 27, 39, 0.882F);
+			p.sideGlass = Rgba(0x0c, 0x18, 0x21, 0.92F);
+			p.cardBg = Rgba(0x3a, 0x43, 0x48, 0.35F);  // the game's unselected list row, held back so the navy shows
+			p.dim = shade(0.66F);
+			p.faint = WithA(hud, 64);
+			p.edge = WithA(hud, 166);
+			p.field = Rgba(0x0c, 0x18, 0x21, 0.85F);
+			p.e1 = 0;
+			p.e2 = 0;
+			p.bg = Rgba(0x0c, 0x18, 0x21);
+			p.headBar = Rgba(0x12, 0x19, 0x23, 0.96F);
+			p.paneLine = WithA(hud, 166);
+			p.rowSep = Rgba(0x5e, 0x66, 0x71, 0.5F);
+			p.railLine = Rgba(0x5e, 0x66, 0x71);
+			p.scrollFill = Rgba(0x0c, 0x18, 0x21);
+			p.scrollEdge = Rgba(0x5e, 0x66, 0x71);
+			p.scrollLine = Rgba(0x0c, 0x18, 0x21);
+			p.keyGlass = Rgba(0x0c, 0x18, 0x21, 0.8F);
+			p.band = hud;
+			p.bandLight = hud;
+			p.inkOnSel = Rgba(0, 0, 0);
+			p.onAccent = p.inkOnSel;
+			break;
+		default:  // Classic: Pip-Boy 3000 phosphor in the HUD colour
+			p.glass = Rgba(13, 13, 13, 0.667F);
+			p.sideGlass = p.glass;
+			p.dim = shade(0.55F);
+			p.faint = WithA(hud, 70);
+			p.edge = hud;
+			p.sel = WithA(hud, 40);
+			p.field = WithA(shade(0.12F), 160);
+			p.e1 = Rgba(0, 0, 0, 0.6F);
+			p.e2 = 0;
+			p.bg = Rgba(13, 13, 13);
+			p.headBar = WithA(hud, 28);
+			p.paneLine = hud;
+			p.rowSep = WithA(hud, 38);
+			p.railLine = WithA(hud, 120);
+			p.scrollFill = Rgba(13, 13, 13);
+			p.scrollEdge = WithA(hud, 90);
+			p.scrollLine = black;
+			p.keyGlass = 0;
+			p.band = WithA(hud, 40);
+			p.bandLight = p.band;
+			p.inkOnSel = hud;
+			p.onAccent = Rgba(13, 13, 13);
+			break;
+		}
+		p.numberBg = p.field;
+		return p;
+	}
+
+	// How far a Classic pane's soft black backing fades to clear inside its brackets (styles/Frames.h kClassicFeather: the
+	// visible part of solid_black.dds's alpha ramp).
+	inline constexpr float kClassicFeather = 16.0F;
 
 	// ---- sizes (px at 1080, both skins)
 	inline constexpr float kWindowW = 1680.0F, kWindowH = 1000.0F;

@@ -1,15 +1,18 @@
 #include "client/SettingsHost.h"
 #include "client/SettingsNav.h"
+#include "core/StyleFonts.h"
 #include "fusionui/Common.h"
 #include "fusionui/Settings.h"
 #include "fusionui/Texture.h"
 #include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
+#include "kit/Localization.h"
 
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <string>
 #include <utility>
@@ -31,7 +34,7 @@ namespace fusionui::client {
             }
             if (category == "Fusion" && fusion) return &*fusion;
             if (category == "BACUP" && bacup) return &*bacup;
-            if (category == "B21" && b21) return &*b21;
+            if (category == "Bryant21" && b21) return &*b21;
             return nullptr;
         }
     }
@@ -58,7 +61,7 @@ namespace fusionui::client {
             ImGui::BeginChild("##searchResults", {0, 0}, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
             ImGui::PopStyleVar();
             if (hits.empty()) {
-                w::EmptyState("No settings match this search");
+                w::EmptyState(localization::Text("No settings match this search"));
                 ImGui::EndChild();
                 return;
             }
@@ -81,10 +84,11 @@ namespace fusionui::client {
                     }
                     auto* list = ImGui::GetWindowDrawList();
                     const float size = theme::Px(theme::BodySize), y = pos.y + (height - size) / 2;
-                    list->AddText(theme::CurrentFonts().body, size, {pos.x + theme::Px(12), y}, sk::Active() ? sk::P().text : theme::Text, hit.label);
-                    const char* where = hit.section[0] ? hit.section : "All settings";
-                    const float whereWidth = theme::CurrentFonts().body->CalcTextSizeA(size, FLT_MAX, 0, where).x;
-                    list->AddText(theme::CurrentFonts().body, size, {pos.x + width - theme::Px(12) - whereWidth, y}, sk::Active() ? sk::P().dim : theme::Muted, where);
+                    const auto hitLabel = localization::Text(hit.label);
+                    list->AddText(theme::CurrentFonts().body, size, {pos.x + theme::Px(12), y}, sk::Active() ? sk::P().text : theme::Text, hitLabel.c_str());
+                    const std::string where = hit.section[0] ? std::string(hit.section) : localization::Text("All settings");
+                    const float whereWidth = theme::CurrentFonts().body->CalcTextSizeA(size, FLT_MAX, 0, where.c_str()).x;
+                    list->AddText(theme::CurrentFonts().body, size, {pos.x + width - theme::Px(12) - whereWidth, y}, sk::Active() ? sk::P().dim : theme::Muted, where.c_str());
                     ImGui::PopID();
                 }
                 ImGui::Dummy({0, theme::Px(16)});
@@ -98,6 +102,34 @@ namespace fusionui::client {
         std::string title = label && label[0] ? std::string(label) + "  " : std::string();
         if (version[0] >= '0' && version[0] <= '9') title += 'v';
         return title + version;
+    }
+
+    // Drawn after the page, in a child of its own, so it sits above the page's children on the right of its title line.
+    void SettingsHost::DrawResetAll() {
+        namespace w = modern::w;
+        namespace sk = modern::w::skin;
+        const auto label = localization::Text("Reset all");
+        const bool skinned = sk::Active();
+        const ImVec2 pad = ImGui::GetStyle().FramePadding;
+        const float width = skinned ? sk::ButtonWidth(label) : ImGui::CalcTextSize(label.c_str()).x + pad.x * 2;
+        const float height = skinned ? sk::S(sk::kButtonH) : ImGui::GetFrameHeight();
+        const float inset = modern::theme::Px(24);
+        ImGui::SetCursorPos({std::max(0.0F, ImGui::GetWindowContentRegionMax().x - width - inset), modern::theme::Px(20)});
+        ImGui::BeginChild("##settingsResetAll", {width, height}, ImGuiChildFlags_NavFlattened,
+                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+        if (w::Danger(label.c_str())) ImGui::OpenPopup("##resetAllConfirm");
+        w::Tooltip(localization::Text("Every setting on this page back to its default.").c_str());
+        const auto text = localization::Format("Put every {} setting back to its default?", label_);
+        if (w::BeginConfirm("##resetAllConfirm", label, text)) {
+            if (w::Danger(localization::Text("Reset everything").c_str())) {
+                reset_();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine(0, skinned ? sk::S(sk::kButtonGap) : modern::theme::Px(8));
+            if (w::Button(localization::Text("Cancel").c_str())) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        ImGui::EndChild();
     }
 
     void SettingsHost::Draw(Client& client, const FrameContext& frame, bool familyControlled) {
@@ -120,9 +152,12 @@ namespace fusionui::client {
         bool close{};
         const bool armed = closeArmed_;
         if (!ImGui::IsKeyDown(ImGuiKey_Escape) && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceRight)) closeArmed_ = true;
-        ImGui::PushFont(theme::CurrentFonts().body, theme::Px(theme::BodySize));
-        // The game families draw the settings skin (F4FS's menu): FO4 skin 0, FO76 skin 1, the rest skin 1 in their
-        // colours. Modern keeps its own chrome.
+        // Panels' own text in the family's face at that face's em, as the skin sets its words (1 for FO4, FO76 and Modern).
+        const auto family = theme::CurrentAppearance().family;
+        ImGui::PushFont(theme::CurrentFonts().body,
+                        theme::Px(theme::BodySize) * core::styles::FontEm(family, false) / core::styles::FontEm(theme::Family::Fallout4, false));
+        // The game families draw the settings skin (F4FS's menu): FO4 skin 0, FO76 skin 1, Skyrim, Starfield and FO3 / FNV
+        // their game's look (sk::Begin). Modern keeps its own chrome.
         const bool skinned = theme::CurrentAppearance().family != theme::Family::Modern;
         if (skinned) {
             sk::Begin(common::HudColor());
@@ -138,18 +173,37 @@ namespace fusionui::client {
                 sk::SidePane(dl, panes.list);
                 sk::Pane(dl, panes.page);
             }
-            const auto bar = w::DrawTopBar({.glyph = skinned ? nullptr : modern::icon::Gear, .title = "Fusion settings", .version = title_,
-                .search = settingsSearch, .searchSize = sizeof(settingsSearch), .searchHint = "Search settings",
+            const auto barTitle = localization::Text("Fusion settings");
+            const auto searchHint = localization::Text("Search settings");
+            const auto quickTooltip = localization::Text("Settings appearance");
+            const auto closeTooltip = localization::Text("Close (Esc / B)");
+            const auto bar = w::DrawTopBar({.glyph = skinned ? nullptr : modern::icon::Gear, .title = barTitle.c_str(), .version = title_,
+                .search = settingsSearch, .searchSize = sizeof(settingsSearch), .searchHint = searchHint.c_str(),
                 .quick = &appearance_,
                 .quickRows = [&] {
-                    w::Heading("Mod list");
-                    if (w::Switch("Expand mod settings on open", autoExpand)) {
+                    if (const auto* host = localization::Installed()) {
+                        w::Heading(localization::Text("Language"));
+                        const auto chosen = host->chosen();
+                        const auto name = [](const std::string& code) {
+                            return code == "auto" ? localization::Text("Follow game language") : localization::NativeName(code);
+                        };
+                        ImGui::SetNextItemWidth(-1);
+                        if (ImGui::BeginCombo("##fusionLanguage", name(chosen).c_str())) {
+                            auto options = host->languages();
+                            options.insert(options.begin(), "auto");
+                            for (const auto& option : options)
+                                if (ImGui::Selectable(name(option).c_str(), option == chosen) && option != chosen) host->choose(option);
+                            ImGui::EndCombo();
+                        }
+                    }
+                    w::Heading(localization::Text("Mod list"));
+                    if (w::Switch(localization::Text("Expand mod settings on open").c_str(), autoExpand)) {
                         theme::SaveWindowFlag("FUSIONUI_Settings", "ExpandModSettings", !autoExpand);
                         autoExpand_ = navigationExpanded_ = !autoExpand;
                     }
                 },
-                .quickTooltip = "Settings appearance", .launcherSelf = &client, .launcherId = "fusionuiSettings",
-                .fullscreen = &fullscreen_, .closeTooltip = "Close (Esc / B)"});
+                .quickTooltip = quickTooltip.c_str(), .launcherSelf = &client, .launcherId = "fusionuiSettings",
+                .fullscreen = &fullscreen_, .closeTooltip = closeTooltip.c_str()});
             if (bar.fullscreenToggled) theme::SaveFullscreen("FUSIONUI_Settings", fullscreen_);
             close = bar.close;
             settingsnav::NoteSearch(bar.searchId);
@@ -182,7 +236,7 @@ namespace fusionui::client {
             }
             std::ranges::stable_sort(categories, {}, lower);
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Script Extender"; });
-            std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "B21"; });
+            std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Bryant21"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Fusion"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "BACUP"; });
             const auto favoriteKey = [](const auto& panel) { return std::string("Favorite:") + (panel.label ? panel.label : ""); };
@@ -196,6 +250,7 @@ namespace fusionui::client {
             // star (right) shows while it is a favourite or the row is hovered.
             const auto drawModernPanel = [&](const auto& panel) {
                 ImGui::PushID(static_cast<int>(panel.id));
+                const auto panelLabel = localization::Text(panel.label ? panel.label : "");
                 const bool favorite = isFavorite(panel);
                 const float side = ImGui::GetFrameHeight();
                 ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {0, 0});
@@ -203,11 +258,11 @@ namespace fusionui::client {
                     ImGui::TableSetupColumn("mod", ImGuiTableColumnFlags_WidthStretch);
                     ImGui::TableSetupColumn("favorite", ImGuiTableColumnFlags_WidthFixed, side + theme::Px(4));
                     ImGui::TableNextColumn();
-                    if (w::NavigationItem("##mod", panel.label, panel.icon, panel.selected != 0,
+                    if (w::NavigationItem("##mod", panelLabel.c_str(), panel.icon, panel.selected != 0,
                                           panel.selected ? &navigationExpanded_ : nullptr)) OpenSettings(panel.id);
                     ImGui::TableNextColumn();
                     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (theme::Px(44) - side) / 2);
-                    if (w::Icon("favorite", modern::icon::Star, favorite ? "Remove from favorites" : "Add to favorites", favorite))
+                    if (w::Icon("favorite", modern::icon::Star, (favorite ? localization::Text("Remove from favorites") : localization::Text("Add to favorites")).c_str(), favorite))
                     {
                         favorites_[favoriteKey(panel)] = !favorite;
                         theme::SaveWindowFlag("FUSIONUI_Settings", favoriteKey(panel), !favorite);
@@ -225,12 +280,13 @@ namespace fusionui::client {
             const auto drawPanel = [&](const auto& panel) {
                 if (!skinned) return drawModernPanel(panel);
                 ImGui::PushID(static_cast<int>(panel.id));
+                const auto panelLabel = localization::Text(panel.label ? panel.label : "");
                 const bool favorite = isFavorite(panel);
                 const bool selected = panel.selected != 0;
                 // The band marks the open page: the mod's own row only while none of its pages shows under it.
                 const bool banded = selected && !(navigationExpanded_ && modPages_);
                 ImGui::SetNextItemAllowOverlap();
-                if (w::NavigationItem("##mod", panel.label, nullptr, banded)) OpenSettings(panel.id);
+                if (w::NavigationItem("##mod", panelLabel.c_str(), nullptr, banded)) OpenSettings(panel.id);
                 const bool rowHovered = ImGui::IsItemHovered();
                 const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
                 const float h = mx.y - mn.y, cy = (mn.y + mx.y) / 2;
@@ -240,7 +296,7 @@ namespace fusionui::client {
                 if (selected) {
                     ImGui::SetCursorScreenPos(mn);
                     if (ImGui::InvisibleButton("##pages", {sk::S(sk::kNavTextX), h})) navigationExpanded_ = !navigationExpanded_;
-                    w::Tooltip(navigationExpanded_ ? "Hide pages" : "Show pages");
+                    w::Tooltip((navigationExpanded_ ? localization::Text("Hide pages") : localization::Text("Show pages")).c_str());
                     sk::Caret(rowList, mn.x + sk::S(sk::kNavCaretX), cy, navigationExpanded_, onRow, false);
                 }
                 ImGui::SetCursorScreenPos({mx.x - h, mn.y});
@@ -249,7 +305,7 @@ namespace fusionui::client {
                     theme::SaveWindowFlag("FUSIONUI_Settings", favoriteKey(panel), !favorite);
                 }
                 const bool starHovered = ImGui::IsItemHovered();
-                w::Tooltip(favorite ? "Remove from favorites" : "Add to favorites");
+                w::Tooltip((favorite ? localization::Text("Remove from favorites") : localization::Text("Add to favorites")).c_str());
                 if (favorite || rowHovered || starHovered) {
                     auto* font = theme::CurrentFonts().body;
                     const float glyph = sk::Px(sk::kTextSize);
@@ -277,13 +333,15 @@ namespace fusionui::client {
                 return settingsSearch[0] && (std::ranges::find(searchHits, panel.id) != searchHits.end() ||
                                                 ContainsFolded(panel.label ? panel.label : "", settingsSearch));
             };
+            const auto categoryLabel = [](std::string_view value) { return localization::Text(value); };
             const auto drawGroup = [&](const std::string& group, const auto& listed) {
                 const auto key = "Collapsed:" + group;
                 auto found = collapsed_.find(key);
                 if (found == collapsed_.end()) found = collapsed_.emplace(key, theme::SavedWindowFlag("FUSIONUI_Settings", key)).first;
                 const bool collapsed = found->second;
-                const bool open = skinned ? w::NavGroup(("##" + key).c_str(), group, !collapsed)
-                                          : w::HeadingToggle(("##" + key).c_str(), group, collapsed) == collapsed;
+                const auto visibleGroup = categoryLabel(group);
+                const bool open = skinned ? w::NavGroup(("##" + key).c_str(), visibleGroup, !collapsed)
+                                          : w::HeadingToggle(("##" + key).c_str(), visibleGroup, collapsed) == collapsed;
                 // B and Left from the page land on the heading while the open mod's row is hidden.
                 if (collapsed && std::ranges::any_of(panels, [&](const auto& panel) { return listed(panel) && panel.selected; })) {
                     ImGui::SetItemDefaultFocus();
@@ -296,7 +354,7 @@ namespace fusionui::client {
                 return collapsed;
             };
             if (std::ranges::any_of(panels, isFavorite)) {
-                const bool collapsed = drawGroup("Favorites", isFavorite);
+                const bool collapsed = drawGroup(localization::Text("Favorites"), isFavorite);
                 for (const auto& panel : panels) if (isFavorite(panel) && (!collapsed || searchFinds(panel))) drawPanel(panel);
                 if (!skinned) ImGui::Dummy({0, theme::Px(12)});
             }
@@ -349,12 +407,13 @@ namespace fusionui::client {
                 client.Draw(frame);
                 panelFilters_ = searchRead;
                 panelProbed_ = true;
+                if (reset_) DrawResetAll();
             }
             ImGui::EndChild();
             if (skinned) {
                 const float hintCy = std::floor((panes.hintY0 + panes.hintY1) / 2);
                 const char* key = frame.device == Device::Gamepad ? "B" : "ESC";
-                w::KeyHint(dl, std::floor(origin.x + (size.x - w::KeyHintWidth(key, "CLOSE")) / 2), hintCy, key, "CLOSE");
+                w::KeyHint(dl, std::floor(origin.x + (size.x - w::KeyHintWidth(key, "Close")) / 2), hintCy, key, "Close");
             }
         }
         ImGui::End();

@@ -34,6 +34,7 @@ namespace fusionui::common {
     // Condensed from `fontDir` with Segoe UI Symbol merged in (falls back to ImGui's default font).
     // The client runtime calls it once per context; styles reuse these fonts.
     const Fonts& InitBaseContext(const std::filesystem::path& fontDir);
+    // The context's fonts; London's type for regular and bold while fusionui/GameStyle.h LondonType().
     const Fonts& CurrentFonts();
     struct FontMerge {
         std::filesystem::path file;
@@ -42,6 +43,9 @@ namespace fusionui::common {
     // One TTF/OTF plus glyph fonts merged into it (missing merge files are skipped). Null when `file`
     // is missing.
     ImFont* LoadFont(const std::filesystem::path& file, std::span<const FontMerge> merge = {});
+    // The same with `file`'s glyphs `sizeScale` times larger at a given font size (ImFontConfig::ExtraSizeScale), its
+    // line height unchanged.
+    ImFont* LoadFont(const std::filesystem::path& file, std::span<const FontMerge> merge, float sizeScale);
     // <Windows>/Fonts/<name>, e.g. seguisym.ttf (Segoe UI Symbol: arrows, stars and box glyphs).
     std::filesystem::path WindowsFont(const wchar_t* name);
 

@@ -83,6 +83,8 @@ public:
     std::string ReadText();
     // Read-modify-write of the whole document, serialised and replaced atomically.
     bool Update(const std::function<void(Document&)>& edit);
+    // Writes `shipped` back over the file, replaced atomically like Update(); also repairs a file that fails to parse.
+    bool Reset();
 
 private:
     void EnsureCurrent();

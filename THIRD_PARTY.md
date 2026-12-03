@@ -11,6 +11,9 @@
 | `ui/assets/fonts/Barlow-SemiBold.ttf` | Barlow 1.408, Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/Barlow-OFL.txt` |
 | `ui/assets/fonts/ShareTechMono-Regular.ttf` | Share Tech Mono 1.003, Copyright 2012 Carrois Type Design, Ralph du Carrois; Reserved Font Name: Share | SIL Open Font License 1.1 | `ui/assets/fonts/ShareTechMono-OFL.txt` |
 | `ui/assets/fonts/BreeSerif-Regular.ttf` | Bree Serif, Copyright 2011 TypeTogether; Reserved Font Names "Bree" and "Bree Serif" | SIL Open Font License 1.1 | `ui/assets/fonts/BreeSerif-OFL.txt` |
+| `ui/assets/fonts/Railway.otf` | Railway 1.000, Copyright (c) 2012 Greg Fleming, with Reserved Font Name Railway (digitised by Justin Howes, 1994) | SIL Open Font License 1.1 | `ui/assets/fonts/Railway-OFL.txt` |
+| `ui/assets/fonts/Cabin-Bold.ttf` | Cabin 3.001 Bold, Copyright 2018 The Cabin Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/Cabin-OFL.txt` |
+| `ui/assets/fonts/FusionUI-CJK-{SC,TC,JP}.ttf`, `FusionUI-CJK-{SC,TC,JP}-Bold.ttf` | Noto Sans SC, TC and JP, Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'; subsetted and renamed for the Fusion UI CJK fallbacks | SIL Open Font License 1.1 | `ui/assets/fonts/NotoSansSC-OFL.txt` (the same license text for all three) |
 | `ui/assets/fonts/Font_Awesome_7_Free-Solid-900.otf`, `Font_Awesome_7_Brands-Regular-400.otf`; icon names in `assets/branding/Generator/fonts/FontAwesome-icons.txt` | Font Awesome Free 7, Fonticons, Inc. | Fonts: SIL OFL 1.1; icons: CC BY 4.0 | `ui/assets/fonts/FontAwesome-LICENSE.txt` |
 | `assets/branding/Generator/fonts/Audiowide-Regular.ttf` | Audiowide Regular, Brian J. Bonislawsky / Astigmatic | SIL Open Font License 1.1 | `Audiowide-OFL.txt` beside the font |
 | `ui/assets/pads/xbox/*.png` | Button Icons and Controls by Zacksly (CC BY 3.0 \| [zacksly.itch.io](https://zacksly.itch.io)), modified: "Buttons Full Solid" white 256 px art, cropped to its ink and renamed; drawn tinted | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `ui/assets/pads/xbox/LICENSE.txt` |
@@ -29,9 +32,20 @@ Game-style font provenance (unmodified upstream static TrueType files):
 - Barlow SemiBold: [google/fonts, same revision](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/barlow).
 - Share Tech Mono Regular: [google/fonts, same revision](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/sharetechmono).
 - Bree Serif Regular (FO76 perk-card text, standing in for Chowderhead): [google/fonts, revision 7e3be94aca03febf473611cd5eb99a526086e3c4](https://github.com/google/fonts/tree/7e3be94aca03febf473611cd5eb99a526086e3c4/ofl/breeserif).
+- Railway Regular (the london style's text, standing in for Fallout: London's Johnston face): [Font Squirrel's Railway download](https://www.fontsquirrel.com/fonts/railway),
+  an OpenType (CFF) file kept unchanged; its OFL is the download's `SIL Open Font License.txt`. The font's own name table still
+  carries Justin Howes' 1994 "all rights reserved" line; Greg Fleming, his partner, released it under the OFL.
+- Cabin Bold (the london style's bold, Railway having none): [impallari/Cabin, revision 70efa8c3179359cc50b01ca184fec8a694156140](https://github.com/impallari/Cabin/tree/70efa8c3179359cc50b01ca184fec8a694156140/fonts/TTF),
+  with the OFL from the same revision.
 
 Each Google Fonts OFL is copied from its font's directory at that revision. These open fonts
 approximate the games' typography; no proprietary game fonts are bundled.
+
+Fusion UI CJK SC, TC and JP are subsets of the Noto Sans SC, TC and JP variable fonts from
+[google/fonts, revision 38f49ace70adb7c6cfa5953562eba3fd59a01cb7](https://github.com/google/fonts/tree/38f49ace70adb7c6cfa5953562eba3fd59a01cb7/ofl)
+(`notosanssc`, `notosanstc`, `notosansjp`), instanced at weights 400 and 700. Each keeps GB2312, Big5 level 1 or
+JIS X 0208 respectively plus every character of its UI translation table, built by
+`tools/localization/subset_ui_font.py`; the source fonts are not bundled.
 
 MinHook (`vendor/minhook` in the public tree; the framework's shared detours) keeps its own BSD 2-Clause license,
 `vendor/minhook/LICENSE.txt`.

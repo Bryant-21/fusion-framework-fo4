@@ -5,6 +5,7 @@
 #include "fusionframework/LeftHandRules.h"
 
 #include "GameIDs.h"
+#include "fusionframework/InputHandlers.h"
 
 #include <Windows.h>
 
@@ -381,9 +382,43 @@ bool UnequipObject(RE::ActorEquipManager* manager, RE::Actor* actor, const RE::B
     return originalUnequip(manager, actor, object, number, slot, stackID, queue, force, sounds, now, replaced);
 }
 
+using DetachModParentsFn = void (*)(RE::NiPointer<RE::NiAVObject>*, RE::NiNode*);
+DetachModParentsFn originalDetachModParents{};
+
+// BipedAnim::RemovePart takes a removed part's mod attach points (P-Barrel...) off the first node of that name in the
+// actor's whole skeleton. With a weapon in each hand that can be the other weapon's: replacing the left 10mm took the
+// right missile launcher's barrel and its ProjectileNode (in game 2026-12-02). A weapon's mod nodes sit in its own
+// clone, so a weapon's search stays there. `part` is &BIPOBJECT::partClone.
+void DetachModParents(RE::NiPointer<RE::NiAVObject>* part, RE::NiNode* root)
+{
+    const auto* object = reinterpret_cast<const RE::BIPOBJECT*>(reinterpret_cast<const std::byte*>(part) - offsetof(RE::BIPOBJECT, partClone));
+    auto* own = part && *part && Weapon(object->parent.object) ? (*part)->IsNode() : nullptr;
+    originalDetachModParents(part, own ? own : root);
+}
+
+void HookDetachModParents()
+{
+    const auto version = REX::FModule::GetExecutingModule().GetFileVersion();
+    const bool og = version == REL::Version(1, 10, 163, 0);
+    const auto site = REL::Relocation<std::uintptr_t>{ ids::AnimationBridge::RemovePart }.address() +
+                      (og ? ids::LeftHand::kRemovePartDetachCallOg : ids::LeftHand::kRemovePartDetachCallAe);
+    const auto target = REL::Relocation<std::uintptr_t>{ ids::LeftHand::DetachParentsAddedByNode }.address();
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(site);
+    std::int32_t displacement{};
+    std::memcpy(&displacement, bytes + 1, sizeof(displacement));
+    if (bytes[0] != 0xE8 || site + 5 + displacement != target)
+        return spdlog::warn("left hand: BipedAnim::RemovePart does not call DetachParentsAddedByNode at {:X}; a left weapon's removal may "
+                            "still take same-named parts off the right one", site);
+    static REL::Trampoline trampoline{ "FusionFramework_LeftHandDetach" };
+    trampoline.create(16);
+    originalDetachModParents = reinterpret_cast<DetachModParentsFn>(trampoline.write_call<5>(site, &DetachModParents));
+    spdlog::info("left hand: a removed weapon's mod parts are detached from its own 3D only");
+}
+
 void HookUnequip()
 {
     static const bool installed = [] {
+        HookDetachModParents();
         const hooks::Hook list[]{
             { RE::ID::ActorEquipManager::UnequipObject, reinterpret_cast<void*>(&UnequipObject), reinterpret_cast<void**>(&originalUnequip) },
             { RE::ID::ActorEquipManager::UnequipItem, reinterpret_cast<void*>(&UnequipItem), reinterpret_cast<void**>(&originalUnequipItem) },
@@ -481,7 +516,8 @@ void AddKey(std::uint32_t virtualKey)
     if (!virtualKey) return;
     std::scoped_lock guard(keysLock);
     if (std::ranges::find(keys, virtualKey) != keys.end()) return;
-    if (auto* controls = keys.empty() ? RE::MenuControls::GetSingleton() : nullptr) controls->handlers.push_back(&keyUser);
+    // Callers run at kGameDataReady, on a loader thread while the title menu walks the handlers.
+    if (keys.empty()) input::Register(&keyUser);
     keys.push_back(virtualKey);
 }
 
