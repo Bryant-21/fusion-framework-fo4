@@ -2,6 +2,7 @@
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/PipboyModelRules.h"
 #include "fusionframework/PipboyModels.h"
+#include "fusionframework/PlayerUpdate.h"
 #include "fusionframework/PluginCatalog.h"
 #include "GameIDs.h"
 #include "fusionui/GameStyle.h"
@@ -21,7 +22,6 @@
 namespace fusionframework::pipboy {
 namespace {
 using Clock = std::chrono::steady_clock;
-using Update = void (*)(RE::PlayerCharacter*, float);
 using Handles = RE::BSTSmallArray<RE::SubgraphHandle, 2>;
 
 constexpr std::uint32_t kPipboyArmor{0x021B3B};
@@ -68,10 +68,11 @@ struct Model {
 };
 
 std::vector<Model> models;
-Update originalUpdate{};
+bool installed{};
 bool disabled{};
 bool loaded{};
 std::atomic<bool> triggered{};
+bool deferred{};
 Clock::time_point dirtyUntil{};
 Clock::time_point nextPoll{};
 DecisionLog decisions;
@@ -338,25 +339,26 @@ bool Check(RE::PlayerCharacter& player)
     return true;
 }
 
-void Tick(RE::PlayerCharacter* player, float delta)
+void Tick(RE::PlayerCharacter* player, float)
 {
-    originalUpdate(player, delta);
     if (!player || !loaded || disabled) return;
     const auto now = Clock::now();
     if (triggered.exchange(false)) dirtyUntil = now + kSettle;
-    if (now >= dirtyUntil || now < nextPoll) return;
+    // A deferred change outlives the settle window: a pausing menu (Vault 76's Pip-Boy pickup) stops this update
+    // for longer than the window, and nothing re-triggers once it has passed.
+    if ((now >= dirtyUntil && !deferred) || now < nextPoll) return;
     nextPoll = now + kPoll;
-    if (!Check(*player)) dirtyUntil = now + kSettle;
+    deferred = !Check(*player);
 }
 }
 
 void Install()
 {
-    if (originalUpdate) return;
+    if (installed) return;
     Wire();
     if (models.empty()) return;
-    REL::Relocation<std::uintptr_t> table{RE::VTABLE::PlayerCharacter[0]};
-    originalUpdate = reinterpret_cast<Update>(table.write_vfunc(0xCF, &Tick));
+    player::OnUpdate(700, &Tick);
+    installed = true;
     static REL::Relocation<EquipSource> equipSource{RE::ID::TESEquipEvent::GetEventSource};
     if (auto* source = equipSource()) source->RegisterSink(&equipWatch);
     if (auto* ui = RE::UI::GetSingleton()) ui->RegisterSink<RE::MenuOpenCloseEvent>(&menuWatch);
@@ -366,6 +368,7 @@ void Install()
 void BeforeLoad()
 {
     loaded = false;
+    deferred = false;
     dirtyUntil = {};
     triggered = false;
 }

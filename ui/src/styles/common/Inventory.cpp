@@ -2,6 +2,7 @@
 #include "styles/common/InventoryParts.h"
 #include "styles/Frames.h"
 #include "styles/Controls.h"
+#include "fusionui/fo76/Theme.h"
 #include "core/IconRuns.h"
 #include "core/InventoryStyles.h"
 
@@ -17,7 +18,7 @@ namespace fusionui::styles::inventory {
 
         using namespace parts;
         float Width() { return kit::CurrentStage().w / Scale(); }
-        ImU32 Ink(ImU32 tint = 0) { return tint ? tint : common::HudColor(); }
+        ImU32 Ink(ImU32 tint = 0) { return tint ? tint : fo76::theme::MenuInk(); }
 
         using namespace controls;
 

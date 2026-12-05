@@ -357,6 +357,12 @@ namespace fusionui::icons {
         {"fo76.crosshair.shotgun", ""},
         {"fo76.crosshair.sniper", ""},
         {"fo76.crosshair.sniper_ring", ""},
+        {"fo76.tutorial.head0", ""},
+        {"fo76.tutorial.head0.skin", ""},
+        {"fo76.tutorial.head1", ""},
+        {"fo76.tutorial.head1.skin", ""},
+        {"fo76.tutorial.head2", ""},
+        {"fo76.tutorial.head2.skin", ""},
     };
 
     inline constexpr const char* kPlaceholderGlyph = "\xEF\x81\x99";  // circle-question

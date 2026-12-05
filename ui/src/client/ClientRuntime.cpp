@@ -2,6 +2,7 @@
 #include "client/DrawDataPolicy.h"
 #include "client/PadKeyboardView.h"
 #include "fusionui/fo76/Style.h"
+#include "fusionui/fo76/Theme.h"
 #include "fusionui/Icons.h"
 #include "fusionui/Crosshairs.h"
 #include "fusionui/Paths.h"
@@ -128,15 +129,16 @@ namespace fusionui::client {
         if (GImGui->PlatformImeData.WantTextInput && frame.activeDevice == FUSIONUI_DEVICE_GAMEPAD)
             DrawPadKeyboard(keyboard_, common::UiScale());
         // The game-style pointer replaces ImGui's arrow and Font Awesome glyphs its blocky bitmap shapes;
-        // anything without a glyph stays ImGui's.
+        // anything without a glyph stays ImGui's. It takes the client's ink (FO76's under the Fallout 76 scheme).
         if (io.MouseDrawCursor && ImGui::IsMousePosValid()) {
             auto* list = ImGui::GetForegroundDrawList();
             const float scale = ImGui::GetStyle().MouseCursorScale;
+            const ImU32 ink = fo76::theme::MenuInk();
             icons::Load(ctx.d3d);  // the traced cursor's pack; no-op once loaded
             if (ImGui::GetMouseCursor() == ImGuiMouseCursor_Arrow) {
                 io.MouseDrawCursor = false;
-                common::DrawGameCursor(list, io.MousePos, common::HudColor(), scale);
-            } else if (common::DrawShapeCursor(list, ImGui::GetMouseCursor(), io.MousePos, common::HudColor(), scale))
+                common::DrawGameCursor(list, io.MousePos, ink, scale);
+            } else if (common::DrawShapeCursor(list, ImGui::GetMouseCursor(), io.MousePos, ink, scale))
                 io.MouseDrawCursor = false;
         }
         ImGui::Render();

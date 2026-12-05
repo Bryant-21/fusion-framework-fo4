@@ -1,5 +1,6 @@
 #include "client/PadKeyboardView.h"
 #include "fusionui/Common.h"
+#include "fusionui/fo76/Theme.h"
 #include "fusionui/modern/Theme.h"
 
 #include <imgui.h>
@@ -13,9 +14,9 @@ namespace fusionui::client {
     namespace {
         using modern::theme::Family;
 
-        ImU32 Hud(int alpha = 255) { return (common::HudColor() & ~IM_COL32_A_MASK) | static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT; }
+        ImU32 Hud(int alpha = 255) { return (fo76::theme::MenuInk() & ~IM_COL32_A_MASK) | static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT; }
 
-        // One palette per look: Modern uses the tool theme's ramp and accent, the game looks draw in the player's HUD colour.
+        // One palette per look: Modern uses the tool theme's ramp and accent, the game looks draw in the client's ink (the HUD colour, FO76's under the Fallout 76 scheme).
         struct Palette {
             ImU32 panel, rule, field, fieldRule, key, functionKey, keyRule, text, muted, selected, onSelected, lit;
             float rounding;

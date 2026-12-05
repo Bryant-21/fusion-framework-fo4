@@ -5,6 +5,7 @@
 #include "fusionframework/LeftHandRules.h"
 
 #include "GameIDs.h"
+#include "Ordered.h"
 #include "fusionframework/InputHandlers.h"
 
 #include <Windows.h>
@@ -503,6 +504,30 @@ void SyncCull(RE::Actor& actor)
 
 void SetFiringIndex(std::uint32_t index) { firingIndex = index; }
 std::uint32_t FiringIndex() { return firingIndex; }
+
+namespace {
+using AttackFn = void (*)(void*, const RE::ButtonEvent*);
+AttackFn originalLeftAttack{};
+detail::Ordered<AttackHandler> attackHandlers;
+
+void LeftAttack(void* handler, const RE::ButtonEvent* event)
+{
+    bool handled{};
+    attackHandlers.ForEach([&](AttackHandler attack) { handled = handled || attack(event); });
+    if (!handled) originalLeftAttack(handler, event);
+}
+}  // namespace
+
+bool AddAttackHandler(int order, AttackHandler handler)
+{
+    if (!handler) return false;
+    static const bool installed = hooks::Install(
+        { ids::LeftHand::HandleLeftAttack, reinterpret_cast<void*>(&LeftAttack), reinterpret_cast<void**>(&originalLeftAttack) },
+        "left attack");
+    if (!installed) return false;
+    attackHandlers.Add(order, handler);
+    return true;
+}
 
 void AddRule(const Rule& rule)
 {

@@ -1,6 +1,6 @@
 #pragma once
-// Travel between worldspaces through load doors. A hub (the Commonwealth vertibird) lists every load door near it
-// that leads to another worldspace, one message-box button per worldspace. The pure part below has no engine types
+// Travel between worldspaces through load doors. A hub (the Commonwealth vertibird) lists the load doors near it, or
+// the doors it names, that lead to another worldspace, one message-box button per worldspace. The pure part below has no engine types
 // (doctested).
 #include <algorithm>
 #include <cstddef>

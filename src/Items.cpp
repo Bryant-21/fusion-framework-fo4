@@ -15,6 +15,7 @@ using ReferenceName = const char* (*)(RE::TESObjectREFR*);
 
 detail::Ordered<NameDecorator> decorators;
 detail::Ordered<ValueModifier> modifiers;
+detail::Ordered<LegendaryReader> legendaryReaders;
 std::mutex installMutex;
 bool namesInstalled{}, valueInstalled{};
 StackName originalStackName{};
@@ -57,6 +58,37 @@ std::int32_t ValueHook(RE::TESBoundObject* object, const RE::ExtraDataList* extr
     modifiers.ForEach([&](ValueModifier modifier) { value = modifier(object, extra, value, originalValue); });
     return value;
 }
+
+std::int32_t EngineLegendary(const RE::ExtraDataList* extra, LegendaryEffectSink sink, void* context)
+{
+    auto* mod = extra ? const_cast<RE::ExtraDataList*>(extra)->GetLegendaryMod() : nullptr;
+    if (!mod) return 0;
+    if (sink) {
+        RE::BSString text;
+        mod->TESDescription::GetDescription(text, mod);
+        const char* name = mod->GetFullName();
+        if (!name) name = "";
+        sink(context, {name, text.c_str() && *text.c_str() ? text.c_str() : name, 1});
+    }
+    return 1;
+}
+}
+
+bool AddLegendaryReader(std::int32_t order, LegendaryReader reader)
+{
+    if (!reader) return false;
+    legendaryReaders.Add(order, reader);
+    return true;
+}
+
+std::int32_t ReadLegendary(const RE::TESBoundObject* object, const RE::ExtraDataList* extra, LegendaryEffectSink sink,
+                           void* context)
+{
+    std::int32_t stars = -1;
+    legendaryReaders.ForEach([&](LegendaryReader reader) {
+        if (stars < 0) stars = reader(object, extra, sink, context);
+    });
+    return stars >= 0 ? stars : EngineLegendary(extra, sink, context);
 }
 
 bool AddNameDecorator(std::int32_t order, NameDecorator decorator)

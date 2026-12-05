@@ -11,13 +11,28 @@ namespace LeftHand {
     // BGSMod::DetachParentsAddedByNode(NiPointer<NiAVObject>* part, NiNode* root): for each of the part's mod attach
     // points (P-Barrel...) detaches the first node of that name found under `root`. OG 0x2F3990, AE 1.11.240 0x4356F0.
     inline constexpr REL::VariantID DetachParentsAddedByNode{ 1548116, 2197536 };
+    // AttackBlockHandler::HandleLeftAttackEvent(const ButtonEvent*): the aim / block button. Moved from B21_DualWield and
+    // Northern Fables, which each detoured it.
+    inline constexpr REL::VariantID HandleLeftAttack{ 437499, 2234892 };
     // Its call in BipedAnim::RemovePart (ids::AnimationBridge::RemovePart), which passes &BIPOBJECT::partClone and the
     // biped's whole root (redb: OG 1.10.163 0x1BE2C6, AE 1.11.240 0x358DA9; AE checked on disk).
     inline constexpr std::ptrdiff_t kRemovePartDetachCallOg = 0x376;
     inline constexpr std::ptrdiff_t kRemovePartDetachCallAe = 0x2F9;
 }
+namespace Condition {
+    // Moved from B21_CND (in game there).
+    inline constexpr REL::VariantID ActorEquipObject{ 837942, 2230478 };
+    inline constexpr REL::VariantID RegisterWeaponFiredEvent{ 528622, 2198914 };
+    inline constexpr REL::VariantID ActorResetInventory{ 1265261, 2229723 };
+    inline constexpr REL::VariantID ActorWeaponSwingCallback{ 756189, 2231106 };
+    inline constexpr REL::VariantID CalculateItemHealthArmorBonus{ 518806, 2209088 };
+    inline constexpr REL::VariantID PowerArmorDamageExternalLimb{ 1031548, 2219520 };
+}
 namespace Explosion {
     inline constexpr REL::VariantID SpawnExplosion{ 1013178, 2236642 };
+    // Explosion::CheckInit3D(this): starts sounds, then ShakeCamera(strength, pos, 0, 1). OG 0xFB0A60 (exact_match, call
+    // at +0x447), AE 0xE2B7A0 (the same StartSounds-then-ShakeCamera block, call at +0x837). From fusion-papyrus and LotW.
+    inline constexpr REL::VariantID CheckInit3D{ 1166533, 2236681 };
 }
 namespace PerkSystem {
     // GameScript mem_Actor_HasPerk (Papyrus Actor.HasPerk native). Moved from Tales (PerkGates, in game there);
@@ -347,7 +362,6 @@ namespace Bows {
     inline constexpr REL::VariantID CalculateStagger{ 271587, 2236854 };
     inline constexpr REL::VariantID HitCopy{ 123210, 2236860 };                     // HitData::Copy
     inline constexpr REL::VariantID HitDestroy{ 1292566, 2236841 };                 // HitData::~HitData
-    inline constexpr REL::VariantID ActorStagger{ 1140790, 2230135 };               // Actor::Stagger. AE by callers (DoHitMe, StaggerEffect::Start) + SetStaggerMagnitude callee
     // AIProcess::SetStaggerMagnitude. AE 0xD01600 writes the same middle-high +0x35C float as OG.
     inline constexpr REL::VariantID SetMagnitude{ 820386, 2231846 };
     inline constexpr REL::VariantID BlockDrain{ 1015274, 2209016 };                 // CombatFormulas::CalcBlockActionPointsDrain
@@ -368,9 +382,6 @@ namespace HandCasting {
     // TESDataHandler::CreateProjectileAtLocation (2192305) makes after building the launch data, as OG, with the
     // same projectile-type switch.
     inline constexpr REL::VariantID LaunchProjectile{ 1452334, 2236958 };
-    // Projectile::SetOriginAndDirection(ProjectileLaunchData&): the gun aim, also run every frame for a held flame
-    // or beam. OG and AE named in redb.
-    inline constexpr REL::VariantID AimProjectile{ 1314608, 2236960 };
     // SourceActionMap::DoAction(Actor*, DEFAULT_OBJECT). OG exact_match. AE 2226114 is redb callgraph-named; same body
     // (ActionInput + TESActionData::DoIt, result 0) and the same callers (the ActorMagicCaster Request/Charge/Ready/
     // Cast/Interrupt impls, FailCast, the casting animation helpers).
@@ -467,5 +478,13 @@ namespace CombatInventory {
     // 0xEA8E20, AddCompositeItem's call target on both. Both read the actor through CombatController +0x68/+0x178.
     inline constexpr REL::VariantID AddCompositeItem{ 1191310, 2238356 };
     inline constexpr REL::VariantID AddRangedWeapon{ 179476, 2238360 };
+}
+// Container networks (src/ContainerNetworksWorkbench.cpp), moved from B21_Stash (in game there).
+namespace Workbench {
+    // ?BuildSharedContainer@WorkbenchMenuBase@@IEAAXXZ; OG from the 1.10.155 PDB (+0x10 on 163), AE by call-sequence match.
+    inline constexpr REL::VariantID BuildSharedContainer{ 589226, 2224943 };
+    // ?AddItem@BGSInventoryList@@QEAAXAEBVBGSInventoryItem@@@Z, CopyInventoryList's per-item call. OG 155 PDB
+    // 0x1AB9F0 (163 0x1ABA00); AE by bsim, 1.11.240 0x34DAF0, same body and called by CopyInventoryList.
+    inline constexpr REL::VariantID AddInventoryItem{ 29892, 2194161 };
 }
 }

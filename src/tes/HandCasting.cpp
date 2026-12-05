@@ -10,6 +10,8 @@
 #include "fusionframework/AnimationBridgeAPI.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/Hooks.h"
+#include "fusionframework/InputHandlers.h"
+#include "fusionframework/Projectiles.h"
 
 #include <algorithm>
 #include <array>
@@ -82,9 +84,7 @@ using StrikeFn = std::uint64_t (*)(StrikeContext*, RE::MagicItem*);
 using MagicNodeFn = RE::NiNode* (*)(Caster*);
 using RightAttackFn = void (*)(RE::AttackBlockHandler*, const RE::ButtonEvent*);
 using LaunchFn = void* (*)(void*, const RE::ProjectileLaunchData&);
-using AimFn = bool (*)(RE::ProjectileLaunchData&);
 
-AimFn originalAim{};
 DoActionFn originalDoAction{};
 LaunchFn originalLaunch{};
 MagicNodeFn originalMagicNode{};
@@ -438,32 +438,28 @@ void RightAttack(RE::AttackBlockHandler* handler, const RE::ButtonEvent* event)
     if (player && Castable(player->selectedSpell[1])) handler->rightAttackQueued = false;
 }
 
-using AttackEventFn = void (*)(RE::AttackBlockHandler*, const RE::ButtonEvent*);
-AttackEventFn originalAttackEvent{};
 // The event name each mouse button's press went on as, kept until its release: a press and its release under two
 // names would leave a hand charging when a spell comes or goes in between.
 std::string_view mouseAttack[2];
 
 // AttackBlockHandler's button event, before it tells PrimaryAttack (the right hand) from SecondaryAttack (the left).
-// B21_DualWield hooks the same slot with the same rule for two guns and for a spell beside a one-handed weapon;
-// applied twice it still gives one answer.
-void AttackEvent(RE::AttackBlockHandler* handler, const RE::ButtonEvent* event)
+// Renames a mouse press by its button; B21_DualWield's handler after it dispatches by the name it gets.
+bool AttackEvent(void*, RE::ButtonEvent& event)
 {
-    const auto button = static_cast<std::size_t>(event->idCode);
-    if (event->device != RE::INPUT_DEVICE::kMouse || button >= std::size(mouseAttack)) return originalAttackEvent(handler, event);
+    const auto button = static_cast<std::size_t>(event.idCode);
+    if (event.device != RE::INPUT_DEVICE::kMouse || button >= std::size(mouseAttack)) return false;
     auto* player = RE::PlayerCharacter::GetSingleton();
-    if (event->QJustPressed())
+    if (event.QJustPressed())
         mouseAttack[button] =
             player && rules::SpellsSplitMouse(BareRightHand(*player), Castable(player->selectedSpell[0]), Castable(player->selectedSpell[1]))
-                ? rules::MouseAttack(event->idCode, event->strUserEvent.c_str())
+                ? rules::MouseAttack(event.idCode, event.strUserEvent.c_str())
                 : std::string_view{};
     const auto name = mouseAttack[button];
-    if (name.empty()) return originalAttackEvent(handler, event);
-    if (event->value == 0.0F) mouseAttack[button] = {};
-    auto& userEvent = const_cast<RE::BSFixedString&>(event->strUserEvent);
-    const auto own = std::exchange(userEvent, RE::BSFixedString(name.data()));
-    originalAttackEvent(handler, event);
-    userEvent = own;
+    if (name.empty()) return false;
+    if (event.value == 0.0F) mouseAttack[button] = {};
+    // FusionFramework puts the name back once the engine is done.
+    event.strUserEvent = RE::BSFixedString(name.data());
+    return false;
 }
 
 // Starts `data` at the player's casting hand and aims it at the crosshair pick, as guns do from the muzzle
@@ -550,9 +546,9 @@ bool AimAtTarget(RE::ProjectileLaunchData& data)
 // A held flame or beam is re-aimed every frame by the gun routine, which measures from the weapon bone while the
 // projectile sits at the casting hand: at close range it pointed well beside the crosshair.
 // shortcut: both hands holding the same spell aim from the right hand; tell the two projectiles apart when that shows.
-bool Aim(RE::ProjectileLaunchData& data)
+bool Aim(RE::ProjectileLaunchData& data, bool aimed)
 {
-    if (!originalAim(data)) return AimAtTarget(data);
+    if (!aimed) return AimAtTarget(data);
     auto* player = RE::PlayerCharacter::GetSingleton();
     if (!player || data.shooter != player || data.fromWeapon.object || !data.projectileBase) return true;
     if (const auto* hand = CastingNode(*player, data, { 1U, 0U, 2U })) AimFromHand(*player, *hand, data);
@@ -583,16 +579,18 @@ bool Activate()
         { ids::HandCasting::StrikeEnchantment, reinterpret_cast<void*>(&Strike), reinterpret_cast<void**>(&originalStrike) },
         { ids::HandCasting::HandleRightAttack, reinterpret_cast<void*>(&RightAttack), reinterpret_cast<void**>(&originalRightAttack) },
         { ids::HandCasting::LaunchProjectile, reinterpret_cast<void*>(&Launch), reinterpret_cast<void**>(&originalLaunch) },
-        { ids::HandCasting::AimProjectile, reinterpret_cast<void*>(&Aim), reinterpret_cast<void**>(&originalAim) },
     };
     if (!originalMagicNode) hooks.push_back(MagicNodeHook());  // a caster owner may have installed it
     if (!fusionframework::hooks::Install(hooks, "hand casting")) {
         leftHand = nullptr;
         return false;
     }
-    // PlayerInputHandler slot 8: OnButtonEvent.
-    REL::Relocation<std::uintptr_t> attackBlock{ RE::VTABLE::AttackBlockHandler[0] };
-    originalAttackEvent = reinterpret_cast<AttackEventFn>(attackBlock.write_vfunc(8, &AttackEvent));
+    // Ahead of Tales' real-time VATS steering (100), which turns the shot after it leaves the hand.
+    if (!fusionframework::projectiles::AfterAim(0, &Aim))
+        spdlog::error("hand casting: projectile aim hook failed; held flames and beams aim from the weapon bone");
+    // Ahead of B21_DualWield (100), which dispatches by the renamed event.
+    if (!fusionframework::input::AddButtonHandler(fusionframework::input::Button::kAttackBlock, 0, &AttackEvent))
+        spdlog::error("hand casting: attack button hook failed; mouse buttons keep the engine's hands");
     fusionframework::actors::OnUpdate(&Update);
     if (!fusionframework::actors::Install()) {
         spdlog::error("hand casting: actor update hook failed; casters are not driven");

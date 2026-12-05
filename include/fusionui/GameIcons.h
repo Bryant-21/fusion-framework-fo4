@@ -49,7 +49,7 @@ namespace fusionui::icons {
         GameIcon{"camp.action.lock", {"fo76.tales.camp.action.lock", "fo4.workshop.lock", "skyrim.map.keyhole", "starfield.tales.lock", "fo3.tales.lock", "fnv.message.padlock"}},
         GameIcon{"camp.budget", {"fo76.tales.camp.budget", "fo76.tales.camp.budget", "skyrim.tales.gauge", "starfield.tales.gauge", "fo3.tales.gauge", "fo76.tales.camp.budget"}},
         GameIcon{"mainmenu.play", {"mainmenu.play", "mainmenu.play", "skyrim.tales.play", "starfield.tales.play", "fo3.tales.play", "mainmenu.play"}},
-        GameIcon{"mainmenu.character", {"mainmenu.character", "fo4.pipboy.vault_boy_wave", "skyrim.tales.person", "starfield.tales.person", "fo3.tales.person", "fnv.paperdoll"}},
+        GameIcon{"mainmenu.character", {"mainmenu.character", "mainmenu.character", "skyrim.tales.person", "starfield.tales.person", "fo3.tales.person", "fnv.paperdoll"}},
         GameIcon{"mainmenu.store", {"fo76.tales.mainmenu.store", "fo76.tales.mainmenu.store", "skyrim.tales.plus", "starfield.tales.plus", "fo3.tales.plus", "fo76.tales.mainmenu.store"}},
         GameIcon{"mainmenu.friends", {"mainmenu.friends", "mainmenu.friends", "skyrim.tales.gold", "starfield.tales.gold", "fo3.tales.gold", "mainmenu.friends"}},
         GameIcon{"mainmenu.challenges", {"mainmenu.challenges", "mainmenu.challenges", "skyrim.tales.badge", "starfield.tales.badge", "fo3.tales.badge", "mainmenu.challenges"}},
@@ -342,6 +342,12 @@ namespace fusionui::icons {
         GameIcon{"fo76.crosshair.shotgun", {"fo76.crosshair.shotgun", "none", "none", "none", "none", "none"}},
         GameIcon{"fo76.crosshair.sniper", {"fo76.crosshair.sniper", "none", "none", "none", "none", "none"}},
         GameIcon{"fo76.crosshair.sniper_ring", {"fo76.crosshair.sniper_ring", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.tutorial.head0", {"fo76.tutorial.head0", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.tutorial.head0.skin", {"fo76.tutorial.head0.skin", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.tutorial.head1", {"fo76.tutorial.head1", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.tutorial.head1.skin", {"fo76.tutorial.head1.skin", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.tutorial.head2", {"fo76.tutorial.head2", "none", "none", "none", "none", "none"}},
+        GameIcon{"fo76.tutorial.head2.skin", {"fo76.tutorial.head2.skin", "none", "none", "none", "none", "none"}},
     };
 
     constexpr std::string_view GameKey(std::string_view pack, std::string_view key) {

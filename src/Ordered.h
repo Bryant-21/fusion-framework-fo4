@@ -19,6 +19,12 @@ public:
         entries_.insert(at, Entry{order, callback});
     }
 
+    bool Empty() const
+    {
+        const std::shared_lock lock(mutex_);
+        return entries_.empty();
+    }
+
     template <class Visit>
     void ForEach(Visit&& visit) const
     {

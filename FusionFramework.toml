@@ -2,7 +2,7 @@
 [AlternateStart]
 # The new-game start, one for the whole load order. vanilla is Fallout 4's prewar intro and Vault 111; a mod's start
 # id (tales.vault76) needs that mod installed. Read when a new game begins; existing saves keep their start.
-# vanilla|tales.vault76|legends.fnv|legends.fo3|northernfables.skyrim|imperialcity.oblivion|folon.london
+# vanilla|tales.vault76|legends.fnv|legends.fo3|northernfables.skyrim|imperialcity.oblivion|folon.london|tothestars.starfield
 sStart = "vanilla"
 
 [Fixes]

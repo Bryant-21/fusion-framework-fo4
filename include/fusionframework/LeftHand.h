@@ -41,6 +41,14 @@ void Maintain(RE::Actor& actor);
 void SetFiringIndex(std::uint32_t index);
 std::uint32_t FiringIndex();
 
+// AttackBlockHandler::HandleLeftAttackEvent, the aim / block button (a mouse's right button, a pad's left trigger).
+// One detour in the DLL for every mod: the handlers run by ascending `order` (registration order within one) and the
+// first that returns true has consumed the event, so the engine and the later handlers never see it; none does: the
+// engine's. A handler may keep state from the events it passes on. Game thread. Call at plugin load or kGameDataReady;
+// the hook installs with the first handler, so false means it failed and the handler will never run.
+using AttackHandler = bool (*)(const RE::ButtonEvent* event);
+bool AddAttackHandler(int order, AttackHandler handler);
+
 // The player's left-hand key: one action for every mod. It empties the hand, or fills it with the first rule's pick.
 struct Pick {
     RE::TESBoundObject* object{};

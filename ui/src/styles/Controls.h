@@ -2,6 +2,7 @@
 #include "styles/HudDraw.h"
 #include "fusionui/screens/Keypad.h"
 #include "core/FrameBacking.h"
+#include "fusionui/fo76/Theme.h"
 #include <span>
 #include <optional>
 #include <string>
@@ -73,6 +74,14 @@ namespace fusionui::styles::controls {
     inline int Hints(std::span<const fo4::Hint> hints, float y, ImU32 ink, bool interactive = true, float anchor = -1, fo4::Align align = fo4::Align::Center, std::optional<bool> gamepad = std::nullopt) {
         const auto family = modern::theme::CurrentAppearance().family;
         if (core::framebacking::UsesFo4HintBar(family)) return Fo4Hints(hints, y, anchor, gamepad);
+        if (family == modern::theme::Family::Fallout76) {
+            // FO76's own BSButtonHintBar, centred like FO4's (align is ignored). Its metrics are 1080-line units; the row
+            // shifts up 10.1 so a row at the inspect card's 673 lands on that card's FO76 bar (994.4).
+            const float s = Scale();
+            const int clicked = fo76::HintBar(hints, (y - 10.1F) * s, anchor < 0 ? kit::CurrentStage().w / 2 : anchor * s,
+                                              fo76::theme::Hud(fo76::theme::Ink), s / 1.5F);
+            return interactive ? clicked : -1;
+        }
         const bool pad = gamepad.value_or(common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD);
         if (family == modern::theme::Family::Starfield) return StarfieldHints(hints, y, ink, interactive, anchor, align, pad);
         // FO3 / FNV write a hint as its label then the key and a parenthesis ("Accept  A)"), with no frame. Their menu font

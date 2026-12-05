@@ -75,6 +75,12 @@ namespace fusionui {
             return nullptr;
         }
 
+        // A failed client draws nothing, so an open modal would hold focus, cursor and pause over a frozen game.
+        // Deferred like Close's modal path: this runs inside the host's render pass.
+        void CloseFailed(const Registered& r) {
+            if (const auto id = r.id) QueueGameTask([id] { if (host) host->close(id); });
+        }
+
         void RenderThunk(void* user, const FUSIONUI_Frame* frame) noexcept {
             auto* r = static_cast<Registered*>(user);
             if (r->failed || !frame) return;
@@ -83,9 +89,11 @@ namespace fusionui {
             } catch (const std::exception& e) {
                 r->failed = true;
                 spdlog::error("FusionUI client '{}' disabled after exception: {}", r->name, e.what());
+                try { CloseFailed(*r); } catch (...) {}
             } catch (...) {
                 r->failed = true;
                 spdlog::error("FusionUI client '{}' disabled after unknown exception", r->name);
+                try { CloseFailed(*r); } catch (...) {}
             }
         }
         void DeviceLostThunk(void* user) noexcept {
@@ -187,11 +195,18 @@ namespace fusionui {
             const auto* r = Find(client);
             return r && r->options.modal;
         }
+
+        bool HasFailed(const Client& client) {
+            std::scoped_lock guard(mutex);
+            const auto* r = Find(client);
+            return r && r->failed;
+        }
     }
 
     bool Open(Client& client) {
         const auto id = IdOf(client);
-        if (!host || !id) return false;
+        // Stays shut until restart: a client that threw mid-draw keeps whatever half-updated state it threw from.
+        if (!host || !id || HasFailed(client)) return false;
         // Checked at request time too: an open deferred from an input thread would otherwise run
         // after the load finishes, when the host no longer sees the loading screen.
         const bool modal = IsModal(client);

@@ -3,6 +3,7 @@
 #include "core/StyleFonts.h"
 #include "fusionui/Common.h"
 #include "fusionui/Settings.h"
+#include "fusionui/fo76/Theme.h"
 #include "fusionui/Texture.h"
 #include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/modern/Theme.h"
@@ -160,7 +161,7 @@ namespace fusionui::client {
         // their game's look (sk::Begin). Modern keeps its own chrome.
         const bool skinned = theme::CurrentAppearance().family != theme::Family::Modern;
         if (skinned) {
-            sk::Begin(common::HudColor());
+            sk::Begin(fo76::theme::MenuInk());
             sk::PushStyle();
         }
         ImVec2 size;
@@ -409,7 +410,7 @@ namespace fusionui::client {
                 panelProbed_ = true;
                 // A page that begins and ends its own skin (F4FS) leaves it ended and with its palette: the host's
                 // chrome after the page draws in the host's skin again.
-                if (skinned) sk::Begin(common::HudColor());
+                if (skinned) sk::Begin(fo76::theme::MenuInk());
                 if (reset_) DrawResetAll();
             }
             ImGui::EndChild();
