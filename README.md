@@ -12,7 +12,13 @@ Fusion Framework, shared F4SE tooling for all Fusion family mods, shipped as one
 | `fusionframework/Config.h` | every plugin's TOML config (toml11): `config::Document` typed get/set that keeps comments, `config::Store` cached reads, atomic writes, shipped defaults |
 | `fusionframework/PluginToml.h` | `config::LoadPluginToml(plugin)`: `Data/F4SE/Plugins/<plugin>.toml`, logged, defaults when missing |
 | `fusionframework/Hooks.h` | `hooks::Install(hooks, feature)`: all-or-nothing MinHook install (REL::ID or VariantID) with rollback |
-| `fusionframework/ActorUpdate.h` | `actors::OnUpdate` (per actor, per frame: RestoreHealth inside UpdateMagic), `actors::OnRestoreHealth`, `actors::OnUpdateMagic` (after every UpdateMagic), `actors::Install()` |
+| `fusionframework/ActorUpdate.h` | `actors::OnUpdate` (per actor, per frame: RestoreHealth inside UpdateMagic), `actors::OnRestoreHealth`, `actors::OnUpdateMagic` (after every UpdateMagic), `actors::AddBaseValueOverride(order, fn)` (answer `Actor::GetBaseActorValue`; the first override that returns true wins), `actors::NativeBaseValue`, `actors::AddStaggerFilter(order, fn)` (false keeps `Actor::Stagger` from running), `actors::BeforeAmmo` / `AfterAmmo(order, fn)` (around `Actor::UseAmmo`; before may change the shot count), `actors::Install()`. The DLL owns each detour once for every mod |
+| `fusionframework/BoneTree.h` | `bonetree::BeforePass(order, fn)`, `bonetree::AfterPass(order, fn)`: around `BSFlattenedBoneTree`'s node passes (vtable slots 0x30..0x32), to pose bones over this frame's worlds; the DLL writes the slots once, with the first listener |
+| `fusionframework/ActivateChoices.h` | `activatechoices::AddProvider(order, {offer, chosen})`: the R) choice beside the activate prompt (`ActivateChoiceListener` slots 1 and 3); the first provider by order with a label shows it. Quick trade is provider 0 |
+| `fusionframework/Projectiles.h` | `projectiles::AfterAim(order, fn)`: after `Projectile::SetOriginAndDirection` (the gun aim, every frame for a held flame or beam); each listener gets and returns the aim result and may change the launch data |
+| `fusionframework/InputHandlers.h` | `input::Register` / `RegisterFront` / `Unregister` (safe MenuControls handlers); `input::AddButtonHandler(button, order, fn)` and `input::AddButtonObserver(button, order, fn)`: the player's ReadyWeapon, AttackBlock, MeleeThrow, Activate and Favorites button handlers (vtable slot 8), one detour each in the DLL; the first handler that returns true consumes the event, and the event's value, hold and name are put back after the engine |
+| `fusionframework/Explosions.h` | `explosions::AddListener(order, fn)` (after SpawnExplosion), `explosions::BeforeInit3D(order, fn)`, `explosions::AfterInit3D(order, fn)` (around `Explosion::CheckInit3D`, which starts the sounds and shakes the camera): the DLL owns both detours |
+| `fusionframework/PlayerUpdate.h` | `player::BeforeUpdate(order, fn)`, `player::OnUpdate(order, fn)`: before / after `PlayerCharacter::Update`; the DLL writes vtable slot 0xCF once, with the first listener, and chains what it held |
 | `fusionframework/Busy.h` | `busy::Set/Clear/Active`: work that must finish before the player starts or loads a game (F4FS shader compile); menus wait while one is set |
 | `fusionframework/Task.h` | `task::Every(interval, gate, tick)`: coalesced game-thread ticker |
 | `fusionframework/SourceTemplates.h` | `forms::TemplateSource(actor, category)`: the NPC that owns a template category |
@@ -23,6 +29,11 @@ Fusion Framework, shared F4SE tooling for all Fusion family mods, shipped as one
 | `fusionframework/tes/ResourceAPI.h`, `fusionframework/tes/ProgressionAPI.h` | shared Elder Scrolls runtime: `tes::FindResources()` (export `FusionFramework_GetResourceAPI`) registers resource pools, spell bindings and cost callbacks (cast-phase consumption, regeneration with delay, the Fusion HUD magicka provider); `tes::FindProgression()` (export `FusionFramework_GetProgressionAPI`) runs a game's skill/level rules on detected uses (co-save record `TPRG`, Papyrus through Fusion Papyrus `Fusion:Skyrim.IncrementSkill`); one-handed weapon + converted shield selection from the `B21_TES_ShieldEquipment` / `B21_TES_WeaponShieldActive` keywords. Hooks go in only once a consumer registers or a plugin carries those keywords |
 | `fusionframework/AnimationBridgeAPI.h` | the animation bridge: plays converted creatures from their source clips and springs beast tails; export `FusionFramework_GetAnimationBridgeAPI`; catalogs in `Data/F4SE/Plugins/FusionFramework/AnimationBridge/*.json`, idle without one ([docs/animation-bridge.md](docs/animation-bridge.md)) |
 | `fusionframework/ModelSwapRules.h` | model swaps: a skin OMOD replaces meshes of the weapon or armor it is attached to; catalogs in `Data/F4SE/Plugins/FusionFramework/ModelSwaps/<plugin>.json`, idle without one (see [Model swaps](#model-swaps)) |
+| `fusionframework/ClipSwap.h` | clip twins: one character graph plays `<clip><suffix>.hkx` beside each clip that has one (B21_DualWield's `_l` / `_r` hand clips; see [Clip twins](#clip-twins)) |
+| `fusionframework/LeftHand.h` | the left hand of human actors: equip / unequip / cull sync / repairs, the left-hand key and one offhand for every mod, and `lefthand::AddAttackHandler(order, handler)`: the one detour of the aim / block button (`HandleLeftAttackEvent`), whose handlers run by ascending order until one returns true, else the engine's (B21_NorthernFables' crossbow aim and melee dual wield at 0, B21_DualWield's left trigger at 100) |
+| `fusionframework/Condition.h`, `ConditionRules.h` | equipment condition engine, so you can write your own condition mod: `condition::SetRules(rules)` (weapon / armor / power armor loss, NPC starting condition, the health the damage and armor formulas see), `SelectEquipment` / `RefreshSelection` / `WriteCondition` / `UnequipBroken` / `Revision`, `AddEquipBlocker`, `AddArmorRatingModifier`, `AddListeners`; the DLL owns the equip, combat, power armor and attack hooks and hooks nothing until something registers ([docs/condition.md](docs/condition.md)) |
+| `fusionframework/ContainerNetworks.h`, `ContainerNetworkRules.h` | linked containers that share one inventory, so you can build your own stash: `networks::Add(network)` (home reference, members by base form or keyword, filter, weight limit, workbench source), `Home`, `NetworkOf`, `Sync`, `Full` ([docs/container-networks.md](docs/container-networks.md)) |
+| `fusionframework/StackExtra.h` | save an item stack's extra data (attached mods incl. legendary effects, custom name, condition) as bytes and put it back on another stack: `stackextra::EncodeLive(list, ModKeys::kPlugin)` for storage that survives load-order changes, `ModKeys::kRuntime` for an in-session stack identity, `Encode` / `Decode`, `Apply`, `RebuildInstanceData`, `Dependencies` |
 | `fusion-framework-minhook` | MinHook static library target |
 
 ## Use
@@ -84,6 +95,22 @@ Ship one catalog per plugin at `Data/F4SE/Plugins/FusionFramework/ModelSwaps/<pl
 - After a save loads, the player's 3D is rebuilt once if worn armor carries a catalogued skin, so a swapped worn
   model doesn't come back half-built.
 
+## Clip twins
+
+`fusionframework::clipswap` (`ClipSwap.h`, since 1.1.0) lets one character graph play a twin of a clip while other
+graphs of the same behavior keep the original. A mod registers a graph (`BSAnimationGraphManager::graph[i]`) with a
+suffix; every clip of that graph whose file has a twin then plays the twin.
+
+- Lookup: for a clip `wpnreload.hkx` the twin is `wpnreload<suffix>.hkx` in the folder the game loads the original
+  from (the first of the subgraph's animation folders that has the clip). Loose files and BA2s both work.
+- When: at the clip's next start, never mid-clip. The twin's own length and annotations (as events) are used.
+- Required events: `Set(graph, suffix, required)` skips a twin missing one of the `required` events its original
+  has (event name before any `.`), logged once in `FusionFramework.log`.
+- A name whose twin is itself a clip of the same subgraph (`walk_to_stand` + `_r`) is no twin.
+- API: `Set(graph, suffix, required)` (empty suffix ends it; call before the graph goes), `Twins(graph)` (stems with
+  a twin ready), `Playing(graph)` (clips playing: stem, twin or not, local time, length),
+  `SetLocalTime(generator, seconds)` (lock one clip's time to another). Game thread only.
+
 ## Fusion UI
 
 A shared Dear ImGui UI for Fallout 4 F4SE plugins, built into `FusionFramework.dll` (sources in
@@ -111,9 +138,12 @@ All are on by default except the other-game archives. Each has a key in `FusionF
 settings, on the Features page unless another page is named. Each entry says whether a change needs a restart.
 
 * AlternateStart (`[AlternateStart] sStart = "vanilla"`, New Game page) - Picks the new-game start for the whole load order: Fallout 4's prewar intro and Vault 111, or an installed converted game's own start (Vault 76, the Mojave, the Capital Wasteland, Skyrim, Cyrodiil). No restart needed: applies to the next new game; existing saves keep their start.
+* AnimationBridge (`[AnimationBridge] bTailRestPoseOnly = false`) - Diagnostic. Converted beast tails hold their authored rest pose instead of springing, which tells a rest-pose error from a spring error. Applies when a tail is found.
 * BattleMusic (`[BattleMusic] bEnabled = true`) - Converted worlds play their own combat, death and dungeon cleared music; the Commonwealth keeps Fallout 4's. Works for any mod that ships a battle music catalog. Restart required.
 * Bows (`[Bows] bEnabled = true`, `bStagger = true`) - Bows and crossbows of converted Elder Scrolls games fire when the arrow is released and use their own arrows and bolts; `bStagger` adds Skyrim's stagger to bow hits. Restart required.
 * HandCasting (`[HandCasting] bEnabled = true`) - Spells, staffs and enchantments of converted Elder Scrolls games cast from the hands, left-hand spells included, with the item's charge kept on the item. Restart required.
+* LoadScreens (`[LoadScreens] bEnabled = true`) - Loads into a converted world show that world's loading screens, and its screens never show in the Commonwealth. Works for any mod that ships a load screen catalog. Restart required.
+* Localization (`[Localization] sLanguage = "auto"`) - The language of every Fusion window and of each mod's translation tables. `auto` follows Fallout 4's language; or `en`, `de`, `fr`, `it`, `es`, `esmx`, `pl`, `ptbr`, `ru`, `ja`, `cn` or `zhhans`, which needs a `FusionFramework_<code>.txt`. The language picker in Fusion Settings quick settings switches it at once and saves it here.
 * ModelSwaps (`[ModelSwaps] bEnabled = true`) - A skin mod replaces the meshes of the weapon or armor it is attached to: worn, in the workbench, in the inventory preview and on the ground (see [Model swaps](#model-swaps)). Restart required.
 * OtherGameArchives (`[Archives] bStarfieldArchives = false`, `bSkyrimArchives = false`) - Loads Starfield BA2 and Skyrim Special Edition BSA archives like Fallout 4's own. Off by default. Restart required.
 * PerkSystems (`[PerkSystem] fo76 = "own"`, `legends = "beside"`, `skyrim = "own"`, Perk Systems page) - A converted game's own progression (FO76 perk cards, FNV/FO3 skills, perks and traits, Skyrim skills and perks) replaces Fallout 4's perk chart, runs beside it, or is left out (`fo4`). Restart required.
@@ -128,6 +158,7 @@ settings) or with its key in `FusionFramework.toml`, then restart the game:
 * AutoCalcHealth (`[Fixes] bAutoCalcHealth = true`) - The game stores an auto-calculated NPC's health in 16 bits, so an NPC above 32767 health spawns with a negative value, dead on arrival or unkillable; the fix restores the true health when the actor loads.
 * BSFilePrefetchLifetime (`[Fixes] bBSFilePrefetchLifetime = true`) - A file or its page cache can be destroyed while its prefetch reads are still in flight; the fix waits for them first and skips prefetches that have no cache.
 * ClothOffScreen (`[Fixes] bClothOffScreen = true`) - The game stops an NPC's cloth while the NPC is out of view and restarts it from its rest pose when the NPC is seen again, so a coat or backpack flair snaps straight when you look back; the fix keeps cloth within the game's full-simulation radius (about 2,200 units) running out of view, under the game's own cloth budget.
+* CollisionMarkerOverlap (`[Fixes] bCollisionMarkerOverlap = true`) - An actor that loads inside a collision marker stays where it was placed instead of being pushed out (Fallout 76 turrets and bosses); the marker still blocks everyone else.
 * CombatAttackLocationFix (`[Fixes] bCombatAttackLocation = true`) - The combat attack-location navmesh search keeps a stale pointer to an array it can grow, then reads freed memory; the fix reloads the pointer after each append.
 * DialogueConditionScope (`[Fixes] bDialogueConditionScope = true`) - With XDI installed, XDI evaluates dialogue lines itself and leaves out the quest the game's own check passes, so conditions on quest aliases (GetIsAliasRef, run on an alias) fail and choices or replies vanish; the fix supplies the line's quest. Affects every plugin's dialogue: Fallout 4 and its DLCs, and converted Fallout 76, Skyrim and Starfield dialogue.
 * GrassShapeRace (`[Fixes] bGrassShapeRace = true`) - When the cell grid catches up several cells in one shift (a vehicle, a fast scripted move), an IO thread can still be adding grass to a shared grass shape that the main thread has just freed; the fix keeps the shape alive until that build finishes.
@@ -142,6 +173,20 @@ settings) or with its key in `FusionFramework.toml`, then restart the game:
 * StreamerAtomicSignal (`[Fixes] bStreamerAtomicSignal = true`) - The file streamer counts finished physical reads with a plain increment that concurrent reads can lose; the fix makes it atomic.
 * StreamerColdListFix (`[Fixes] bStreamerColdListFix = true`) - The file streamer's eviction scan can loop forever on a null cursor, and removing the last hot entry revives it; the fix ends the scan and keeps the entry detached.
 * StreamerTombstoneRebuild (`[Fixes] bStreamerTombstoneRebuild = true`) - Deleted entries pile up in the file streamer's page-cache table and slow every lookup; the fix rebuilds the table once a quarter of it is tombstones.
+
+## FusionUI.toml
+
+The settings every Fusion window shares: the game style, window looks, controller pointer and the performance overlay.
+It lives in `Data/F4SE/Plugins/FusionUI.toml` and is created on first change. Fusion Settings (Quick settings) writes it;
+you can also edit it by hand. The style is re-read about once a second, so it applies live. The controller keys are read
+once at start, so restart the game after editing them.
+
+* Style (`[Style] sStyle = "auto"`, `bStyleFollowsPipboy = true`, `sColorScheme = "hud"`, `sHighlightColor = "auto"`) - The game style every Fusion window draws in (the HUD, the map, gameplay menus). `sStyle` is `auto`, `fo76`, `fo76minimal`, `fo4`, `london`, `fnv`, `fo3`, `skyrim` or `starfield`; `auto` follows the world you are in. `bStyleFollowsPipboy` makes the style follow the Pip-Boy you hold. `sColorScheme` is `hud`, `dark`, `fo76` or `starfield`. `sHighlightColor` is `auto` or a colour as `RRGGBB`.
+* Modern (`[Modern] BackgroundOpacity = 0.90`, `TextScale = 1.0`, `TableTextSize = 14.0`, `BackgroundColor = "default"`, `Theme = "modern"`, `Cursor = "theme"`, `IconSet = "theme"`, `Crosshair = "theme"`) - The look of Fusion's windows. `BackgroundOpacity` is 0.3 to 1.0. `TextScale` is 0.7 to 1.6. `TableTextSize` is 10 to 22. `BackgroundColor` is `default` or `#RRGGBB` and replaces every window background. `Theme` is `modern`, `fo4`, `fo76`, `skyrim`, `starfield` or `fnv`. `Cursor` and `IconSet` are `theme`, `default` or a style name (`fo4`, `fo76`, `skyrim`, `starfield`, `fnv`); `Cursor` also takes `simple`. `Crosshair` is `theme`, `none` or a crosshair key. A `[Modern.<window>]` table, for example `[Modern.FUSIONUI_Settings]`, holds the same keys for one window and wins over `[Modern]`; the Fusion Settings window follows the HUD style until it has its own `Theme`.
+* Windows (`[Windows] <Window>Fullscreen`, `<Window>ExpandModSettings`, and one key per saved panel state) - Remembered window state, written by the windows themselves. You do not need to edit it.
+* Gamepad (`[Gamepad] sPadGlyphs = "auto"`, `sPadGlyphColors = "hud"`) - Which button icons a controller shows. `sPadGlyphs` is `auto` (PlayStation when a Sony pad is connected, else Xbox), `xbox` or `playstation`; Steam Input can make a DualSense look like an Xbox pad. The game's own menus stay Xbox. `sPadGlyphColors` is `hud` (outlines, symbols and labels in the HUD colour) or `colored` (the controller's own colours). Restart required.
+* Gamepad pointer (`[Gamepad] fDeadzone = 0.2`, `fCursorSpeed = 800.0`, `fPanSpeed = 1000.0`, `fExponent = 1.0`, `fPointerMultiplier = 1.5`) - How the right stick moves the pointer and pans maps. `fDeadzone` is 0 to 0.9. `fCursorSpeed` and `fPanSpeed` are 100 to 5000. `fExponent` is 0.5 to 3 (higher is gentler near the centre). `fPointerMultiplier` is 0.5 to 4 and scales the pointer on every Fusion window; the map's Cursor speed option sets it. Restart required.
+* Performance (`[Performance] iMode = 0`, `fAnchorX = 1.0`, `fAnchorY = 0.0`, `fCaptureSeconds = 30.0`, `fCaptureDelay = 0.0`, `fOverlayWidth = 0.5`, `fOverlayOpacity = 0.8`, `sPinned = ""`, `sUnpinned = ""`) - The performance overlay and captures. `iMode` is 0 off, 1 compact, 2 expanded, 3 full. `fAnchorX` and `fAnchorY` place the overlay from 0 to 1 across the screen. `fCaptureSeconds` is 0 to 3600 and `fCaptureDelay` 0 to 600 seconds. `fOverlayWidth` is 0.15 to 1.0 of the screen and `fOverlayOpacity` 0 to 1. `sPinned` and `sUnpinned` list the metrics you pinned or unpinned; the overlay writes them.
 
 ## License
 

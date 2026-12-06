@@ -28,6 +28,7 @@ add_requires("toml11 v4.4.0")
 add_requires("nlohmann_json")
 add_requires("imgui v1.92.7", { configs = { dx11 = true } })
 add_requires("stb")
+add_requires("libdeflate")
 
 local function fusionui_dirs()
     add_includedirs(path.join(fusionframework_root, "include"), path.join(fusionui_root, "src"))
@@ -144,12 +145,12 @@ target("FusionFramework")
     add_files(path.join(fusionframework_root, "src/*.cpp"), path.join(fusionframework_root, "src/fixes/*.cpp"),
         path.join(fusionframework_root, "src/archives/*.cpp"), path.join(fusionframework_root, "src/tes/*.cpp"),
         path.join(fusionframework_root, "src/animation/*.cpp"), path.join(fusionframework_root, "src/music/*.cpp"),
-        path.join(fusionframework_root, "src/modelswap/*.cpp"))
-    add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"), path.join(fusionframework_root, "src/consumer/ActorUpdate.cpp"),
+        path.join(fusionframework_root, "src/modelswap/*.cpp"), path.join(fusionframework_root, "src/loadscreens/*.cpp"))
+    add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"),
         path.join(fusionframework_root, "src/consumer/Task.cpp"), path.join(fusionframework_root, "src/consumer/ActorValues.cpp"))
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
     add_deps("fusion-framework-minhook")
-    add_packages("toml11", "nlohmann_json", "imgui", "stb")
+    add_packages("toml11", "nlohmann_json", "imgui", "stb", "libdeflate")
     add_syslinks("d3d11", "d3dcompiler", "dxgi", "user32", "psapi", "shell32", "ole32", "version", "shcore")
     add_rules("utils.bin2c", { extensions = { ".toml" } })
     add_files(path.join(fusionframework_root, "FusionFramework.toml"))
@@ -157,8 +158,7 @@ target("FusionFramework")
     add_shflags("/PDBSTRIPPED:$(builddir)/FusionFramework.stripped.pdb", { force = true })
     add_installfiles(path.join(fusionui_root, "assets/fonts/*.ttf"), path.join(fusionui_root, "assets/fonts/*.otf"),
         path.join(fusionui_root, "assets/fonts/*.txt"), { prefixdir = "F4SE/Plugins/FusionUI/fonts" })
-    add_installfiles(path.join(fusionui_root, "assets/translations/FusionFramework_en.txt"),
-        path.join(fusionui_root, "assets/translations/FusionFramework_zhhans.txt"), { prefixdir = "F4SE/Plugins" })
+    add_installfiles(path.join(fusionui_root, "assets/translations/FusionFramework_*.txt"), { prefixdir = "F4SE/Plugins" })
     for _, pack in ipairs({"fusion", "fo76", "fo4", "skyrim", "starfield", "fo3", "fnv", "map"}) do
         add_installfiles(path.join(fusionui_root, "assets/icons/" .. pack .. ".json"), path.join(fusionui_root, "assets/icons/" .. pack .. ".dds"),
             { prefixdir = "F4SE/Plugins/FusionUI/icons" })
@@ -209,7 +209,8 @@ end
 
 function fusionframework_use_pure()
     add_includedirs(path.join(fusionframework_root, "include"))
-    add_files(path.join(fusionframework_root, "src/Config.cpp"), path.join(fusionframework_root, "src/archives/Archives.cpp"))
-    add_packages("toml11")
+    add_files(path.join(fusionframework_root, "src/Config.cpp"), path.join(fusionframework_root, "src/archives/Archives.cpp"),
+        path.join(fusionframework_root, "src/archives/TextureArchive.cpp"))
+    add_packages("toml11", "libdeflate")
 end
 

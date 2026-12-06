@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
-// The two menu skins (0 = FO4 skin, 1 = second skin), approved 2026-11-21. A client opts in per frame with
+// The two menu skins (0 = FO4 skin, 1 = second skin). A client opts in per frame with
 // w::skin::Begin (SkinWidgets.h); the widgets then draw this look.
 // Pure numbers, engine-free so a host check can pin them. Sizes are px at 1080 (callers scale with theme::Px) and are
 // the same in both skins; only colours differ. Colours are packed like IM_COL32 (a << 24 | b << 16 | g << 8 | r).
@@ -38,6 +38,27 @@ namespace fusionui::modern::skin
 		return Rgba(ch(ChR(a_hud), a_r, kVanillaHud[0]), ch(ChG(a_hud), a_g, kVanillaHud[1]), ch(ChB(a_hud), a_b, kVanillaHud[2]), a_a);
 	}
 
+	// Which game's menus the skin draws. Fo4 / Fo76 are skins 0 / 1; Skyrim, Starfield and Classic (Fallout 3 / New Vegas)
+	// draw the skin's layout in Fusion HUD's look for that game (styles/Frames.h Panel, MenuParts Highlight); Themed is
+	// skin 1's layout in a theme's colours (FromTheme).
+	enum class Look
+	{
+		Fo4,
+		Fo76,
+		Skyrim,
+		Starfield,
+		Classic,
+		Themed
+	};
+
+	// Skyrim sets its menus in mixed case; the others keep the skin's capitals (Starfield's captions, FO3/FNV's tabs).
+	[[nodiscard]] constexpr bool Capitals(Look a_look) noexcept { return a_look != Look::Skyrim; }
+	// The looks whose panes (and tool windows) draw Fusion HUD's panel frame instead of a plain border.
+	[[nodiscard]] constexpr bool FramesItself(Look a_look) noexcept
+	{
+		return a_look == Look::Skyrim || a_look == Look::Starfield || a_look == Look::Classic;
+	}
+
 	struct Palette
 	{
 		Col glass, sideGlass, cardBg, text, accent, dim, faint, edge, sel, field, line, rowLine, stripe, red, e1, e2, bg;
@@ -45,6 +66,8 @@ namespace fusionui::modern::skin
 		Col scrollFill, scrollEdge, scrollThumb, scrollLine, keyGlass, keyLine;
 		Col band, bandLight, inkOnSel;  // the selection band (edges, centre) and the text on it
 		bool brackets;
+		Look look;
+		Col onAccent;  // text on a solid accent fill (a primary button, a switched-on knob)
 	};
 	inline constexpr Col kInkOnSel = Rgba(0x18, 0x1c, 0x1d);
 	inline constexpr Col kBandGold = Rgba(0xf5, 0xcb, 0x5b), kBandLight = Rgba(0xf9, 0xe1, 0x8c);
@@ -88,6 +111,8 @@ namespace fusionui::modern::skin
 			p.bandLight = p.accent;
 			p.inkOnSel = Rgba(0, 0, 0);
 			p.brackets = true;
+			p.look = Look::Fo4;
+			p.onAccent = p.inkOnSel;
 			return p;
 		}
 		p.glass = Rgba(24, 28, 29, 0.88F);
@@ -122,6 +147,8 @@ namespace fusionui::modern::skin
 		p.bandLight = kBandLight;
 		p.inkOnSel = kInkOnSel;
 		p.brackets = false;
+		p.look = Look::Fo76;
+		p.onAccent = kInkOnSel;
 		return p;
 	}
 
@@ -177,10 +204,110 @@ namespace fusionui::modern::skin
 		p.bandLight = Mix(a_t.accent, white, 0.35F);
 		p.inkOnSel = a_t.onAccent;
 		p.brackets = false;
+		p.look = Look::Themed;
+		p.onAccent = a_t.onAccent;
 		return p;
 	}
 
-	// ---- sizes (px at 1080, both skins)
+	// Skyrim, Starfield and Classic in Fusion HUD's inks: the player's HUD colour on the game's own glass (styles/Frames.h
+	// Panel: Skyrim black at 190, Starfield navy 16 27 39 at 225, FO3 / FNV neutral 13 13 13 at 170). Skyrim and Classic
+	// mark a selection without filling it, so their band ink is the text; Starfield fills it solid.
+	[[nodiscard]] inline Palette ForLook(Look a_look, Col a_hud) noexcept
+	{
+		if (a_look == Look::Fo4 || a_look == Look::Fo76) return For(a_look == Look::Fo4 ? 0 : 1, a_hud);
+		constexpr Col black = Rgba(0, 0, 0);
+		const Col hud = WithA(a_hud, 255);
+		const auto shade = [&](float a_k, int a_a = 255) { return WithA(Mix(black, hud, a_k), a_a); };
+		Palette p{};
+		p.text = hud;
+		p.accent = hud;
+		p.red = Rgba(0xf0, 0x6e, 0x5a);
+		p.sel = 0;
+		p.line = 0;
+		p.rowLine = 0;
+		p.stripe = 0;
+		p.cardBg = 0;
+		p.scrollThumb = hud;
+		p.keyLine = hud;
+		p.brackets = false;
+		p.look = a_look;
+		switch (a_look) {
+		case Look::Skyrim:
+			p.glass = Rgba(0, 0, 0, 0.745F);
+			p.sideGlass = Rgba(0, 0, 0, 0.8F);
+			p.dim = shade(0.62F);
+			p.faint = WithA(hud, 64);
+			p.edge = WithA(hud, 153);
+			p.field = Rgba(0, 0, 0, 0.45F);
+			p.e1 = Rgba(0, 0, 0, 0.75F);
+			p.e2 = 0;
+			p.bg = Rgba(10, 10, 10);
+			p.headBar = 0;
+			p.paneLine = WithA(hud, 153);
+			p.rowSep = WithA(hud, 38);
+			p.railLine = WithA(hud, 153);
+			p.scrollFill = Rgba(0, 0, 0, 0.5F);
+			p.scrollEdge = WithA(hud, 90);
+			p.scrollLine = black;
+			p.keyGlass = 0;
+			p.band = 0;
+			p.bandLight = 0;
+			p.inkOnSel = hud;
+			p.onAccent = Rgba(10, 10, 10);
+			break;
+		case Look::Starfield:
+			p.glass = Rgba(16, 27, 39, 0.882F);
+			p.sideGlass = Rgba(0x0c, 0x18, 0x21, 0.92F);
+			p.cardBg = Rgba(0x3a, 0x43, 0x48, 0.35F);  // the game's unselected list row, held back so the navy shows
+			p.dim = shade(0.66F);
+			p.faint = WithA(hud, 64);
+			p.edge = WithA(hud, 166);
+			p.field = Rgba(0x0c, 0x18, 0x21, 0.85F);
+			p.e1 = 0;
+			p.e2 = 0;
+			p.bg = Rgba(0x0c, 0x18, 0x21);
+			p.headBar = Rgba(0x12, 0x19, 0x23, 0.96F);
+			p.paneLine = WithA(hud, 166);
+			p.rowSep = Rgba(0x5e, 0x66, 0x71, 0.5F);
+			p.railLine = Rgba(0x5e, 0x66, 0x71);
+			p.scrollFill = Rgba(0x0c, 0x18, 0x21);
+			p.scrollEdge = Rgba(0x5e, 0x66, 0x71);
+			p.scrollLine = Rgba(0x0c, 0x18, 0x21);
+			p.keyGlass = Rgba(0x0c, 0x18, 0x21, 0.8F);
+			p.band = hud;
+			p.bandLight = hud;
+			p.inkOnSel = Rgba(0, 0, 0);
+			p.onAccent = p.inkOnSel;
+			break;
+		default:  // Classic: Pip-Boy 3000 phosphor in the HUD colour
+			p.glass = Rgba(13, 13, 13, 0.667F);
+			p.sideGlass = p.glass;
+			p.dim = shade(0.55F);
+			p.faint = WithA(hud, 70);
+			p.edge = hud;
+			p.sel = WithA(hud, 40);
+			p.field = WithA(shade(0.12F), 160);
+			p.e1 = Rgba(0, 0, 0, 0.6F);
+			p.e2 = 0;
+			p.bg = Rgba(13, 13, 13);
+			p.headBar = WithA(hud, 28);
+			p.paneLine = hud;
+			p.rowSep = WithA(hud, 38);
+			p.railLine = WithA(hud, 120);
+			p.scrollFill = Rgba(13, 13, 13);
+			p.scrollEdge = WithA(hud, 90);
+			p.scrollLine = black;
+			p.keyGlass = 0;
+			p.band = WithA(hud, 40);
+			p.bandLight = p.band;
+			p.inkOnSel = hud;
+			p.onAccent = Rgba(13, 13, 13);
+			break;
+		}
+		p.numberBg = p.field;
+		return p;
+	}
+
 	inline constexpr float kWindowW = 1680.0F, kWindowH = 1000.0F;
 	inline constexpr float kTopBarH = 58.0F, kStatusH = 34.0F, kPaneGap = 8.0F, kSideW = 240.0F;
 	inline constexpr float kBracketLine = 2.0F, kBracketTick = 8.0F;
@@ -202,7 +329,6 @@ namespace fusionui::modern::skin
 	inline constexpr float kKeyH = 21.0F, kKeyMinW = 21.0F, kKeyPad = 9.6F, kKeyLabelGap = 4.0F, kKeyTick = 4.0F;
 	// CORE hint bar standard: the key cap row sits kHintBarGap under the body; fps text kBarRight in from the right.
 	inline constexpr float kHintBarGap = 8.0F, kFpsText = 14.0F;
-	// FUSIONUI4: badges (CAPS in a 1 px frame), callouts (field box + tone bar), icon boxes, slider range words.
 	inline constexpr float kBadgeH = 18.0F, kBadgePad = 6.0F, kBadgeText = 12.0F, kBadgeGap = 6.0F;
 	inline constexpr float kCalloutPad = 10.0F, kCalloutBar = 3.0F;
 	inline constexpr float kIconBox = 22.0F, kRangeText = 10.0F, kRangeDy = 9.0F;
@@ -322,7 +448,7 @@ namespace fusionui::modern::skin
 	// A CORE button's width for its CAPS label of text width a_textW.
 	[[nodiscard]] inline float ButtonW(float a_textW, float a_s) noexcept { return R(a_textW + kButtonPad * a_s); }
 
-	// Shader-compile pane look (moved from Fusion's MenuFusionUI.cpp; approved 2026-11-21, pixel-identical).
+	// Shader-compile pane look.
 	[[nodiscard]] inline float Sz(float a_v) noexcept { return std::max(1.0F, R(a_v)); }
 	[[nodiscard]] inline Col Tint(Col a_hud, float a_k, float a_a) noexcept
 	{

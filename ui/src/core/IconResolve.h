@@ -8,12 +8,11 @@
 namespace fusionui::core::icons {
     struct Resolved {
         int pack = -1;                // index of the first pack with art for the key, or -1
-        const char* glyph = nullptr;  // Font Awesome fallback (or the placeholder) when pack < 0
+        const char* glyph = nullptr;  // fallback when pack < 0
         std::string_view art;
     };
 
-    // Normal packs in registration order, then fallback packs in registration order, then the key's Font
-    // Awesome glyph, then the placeholder glyph.
+    // Order: normal packs, then fallback packs, then the key's Font Awesome glyph, then the placeholder glyph.
     template <class HasArt, class IsFallback>
     Resolved Resolve(std::string_view key, std::size_t packCount, HasArt hasArt, IsFallback isFallback) {
         for (const bool fallbackPass : {false, true})

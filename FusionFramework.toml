@@ -2,7 +2,7 @@
 [AlternateStart]
 # The new-game start, one for the whole load order. vanilla is Fallout 4's prewar intro and Vault 111; a mod's start
 # id (tales.vault76) needs that mod installed. Read when a new game begins; existing saves keep their start.
-# vanilla|tales.vault76|legends.fnv|legends.fo3|northernfables.skyrim|imperialcity.oblivion
+# vanilla|tales.vault76|legends.fnv|legends.fo3|northernfables.skyrim|imperialcity.oblivion|folon.london|tothestars.starfield
 sStart = "vanilla"
 
 [Fixes]
@@ -60,10 +60,10 @@ bStarfieldArchives = false
 # bSkyrimArchives: Load Skyrim Special Edition BSA archives (v105, LZ4-compressed files, with folder and file names). Requires restart.
 bSkyrimArchives = false
 
-# Language used by Fusion Framework's built-in UI tables. "auto" follows Fallout 4's sLanguage setting;
-# The Quick Settings language selector changes this immediately and saves the choice here.
-# "auto" follows the translation tables loaded for the game language; "en" and "zhhans" force a UI language.
 [Localization]
+# sLanguage: the language of every Fusion window and of each mod's translation tables. "auto" follows Fallout 4's
+# sLanguage; a code (en, de, fr, it, es, esmx, pl, ptbr, ru, ja, cn, zhhans) needs a FusionFramework_<code>.txt.
+# The language picker in the Fusion Settings quick settings switches it at once and saves it here.
 sLanguage = "auto"
 
 [QuickTrade]
@@ -75,6 +75,11 @@ bEnabled = true
 [BattleMusic]
 # bEnabled: Converted worlds play their own combat, death and dungeon cleared music (catalogs in
 # Data/F4SE/Plugins/FusionFramework/BattleMusic/); off, Fallout 4's plays everywhere. Requires restart.
+bEnabled = true
+
+[LoadScreens]
+# bEnabled: Loads into a converted world show that world's loading screens, and its screens never show anywhere else
+# (catalogs in Data/F4SE/Plugins/FusionFramework/LoadScreens/); off, every screen can show everywhere. Requires restart.
 bEnabled = true
 
 [ModelSwaps]

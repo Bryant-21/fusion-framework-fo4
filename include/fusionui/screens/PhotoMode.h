@@ -6,8 +6,7 @@
 #include <string>
 
 namespace fusionui::screens {
-    // A frame or texture image, drawn at its pixel size centred on the 1920 x 1080 stage (ImageResource
-    // with FO76's screen position 0, 0). `topmost` textures cover the frame unless the frame is topmost too.
+    // A frame or texture image, drawn at its pixel size centred on the 1920 x 1080 stage. `topmost` textures cover the frame unless the frame is topmost too.
     struct PhotoOverlay {
         ImTextureID texture{};
         float width = 0.0F, height = 0.0F;

@@ -16,9 +16,9 @@ namespace fusionui::screens::camp {
 
     inline constexpr std::uint32_t kNoPad = UINT32_MAX;
 
-    // FO76's art at its default HUD colour (theme::kFo76DefaultHud).
+    // The fo76 style's art at its default HUD colour (theme::kFo76DefaultHud).
     struct Palette {
-        ImU32 text = IM_COL32(254, 254, 201, 255);    // labels, values, budget fill (FO76's HUD colour)
+        ImU32 text = IM_COL32(254, 254, 201, 255);    // labels, values, budget fill (the default HUD colour)
         ImU32 accent = IM_COL32(244, 202, 91, 255);   // titles, icons, selection
         ImU32 hostile = IM_COL32(250, 109, 65, 255);  // missing requirements, tile badges
         ImU32 stored = IM_COL32(224, 97, 57, 255);    // the budget's stored meter
@@ -37,18 +37,18 @@ namespace fusionui::screens::camp {
         bool enabled = true;
     };
 
-    // FO76's BUILDABLE_STATE: which corner badge the tile shows.
+    // Which corner badge the tile shows.
     enum class TileState { Buildable, MissingMaterials, Unavailable, Locked };
-    // FO76's PREMIUM_STATE: the Atomic Shop or Fallout 1st icon, gold when owned, red otherwise.
+    // The Atomic Shop or Fallout 1st icon, gold when owned, red otherwise.
     enum class Premium { None, AtomicShop, Fallout1st };
 
     struct Tile {
         std::string name;
-        ImTextureID thumbnail{};  // none draws FO76's missing-image glyph
+        ImTextureID thumbnail{};  // none draws a missing-image glyph
         TileState state = TileState::Buildable;
         Premium premium = Premium::None;
         bool entitled = true;
-        bool hasVariants = false;  // FO76's variant indicator
+        bool hasVariants = false;  // shows the variant indicator
     };
 
     struct CardRow {
@@ -78,7 +78,7 @@ namespace fusionui::screens::camp {
 
     using Hint = ButtonHint;
 
-    // FO76's QuickMenuPanel (Options, Store/Scrap): every option listed, the widest sets the width.
+    // The quick menu (Options, Store/Scrap): every option listed, the widest sets the width.
     struct QuickOption {
         std::string label;
         bool enabled = true;
@@ -89,7 +89,7 @@ namespace fusionui::screens::camp {
         bool question = false;  // a question about the object (Modify's Scrap): the FO4 style centres it as its message boxes
     };
 
-    // FO76's blueprint save list: one column, seven rows visible.
+    // The blueprint save list: one column, seven rows visible.
     struct BlueprintList {
         std::string title = "MY BLUEPRINTS";
         std::vector<std::string> rows;  // empty: closed
@@ -121,9 +121,13 @@ namespace fusionui::screens::camp {
         float budgetStored = 0.0F;     // 0..1 stored, the meter from the bar's right end
         float blueprintBudget = -1.0F;  // 0..1 while placing a blueprint (replaces the budget bar); < 0 hides
         std::string budgetLabel = "BUDGET", storedLabel = "STORED]", blueprintBudgetLabel = "BLUEPRINT BUDGET";
-        // FO76's "$VariantCount" ({1}/{2}), "$VariantNone" and "$None".
+        // Variant count ({1}/{2}), no variants, and none.
         std::string variantCount = "Variants: {1}/{2}", variantNone = "Variants: None", none = "None";
-        std::string message;  // workshop message under the budget
+        // The workshop's message, boxed near the bottom: a provider's line, or why Build was refused under
+        // `messageTitle`. Lines split at '\n'; `messageAlpha` fades the whole box.
+        std::string message;
+        std::string messageTitle;
+        float messageAlpha = 1.0F;
         std::vector<SettlementStat> stats;  // empty: no settlement bar (a C.A.M.P.); a settlement has no STORED
         Card card;
         bool cardExpanded = false;  // Expand Info Card
@@ -154,15 +158,15 @@ namespace fusionui::screens::camp {
 
     Result Menu(const Model& model, const Input& input);
 
-    // true (the default) draws FO76's build menu whatever the theme; false follows the theme's family.
+    // true (the default) draws the fo76 style's build menu whatever the theme; false follows the theme's family.
     void SetFo76Style(bool fo76);
 
     // The model's navigation shape (what Menu steps with). Render thread: sub-category heights are measured.
     core::camp::NavShape ShapeOf(const Model& model);
 
-    // FO76's per-aspect frame for a display: where the side panels sit on the stage.
+    // The per-aspect frame for a display: where the side panels sit on the stage.
     struct Layout {
-        float left = 0;  // LeftContainer offset from its 16:9 place (x 50)
+        float left = 0;  // left panel offset from its 16:9 place (x 50)
         float card = 0;  // item card offset from x 1580
         ImVec2 quickMenu{990, 434};
         float hintTop = 1027;
@@ -170,10 +174,10 @@ namespace fusionui::screens::camp {
     };
     Layout LayoutFor(float width, float height);
 
-    // Stage y (FO76's 1920 x 1080) where the item card ends, and the card's stage x span.
+    // Stage y (1920 x 1080) where the item card ends, and the card's stage x span.
     float CardBottom(const Card& card, bool expanded = false);
     std::pair<float, float> CardSpan(const Layout& layout, bool expanded = false);
-    // Whether the card can expand (FO76 offers Expand Info Card only then): rows or text past its height.
+    // Whether the card can expand (Expand Info Card is offered only then): rows or text past its height.
     bool CardExpandable(const Card& card);
     float CardScrollLimit(const Card& card);
 }

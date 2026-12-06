@@ -13,6 +13,13 @@ namespace fusionui::core::hud {
         return !(load.loadingMenu || fading || load.saveLoading) || (clientFlags & FUSIONUI_FLAG_DRAWS_DURING_LOAD) != 0;
     }
 
+    bool ShowsOverMenus(bool pauseMenu, const LoadState& load, std::uint32_t clientFlags) {
+        if (clientFlags & FUSIONUI_FLAG_SETTINGS) return true;
+        if ((clientFlags & FUSIONUI_FLAG_DRAWS_DURING_LOAD) && (load.loadingMenu || load.saveLoading)) return true;
+        if (pauseMenu && !(clientFlags & FUSIONUI_FLAG_OVER_PAUSE_MENU)) return false;
+        return !load.mainMenu || (clientFlags & FUSIONUI_FLAG_OPENS_AT_TITLE) != 0;
+    }
+
     std::optional<std::array<float, 2>> NormalizedToScreen(float nx, float ny, float nz, float width, float height, float margin) {
         if (!std::isfinite(nx) || !std::isfinite(ny) || !std::isfinite(nz) || nz <= 0.0F) return std::nullopt;
         if (nx < -margin || nx > 1.0F + margin || ny < -margin || ny > 1.0F + margin) return std::nullopt;

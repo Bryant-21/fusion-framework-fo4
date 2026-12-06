@@ -8,6 +8,7 @@
 #include "core/Keybindings.h"
 #include "core/StartGate.h"
 #include "../../../src/FrameworkToml.h"
+#include "client/CallerOptions.h"
 #include "client/ClientRuntime.h"
 #include "client/PerfClient.h"
 #include "game/GameState.h"
@@ -43,7 +44,13 @@ namespace fusionui {
         std::mutex mutex;
         std::vector<std::unique_ptr<Registered>> clients;
         const FUSIONUI_HostApi* host{};
-        std::uint32_t mainThread{};
+
+        // The game's main thread as the engine records it (Main::Main stores GetCurrentThreadId at +0x40, OG and AE).
+        // kGameDataReady is no proof: F4SE sends it from a loader thread. Before Main exists only plugin load runs.
+        bool OnGameThread() {
+            const auto* main = RE::Main::GetSingleton();
+            return !main || ::GetCurrentThreadId() == main->threadID;
+        }
         struct KeyProvider {
             std::string id, label, json;
             std::function<std::vector<keys::Binding>()> read;
@@ -68,6 +75,12 @@ namespace fusionui {
             return nullptr;
         }
 
+        // A failed client draws nothing, so an open modal would hold focus, cursor and pause over a frozen game.
+        // Deferred like Close's modal path: this runs inside the host's render pass.
+        void CloseFailed(const Registered& r) {
+            if (const auto id = r.id) QueueGameTask([id] { if (host) host->close(id); });
+        }
+
         void RenderThunk(void* user, const FUSIONUI_Frame* frame) noexcept {
             auto* r = static_cast<Registered*>(user);
             if (r->failed || !frame) return;
@@ -76,9 +89,11 @@ namespace fusionui {
             } catch (const std::exception& e) {
                 r->failed = true;
                 spdlog::error("FusionUI client '{}' disabled after exception: {}", r->name, e.what());
+                try { CloseFailed(*r); } catch (...) {}
             } catch (...) {
                 r->failed = true;
                 spdlog::error("FusionUI client '{}' disabled after unknown exception", r->name);
+                try { CloseFailed(*r); } catch (...) {}
             }
         }
         void DeviceLostThunk(void* user) noexcept {
@@ -105,7 +120,9 @@ namespace fusionui {
                 (r.options.pausesGame ? static_cast<std::uint32_t>(FUSIONUI_FLAG_PAUSES_GAME) : 0u) |
                 (r.options.settings ? static_cast<std::uint32_t>(FUSIONUI_FLAG_SETTINGS) : 0u) |
                 (r.options.capturesCharacters ? static_cast<std::uint32_t>(FUSIONUI_FLAG_CAPTURES_CHARACTERS) : 0u) |
-                (r.options.drawsDuringLoad ? static_cast<std::uint32_t>(FUSIONUI_FLAG_DRAWS_DURING_LOAD) : 0u),
+                (r.options.drawsDuringLoad ? static_cast<std::uint32_t>(FUSIONUI_FLAG_DRAWS_DURING_LOAD) : 0u) |
+                (r.options.opensAtTitle ? static_cast<std::uint32_t>(FUSIONUI_FLAG_OPENS_AT_TITLE) : 0u) |
+                (r.options.showsOverPauseMenu ? static_cast<std::uint32_t>(FUSIONUI_FLAG_OVER_PAUSE_MENU) : 0u),
                 &r, &RenderThunk, &DeviceLostThunk, &FocusThunk, r.settingsLabel.c_str(), r.settingsIcon.c_str(),
                 r.settingsCategory.c_str()};
             r.id = host->registerClient(&desc);
@@ -115,7 +132,7 @@ namespace fusionui {
 
         template <class Fn>
         void OnMainThread(Fn&& fn) {
-            if (::GetCurrentThreadId() == mainThread || !mainThread) { fn(); return; }
+            if (OnGameThread()) { fn(); return; }
             QueueGameTask(std::forward<Fn>(fn));
         }
 
@@ -131,7 +148,8 @@ namespace fusionui {
         }
     }
 
-    bool Register(Client& client, const ClientOptions& options) {
+    bool Register(Client& client, const ClientOptions& callerOptions, std::size_t optionsSize) {
+        const auto options = client::CallerOptions(callerOptions, optionsSize);
         if (options.settings && !options.modal) return false;
         {
             std::scoped_lock guard(mutex);
@@ -147,13 +165,21 @@ namespace fusionui {
             r->runtime = std::make_unique<client::ClientRuntime>(client, r->name, options.padPointer,
                                                                       options.scaleWithResolution, options.settings,
                                                                       client::SettingsHost::Title(r->settingsLabel.c_str(),
-                                                                                                  options.settingsVersion));
+                                                                                                  options.settingsVersion),
+                                                                      r->settingsLabel, options.settingsReset);
             RegisterWithHost(*r);
             clients.push_back(std::move(r));
         }
         // Outside `mutex`: starting the host registers its own clients.
         if (const auto due = startGate.Want()) OnMainThread([due] { RunStages(due); });
         return true;
+    }
+
+    // The export for plugins built before Register took a size. Their ClientOptions (1.0.0 headers) ends before
+    // settingsReset, so reading the full struct would take stack garbage as a reset callback. A 1.1.0 build from
+    // before the size argument cannot be told apart here, so its page has no shared Reset all until it is rebuilt.
+    bool Register(Client& client, const ClientOptions& options) {
+        return Register(client, options, client::kClientOptionsV1Size);
     }
 
     namespace {
@@ -170,19 +196,45 @@ namespace fusionui {
             const auto* r = Find(client);
             return r && r->options.modal;
         }
+
+        bool HasFailed(const Client& client) {
+            std::scoped_lock guard(mutex);
+            const auto* r = Find(client);
+            return r && r->failed;
+        }
+
+        bool ModalBlocked(const Client& client) {
+            bool atTitle{};
+            {
+                std::scoped_lock guard(mutex);
+                const auto* r = Find(client);
+                atTitle = r && r->options.opensAtTitle;
+            }
+            return (atTitle ? game::GameState::SettingsBlockedReason() : game::GameState::ModalBlockedReason()) != nullptr;
+        }
     }
 
     bool Open(Client& client) {
         const auto id = IdOf(client);
-        if (!host || !id) return false;
+        // Stays shut until restart: a client that threw mid-draw keeps whatever half-updated state it threw from.
+        if (!host || !id || HasFailed(client)) return false;
         // Checked at request time too: an open deferred from an input thread would otherwise run
         // after the load finishes, when the host no longer sees the loading screen.
         const bool modal = IsModal(client);
-        if (modal && game::GameState::ModalBlockedReason()) return false;
+        if (modal && ModalBlocked(client)) return false;
         // An overlay touches no game state, so it opens at once from any thread: LoadingMenu advances on the loading
-        // thread while the main thread is busy loading, and a deferred open landed only after the load had ended.
-        if (::GetCurrentThreadId() == mainThread || !modal) return host->open(id) != 0;
+        // thread while the main thread is busy loading, and a deferred open would land only after the load ended.
+        if (OnGameThread() || !modal) return host->open(id) != 0;
         OnMainThread([id] { if (host) host->open(id); });
+        return true;
+    }
+
+    bool OpenOver(Client& client) {
+        const auto id = IdOf(client);
+        if (!host || !id || HasFailed(client) || !FUSIONUI_HOST_HAS(host, openOver)) return false;
+        if (IsModal(client) && ModalBlocked(client)) return false;
+        if (OnGameThread()) return host->openOver(id) != 0;
+        OnMainThread([id] { if (host) host->openOver(id); });
         return true;
     }
 
@@ -239,7 +291,7 @@ namespace fusionui {
     bool OpenSettings(FUSIONUI_ClientId id) {
         if (!host || host->size < offsetof(FUSIONUI_HostApi, openSettings) + sizeof(host->openSettings) ||
             !host->openSettings || SettingsPanels().empty() || game::GameState::SettingsBlockedReason()) return false;
-        if (::GetCurrentThreadId() == mainThread) return host->openSettings(id) != 0;
+        if (OnGameThread()) return host->openSettings(id) != 0;
         OnMainThread([id] { if (host) host->openSettings(id); });
         return true;
     }
@@ -263,7 +315,7 @@ namespace fusionui {
     }
     bool JumpToSetting(FUSIONUI_ClientId id, std::string_view page, std::string_view label) {
         if (!FUSIONUI_HOST_HAS(host, settingsJump) || game::GameState::SettingsBlockedReason()) return false;
-        if (::GetCurrentThreadId() == mainThread) return host->settingsJump(id, std::string(page).c_str(), std::string(label).c_str()) != 0;
+        if (OnGameThread()) return host->settingsJump(id, std::string(page).c_str(), std::string(label).c_str()) != 0;
         OnMainThread([id, page = std::string(page), label = std::string(label)] {
             if (host) host->settingsJump(id, page.c_str(), label.c_str());
         });
@@ -302,7 +354,6 @@ namespace fusionui {
             break;
         }
         case F4SE::MessagingInterface::kGameDataReady:
-            mainThread = ::GetCurrentThreadId();
             RunStages(startGate.Reach(core::StartGate::kGameDataReady));
             break;
         // The save starts loading before LoadingMenu opens.

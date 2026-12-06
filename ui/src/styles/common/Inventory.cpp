@@ -2,6 +2,7 @@
 #include "styles/common/InventoryParts.h"
 #include "styles/Frames.h"
 #include "styles/Controls.h"
+#include "fusionui/fo76/Theme.h"
 #include "core/IconRuns.h"
 #include "core/InventoryStyles.h"
 
@@ -17,7 +18,7 @@ namespace fusionui::styles::inventory {
 
         using namespace parts;
         float Width() { return kit::CurrentStage().w / Scale(); }
-        ImU32 Ink(ImU32 tint = 0) { return tint ? tint : common::HudColor(); }
+        ImU32 Ink(ImU32 tint = 0) { return tint ? tint : fo76::theme::MenuInk(); }
 
         using namespace controls;
 
@@ -73,7 +74,7 @@ namespace fusionui::styles::inventory {
             const rules::RowFlags flags{item.equipped, item.favorite, item.tagged, item.quest, item.setItem, item.setActive, item.locked};
             const auto lead = rules::LeadIcon(flags);
             const auto trailing = rules::TrailingIcons(flags);
-            const bool badges = item.legendaryStars > 0 || !lead.empty() || !trailing.empty();
+            const bool badges = item.legendaryStars > 0 || item.unique || !lead.empty() || !trailing.empty();
             float full = 24 + WrappedHeight(20, inner - (item.iconKey.empty() ? 0 : 27), title, true) + WrappedHeight(12, inner, item.typeLine) + WrappedHeight(14, inner, item.description);
             if (badges) full += 22;
             if (item.condition >= 0) full += 23;
@@ -104,6 +105,7 @@ namespace fusionui::styles::inventory {
                 if (!lead.empty()) { Icon(lead, x, y + 8, 14, ink); x += 20; }
                 for (const auto key : trailing) { Icon(key, x, y + 8, 14, ink); x += 20; }
                 Stars(item.legendaryStars, x, y + 8, 14, ink);
+                if (item.unique) Icon("item.unique", x + std::max(0, item.legendaryStars) * 16.0F, y + 8, 15, ink);
                 y += 22;
             }
             y = Wrapped(left + 12, y, 12, inner, item.typeLine, Fade(ink, 0.7F), false, Align::Left);
@@ -114,8 +116,8 @@ namespace fusionui::styles::inventory {
                 y += 23;
             }
             for (const auto& stat : item.stats) if (HasStat(stat)) { Stat(stat, left + 12, y, inner, ink); y += 23; }
-            if (item.weight >= 0) { Stat({"Weight", rules::FormatNumber(item.weight)}, left + 12, y, inner, ink); y += 23; }
-            if (item.value >= 0) Stat({"Value", std::to_string(item.value), {}, item.currency}, left + 12, y, inner, ink);
+            if (item.weight >= 0) { Stat({"Weight", rules::FormatNumber(item.weight), {}, {}, 0, item.weightDelta}, left + 12, y, inner, ink); y += 23; }
+            if (item.value >= 0) Stat({"Value", std::to_string(item.value), {}, item.currency, 0, item.valueDelta}, left + 12, y, inner, ink);
             kit::Canvas()->PopClipRect();
             if (full > height) {
                 const float thumb = (height - 16) * height / full;
@@ -124,7 +126,6 @@ namespace fusionui::styles::inventory {
             return top;
         }
 
-        // Stars and a bonus icon lead the wrapped line.
         float Lead(const view::Effect& effect) { return static_cast<float>(std::max(0, effect.stars) * 16 + (effect.icon.empty() ? 0 : 16)); }
 
         float EffectsHeight(std::span<const view::Effect> effects, float width) {
@@ -165,11 +166,10 @@ namespace fusionui::styles::inventory {
                     {52.0F / 1.5F, 128.0F / 1.5F, 426.5F / 1.5F, 500}, 95.0F / 1.5F};
         }
 
-        // One list row inside `target`; the name's top at `y`. `subtitle` is a smaller line under the name. `badges`: Starfield's
-        // wrapped name over a badge line, which needs its own tall rows.
+        // `y` is the name's top. `badges`: Starfield's wrapped name over a badge line, which needs its own tall rows.
         void ItemRow(Rect target, const view::Item& item, bool selected, ImU32 ink, bool prices, rows::Metrics metrics, float y,
                      std::string_view subtitle = {}, float cellWidth = 52, bool badges = true) {
-            auto color = FamilyNow() == Family::Fallout4 && selected ? IM_COL32_BLACK : ink;
+            auto color = selected && FamilyNow() != Family::Skyrim ? frames::OnHighlight(ink) : ink;
             if (item.disabled) color = Fade(color, 0.35F);
             float x = target.x + 12, right = target.x + target.width - 10;
             const rules::RowFlags flags{item.equipped, item.favorite, item.tagged, item.quest, item.setItem, item.setActive, item.locked};
@@ -200,6 +200,7 @@ namespace fusionui::styles::inventory {
                 for (const auto key : rules::TrailingIcons(flags)) { Icon(key, badgeX, badgeY, 12, color); badgeX += 18; }
                 Stars(std::max(0, item.legendaryStars), badgeX, badgeY, 11, color);
                 badgeX += std::max(0, item.legendaryStars) * 13.0F;
+                if (item.unique) { Icon("item.unique", badgeX + 2, badgeY, 12, color); badgeX += 16; }
                 if (item.count != 1) Text(badgeX + 8, badgeY - 7, 11, std::format("({})", item.count), color, Align::Left, false, std::max(15.0F, right - badgeX - 8));
                 if (item.rowMeter >= 0) {
                     frames::Bar(target.x + 10, target.y + target.height - 1, target.width - 20, 1, std::min(item.rowMeter, 1.0F), Fade(color, item.rowMeter > 1 ? 0.35F : 1.0F));
@@ -259,7 +260,8 @@ namespace fusionui::styles::inventory {
                 const bool selected = row.index == model.Selected();
                 const Rect target{box.x, row.top, box.width, row.height};
                 Selection(target, selected, focused, ink, player);
-                const float y = row.top + (FamilyNow() == Family::Skyrim ? selected ? 20.65F : 5.65F : 4.0F);
+                const float y = FamilyNow() == Family::Skyrim ? row.top + (selected ? 20.65F : 5.65F)
+                                                                : TextTop(row.top, row.height, metrics.font, selected && FamilyNow() != Family::Fallout4);
                 ItemRow(target, item, selected, ink, prices, metrics, y);
             }
             kit::Canvas()->PopClipRect();
@@ -276,21 +278,10 @@ namespace fusionui::styles::inventory {
                                    const Rect* beside = nullptr) {
             const auto place = Place(side);
             const auto ink = Ink();
-            // Under the transfer's owner header, which already carries the title, weight and caps.
-            if (beside && FamilyNow() != Family::Starfield) {
-                // ContainerMenu turns the shaded background on for both list panels.
-                frames::Fo4Shaded(beside->x - 5, beside->y - 28, beside->width + 10, beside->height + 45, ink);
-                frames::Panel(beside->x - 5, beside->y - 28, beside->width + 10, beside->height + 45, Fade(ink, 0.65F));
-            }
+            // ContainerMenu turns the shaded background on for both list panels.
+            if (beside) frames::Panel(beside->x - 5, beside->y - 28, beside->width + 10, beside->height + 45, ink, true);
             if (beside) return List(*beside, items, model, nav, focused, interactive, prices, ink, side == view::Side::Player);
-            if (FamilyNow() == Family::Fallout4) {
-                frames::Fo4Shaded(place.frame.x, place.frame.y, place.frame.width, place.frame.height, ink);
-                for (const float y : {place.frame.y, place.frame.y + place.frame.height}) {
-                    Line(place.frame.x, y, place.frame.x + place.frame.width, y, Fade(ink, 0.65F));
-                    Line(place.frame.x, y, place.frame.x, y + (y == place.frame.y ? 5 : -5), ink);
-                    Line(place.frame.x + place.frame.width, y, place.frame.x + place.frame.width, y + (y == place.frame.y ? 5 : -5), ink);
-                }
-            } else if (FamilyNow() != Family::Starfield) frames::Panel(place.frame.x, place.frame.y, place.frame.width, place.frame.height, Fade(ink, 0.65F));
+            frames::Panel(place.frame.x, place.frame.y, place.frame.width, place.frame.height, ink, true);
             Text(place.list.x + 8, place.title, 22, FnvCaps(panel.title),Fade(ink, focused ? 1.0F : 0.6F), Align::Left, true, place.list.width - 16);
             auto result = List(place.list, items, model, nav, focused, interactive, prices, ink, side == view::Side::Player);
             const float footer = place.frame.y + place.frame.height + 11;
@@ -387,7 +378,7 @@ namespace fusionui::styles::inventory {
             for (std::size_t i = 0; i < hints.size(); ++i) if (hints[i].padButton == FUSIONUI_PAD_B) back = static_cast<int>(i);
             std::vector<view::Hint> actions{{FUSIONUI_PAD_A, "E", "SELECT", !tabs.empty() && Enabled(enabled, state.selected)}};
             if (back >= 0) actions.push_back(hints[static_cast<std::size_t>(back)]);
-            const int hint = Hints(actions, 666, Ink(tint), interactive && !returning);
+            const int hint = ScreenHints(actions, Ink(tint), interactive && !returning);
             if (interactive && !returning && (clicked >= 0 || nav.accept || hint == 0)) {
                 if (clicked >= 0) state.selected = clicked;
                 if (!tabs.empty() && Enabled(enabled, state.selected)) { state.categories = false; result.tab = state.selected; }
@@ -490,14 +481,11 @@ namespace fusionui::styles::inventory {
             }
         }
 
-        Rect Modal(float width, float height, ImU32 tint = 0) {
+        Rect Modal(float width, float height, std::string_view title, ImU32 tint = 0) {
             height = std::min(height, 630.0F);
             Box(0, 0, Width(), 720, IM_COL32(0, 0, 0, 150));
             const Rect box{(Width() - width) / 2, (720 - height) / 2, width, height};
-            // FO4's quantity box is the engine's shaded background; the others keep their dark glass.
-            if (FamilyNow() == Family::Fallout4) frames::Fo4Shaded(box.x, box.y, box.width, box.height, Ink(tint));
-            else Box(box.x, box.y, box.width, box.height, modern::theme::Backdrop(IM_COL32(0, 0, 0, 220)));
-            frames::Panel(box.x, box.y, box.width, box.height, Ink(tint));
+            frames::TitledPanel(box.x, box.y, box.width, box.height, title, Ink(tint), true);
             return box;
         }
 
@@ -524,8 +512,7 @@ namespace fusionui::styles::inventory {
             quantity.maximum = std::max(1, quantity.maximum);
             quantity.value = std::clamp(quantity.value, 1, quantity.maximum);
             const auto ink = Ink(tint);
-            const auto box = Modal(ModalWidth(), 240, ink);
-            Text(Width() / 2, box.y + 16, 22, modal.header, ink, Align::Center, true, box.width - 32);
+            const auto box = Modal(ModalWidth(), 195, modal.header, ink);
             Text(Width() / 2, box.y + 61, 40, std::to_string(quantity.value), ink, Align::Center);
             const Rect track{box.x + 44, box.y + 140, box.width - 88, 22};
             int delta = nav.dx;
@@ -553,9 +540,14 @@ namespace fusionui::styles::inventory {
             Box(track.x + track.width * quantity.Fraction() - 2, track.y - 2, 4, 26, ink);
             Text(track.x - 16, track.y - 2, 23, "<", ink, Align::Center);
             Text(track.x + track.width + 16, track.y - 2, 23, ">", ink, Align::Center);
-            const std::array<view::Hint, 2> hints{{{FUSIONUI_PAD_A, "E", modal.accept}, {FUSIONUI_PAD_B, "Tab", modal.cancel}}};
-            const int clicked = Hints(hints, box.y + 195, ink);
-            result.choice = nav.cancel ? 1 : nav.accept ? 0 : clicked;
+            const bool max = modal.maxValue > 0;
+            std::array<view::Hint, 3> hints{{{FUSIONUI_PAD_A, "E", modal.accept}, {FUSIONUI_PAD_LS, "Q", modal.max}, {FUSIONUI_PAD_B, "Tab", modal.cancel}}};
+            if (!max) hints[1] = hints[2];
+            const int clicked = ScreenHints(std::span(hints.data(), max ? 3U : 2U), ink);
+            if (max && (clicked == 1 || ImGui::IsKeyPressed(ImGuiKey_Q, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadL3, false)))
+                quantity.value = std::min(modal.maxValue, quantity.maximum);
+            const int cancelAt = max ? 2 : 1;
+            result.choice = nav.cancel || clicked == cancelAt ? 1 : nav.accept || clicked == 0 ? 0 : -1;
             result.changed = before != quantity.value;
             return result;
         }
@@ -578,8 +570,7 @@ namespace fusionui::styles::inventory {
             if (returning) state.categories = true;
             if (state.categories) {
                 const auto category = CategoryPage(state, model.tabs, model.tabEnabled, model.hints, nav, model.interactive, returning);
-                // As Starfield's own inventory, the highlighted category's items show beside the categories; without them
-                // the window opened looking empty until a category was chosen.
+                // As Starfield's own inventory, the highlighted category's items show beside the categories.
                 result.tab = category.tab >= 0 ? category.tab : state.selected;
                 result.hint = category.hint;
                 result.inputConsumed = category.consumed;
@@ -614,17 +605,21 @@ namespace fusionui::styles::inventory {
             else result.preview = Preview(center, 110, 290);  // fixed: a tall card draws over the model, never moves it
         }
         Text(Width() / 2, 644, 14, model.status, ink, Align::Center, false, Width() - 80);
-        result.hint = Hints(model.hints, 681, ink, model.interactive);
+        if (model.interactive) result.hint = ScreenHints(model.hints, ink);
         return result;
     }
 
     int InspectCard(const view::Item& item, std::span<const view::Hint> hints) {
         const auto ink = Ink();
-        const float starWidth = item.name.empty() ? 0 : std::max(0, item.legendaryStars) * 19.0F;
+        const int titleStars = std::max(0, item.legendaryStars);
+        const float starWidth = item.name.empty() ? 0 : titleStars * 19.0F + (item.unique ? 24.0F : 0.0F);
         const float titleWidth = std::min(Width() - 80 - starWidth, TextWidth(28, item.name));
         const float titleX = (Width() - titleWidth - starWidth) / 2;
         Text(titleX, 23, 28, item.name, ink, Align::Left, true, titleWidth);
-        if (!item.name.empty()) Stars(item.legendaryStars, titleX + titleWidth + 12, 40, 17, ink);
+        if (!item.name.empty()) {
+            Stars(titleStars, titleX + titleWidth + 12, 40, 17, ink);
+            if (item.unique) Icon("item.unique", titleX + titleWidth + 12 + titleStars * 19.0F + (titleStars ? 2 : 0), 40, 18, ink);
+        }
         const float center = std::min(190.0F, Width() / 4);
         const float top = DrawCard(item, center, 625, ink, 420, true, FLT_MAX, CardMode::Stats);
         Effects(item.effects, center, top - 12, ink);
@@ -647,14 +642,14 @@ namespace fusionui::styles::inventory {
             y = Wrapped(x + 15 + stars * 15, y, 15, width - 30 - stars * 15, mod.text, ink, false, Align::Left) + 10;
         }
         kit::Canvas()->PopClipRect();
-        return Hints(hints, 673, ink);
+        return ScreenHints(hints, ink);
     }
 
     view::PipBoyResult InventoryList(const view::PipBoyView& model, const view::Nav& nav) {
         view::PipBoyResult result;
         const auto ink = Ink(model.tint);
         constexpr std::array<const char*, 4> pages{"STAT", "INV", "DATA", "RADIO"};
-        Text(Width() / 2, 14, 25, pages[static_cast<std::size_t>(std::clamp(model.page, 0, 3))], ink, Align::Center);
+        Text(40, TextTop(0, 58, 24), 24, frames::Caption(pages[static_cast<std::size_t>(std::clamp(model.page, 0, 3))]), ink, Align::Left, true, 400);
         PipFooter(model, ink);
         if (FamilyNow() == Family::Starfield) {
             auto& state = Browse(true, model.tab);
@@ -674,7 +669,7 @@ namespace fusionui::styles::inventory {
         const Rect list = FamilyNow() == Family::Skyrim ? Rect{235, 128, 220, 455} :
                           FamilyNow() == Family::Starfield ? Rect{52.0F / 1.5F, 128.0F / 1.5F, 426.5F / 1.5F, 500} :
                           Rect{40, 135, Width() * 0.43F, 465};
-        frames::Panel(list.x - 5, list.y - 6, list.width + 10, list.height + 12, Fade(ink, 0.6F));
+        frames::Panel(list.x - 5, list.y - 6, list.width + 10, list.height + 12, ink);
         result.list = List(list, items, *model.list, nav, true, model.interactive, false, ink);
         const float center = Width() - 205;
         if (model.componentView) {
@@ -695,7 +690,7 @@ namespace fusionui::styles::inventory {
                 else Effects(item.effects, center, 124, ink);
             }
         }
-        result.hint = Hints(model.hints, 676, ink, model.interactive);
+        if (model.interactive) result.hint = ScreenHints(model.hints, ink);
         return result;
     }
 
@@ -714,9 +709,8 @@ namespace fusionui::styles::inventory {
         const float width = ModalWidth();
         const float body = WrappedHeight(18, width - 50, modal.item) + 5 + WrappedHeight(15, width - 50, modal.warning) + (modal.value.empty() ? 0 : 33);
         const float bodyHeight = std::min(body, 550 - std::min(count, 9) * 32.0F);
-        const auto box = Modal(width, 75 + bodyHeight + std::min(count, 9) * 32.0F);
+        const auto box = Modal(width, 75 + bodyHeight + std::min(count, 9) * 32.0F, modal.header);
         const auto ink = Ink();
-        Text(Width() / 2, box.y + 12, 22, modal.header, ink, Align::Center, true, width - 32);
         const Rect content{box.x + 20, box.y + 51, width - 40, bodyHeight};
         float y = content.y - Scroll("##confirm-body", content, body, ink, true, true);
         kit::Canvas()->PushClipRect(At(content.x, content.y), At(content.x + content.width - 5, content.y + content.height), true);
@@ -735,8 +729,8 @@ namespace fusionui::styles::inventory {
             const Rect row{box.x + 20, y, width - 40, 29};
             const auto color = Fade(ink, available(i) ? 1.0F : 0.3F);
             Selection(row, i == selected, true, color, true);
-            const auto text = FamilyNow() == Family::Fallout4 && i == selected ? Fade(IM_COL32_BLACK, available(i) ? 1.0F : 0.3F) : color;
-            Text(Width() / 2, y + 5, 17, modal.buttons[static_cast<std::size_t>(i)], text, Align::Center, false, width - 55);
+            const auto text = i == selected ? Fade(frames::OnHighlight(ink), available(i) ? 1.0F : 0.3F) : color;
+            Text(Width() / 2, TextTop(y, row.height, 17, false), 17, modal.buttons[static_cast<std::size_t>(i)], text, Align::Center, false, width - 55);
             if (available(i) && Click(row)) { selected = i; return i; }
             y += 32;
         }
@@ -745,52 +739,95 @@ namespace fusionui::styles::inventory {
         return -1;
     }
 
-    int Repair(const view::RepairModal& modal, int& selected, const view::Nav& nav) {
+    view::RepairPress ConfirmPanel(const view::RepairModal& modal, int& selected, const view::Nav& nav) {
         const int count = static_cast<int>(modal.options.size());
         const auto available = [&](int i) { return modal.options[static_cast<std::size_t>(i)].enabled; };
         selected = MoveOption(selected, nav.dy, count, available);
         const auto* option = selected >= 0 ? &modal.options[static_cast<std::size_t>(selected)] : nullptr;
+        const bool condition = modal.before >= 0;
         const float width = ModalWidth();
+        constexpr float kLine = 20;
+        // Costs of the tallest option, so the box keeps its size while the selection moves.
         float costs = 0;
-        for (const auto& choice : modal.options) {
-            float height = 0;
-            for (const auto& cost : choice.costs) height += WrappedHeight(14, width - 50, cost) + 3;
-            costs = std::max(costs, height);
-        }
-        const auto box = Modal(width, 190 + std::min(count, 7) * 32.0F + costs + WrappedHeight(14, width - 40, modal.notice));
+        for (const auto& choice : modal.options) costs = std::max(costs, static_cast<float>(choice.components.size() + choice.costs.size()) * kLine);
+        float sources = 0;
+        for (const auto& source : modal.sources) sources += static_cast<float>(std::max<std::size_t>(source.components.size(), 1)) * kLine + 5;
+        const float subtitle = modal.subtitle.empty() ? 0 : WrappedHeight(15, width - 40, modal.subtitle) + 4;
+        const float head = 51 + subtitle + (condition ? 40 : 0) + std::min(count, 7) * 32.0F;
+        const float detail = costs + sources + 7 + WrappedHeight(14, width - 50, modal.notice);
+        const auto box = Modal(width, head + detail + 12, modal.header);
         const auto ink = Ink();
-        Text(Width() / 2, box.y + 12, 22, modal.header, ink, Align::Center, true, width - 32);
-        Condition(box.x + 30, box.y + 68, (width - 110) / 2, modal.before, ink);
-        Text(Width() / 2, box.y + 51, 22, ">", ink, Align::Center);
-        float y = box.y + 99;
+        float y = box.y + 51;
+        if (subtitle > 0) y = Wrapped(Width() / 2, y, 15, width - 40, modal.subtitle, ink, false, Align::Center) + 4;
+        if (condition) {
+            Condition(box.x + 30, y + 17, (width - 110) / 2, modal.before, ink);
+            Text(Width() / 2, y, 22, ">", ink, Align::Center);
+            y += 40;
+        }
+        auto press = view::RepairPress::None;
         const int first = std::max(0, selected - 6);
         for (int i = first; i < count && i < first + 7; ++i) {
             const auto& choice = modal.options[static_cast<std::size_t>(i)];
             const Rect row{box.x + 20, y, width - 40, 29};
             const auto color = Fade(ink, choice.enabled ? 1.0F : 0.3F);
             Selection(row, i == selected, true, color, true);
-            const auto text = FamilyNow() == Family::Fallout4 && i == selected ? Fade(IM_COL32_BLACK, choice.enabled ? 1.0F : 0.3F) : color;
-            Text(row.x + 8, y + 4, 16, choice.label, text, Align::Left, false, row.width - 75);
-            Text(row.x + row.width - 8, y + 4, 15, choice.target, text, Align::Right, false, 65);
-            if (choice.enabled && Click(row)) selected = i;
+            const auto text = i == selected ? Fade(frames::OnHighlight(ink), choice.enabled ? 1.0F : 0.3F) : color;
+            Text(row.x + 8, TextTop(y, row.height, 16, false), 16, choice.label, text, Align::Left, false, row.width - 75);
+            Text(row.x + row.width - 8, TextTop(y, row.height, 15, false), 15, choice.target, text, Align::Right, false, 65);
+            if (choice.enabled && Click(row)) selected = i, press = view::RepairPress::Confirm;
             y += 32;
         }
         option = selected >= 0 ? &modal.options[static_cast<std::size_t>(selected)] : nullptr;
-        Condition(Width() / 2 + 25, box.y + 68, (width - 110) / 2, option ? option->after : modal.before, ink);
-        costs = 0;
-        if (option) for (const auto& cost : option->costs) costs += WrappedHeight(14, width - 50, cost) + 3;
-        const Rect content{box.x + 20, y, width - 40, std::max(1.0F, box.y + box.height - 48 - y)};
-        const float full = costs + 7 + WrappedHeight(14, width - 50, modal.notice);
+        if (condition) Condition(Width() / 2 + 25, box.y + 51 + subtitle + 17, (width - 110) / 2, option && option->enabled ? option->after : modal.before, ink);
+
+        const Rect content{box.x + 20, y, width - 40, std::max(1.0F, box.y + box.height - 12 - y)};
+        const float full = (option ? static_cast<float>(option->components.size() + option->costs.size()) * kLine : 0) + sources + 7 + WrappedHeight(14, width - 50, modal.notice);
+        if (count == 0 && nav.dy != 0) {
+            auto* storage = ImGui::GetStateStorage();
+            const auto id = ImGui::GetID("##repair-costs");
+            storage->SetFloat(id, storage->GetFloat(id) + static_cast<float>(nav.dy) * kLine);
+        }
         y -= Scroll("##repair-costs", content, full, ink, true, true);
         kit::Canvas()->PushClipRect(At(content.x, content.y), At(content.x + content.width - 5, content.y + content.height), true);
-        if (option) for (const auto& cost : option->costs) y = Wrapped(box.x + 25, y + 3, 14, width - 50, cost, Fade(ink, option->costsShort ? 0.4F : 1.0F), false, Align::Left);
+        const auto component = [&](const view::ConfirmComponent& c, float x, float top, float room) {
+            const auto label = rules::ComponentText(c.name, c.need, c.have);
+            const auto color = Fade(ink, rules::ComponentShort(c.need, c.have) ? 0.4F : 1.0F);
+            Text(x, top, 14, label, color, Align::Left, false, room - (c.favorite ? 18 : 0) - (c.locked ? 18 : 0));
+            float icon = x + std::min(TextWidth(14, label), room - (c.favorite ? 18 : 0) - (c.locked ? 18 : 0)) + 11;
+            if (c.favorite) Icon("item.tagged", icon, top + 9, 14, color), icon += 18;
+            if (c.locked) Icon("item.locked", icon, top + 9, 14, color);
+        };
+        if (option) {
+            for (const auto& cost : option->components) component(cost, box.x + 25, y, width - 50), y += kLine;
+            for (const auto& cost : option->costs)
+                Text(box.x + 25, y, 14, cost, Fade(ink, option->costsShort ? 0.4F : 1.0F), Align::Left, false, width - 50), y += kLine;
+        }
+        const float mid = Width() / 2;
+        for (const auto& source : modal.sources) {
+            Text(mid - 6, y, 14, rules::SourceText(source.name, source.count), ink, Align::Right, false, width / 2 - 30);
+            if (source.components.empty()) y += kLine;
+            for (const auto& c : source.components) component(c, mid + 6, y, width / 2 - 30), y += kLine;
+            y += 5;
+        }
         Wrapped(Width() / 2, y + 7, 14, width - 50, modal.notice, ink, false, Align::Center);
         kit::Canvas()->PopClipRect();
-        const std::array<view::Hint, 2> hints{{{FUSIONUI_PAD_A, "Space", modal.confirm, option && option->enabled}, {FUSIONUI_PAD_B, "Tab", modal.cancel}}};
-        const int clicked = Hints(hints, box.y + box.height - 39, ink);
-        if (nav.cancel || clicked == 1) return count;
-        if ((nav.accept || ImGui::IsKeyPressed(ImGuiKey_Space, false) || clicked == 0) && option && option->enabled) return selected;
-        return -1;
+
+        const bool ready = count == 0 || (option && option->enabled);
+        std::array<view::Hint, 4> hints{};
+        std::array<view::RepairPress, 4> meaning{};
+        std::size_t shown = 0;
+        const auto add = [&](view::Hint hint, view::RepairPress what) { hints[shown] = hint, meaning[shown++] = what; };
+        add({FUSIONUI_PAD_A, "Space", modal.confirm, ready}, view::RepairPress::Confirm);
+        if (modal.alt) add({FUSIONUI_PAD_X, "R", modal.alt}, view::RepairPress::Alt);
+        if (modal.alt2) add({FUSIONUI_PAD_Y, "T", modal.alt2}, view::RepairPress::Alt2);
+        if (modal.cancel) add({FUSIONUI_PAD_B, "Tab", modal.cancel}, view::RepairPress::Cancel);
+        const int clicked = ScreenHints(std::span(hints.data(), shown), ink);
+        if (clicked >= 0) press = meaning[static_cast<std::size_t>(clicked)];
+        else if (modal.cancel && nav.cancel) press = view::RepairPress::Cancel;
+        else if (nav.accept || ImGui::IsKeyPressed(ImGuiKey_Space, false)) press = view::RepairPress::Confirm;
+        else if (modal.alt && (ImGui::IsKeyPressed(ImGuiKey_R, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false))) press = view::RepairPress::Alt;
+        else if (modal.alt2 && (ImGui::IsKeyPressed(ImGuiKey_T, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false))) press = view::RepairPress::Alt2;
+        return press == view::RepairPress::Confirm && !ready ? view::RepairPress::None : press;
     }
 
     view::ListResult InventoryPanel(view::Side side, const view::Panel& panel, std::span<const view::Item> items,
@@ -848,18 +885,32 @@ namespace fusionui::styles::inventory {
             ItemRow(target, row.item, row.selected, ink, false, metrics, target.y + (target.height - lines) / 2 - metrics.font * 0.1F,
                     row.subtitle, kCellWidth, false);
         }
-        // Entries scrolled out of view: a small arrow just outside the first / last row.
         if (!list.rows.empty()) {
             const float mid = x + width / 2, top = list.rows.front().top / scale - 2;
             const float bottom = (list.rows.back().top + list.rows.back().height) / scale + 2;
             if (list.moreAbove) kit::Canvas()->AddTriangleFilled(At(mid - 6, top), At(mid + 6, top), At(mid, top - 6), ink);
             if (list.moreBelow) kit::Canvas()->AddTriangleFilled(At(mid - 6, bottom), At(mid + 6, bottom), At(mid, bottom + 6), ink);
+            constexpr float kSize = 14, kGap = 14, kLine = 20;
+            const auto entryWidth = [&](const view::ModEffect& e) {
+                return (e.value.text.empty() ? 0 : TextWidth(kSize, e.value.text) + 4) + TextWidth(kSize, e.label, false);
+            };
+            float y = bottom + (list.moreBelow ? 12 : 6);
+            for (std::size_t first = 0; first < list.modEffects.size(); y += kLine) {
+                std::size_t end = first + 1;
+                float line = entryWidth(list.modEffects[first]);
+                for (; end < list.modEffects.size() && line + kGap + entryWidth(list.modEffects[end]) <= width; ++end)
+                    line += kGap + entryWidth(list.modEffects[end]);
+                float at = mid - line / 2;
+                for (; first < end; ++first) {
+                    const auto& e = list.modEffects[first];
+                    if (!e.value.text.empty()) {
+                        Text(at, y, kSize, e.value.text, e.value.Ink(), Align::Left, true);
+                        at += TextWidth(kSize, e.value.text) + 4;
+                    }
+                    Text(at, y, kSize, e.label, ink, Align::Left, false);
+                    at += TextWidth(kSize, e.label, false) + kGap;
+                }
+            }
         }
-    }
-
-    void ButtonHintBar(std::span<const view::ButtonHint> hints, float centerX, float plateTop, ImU32 ink) {
-        std::vector<view::Hint> buttons;
-        for (const auto& hint : hints) buttons.push_back({hint.padButton, hint.key.c_str(), hint.label.c_str(), hint.enabled});
-        Hints(buttons, plateTop / hudDraw::Scale(), ink, false, centerX / hudDraw::Scale());
     }
 }

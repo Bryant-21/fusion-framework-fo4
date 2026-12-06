@@ -15,7 +15,7 @@
 // A grid shift attaches new cells, whose grass AddCellGrassTask builds on an IO thread, then RemoveCellGrass removes
 // the old cells' grass on the main thread. Both use one shape per grass type and 12x12 cells: LoadGrassType hands the
 // build a raw shape, and a removal that empties it destroys it while the build still adds instances (crash in
-// AddCellGrass after the shape's AddInstances). Builds and removals in one group now take turns.
+// AddCellGrass after the shape's AddInstances).
 namespace fusionfixes::grassrace {
 namespace {
 using AddCellGrassFn = void (*)(void*, RE::TESObjectCELL*, const volatile bool*);

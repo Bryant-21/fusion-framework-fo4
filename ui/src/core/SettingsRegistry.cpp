@@ -21,6 +21,7 @@ namespace fusionui::core {
         if (desc.size >= offsetof(FUSIONUI_ClientDesc, settingsCategory) + sizeof(desc.settingsCategory) &&
             desc.settingsCategory && desc.settingsCategory[0]) category = desc.settingsCategory;
         if (std::string_view(category) == "UI 21") category = "Script Extender";
+        if (std::string_view(category) == "B21") category = "Bryant21";  // older mods still send "B21"
         panels_.push_back({id, label ? label : "", icon, category});
     }
 
@@ -40,14 +41,13 @@ namespace fusionui::core {
         return First();
     }
 
-    // The panel the sidebar lists first: BACUP, Fusion, B21, Script Extender, then other categories A-Z, each by label.
     FUSIONUI_ClientId SettingsRegistry::First() const {
         const auto lower = [](std::string text) {
             std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             return text;
         };
         const auto rank = [](const Panel& panel) {
-            return panel.category == "BACUP" ? 0 : panel.category == "Fusion" ? 1 : panel.category == "B21" ? 2 : panel.category == "Script Extender" ? 3 : 4;
+            return panel.category == "BACUP" ? 0 : panel.category == "Fusion" ? 1 : panel.category == "Bryant21" ? 2 : panel.category == "Script Extender" ? 3 : 4;
         };
         const auto first = std::ranges::min_element(panels_, [&](const Panel& a, const Panel& b) {
             return std::tuple(rank(a), lower(a.category), lower(a.label)) < std::tuple(rank(b), lower(b.category), lower(b.label));

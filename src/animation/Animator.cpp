@@ -74,7 +74,6 @@ namespace bridge::anim
             return result;
         }
 
-        // Column-vector rotation by angle about a unit axis.
         Matrix AxisAngle(const kf::Value<3>& axis, float angle)
         {
             const float c = std::cos(angle), s = std::sin(angle), t = 1 - c;
@@ -115,7 +114,6 @@ namespace bridge::anim
 
     std::optional<Role> RoleForAction(std::uint32_t action)
     {
-        // Fallout4.esm AACT object ids (modkit esp list-records Fallout4.esm --type AACT).
         static const std::unordered_map<std::uint32_t, Role> actions{
             { 0x013005, Role::Attack }, { 0x013004, Role::Attack }, { 0x050C96, Role::Attack }, { 0x004A59, Role::Attack },
             { 0x043363, Role::Attack }, { 0x024F13, Role::Attack }, { 0x024F14, Role::Attack }, { 0x013383, Role::PowerAttack }, { 0x02E2F6, Role::PowerAttack },
@@ -783,9 +781,9 @@ namespace bridge::anim
 
     std::size_t Animator::ChooseGait(const Inputs& inputs) const
     {
-        // Nearest root speed on a log scale: between two gaits that is the geometric mean, which gives either clip the same
-        // rate factor (FNV deathclaw 120/600 -> 268, rate 2.2 / 0.45; the arithmetic mean asked walk for 3x and slid). It
-        // also orders a horse's walk / trot / run / sprint. The current gait is kept unless another is 10% closer in speed
+        // Nearest root speed on a log scale. Between two gaits the switch point is the geometric mean, which gives either clip
+        // the same rate factor (FNV deathclaw 120/600 -> 268, rate 2.2 / 0.45; the arithmetic mean asked walk for 3x and slid).
+        // It also orders a horse's walk / trot / run / sprint. The current gait is kept unless another is 10% closer in speed
         // terms (2 log 1.1 in distance), which stops flapping at a switch speed.
         const auto distance = [&](std::size_t clip) { return std::abs(std::log(std::max(set->Speed(clip), 1.0F) / std::max(inputs.speed, 1.0F))); };
         std::size_t best = none;

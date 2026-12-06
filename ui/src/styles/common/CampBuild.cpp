@@ -86,12 +86,7 @@ namespace fusionui::styles::camp {
                     Line(x, box.y, x + direction * 8, box.y, ink, 2);
                     Line(x, box.y + box.height, x + direction * 8, box.y + box.height, ink, 2);
                 }
-            } else {
-                Box(box.x, box.y, box.width, box.height, Fade(ink, 0.12F));
-                Line(box.x, box.y + box.height - 1, box.x + box.width, box.y + box.height - 1, ink);
-                if (Skyrim()) frames::Diamond(box.x + box.width, box.y + box.height / 2, 3, ink);
-                else kit::Canvas()->AddRect(At(box.x, box.y), At(box.x + box.width, box.y + box.height), ink, 0, 0, Px(1));
-            }
+            } else frames::Highlight(box, ink);
         }
 
         bool Tile(const view::Tile& tile, Rect box, bool selected, const view::Palette& palette, bool horizontal, bool interactive) {
@@ -109,7 +104,7 @@ namespace fusionui::styles::camp {
                 const float font = Starfield() ? 12.0F : 16.0F;
                 kit::Canvas()->PushClipRect(At(x, box.y + 3), At(x + width, box.y + box.height - 3), true);
                 if (selected) Wrapped(x, box.y + 5, font, width, tile.name, ink, true, kit::Align::Left);
-                else Text(x, box.y + (box.height - font) / 2, font, tile.name, ink);
+                else Text(x, TextTop(box.y, box.height, font), font, tile.name, ink);
                 kit::Canvas()->PopClipRect();
             }
             float badgeX = box.x + box.width - 10;
@@ -199,6 +194,26 @@ namespace fusionui::styles::camp {
             }
         }
 
+        // The workshop's message in this family's box, with a refusal's title over its reason. It
+        // is centred over the hint bar and moved right of a left-side item list it would cover. FO4's sits above its bottom
+        // strips, clear of the card.
+        void Message(const view::Model& m, Rect items) {
+            if (m.message.empty() || m.messageAlpha <= 0) return;
+            constexpr float kPadX = 12, kPadY = 8, kTitle = 18, kFont = 16;
+            const float alpha = std::min(m.messageAlpha, 1.0F), wrap = (Fo4() ? 300.0F : 525.0F) - 2 * kPadX, bottom = Fo4() ? 508.0F : 662.0F;
+            const auto title = frames::Caption(m.messageTitle);
+            float width = title.empty() ? 0.0F : TextWidth(kTitle, title, true);
+            WrapLines(kFont, wrap, m.message, false, [&](std::string_view line) { width = std::max(width, TextWidth(kFont, line, false)); });
+            width = std::min(width, wrap) + 2 * kPadX;
+            const float titleHeight = title.empty() ? 0.0F : kTitle + 5;
+            const float height = 2 * kPadY + titleHeight + WrappedHeight(kFont, wrap, m.message) - 5, top = bottom - height;
+            const float x = std::max(640 - width / 2, Fo4() || Starfield() ? 0.0F : items.x + items.width + 15), centre = x + width / 2;
+            if (!Fo4()) Box(x, top, width, height, Fade(modern::theme::Backdrop(IM_COL32(0, 0, 0, 230)), alpha));
+            frames::Panel(x, top, width, height, Fade(m.palette.text, alpha), true);
+            if (!title.empty()) Text(centre, top + kPadY, kTitle, title, Fade(m.palette.hostile, alpha), kit::Align::Center, true, wrap);
+            Wrapped(centre, top + kPadY + titleHeight, kFont, wrap, m.message, Fade(m.palette.text, alpha), false, kit::Align::Center);
+        }
+
         void Popups(const view::Model& model, const view::Layout& layout) {
             if (!model.quickMenu.options.empty()) {
                 float width = 220;
@@ -222,7 +237,7 @@ namespace fusionui::styles::camp {
                     const auto& row = model.quickMenu.options[static_cast<std::size_t>(i)];
                     const Rect rect{x + 10, top + 10 + (i - first) * 30, width - 20, 28};
                     if (i == model.quickMenu.selected) Mark(rect, model.palette.accent);
-                    Text(rect.x + rect.width / 2, rect.y + 4, 18, row.label, Fade(model.palette.text, row.enabled ? 1.0F : 0.3F), kit::Align::Center, false, rect.width - 10);
+                    Text(rect.x + rect.width / 2, TextTop(rect.y, rect.height, 18, false), 18, row.label, Fade(model.palette.text, row.enabled ? 1.0F : 0.3F), kit::Align::Center, false, rect.width - 10);
                 }
             }
             if (!model.blueprints.rows.empty()) {
@@ -233,7 +248,7 @@ namespace fusionui::styles::camp {
                 for (int i = first; i < count && i < first + 10; ++i) {
                     const Rect row{x + 15, top + 61 + (i - first) * 36, width - 30, 34};
                     if (i == model.blueprints.selected) Mark(row, model.palette.accent);
-                    Text(row.x + 10, row.y + 5, 18, model.blueprints.rows[static_cast<std::size_t>(i)], model.palette.text, kit::Align::Left, false, row.width - 20);
+                    Text(row.x + 10, TextTop(row.y, row.height, 18, false), 18, model.blueprints.rows[static_cast<std::size_t>(i)], model.palette.text, kit::Align::Left, false, row.width - 20);
                 }
             }
         }
@@ -325,17 +340,11 @@ namespace fusionui::styles::camp {
             if (icon > 0) Icon(stat.icon, center - (width + icon) / 2 + 6, 56, 13, ink);
             Text(center + icon / 2, 48, 12, text, ink, kit::Align::Center, true, kStatSlot - 4 - icon);
         }
-        if (!m.message.empty()) {
-            float font = 16;
-            const float needed = WrappedHeight(font, 700, m.message);
-            if (needed > 55) font *= 55 / needed;
-            Wrapped(640, m.stats.empty() ? 65.0F : 70.0F, font, 700, m.message, m.palette.hostile, false, kit::Align::Center);
-        }
         const bool showCategories = !Fo4() && !Starfield() ? true : categories || m.keepExpanded;
         if (showCategories) {
             auto box = geometry.categories;
             if (Starfield() && !categories) box.x -= box.width + 18;
-            if (!Fo4()) frames::Panel(box.x - 5, box.y - 5, box.width + 10, box.height + 10, Fade(m.palette.text, 0.65F));
+            frames::Panel(box.x - 5, box.y - 5, box.width + 10, box.height + 10, m.palette.text, true);
             if (const auto row = Categories(m, shape, box, Fo4(), interactive)) {
                 state.category = row->category; state.sub = row->sub; state.focus = view::Focus::Categories; move = {};
                 if (state.category != m.nav.category || state.sub != m.nav.sub) state.item = state.firstItem = 0;
@@ -353,7 +362,7 @@ namespace fusionui::styles::camp {
         const bool showItems = !categories || (!Fo4() && !Starfield());
         if (showItems) {
             const auto box = geometry.items;
-            if (!Fo4()) frames::Panel(box.x - 5, box.y - 5, box.width + 10, box.height + 10, m.palette.text);
+            frames::Panel(box.x - 5, box.y - 5, box.width + 10, box.height + 10, m.palette.text, true);
             if (variants) {
                 if (!Fo4()) Text(box.x + box.width / 2, box.y + 4, 16, m.variantGroup, m.palette.accent, kit::Align::Center, true, box.width - 10);
                 const float cell = std::min(Fo4() ? 92.0F : 90.0F, box.width / shape.variantColumns - 4), pitch = cell + 4;
@@ -384,13 +393,14 @@ namespace fusionui::styles::camp {
         }
         Card(m, layout);
         CameraHelp(m, layout);
-        // Camp hint keys carry FO76's "M)"; controls::Hints adds its own ')'.
+        // Camp hint keys carry "M)"; the hint bar adds its own ')'.
         std::vector<std::string> keys;
         keys.reserve(m.hints.size());
         for (const auto& hint : m.hints) keys.push_back(hint.key.ends_with(')') ? hint.key.substr(0, hint.key.size() - 1) : hint.key);
         std::vector<fo4::Hint> hints;
         for (std::size_t i = 0; i < m.hints.size(); ++i) hints.push_back({m.hints[i].padButton, keys[i].c_str(), m.hints[i].label.c_str(), m.hints[i].enabled});
-        controls::Hints(hints, layout.hintTop / kStage, m.palette.text, false, -1, kit::Align::Center, m.gamepad);
+        controls::ScreenHints(hints, m.palette.text, false, m.gamepad);
+        Message(m, geometry.items);
         Popups(m, layout);
         if (m.cameraDot) {
             auto* canvas = ImGui::GetForegroundDrawList(); const ImVec2 center{display.x / 2, display.y / 2};

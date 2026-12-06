@@ -49,7 +49,7 @@ namespace fusionui::modern::theme {
         ImFont* body{};
         ImFont* bold{};
         ImFont* mono{};
-        ImFont* card{};  // FO76 perk-card text (Bree Serif for FO76's Chowderhead); set in the FO4 / FO76 set only
+        ImFont* card{};  // perk-card text (Bree Serif); set in the FO4 / FO76 set only
     };
 
     // Text fonts merge Font Awesome and symbols. Missing game fonts fall back to the modern/condensed
@@ -114,6 +114,11 @@ namespace fusionui::modern::theme {
     // Switches the look live and saves it for this client, or (allWindows) as the shared choice that
     // every B21 window without its own follows, clearing the other clients' own choices.
     void SetFamily(Family family, bool allWindows = false);
+    // Whether this client has its own theme, and dropping it so it follows the shared game style again.
+    bool OwnFamily();
+    void FollowGameStyle();
+    // "Follow HUD style" in Fusion Settings (which follows the HUD's resolved style), else "Follow Fusion style".
+    std::string_view FollowLabel();
     // Corner radius for this family: `value` scaled in Modern, square otherwise.
     float Round(float value);
     ImU32 SelectionFill();

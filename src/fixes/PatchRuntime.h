@@ -24,7 +24,6 @@ namespace fusionfixes {
         return std::nullopt;
     }
 
-    // The module a foreign entry jmp rel32 lands in, for the refusal line.
     inline std::string JumpOwner(std::uintptr_t a_site)
     {
         const auto* bytes = reinterpret_cast<const std::uint8_t*>(a_site);

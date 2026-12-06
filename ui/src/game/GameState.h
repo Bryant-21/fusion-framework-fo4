@@ -3,17 +3,19 @@
 
 namespace fusionui::game::GameState {
     void RegisterMenu();          // once, at kGameDataReady
-    void Enter(bool pauseGame);   // show stub menu, lock controls, text-entry mode, optional freeze
+    void Enter(bool pauseGame);
     void Leave();
     void SetPausesGame(bool pausesGame);
     bool Active();
-    // Why a modal must not open right now (loading screen, main menu, no save loaded); nullptr when it may.
+    // nullptr when a modal may open.
     const char* ModalBlockedReason();
-    // Like ModalBlockedReason, but the title menu is allowed.
     const char* SettingsBlockedReason();
     // The title menu is open (kept by Host from menu open / close events; read on input threads).
     void SetAtTitle(bool open);
     bool AtTitle();
+    // The pause menu is open (kept the same way): clients that do not opt in hide and give up input under it.
+    void SetPauseMenu(bool open);
+    bool PauseMenu();
     // A game menu under FusionUI reads held input raw, so it must be stopped, not only disabled (core/InputHold.h).
     bool StopsHeldInput();
     // kPreLoadGame sets it, kPostLoadGame clears it (main thread); read from any thread.

@@ -1,12 +1,5 @@
 #pragma once
-// Gamepad routing for MOD SETTINGS (sidebar + page body), on top of ImGui's own nav:
-// - a page's own child windows are entered as soon as the D-pad reaches them, so focus moves item by item;
-// - Up/Down at the edge of such a child continues to the next item outside it (search bar <-> list);
-// - Left that would leave the body (or hits its left edge) goes to the sidebar entry of the open page;
-// - B in the body goes to that entry too; the host closes on B from the sidebar.
-// - Right from the sidebar goes to the body's last focused control, else the page's first.
-// - Up from the top of the sidebar or the body goes to the header's search box (focused, not activated).
-// Mouse and keyboard input are left alone.
+// Gamepad routing for MOD SETTINGS on top of ImGui's own nav; mouse and keyboard input are left alone.
 namespace fusionui::client::settingsnav {
     // Call right after BeginChild of the sidebar / the page body, every frame.
     void BeginSidebar();

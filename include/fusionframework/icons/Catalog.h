@@ -1,5 +1,5 @@
 #pragma once
-// Item-icon catalogs, format "fusion-item-icons" v2: FusionHUD's shipped FO4/DLC catalog, BACUP's FO76 catalog and
+// Item-icon catalogs, format "fusion-item-icons" v2: FusionHUD's shipped FO4/DLC catalog, BACUP's conversion catalogs and
 // mod authors' catalogs (Data/F4SE/Plugins/FusionHUD/icons/*.json). Each icon is its 128 x 128 alpha bytes,
 // zlib-compressed and base64-encoded; forms are keyed by FormKey (plugin file, 6-digit hex ObjectID), never by a
 // runtime FormID. Consumers link zlib and nlohmann_json.

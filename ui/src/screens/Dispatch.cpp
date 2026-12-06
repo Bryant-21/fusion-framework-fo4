@@ -35,7 +35,6 @@ namespace fusionui::screens {
 
 #include "styles/fo76/InventoryModals.h"
 #include "styles/common/Inventory.h"
-#include "styles/fo76/ButtonHints.h"
 #include "styles/fo76/CampBuild.h"
 #include "styles/fo76/DeathScreen.h"
 #include "styles/fo76/DailyOps.h"
@@ -48,12 +47,6 @@ namespace fusionui::screens {
 namespace fusionui::screens {
     using detail::Fallback;
     using detail::NativeGameStyle;
-
-    void ButtonHintBar(std::span<const ButtonHint> hints, float centerX, float plateTop, ImU32 ink) {
-        if (NativeGameStyle()) return styles::inventory::ButtonHintBar(hints, centerX, plateTop, ink);
-        Fallback("Button hints");
-        fusionui::fo76::ButtonHintBar(hints, centerX, plateTop, ink);
-    }
 
     ListResult InventoryPanel(Side side, const Panel& panel, std::span<const Item> items, ListModel& model, bool focused, const Nav& nav, bool prices) {
         if (NativeGameStyle()) return styles::inventory::InventoryPanel(side, panel, items, model, focused, nav, prices);
@@ -133,10 +126,10 @@ namespace fusionui::screens {
         return fusionui::fo76::Confirm(modal, selected, nav);
     }
 
-    int Repair(const RepairModal& modal, int& selected, const fo4::Nav& nav) {
-        if (NativeGameStyle()) return styles::inventory::Repair(modal, selected, nav);
+    RepairPress ConfirmPanel(const RepairModal& modal, int& selected, const fo4::Nav& nav) {
+        if (NativeGameStyle()) return styles::inventory::ConfirmPanel(modal, selected, nav);
         Fallback("Modals");
-        return fusionui::fo76::Repair(modal, selected, nav);
+        return fusionui::fo76::ConfirmPanel(modal, selected, nav);
     }
 }
 
@@ -213,8 +206,6 @@ namespace fusionui::screens::wheel {
         return fusionui::fo76::wheel::FactsOf(model);
     }
 
-    // The wheel layout: FO76's own wheel, or the shared one in every other style's look. The standard layout: the style's
-    // own favorites menu, FO4's cross for FO76 and Fusion.
     void Draw(const Model& model, float alpha) {
         const auto family = modern::theme::CurrentAppearance().family;
         if (model.radial && family == modern::theme::Family::Fallout76) return fusionui::fo76::wheel::Draw(model, alpha);

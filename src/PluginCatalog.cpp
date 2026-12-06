@@ -4,6 +4,7 @@
 #include "fusionframework/Paths.h"
 
 #include <fstream>
+#include <system_error>
 
 namespace fusionframework::catalog {
 namespace {
@@ -47,8 +48,15 @@ std::vector<CatalogDocument> LoadDocuments(std::string_view owner, std::string_v
     if (!fs::is_directory(directory, ec)) return documents;
 
     std::vector<std::string> fileNames;
-    for (const auto& entry : fs::directory_iterator(directory, ec))
-        if (entry.is_regular_file(ec)) fileNames.push_back(entry.path().filename().string());
+    for (const auto& entry : fs::directory_iterator(directory, ec)) {
+        if (!entry.is_regular_file(ec)) continue;
+        // path::string() throws on a name the ANSI code page cannot hold; no plugin can carry such a name.
+        try {
+            fileNames.push_back(entry.path().filename().string());
+        } catch (const std::system_error&) {
+            spdlog::warn("plugin catalog: {} has a file whose name is not in the system code page; skipped", feature);
+        }
+    }
 
     const auto active = ActivePluginsInLoadOrder();
     for (const auto& fileName : OrderFiles(fileNames, active)) {

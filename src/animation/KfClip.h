@@ -104,7 +104,7 @@ namespace bridge::kf
     // Every NiControllerSequence root in the file (multi-sequence KFs carry several).
     std::vector<Clip> ParseAll(std::span<const std::byte> bytes);
     std::vector<Clip> LoadAll(const std::filesystem::path& path);
-    // The first sequence root.
+    // Parses the first sequence root only.
     Clip Parse(std::span<const std::byte> bytes);
     Clip Load(const std::filesystem::path& path);
     Value<3> SampleProperty(const PropertyTrack& track, float time);

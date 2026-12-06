@@ -10,7 +10,7 @@ inline constexpr int kWidth = 384, kHeight = 384, kSupersampling = 2;
 inline constexpr int kArmorIconSize = 128;
 inline constexpr int kListIconSize = 64, kListAlphaLevels = 8;
 inline constexpr int kRenderWidth = kWidth*kSupersampling, kRenderHeight = kHeight*kSupersampling;
-// Detail lines are cut into an opaque silhouette; a faint fill under bright lines was hard to see.
+// Detail lines are cut into an opaque silhouette, because a faint fill under bright lines is hard to see.
 inline constexpr int kLineAlpha = 40;
 // Lists show the same detailed icons as the wheel. True restores the catalog's list_runs
 // silhouettes (helmet eyes) and plain silhouettes for fan-made power armor.

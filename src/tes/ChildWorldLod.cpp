@@ -31,7 +31,7 @@ bool Borrows(const RE::TESWorldSpace* world)
 
 // Skyrim (and FO3) hide a parent's object LOD over the loaded cells of a city worldspace that borrows it; FO4 only
 // does so in the LOD's own world, so Tamriel's city stand-ins draw over Whiterun's streets. Called only from
-// BGSTerrainNode::CheckIntersectsLoadedRange: a borrowing child reads as the LOD's world there, and the per-cell
+// BGSTerrainNode::CheckIntersectsLoadedRange. There a borrowing child reads as the LOD's world, and the per-cell
 // hide then tests the child's own cells (BuildCellCache keeps the real current world).
 RE::TESWorldSpace* LodWorld(RE::TES* tes)
 {

@@ -24,7 +24,6 @@ namespace fusionui::modern::w::skin {
             return stamp;
         }
 
-        // A filled shape, turned clockwise for ImGui's anti-aliased fringe.
         void Fill(ImDrawList* a_list, const cur::Pt* a_p, std::size_t a_n, ImVec2 a_o, float a_k, ImU32 a_col) {
             ImVec2 v[cur::kBeamPoints];
             if (a_n > cur::kBeamPoints) return;
@@ -93,7 +92,7 @@ namespace fusionui::modern::w::skin {
             } else {
                 Fill(list, cur::BeamShape(cur::kSecondBeamRim).p, cur::kBeamPoints, o, k, cur::kSecondRimCol);
                 Fill(list, cur::BeamShape(0.0F).p, cur::kBeamPoints, o, k, cur::kSecondRingCol);
-                // The core inset leaves no area at today's stem and caps (as the concept): Radial skips it.
+                // The core inset leaves no area at this stem and caps: Radial skips it.
                 Radial(list, cur::BeamShape(cur::kSecondBeamCore).p, cur::kBeamPoints, cur::kBeamGradCentre, cur::kBeamGradEnd, o, k);
             }
             return true;

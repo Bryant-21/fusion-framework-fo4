@@ -7,7 +7,7 @@
 #include <sstream>
 
 namespace fusionui::common {
-    void BindMipSampler(const ImDrawList*, const ImDrawCmd*);  // kit/ImageModes.cpp
+    void BindMipSampler(const ImDrawList*, const ImDrawCmd*);
     void NativeSpriteCallback(ImDrawList*, ImVec4 clip, float aperture, bool monochrome, bool alphaMask, bool luminanceMask);
 }
 

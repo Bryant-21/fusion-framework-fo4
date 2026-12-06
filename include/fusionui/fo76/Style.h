@@ -1,5 +1,5 @@
 #pragma once
-// The Fallout 76 map look: HUD-coloured ink on dark translucent panels, Roboto Condensed. Used by the
+// The fo76 style's map look: HUD-coloured ink on dark translucent panels, Roboto Condensed. Used by the
 // full-screen map (through the fusionui::kit compatibility name) and the FusionUI demo.
 #include "fusionui/Common.h"
 #include "fusionui/fo76/Theme.h"

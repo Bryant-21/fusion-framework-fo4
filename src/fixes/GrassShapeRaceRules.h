@@ -41,7 +41,6 @@ public:
         std::erase_if(deferred, [&](const Removal& removal) { return removal.cell == cell; });
     }
 
-    // True when a drain should run: the slot's last build ended and removals wait.
     bool EndAdd(std::size_t slot) { return --slots[slot].adds == 0 && !deferred.empty(); }
 
     // Only a grid shift's removal is put off, and only while a build in its group may hold a shape the removal
@@ -63,7 +62,6 @@ public:
 
     void EndRemoval(std::size_t slot) { --slots[slot].removing; }
 
-    // The next put-off removal whose slot has no build in flight, already begun.
     std::optional<Removal> NextDrainable()
     {
         const auto ready = std::ranges::find_if(deferred, [&](const Removal& removal) { return slots[removal.slot].adds == 0; });

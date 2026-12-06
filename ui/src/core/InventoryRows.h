@@ -1,9 +1,8 @@
 #pragma once
-// Engine-free rules of FO76's inventory rows and item card (PipBoyInvListEntry, ItemCard), shared by the
-// fo76 widgets and their tests.
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <string>
 #include <string_view>
@@ -13,21 +12,20 @@ namespace fusionui::core::inventory {
     struct RowFlags {
         bool equipped = false;
         bool favorite = false;
-        bool tagged = false;  // tagged for search
+        bool tagged = false;
         bool quest = false;
         bool setItem = false;
-        bool setActive = false;  // set bonus active (shown only while equipped, as FO76 does)
-        bool locked = false;     // transfer locked
+        bool setActive = false;  // set bonus active (shown only while equipped)
+        bool locked = false;
     };
 
-    // Square left of the name: the lock replaces the equip square.
     inline std::string_view LeadIcon(const RowFlags& f) {
         if (f.locked) return "item.locked";
         return f.equipped ? "item.equipped" : std::string_view{};
     }
 
-    // Icons right of the name in FO76's order: favourite, search tag, quest item, set bonus. FO76 stacks
-    // quest and set bonus on one slot; they get a slot each here so both stay readable.
+    // Icons right of the name in this order: favourite, search tag, quest item, set bonus. Quest and set bonus get a
+    // slot each so both stay readable.
     inline std::vector<std::string_view> TrailingIcons(const RowFlags& f) {
         std::vector<std::string_view> keys;
         if (f.favorite) keys.emplace_back("item.favorite");
@@ -37,7 +35,6 @@ namespace fusionui::core::inventory {
         return keys;
     }
 
-    // Row label pieces: the name (truncated FO76's way), legendary stars drawn after it, then " (count)".
     struct RowLabel {
         std::string name;
         int stars = 0;
@@ -48,7 +45,6 @@ namespace fusionui::core::inventory {
         return static_cast<std::size_t>(std::ranges::count_if(s, [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
     }
 
-    // Byte offset of the first `chars` UTF-8 characters.
     inline std::size_t Utf8Prefix(std::string_view s, std::size_t chars) {
         std::size_t i = 0;
         for (std::size_t seen = 0; i < s.size(); ++i) {
@@ -65,10 +61,10 @@ namespace fusionui::core::inventory {
         return out;
     }
 
-    inline constexpr std::size_t kMaxRowLength = 42;  // GlobalFunc.MAX_TRUNCATED_TEXT_LENGTH
+    inline constexpr std::size_t kMaxRowLength = 42;
 
-    // TruncateSingleLineLegendary: name + " " + one glyph per star counts against the limit; an overlong
-    // legendary name is cut and ends in "…". Non-legendary names are left whole (FO76 shrinks the field).
+    // Name + " " + one glyph per star counts against the limit; an overlong legendary name is cut and ends in "…".
+    // Non-legendary names are left whole (the list's text shrinks to fit).
     inline RowLabel MakeRowLabel(std::string_view name, int count, int stars, std::size_t maxLength = kMaxRowLength) {
         RowLabel label{std::string(name), std::max(0, stars), {}};
         if (label.stars > 0) {
@@ -83,8 +79,7 @@ namespace fusionui::core::inventory {
         return label;
     }
 
-    // Numbers as FO76 prints them: integers plain, fractions to at most `decimals` places without
-    // trailing zeros.
+    // Integers plain, fractions to at most `decimals` places without trailing zeros.
     inline std::string FormatNumber(double value, int decimals = 1) {
         auto text = std::format("{:.{}f}", value, std::max(0, decimals));
         if (text.find('.') != std::string::npos) {
@@ -101,12 +96,11 @@ namespace fusionui::core::inventory {
         return weight == 0 ? "0" : FormatNumber(std::round(value / weight), 0);
     }
 
-    // Carry weight footer "323 / 425".
     inline std::string FormatWeight(double carried, double capacity) {
         return FormatNumber(carried) + " / " + FormatNumber(capacity);
     }
 
-    // CND bar: condition 0..2 fills a dim bar (0..1) from the right, then a bright bar over it (1..2).
+    // Condition 0..2 fills a dim bar (0..1) from the right, then a bright bar over it (1..2).
     struct ConditionFill {
         float dim = 0.0F;
         float bright = 0.0F;
@@ -116,8 +110,7 @@ namespace fusionui::core::inventory {
         return {std::min(c, 1.0F), std::max(c - 1.0F, 0.0F)};
     }
 
-    // Quantity modal (FO4's QuantityMenu, FO76's ModalSetQuantity_mc): opens on the whole stack; arrows
-    // step by one, bumpers by a twentieth.
+    // Quantity modal (like FO4's QuantityMenu): opens on the whole stack; arrows step by one, bumpers by a twentieth.
     struct Quantity {
         int maximum = 1;
         int value = 1;
@@ -135,8 +128,21 @@ namespace fusionui::core::inventory {
         [[nodiscard]] float Fraction() const { return maximum > 1 ? static_cast<float>(value - 1) / static_cast<float>(maximum - 1) : 1.0F; }
     };
 
-    // Pip-Boy sub-tab carousel (TabHeader_mc): the selected tab in the middle, one and two neighbours each
-    // side. Returns the slot (-2..2) tab `index` takes, or 3 when it is off the carousel.
+    inline constexpr std::uint32_t kUncounted = 0xFFFFFFFFu;
+
+    // "Steel (2/3)" when counted, "Steel (3)" for more than one, else "Steel".
+    inline std::string ComponentText(std::string_view name, std::uint32_t need, std::uint32_t have) {
+        if (have != kUncounted) return std::format("{} ({}/{})", name, std::min(have, need), need);
+        return need > 1 ? std::format("{} ({})", name, need) : std::string(name);
+    }
+    inline bool ComponentShort(std::uint32_t need, std::uint32_t have) { return have != kUncounted && have < need; }
+    // "Desk Fan (2)" for more than one.
+    inline std::string SourceText(std::string_view name, std::uint32_t count) {
+        return count > 1 ? std::format("{} ({})", name, count) : std::string(name);
+    }
+    inline int ScrollTop(int top, int lines, int visible) { return std::clamp(top, 0, std::max(0, lines - visible)); }
+
+    // Returns the slot (-2..2) tab `index` takes, or 3 when it is off the carousel.
     inline int CarouselSlot(int index, int selected, int count) {
         if (count <= 0) return 3;
         int d = ((index - selected) % count + count) % count;
@@ -144,7 +150,6 @@ namespace fusionui::core::inventory {
         return std::abs(d) <= 2 && (count > 2 || d >= 0) ? d : 3;
     }
 
-    // Comparison marks beside a stat (ItemCard_Comparison): "+", "++", "+++" or "-", "--", "---".
     inline std::string CompareMarks(int delta) {
         const int n = std::min(std::abs(delta), 3);
         return std::string(static_cast<std::size_t>(n), delta > 0 ? '+' : '-');

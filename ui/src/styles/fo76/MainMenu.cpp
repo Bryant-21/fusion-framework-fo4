@@ -3,6 +3,7 @@
 #include "fusionui/Icons.h"
 #include "fusionui/fo4/Hud.h"
 #include "styles/fo76/HudDraw.h"
+#include "styles/Controls.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -19,17 +20,15 @@ namespace fusionui::fo76::mainmenu {
         // ImGui font pixels per fo4::Text size unit (fo4 Base.cpp kEmToImGui), for vertical centring.
         constexpr float kLine = 2400.0F / 2048.0F;
 
-        float TextTop(float top, float height, float size) { return top + (height - size * kLine) / 2.0F; }
-
         // Ellipsize measures cap heights (fo4::TextWidth(cap / kCapEm)); scaling by kCapEm measures at fo4::Text's `size`.
         std::string Fit(std::string_view text, float size, float width) {
             return hud::draw::Ellipsize(text, size * hud::draw::kCapEm, width);
         }
 
-        // FO76's selection bar: gold from the screen edge, its right end slanting inward toward the bottom.
+        // Gold from the screen edge, with its right end slanting inward toward the bottom.
         void Bar(float y0, float y1, float topRight, float bottomRight, ImU32 color) {
             const ImVec2 points[]{Stage(-4000.0F, y0), Stage(topRight, y0), Stage(bottomRight, y1), Stage(-4000.0F, y1)};
-            ShadowLayers(kGlow, static_cast<float>(color >> IM_COL32_A_SHIFT) / 255.0F, [&](ImVec2 offset, ImU32 shade) {
+            ShadowLayers(kTextShadow, static_cast<float>(color >> IM_COL32_A_SHIFT) / 255.0F, [&](ImVec2 offset, ImU32 shade) {
                 ImVec2 shifted[4];
                 for (int i = 0; i < 4; ++i) shifted[i] = {points[i].x + offset.x, points[i].y + offset.y};
                 Canvas()->AddConvexPolyFilled(shifted, 4, shade);
@@ -37,8 +36,8 @@ namespace fusionui::fo76::mainmenu {
             Canvas()->AddConvexPolyFilled(points, 4, color);
         }
 
-        // The title menu's banner (menulistcomponent MainMenuEntryLarge Backer_mc): light at the screen edge shading to
-        // the full colour by x 500, then flat to its slanted end. FO76's pale yellow and gold, in the player's HUD colour.
+        // The title menu's banner: light at the screen edge shading to the full colour by x 500, then flat to its
+        // slanted end, in the player's HUD colour.
         void TitleBanner(float y0, float y1, const layout::ListMetrics& m, bool disabled) {
             auto* list = Canvas();
             const int first = list->VtxBuffer.Size;
@@ -98,10 +97,10 @@ namespace fusionui::fo76::mainmenu {
             }
             if (selected && !minor && list.kind == Kind::Title) {
                 TitleBanner(box.y0, box.y1, m, row.disabled);
-                // Only FO76's own Vault Boy (the converted sprite sheet); without it the row shows none.
+                // Only the converted Vault Boy art (a sprite sheet); without it the row shows none.
                 const auto& art = row.art;
                 fo4::Text(m.textX, y, size, row.label, theme::DarkOnGold, bold);
-                // FO76 layers the Vault Boy over the label (Image_mc sits above Text_mc).
+                // The Vault Boy is layered over the label.
                 if (art.texture)
                     Canvas()->AddImage(art.texture, Stage(m.textX + art.x, box.y0 + art.y),
                                        Stage(m.textX + art.x + art.width, box.y0 + art.y + art.height), art.uv0, art.uv1);
@@ -110,7 +109,7 @@ namespace fusionui::fo76::mainmenu {
                 fo4::Text(m.textX, y, size, row.label, theme::DarkOnGold, bold);
             } else {
                 const ImU32 color = row.disabled ? theme::Unavailable : ink;
-                ShadowText(m.textX, y, size, row.label, color, bold, 0.0F, fo4::Align::Left, kGlow);
+                ShadowText(m.textX, y, size, row.label, color, bold);
                 if (selected) {
                     const float width = fo4::TextWidth(size, row.label, bold);
                     const float under = y + size * kLine - 3.0F;
@@ -129,7 +128,7 @@ namespace fusionui::fo76::mainmenu {
         const int count = static_cast<int>(page.rows.size());
 
         if (page.category < 0) {
-            // A save's details: one fixed-height box, the screenshot over its lines, so moving through saves never
+            // A save's details are one fixed-height box with the screenshot over its lines, so moving through saves never
             // resizes or shifts it.
             constexpr float x0 = 150.0F, x1 = 575.0F, y0 = 308.0F, y1 = 778.0F, pad = 12.0F;
             Window(x0, y0, x1, y1);
@@ -143,12 +142,10 @@ namespace fusionui::fo76::mainmenu {
             float y = y0 + pad + ph + 14.0F;
             for (const auto& line : page.categories) {
                 if (y + 34.0F > y1) break;
-                ShadowText(x0 + pad + 4.0F, y, 28.0F, Fit(line, 28.0F, x1 - x0 - 2 * pad - 4.0F), theme::Hud(theme::Ink), false, 0.0F,
-                           fo4::Align::Left, kGlow);
+                ShadowText(x0 + pad + 4.0F, y, 28.0F, Fit(line, 28.0F, x1 - x0 - 2 * pad - 4.0F), theme::Hud(theme::Ink));
                 y += 38.0F;
             }
         } else {
-            // Left column: the categories, as the pause list draws them.
             List categories{Kind::Pause, {}, page.category};
             for (const auto& c : page.categories) categories.rows.push_back({c});
             fusionui::fo76::mainmenu::DrawList(categories);
@@ -188,10 +185,9 @@ namespace fusionui::fo76::mainmenu {
                 if (row.kind == Setting::Kind::Info && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) result.pressed = i;
             }
             if (selected) {
-                Canvas()->AddRectFilledMultiColor(Stage(s.x0, y0), Stage(s.x1, y1), theme::Hud(theme::GoldLight),
-                                                  theme::Hud(theme::Gold), theme::Hud(theme::Gold), theme::Hud(theme::GoldLight));
+                SelectionPlate(s.x0, y0, s.x1, y1, 0.65F);
             } else {
-                Canvas()->AddRectFilled(Stage(s.x0, y0), Stage(s.x1, y1), theme::MenuPanel);
+                Canvas()->AddRectFilled(Stage(s.x0, y0), Stage(s.x1, y1), modern::theme::Backdrop(theme::MenuPanel));
                 Canvas()->AddRectFilled(Stage(s.x0, y1 - 1.0F), Stage(s.x1, y1), IM_COL32(0x31, 0x39, 0x3B, 166));
             }
             const ImU32 color = row.disabled ? theme::Unavailable : selected ? theme::DarkOnGold : ink;
@@ -200,13 +196,12 @@ namespace fusionui::fo76::mainmenu {
                                      : row.value >= 0 && row.value < static_cast<int>(row.options.size())
                                          ? row.options[static_cast<std::size_t>(row.value)] : std::string{};
             const float width = fo4::TextWidth(valueSize, value);
-            // The label stops short of the value column: the slider track, or the value and its stepper arrows.
             const float valueLeft = row.kind == Setting::Kind::Slider ? s.valueX - 90.0F
                                     : s.valueX - width / 2 - (row.kind == Setting::Kind::Stepper ? 26.0F : 0.0F);
             const std::string label = Fit(row.label, labelSize, valueLeft - 24.0F - s.labelX);
             const float ty = TextTop(y0, s.rowHeight, labelSize);
             if (selected) fo4::Text(s.labelX, ty, labelSize, label, color);
-            else ShadowText(s.labelX, ty, labelSize, label, color, false, 0.0F, fo4::Align::Left, kGlow);
+            else ShadowText(s.labelX, ty, labelSize, label, color);
 
             const float cy = (y0 + y1) / 2;
             if (row.kind == Setting::Kind::Slider) {
@@ -216,7 +211,8 @@ namespace fusionui::fo76::mainmenu {
                 Canvas()->AddRectFilled(Stage(knob - 3.0F, cy - 10.0F), Stage(knob + 3.0F, cy + 10.0F), color);
                 continue;
             }
-            fo4::Text(s.valueX, TextTop(y0, s.rowHeight, valueSize), valueSize, value, color, false, 0.0F, fo4::Align::Center);
+            if (selected) fo4::Text(s.valueX, TextTop(y0, s.rowHeight, valueSize), valueSize, value, color, false, 0.0F, fo4::Align::Center);
+            else ShadowText(s.valueX, TextTop(y0, s.rowHeight, valueSize), valueSize, value, color, false, 0.0F, fo4::Align::Center);
             if (row.kind == Setting::Kind::Stepper) {
                 const float lx = s.valueX - width / 2 - 14.0F, rx = s.valueX + width / 2 + 14.0F;
                 const ImVec2 left[]{Stage(lx + 6.0F, cy - 9.0F), Stage(lx + 6.0F, cy + 9.0F), Stage(lx - 6.0F, cy)};
@@ -237,12 +233,11 @@ namespace fusionui::fo76::mainmenu {
             }
         }
         if (!page.prompt.empty()) {
-            // The question sits on a plate across the middle of the list; the game's hint bar answers it.
             const float py0 = s.top + s.rowHeight * 5.0F, py1 = py0 + s.rowHeight * 2.0F;
             Window(s.x0, py0, s.x1, py1);
-            ShadowText((s.x0 + s.x1) / 2, TextTop(py0, py1 - py0, 36.0F), 36.0F, page.prompt, ink, true, 0.0F, fo4::Align::Center, kHalo);
+            ShadowText((s.x0 + s.x1) / 2, TextTop(py0, py1 - py0, 36.0F), 36.0F, page.prompt, ink, true, 0.0F, fo4::Align::Center);
         }
-        if (!page.hints.empty()) result.hint = HintBar(page.hints, 992.0F, 960.0F);
+        if (!page.hints.empty()) result.hint = styles::controls::ScreenHints(page.hints, ink);
         return result;
     }
 
@@ -268,7 +263,7 @@ namespace fusionui::fo76::mainmenu {
             list->AddLine(Stage(split, y1), Stage(split + 95.0F, y0), Alpha(gold, 0.7F), Px(1.5F));
             if (icons::HasArt("loading.survivalguide")) ShadowIcon("loading.survivalguide", 108.0F, 1004.0F, 92.0F, gold);
             // The tip wraps between the guide and the LOADING divider: two lines at 24, else three at 20, centred in
-            // the box; what still does not fit ends in "...".
+            // the box. Text that still does not fit ends in "...".
             const float tipWidth = split - 214.0F - 24.0F;
             const auto wrap = [&](float size) {
                 std::vector<std::string> lines;
@@ -294,14 +289,13 @@ namespace fusionui::fo76::mainmenu {
             }
             const float pitch = tipSize * 1.15F, tipTop = (y0 + y1) / 2 - pitch * static_cast<float>(lines.size()) / 2;
             for (std::size_t i = 0; i < lines.size(); ++i)
-                ShadowText(214.0F, TextTop(tipTop + pitch * static_cast<float>(i), pitch, tipSize), tipSize, lines[i], ink, false, 0.0F,
-                           fo4::Align::Left, kHalo);
-            ShadowText(split + 103.0F, TextTop(979.0F, 26.0F, 21.0F), 21.0F, l.loadingLabel, ink, true, 0.0F, fo4::Align::Left, kHalo);
+                ShadowText(214.0F, TextTop(tipTop + pitch * static_cast<float>(i), pitch, tipSize), tipSize, lines[i], ink);
+            ShadowText(split + 103.0F, TextTop(979.0F, 26.0F, 21.0F), 21.0F, l.loadingLabel, ink, true);
             if (!l.level.empty())
-                ShadowText(split + 103.0F, TextTop(1006.0F, 26.0F, 21.0F), 21.0F, l.level, ink, true, 0.0F, fo4::Align::Left, kHalo);
+                ShadowText(split + 103.0F, TextTop(1006.0F, 26.0F, 21.0F), 21.0F, l.level, ink, true);
         }
         if (!l.minimal) {
-            // Only the cog turns; FO76 keeps its "4" upright and dark on top.
+            // Only the cog turns; the "4" stays upright and dark on top.
             ShadowIcon("loading.vault", logoX, logoY, 94.0F, gold, kIconShadow, layout::VaultCogAngle(l.seconds));
             icons::Draw(Canvas(), "loading.vault.number", Stage(logoX, logoY), Px(94.0F), IM_COL32(0, 0, 0, 255));
         }

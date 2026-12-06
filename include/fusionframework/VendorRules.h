@@ -21,7 +21,7 @@ struct Target {
     bool inScene{};
     bool teammate{};    // a follower or companion: it trades through the companion menu
     bool commanding{};  // the player is commanding a companion: E then issues the command, so no second button
-    std::uint32_t listedChoices{};  // perk activate choices already listed (FO76's own Trade, another mod's): no third
+    std::uint32_t listedChoices{};  // perk activate choices already listed (Quick Trade's own, another mod's): no third
 };
 
 constexpr bool MayOffer(const Target& target) noexcept

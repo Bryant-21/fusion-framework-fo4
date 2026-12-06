@@ -17,7 +17,6 @@ namespace bridge::catalog
         std::string plugin;
     };
 
-    // "XXXXXX:Plugin.esm"
     std::optional<FormKey> ParseFormKey(std::string_view text);
 
     // The fixed role vocabulary of the contract; anim::Role follows this order.

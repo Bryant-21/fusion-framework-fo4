@@ -62,6 +62,9 @@ namespace fusionui::modern::w {
     bool Button(const char* label, bool enabled = true, ImVec2 size = {0, 0});
     bool Primary(const char* label, bool enabled = true, ImVec2 size = {0, 0});
     bool Danger(const char* label, bool enabled = true, ImVec2 size = {0, 0});
+    // A confirm popup opened with ImGui::OpenPopup(id): the title as a heading over the wrapped text, in the skin while one
+    // is begun. The caller draws the buttons and calls ImGui::EndPopup(); false while closed.
+    bool BeginConfirm(const char* id, std::string_view title, std::string_view text);
     // Borderless square icon button; `active` tints it with the accent.
     bool Icon(const char* id, const char* glyph, const char* tooltip = nullptr, bool active = false, bool enabled = true);
     bool NavigationItem(const char* id, const char* label, const char* glyph, bool selected, bool* expanded = nullptr);
@@ -99,8 +102,6 @@ namespace fusionui::modern::w {
     bool BeginAppWindow(const char* id, ImVec2 display, bool fullscreen, ImVec2 maxSize, ImVec2& size);
     // Expand / compress icon, plus Ctrl+Enter. Flips `fullscreen` and returns true when toggled.
     bool FullscreenToggle(bool& fullscreen);
-
-    // ---- The title-bar kit: a user-sized window, the quick-settings cog, the peek eye, the burger.
 
     // Like BeginAppWindow, but the player can move and resize it. Its rectangle is kept per
     // `saveName` in FusionUI.toml and restored (clamped to `minSize` and the display) next time.

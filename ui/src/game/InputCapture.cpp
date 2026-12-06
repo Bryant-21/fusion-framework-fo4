@@ -1,12 +1,12 @@
 #include <F4SE/F4SE.h>
 #include <RE/Fallout.h>
 
+#include "fusionframework/InputHandlers.h"
 #include "game/InputCapture.h"
 #include "game/GameState.h"
 #include "game/Host.h"
 #include "game/McmRuntime.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <mutex>
 #include <set>
@@ -49,8 +49,9 @@ namespace fusionui::game::InputCapture {
                     if (e->value > 0.0F) held_.insert(Key(*e));
                     else held_.erase(Key(*e));
                 }
-                // disabled only hides the user event: the title menu under MOD SETTINGS would still take the keys
-                // (Enter would press its selected row), the Pip-Boy under a pad search its tabs. So they stop there.
+                // disabled only hides the user event. The title menu under MOD SETTINGS would still take the keys
+                // (Enter would press its selected row), and the Pip-Boy under a pad would search its tabs. So the
+                // events are stopped there.
                 if (GameState::StopsHeldInput()) const_cast<RE::ButtonEvent*>(e)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
                 if (!Host::Get().WantsGameState()) return;
                 Host::Get().OnRawInput({core::RawKind::Button, Device(e->device.get()), static_cast<std::uint32_t>(e->idCode), e->value, e->heldDownSecs, 0, 0, 0});
@@ -85,13 +86,5 @@ namespace fusionui::game::InputCapture {
 
     void Install() { EnsureFront(); }
 
-    void EnsureFront() {
-        auto* controls = RE::MenuControls::GetSingleton();
-        if (!controls) return;
-        auto& handlers = controls->handlers;
-        auto* self = static_cast<RE::BSInputEventUser*>(&sink);
-        if (!handlers.empty() && handlers.front() == self) return;
-        if (const auto it = std::find(handlers.begin(), handlers.end(), self); it != handlers.end()) handlers.erase(it);
-        handlers.insert(handlers.begin(), self);
-    }
+    void EnsureFront() { fusionframework::input::RegisterFront(&sink); }
 }

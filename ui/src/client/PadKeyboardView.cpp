@@ -1,5 +1,6 @@
 #include "client/PadKeyboardView.h"
 #include "fusionui/Common.h"
+#include "fusionui/fo76/Theme.h"
 #include "fusionui/modern/Theme.h"
 
 #include <imgui.h>
@@ -13,9 +14,8 @@ namespace fusionui::client {
     namespace {
         using modern::theme::Family;
 
-        ImU32 Hud(int alpha = 255) { return (common::HudColor() & ~IM_COL32_A_MASK) | static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT; }
+        ImU32 Hud(int alpha = 255) { return (fo76::theme::MenuInk() & ~IM_COL32_A_MASK) | static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT; }
 
-        // One palette per look: Modern uses the tool theme's ramp and accent, the game looks draw in the player's HUD colour.
         struct Palette {
             ImU32 panel, rule, field, fieldRule, key, functionKey, keyRule, text, muted, selected, onSelected, lit;
             float rounding;
@@ -40,7 +40,6 @@ namespace fusionui::client {
             list->AddText(font, size, {ImTrunc((min.x + max.x - extent.x) / 2), ImTrunc((min.y + max.y - extent.y) / 2)}, color, text);
         }
 
-        // The secondary character in a key's corner: a letter's &123 digit, a punctuation key's other shift state.
         char CornerHint(const core::PadKeyboard& keyboard, const core::PadKey& key) {
             if (key.action != core::PadKeyAction::Char || keyboard.Symbols()) return 0;
             if (std::isalpha(static_cast<unsigned char>(key.normal))) return std::isdigit(static_cast<unsigned char>(key.symbol)) ? key.symbol : 0;
@@ -67,7 +66,6 @@ namespace fusionui::client {
             return key.label;
         }
 
-        // What the controller is typing into, with its caret, so it stays readable wherever the field itself is.
         void DrawField(ImDrawList* list, ImFont* font, float size, ImVec2 min, ImVec2 max, const Palette& p, float scale) {
             list->AddRectFilled(min, max, p.field, p.rounding);
             if (p.fieldRule) list->AddRect(min, max, p.fieldRule, p.rounding, 0, scale);
@@ -109,7 +107,6 @@ namespace fusionui::client {
         const float pitch = 32.0F * fit;  // one grid column; a letter spans two
         const ImVec2 size{core::PadKeyboard::kColumns * pitch - gap + 2 * pad,
                           fieldH + fieldGap + static_cast<float>(rows.size()) * (keyH + gap) - gap + 2 * pad};
-        // Stay clear of the field being typed into: dock to whichever screen half it is not in.
         const float fieldY = GImGui->PlatformImeData.InputPos.y;
         const float margin = 24.0F * scale;
         const ImVec2 origin{ImTrunc((io.DisplaySize.x - size.x) / 2),
@@ -124,7 +121,6 @@ namespace fusionui::client {
         if (p.topRuleOnly) list->AddRectFilled(origin, {end.x, origin.y + 2 * fit}, p.rule);
         else list->AddRect(origin, end, p.rule, p.rounding * 1.5F, 0, fit);
 
-        // Field row: the typed text, then B and what it does here.
         const char* backLabel = keyboard.BackCancels() ? "Cancel" : "Close";
         const float backW = font->CalcTextSizeA(labelSize, FLT_MAX, 0.0F, backLabel).x + 2 * badge + 8 * fit;
         const ImVec2 fieldMin{origin.x + pad, origin.y + pad};

@@ -7,6 +7,10 @@ namespace fusionui::styles::hudDraw {
         thread_local TextShadow shadow = TextShadow::Outline;
         return shadow;
     }
+    HaloPass& CurrentHaloPass() {
+        thread_local HaloPass pass = HaloPass::None;
+        return pass;
+    }
 }
 
 namespace fusionui::fo76::hud::draw {

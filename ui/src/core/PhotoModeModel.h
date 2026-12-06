@@ -1,8 +1,4 @@
 #pragma once
-// Engine-free rules of FO76's photo mode (selfiemenu.swf: SelfieMenu, Panel, OptionSliderWithLabel,
-// OptionStepperWithLabel): five panels of sliders and steppers, row selection that skips inactive rows,
-// slider steps, wrapping steppers and RESET. Every value change comes back as a Change for the caller to
-// apply, as the movie's BGSCodeObj callbacks did.
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -13,17 +9,17 @@
 
 namespace fusionui::core::photo {
     inline constexpr int kPanelCount = 5;  // Lens, Player, Cinematic, Filters, Overlays
-    // Slider_Range_*_mc width and Slider_Bar_*_mc width: one left / right press moves the bar one unit.
+    // Slider track and bar widths: one left / right press moves the bar one unit.
     inline constexpr float kSliderTrack = 216.55F, kSliderBar = 6.0F;
 
     struct Control {
         std::string name;   // the engine's name ("Field of View")
-        std::string label;  // display text
+        std::string label;
         bool slider = false;
-        bool sub = false;     // indented (Strength / Distance / Range, Pose, Texture, Frame)
+        bool sub = false;
         bool active = true;   // inactive rows draw at 25 % and are skipped by up / down
         float value = 0.0F, min = 0.0F, max = 1.0F, defaultValue = 0.0F, speed = 1.0F;
-        std::vector<std::string> options;  // stepper options, upper case
+        std::vector<std::string> options;  // upper case
         int selection = 0;
 
         [[nodiscard]] std::string_view Shown() const {
@@ -33,7 +29,6 @@ namespace fusionui::core::photo {
         [[nodiscard]] bool Arrows() const { return options.size() > 1; }
     };
 
-    // A slider's new value, or a stepper's new option index.
     struct Change {
         std::string name;
         bool slider = false;
@@ -75,7 +70,7 @@ namespace fusionui::core::photo {
             return p.selected >= 0 && p.selected < static_cast<int>(p.controls.size()) ? &p.controls[static_cast<std::size_t>(p.selected)] : nullptr;
         }
 
-        // AddSlider: the bar starts at `defaultValue`, which the movie reports as a change.
+        // AddSlider: the bar starts at `defaultValue`, which counts as a change.
         Change AddSlider(int panelIndex, std::string name, std::string label, float min, float max, float defaultValue, bool sub = false) {
             Control c{.name = std::move(name), .label = std::move(label), .slider = true, .sub = sub, .min = min, .max = max,
                       .defaultValue = defaultValue};
@@ -84,7 +79,6 @@ namespace fusionui::core::photo {
             Add(panelIndex, std::move(c));
             return change;
         }
-        // AddStepper with no options yet; Fill gives it some.
         void AddStepper(int panelIndex, std::string name, std::string label, bool sub = false) {
             Add(panelIndex, Control{.name = std::move(name), .label = std::move(label), .sub = sub});
         }
@@ -109,14 +103,13 @@ namespace fusionui::core::photo {
             return Select(*c, static_cast<int>(found - c->options.begin()));
         }
 
-        // UpdatePairedSliderValue: set a slider from code; a change only when the value moved.
         std::optional<Change> SetSlider(std::string_view name, float value) {
             auto* c = Find(name);
             return c && c->slider ? SetValue(*c, value) : std::nullopt;
         }
 
         void SetPanel(int index) { panel = std::clamp(index, 0, kPanelCount - 1); }
-        // OnLShoulder / OnRShoulder: no wrap. True when the panel changed (the movie plays its navigate sound).
+        // No wrap. True when the panel changed.
         bool Previous() {
             if (panel == 0) return false;
             SetPanel(panel - 1);
@@ -140,7 +133,6 @@ namespace fusionui::core::photo {
         Changes Left() { return Step(-1); }
         Changes Right() { return Step(1); }
 
-        // OnReset: a slider returns to its default, a stepper to its first option.
         Changes Reset() {
             Changes out;
             auto* c = Selected();
@@ -186,7 +178,6 @@ namespace fusionui::core::photo {
             return {c.name, false, static_cast<float>(index)};
         }
 
-        // Changing the vanity light style puts its strength back to the default.
         void Paired(const Control& c, Changes& out) {
             if (c.name != "Vanity Light Style") return;
             if (auto* strength = Find("Vanity Light Strength"))

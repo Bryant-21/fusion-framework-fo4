@@ -2,25 +2,25 @@
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/PipboyModelRules.h"
 #include "fusionframework/PipboyModels.h"
+#include "fusionframework/PlayerUpdate.h"
 #include "fusionframework/PluginCatalog.h"
 #include "GameIDs.h"
+#include "fusionui/GameStyle.h"
 
 #include <atomic>
 #include <chrono>
 #include <format>
 #include <mutex>
 
-// Moved from Tales (PipboyModel.cpp, in-game proven with the FO76 Pip-Boy 2000) and generalised to any number of
-// catalog models. A model is an OMOD on the vanilla Pip-Boy that sets its AddonIndex; the instance may carry an
-// actor keyword K. The 1st-person Pip-Boy arm graph is picked from the player's actor keywords, which never include
-// worn items, and only when PlayerCharacter::SetAnimationGraphManagerImpl sets the graph up. So K is mirrored onto
-// the player and the role-4 subgraph is released and requested again exactly as that function does it. Every later
-// engine rebuild (load, power armor exit) then picks the same graph on its own.
+// A model is an OMOD on the vanilla Pip-Boy that sets its AddonIndex. The instance may carry an actor keyword K.
+// The 1st-person Pip-Boy arm graph is picked from the player's actor keywords, which never include worn items, and
+// only when PlayerCharacter::SetAnimationGraphManagerImpl sets the graph up. So K is mirrored onto the player, and
+// the role-4 subgraph is released and requested again exactly as that function does it. Every later engine rebuild
+// (load, power armor exit) then picks the same graph on its own.
 
 namespace fusionframework::pipboy {
 namespace {
 using Clock = std::chrono::steady_clock;
-using Update = void (*)(RE::PlayerCharacter*, float);
 using Handles = RE::BSTSmallArray<RE::SubgraphHandle, 2>;
 
 constexpr std::uint32_t kPipboyArmor{0x021B3B};
@@ -67,10 +67,11 @@ struct Model {
 };
 
 std::vector<Model> models;
-Update originalUpdate{};
+bool installed{};
 bool disabled{};
 bool loaded{};
 std::atomic<bool> triggered{};
+bool deferred{};
 Clock::time_point dirtyUntil{};
 Clock::time_point nextPoll{};
 DecisionLog decisions;
@@ -114,8 +115,6 @@ public:
 
 EquipWatch equipWatch;
 MenuWatch menuWatch;
-
-// ---- data load: wire the catalog into the Pip-Boy ----
 
 std::uint16_t AddonIndexFor(RE::TESObjectARMO& pipboy, RE::TESObjectARMA* addon)
 {
@@ -216,8 +215,6 @@ void Wire()
     for (const auto& entry : merged.models) WireModel(*pipboy, slot, entry);
 }
 
-// ---- runtime: mirror the actor keywords and pick the arm graph again ----
-
 struct WornSlot {
     const RE::TESObjectARMO* armor{};
     const RE::TBO_InstanceData* instance{};
@@ -241,6 +238,7 @@ void Publish(const WornSlot& slot)
     const auto found = std::find_if(models.begin(), models.end(), [&](const Model& m) { return index && m.addonIndex == index; });
     const std::scoped_lock lock{fittedLock};
     fitted = found == models.end() ? Fitted{} : Fitted{found->id, found->style};
+    fusionui::gamestyle::SetFittedPipboyStyle(fitted.style);
 }
 
 bool HasKeyword(const WornSlot& slot, RE::BGSKeyword* keyword)
@@ -287,7 +285,6 @@ bool MenuOpen(std::string_view name)
     return ui && ui->GetMenuOpen(name);
 }
 
-// Returns false while the answer can't be trusted yet, so the caller keeps checking.
 bool Check(RE::PlayerCharacter& player)
 {
     if (MenuOpen("LoadingMenu") || !player.Get3D()) return false;
@@ -336,25 +333,26 @@ bool Check(RE::PlayerCharacter& player)
     return true;
 }
 
-void Tick(RE::PlayerCharacter* player, float delta)
+void Tick(RE::PlayerCharacter* player, float)
 {
-    originalUpdate(player, delta);
     if (!player || !loaded || disabled) return;
     const auto now = Clock::now();
     if (triggered.exchange(false)) dirtyUntil = now + kSettle;
-    if (now >= dirtyUntil || now < nextPoll) return;
+    // A deferred change outlives the settle window: a pausing menu (a scripted Pip-Boy pickup) stops this update
+    // for longer than the window, and nothing re-triggers once it has passed.
+    if ((now >= dirtyUntil && !deferred) || now < nextPoll) return;
     nextPoll = now + kPoll;
-    if (!Check(*player)) dirtyUntil = now + kSettle;
+    deferred = !Check(*player);
 }
 }
 
 void Install()
 {
-    if (originalUpdate) return;
+    if (installed) return;
     Wire();
     if (models.empty()) return;
-    REL::Relocation<std::uintptr_t> table{RE::VTABLE::PlayerCharacter[0]};
-    originalUpdate = reinterpret_cast<Update>(table.write_vfunc(0xCF, &Tick));
+    player::OnUpdate(700, &Tick);
+    installed = true;
     static REL::Relocation<EquipSource> equipSource{RE::ID::TESEquipEvent::GetEventSource};
     if (auto* source = equipSource()) source->RegisterSink(&equipWatch);
     if (auto* ui = RE::UI::GetSingleton()) ui->RegisterSink<RE::MenuOpenCloseEvent>(&menuWatch);
@@ -364,6 +362,7 @@ void Install()
 void BeforeLoad()
 {
     loaded = false;
+    deferred = false;
     dirtyUntil = {};
     triggered = false;
 }

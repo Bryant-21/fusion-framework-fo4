@@ -30,9 +30,9 @@ namespace fusionui::fo4 {
             float headerX, headerY;
             float firstRow, pitch;
             int rows;
-            float textX, textDy;          // glyph box relative to the row
+            float textX, textDy;  // glyph box relative to the row
             float bodyX0, bodyX1, bodyDy, bodyH;
-            bool pointsRight;             // selection arrow toward the screen centre
+            bool pointsRight;  // selection arrow toward the screen centre
             float scrollX, scrollUpY, scrollDownY;
         };
         constexpr PanelGeometry kPlayer{185.35F, 506.5F, 195.75F, 521.5F, 196.5F, 171.25F, 223.0F, 26.1F, 9,
@@ -175,7 +175,7 @@ namespace fusionui::fo4 {
         constexpr float kRowX = 471.4F, kRowY = 325.0F, kRowW = 330.0F, kRowH = 25.95F, kRowPitch = 29.65F;
         float RowTop(int row) { return kRowY + static_cast<float>(row) * kRowPitch; }
 
-        // Label and selection bar; returns the control origin (row x + 210, row y - 1).
+        // Returns the control origin (row x + 210, row y - 1).
         ImVec2 SettingRow(int row, std::string_view label, bool selected) {
             const float y = RowTop(row);
             if (selected) Rect(kRowX, y, kRowX + kRowW, y + kRowH, Fg());

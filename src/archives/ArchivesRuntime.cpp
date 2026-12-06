@@ -144,8 +144,6 @@ namespace fusionframework::archives
 		ScrapBuffer_t g_scrapBuffer = nullptr;
 		std::uintptr_t g_doOpenAddress = 0;
 
-		// Data file streams of our archives. Archives stay registered for the session.
-		// Unbounded: the game's own archive limit was raised, so ours must not cap it.
 		struct BsaArchive
 		{
 			bool compressed = false;
@@ -160,6 +158,7 @@ namespace fusionframework::archives
 		};
 
 		std::shared_mutex g_lock;
+		// Our archives' data file streams, kept for the session. Unbounded: the game's own archive limit was raised.
 		std::unordered_set<void*> g_lz4Sources;
 		std::unordered_map<void*, BsaArchive> g_bsaSources;
 		ChunkCodecIndex g_lz4Chunks;
@@ -205,8 +204,6 @@ namespace fusionframework::archives
 			const auto result = readAt(a_stream, a_buffer, a_bytes, a_pos, &read);
 			return result != kNone ? result : read == a_bytes ? kNone : kFileError;
 		}
-
-		// ---- BTDX registration ------------------------------------------------------------
 
 		void NotifyHook(void* a_source, void* a_event)
 		{
@@ -275,8 +272,7 @@ namespace fusionframework::archives
 			std::tie(buffer, bufferPos, bufferEnd) = saved;
 		}
 
-		// ---- BSA registration: a v105 index laid out as BSALoader's v104 one ------------------
-
+		// BSA registration: a v105 index laid out as BSALoader's v104 one.
 		void* ScrapCopy(void* a_buffer, std::initializer_list<std::span<const std::byte>> a_parts)
 		{
 			std::size_t size = 0;
@@ -356,8 +352,6 @@ namespace fusionframework::archives
 			g_anyBsa.store(true, std::memory_order_release);
 			return a_this;
 		}
-
-		// ---- reads: a ReaderStream served from a decoded buffer -------------------------------
 
 		std::array<void*, kStreamSlots + 1> g_memoryVtable{};
 		void** g_vanillaVtable = nullptr;

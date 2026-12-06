@@ -15,9 +15,7 @@ namespace fusionui::styles::menus {
     void DrawLoading(const screens::mainmenu::Loading& loading);
     void DrawDeath(const screens::death::Model& model, float alpha);
     void DrawWheel(const screens::wheel::Model& model, float alpha);
-    // The favorites menu's quick inventory (assignment list) at `x`, its filter on top.
     void QuickInventory(const screens::wheel::Model& model, float x, float width, ImU32 ink, ImU32 accent);
-    // The favorites wheel (sFavoritesLayout "wheel") in this style's look.
     void DrawRadial(const screens::wheel::Model& model, float alpha);
     int DrawDailyOps(const screens::hud::DailyOpsReport& report, const screens::hud::Palette& palette, float alpha);
 }

@@ -4,7 +4,6 @@
 
 namespace fusionui::core {
     // Start stages run once a client wants the host (the framework itself wants it at kPostLoad).
-    // Each call returns the start stages to run now, each at most once: those reached while a client exists.
     class StartGate {
     public:
         enum Stage : std::uint32_t { kPostLoad = 1u << 0, kGameDataReady = 1u << 1 };

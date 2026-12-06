@@ -76,7 +76,7 @@ namespace fusionui::game::RenderHooks {
                 BindBackbuffer();
                 const auto w = static_cast<float>(backbufferWidth), h = static_cast<float>(backbufferHeight);
                 host.RenderClients(false, device, context, w, h, dt, 0);
-                // M0: the modal draws in Present, last, with the FusionUI cursor on top of everything.
+                // The modal draws in Present, last, with the FusionUI cursor on top of everything.
                 host.RenderClients(true, device, context, w, h, dt, FUSIONUI_FRAME_DRAW_CURSOR);
             }
             const auto result = originalPresent(chain, sync, flags);

@@ -61,20 +61,18 @@ namespace bridge::anim
     // A race attack's role for timing: power when its BGSAttackData has the PowerAttack flag (FO4 race events such as
     // "meleeStart_6" or "meleeAttackStartPowerHornRam" don't say so) or its event does, and the profile has power clips.
     Role AttackRoleFor(std::string_view animEvent, bool powerFlag, bool hasPowerClips);
-    // Paired / killmove idles are left to the engine (planned follow-up).
+    // Paired / killmove idles are left to the engine.
     bool IsPaired(std::string_view animEvent);
     bool IsIdleStop(std::uint32_t action);
     // Whether a playing action makes the actor busy (IsBusy true, IsAttackReady false). Special idles are interruptible
-    // fidgets: busy during them kept combat AI from ever choosing an attack (Actor::CanMeleeAttack -> IsAttackReady).
+    // fidgets. Reporting busy during them kept combat AI from ever choosing an attack (Actor::CanMeleeAttack -> IsAttackReady).
     bool Busy(Role action);
     // Yaw step (rad) toward the combat target, `facing` rad off, when the movement controller asks for no turn
     // (|requestedRate| <= 0.05 rad/s): standing or hovering with no action, or during an aimed action (shout, cast, ranged,
     // aim). A graph turns a standing Skyrim creature to face; graphless, FO4's controller often never asks. Melee clips keep
     // their heading (combat picked them by attack angle), as do turn/takeoff/land clips.
     float FaceTargetTurn(float facing, float requestedRate, float speed, std::optional<Role> action, float seconds);
-    // The catalog jump event for the actor's state (ActionJump names none): jumpSprint, jumpForward or jumpStanding.
     std::string_view JumpEvent(float speed, bool sprinting);
-    // The graph event the engine's handlers wait for when an action clip ends ("" = none).
     std::string_view EndEvent(Role role);
     // The graph event a graph sends as the action starts ("" = none): BeginWeaponDraw/Sheathe, GetUpStart, BeginCast*. A cast
     // clip's hand is its first CastFire key (none: right).
@@ -100,7 +98,6 @@ namespace bridge::anim
 
     Transform Mix(const Transform& from, const Transform& to, float weight);
 
-    // Accumulation-root planar travel, in the actor's model space (FO4: +Y forward).
     kf::Value<3> RootDelta(const kf::Clip& clip, float from, float to);
     // Accumulation-root vertical travel (+Z up), wrapping across the loop point: a takeoff clip's climb.
     float RootRise(const kf::Clip& clip, float from, float to);
@@ -109,7 +106,6 @@ namespace bridge::anim
     float RootYawDelta(const kf::Clip& clip, float from, float to);
     // FNV "Blend:N" / "BlendIn:N" (and exporter typos) text key, N frames at 30 fps; default 0.2 s.
     float BlendSeconds(const kf::Clip& clip);
-    // "BlendOut:N", else the blend-in time.
     float BlendOutSeconds(const kf::Clip& clip);
     // The clip of a catalog `hold_pose` entry: no tracks (the base pose shows through), 0.5 s, one Fire key.
     kf::Clip HoldPoseClip();
@@ -143,9 +139,7 @@ namespace bridge::anim
     };
     // One text key can hold several lines (Liberty Prime "Sound: A\r\nSound: B").
     std::vector<Cue> ParseCues(std::string_view text);
-    // Catalog sound slot for a footstep tag (FootLeft -> Left, FootFront -> Front, ...).
     std::string_view FootSoundSlot(std::string_view tag);
-    // Slot an action clip plays when it starts (death -> Death, hit reactions -> Hit, attacks -> Attack, shout -> Voice).
     std::optional<std::string_view> RoleSoundSlot(Role role);
 
     struct ClipInfo
@@ -163,7 +157,7 @@ namespace bridge::anim
         float aimPitch{};  // radians up to the combat target; picks the Up/Down/level attack and aim clips
     };
 
-    // +1 for an `...Up` clip, -1 for `...Down`, 0 otherwise (a trailing `_a`/`_b` take letter ignored).
+    // +1 for an `...Up` clip, -1 for `...Down`, 0 otherwise (a trailing `_a`/`_b` take letter is ignored).
     int PitchVariant(std::string_view clipName);
     int WantedPitchVariant(float aimPitch);
 
@@ -184,7 +178,6 @@ namespace bridge::anim
         kf::Value<3> total{};
         std::size_t clips{};  // how many clips the values average
     };
-    // Nullopt without a Hit key.
     std::optional<AttackTiming> TimingFor(const kf::Clip& clip);
 
     class ClipSet
@@ -199,7 +192,6 @@ namespace bridge::anim
         std::vector<std::size_t> Candidates(Role role, const Style& style) const;
         // Only the style's own sets and mt/default, never the any-set fallback.
         std::vector<std::size_t> Styled(Role role, const Style& style) const;
-        // Styled, narrowed to the style's aim pitch like Candidates: the clips a stance layer may loop.
         std::vector<std::size_t> Stance(Role role, const Style& style) const;
         bool Has(Role role) const { return !byRole[static_cast<std::size_t>(role)].empty(); }
         std::size_t Count(Role role) const { return byRole[static_cast<std::size_t>(role)].size(); }
@@ -255,15 +247,12 @@ namespace bridge::anim
         Animator(const ClipSet& clips, std::uint32_t seed);
 
         Output Update(const Inputs& inputs);
-        // Starts an action clip for a role, preferring the clip tagged with `event`. False when there is none.
         bool Request(Role role, const Style& style, std::string_view event = {});
         void StopAction();
-        // Final local transform for a bone, falling back to its rest transform for unauthored channels.
         Transform Evaluate(const std::string& bone, const Transform& rest) const;
         float HeadTrack() const;
         // Highest priority among the playing clips' tracks on the bone (0xFF counts as 0, as in Evaluate); 0 without one.
         std::uint8_t Priority(const std::string& bone) const;
-        // Whether a playing clip (base, fading base, stance or action) has a track on the bone.
         bool Keys(const std::string& bone) const;
         Role BaseRole() const { return baseRole; }
         std::optional<Role> ActionRole() const;
@@ -292,7 +281,6 @@ namespace bridge::anim
         };
 
         Role ChooseBase(const Inputs& inputs) const;
-        // The walk/run/sprint clip whose root speed is nearest the speed (log scale), none without one.
         std::size_t ChooseGait(const Inputs& inputs) const;
         void StartBase(Role role, const Style& style, std::size_t gait = none);
         std::size_t Pick(const std::vector<std::size_t>& candidates);
@@ -336,9 +324,7 @@ namespace bridge::anim
         float scale{ 1 };
     };
     Native Compose(const Native& parentWorld, const Native& local);
-    // The local transform that places a child of parentWorld at world.
     Native Relative(const Native& world, const Native& parentWorld);
 
-    // Inverse of kf::GamebryoRotation.
     kf::Value<4> QuaternionFromNative(const std::array<kf::Value<3>, 3>& native);
 }

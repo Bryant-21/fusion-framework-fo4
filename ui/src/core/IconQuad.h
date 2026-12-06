@@ -1,5 +1,4 @@
 #pragma once
-// Where an icon's square cell lands when it is turned and mirrored: corner positions and their UVs.
 #include <imgui.h>
 
 #include <array>
@@ -12,8 +11,7 @@ namespace fusionui::core::icons {
         std::array<ImVec2, 4> uv;
     };
 
-    // The cell of side 2 * `half` about `center`, turned `angle` radians clockwise on screen (y down) and,
-    // when `mirror`, flipped left to right in its own frame before turning.
+    // `angle` in radians, clockwise on screen (y down); `mirror` flips left to right before turning.
     inline Quad IconQuad(ImVec2 center, ImVec2 half, float angle, bool mirror, ImVec2 uv0, ImVec2 uv1) {
         const float c = std::cos(angle), s = std::sin(angle);
         const auto at = [&](float dx, float dy) { return ImVec2{center.x + dx * c - dy * s, center.y + dx * s + dy * c}; };

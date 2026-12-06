@@ -4,6 +4,8 @@
 #include "fusionframework/tes/BowRules.h"
 #include "../GameIDs.h"
 #include "BowRuntime.h"
+#include "../ActorUpdateInternal.h"
+#include "fusionframework/ActorUpdate.h"
 #include "fusionframework/Hooks.h"
 
 #include <memory>
@@ -11,10 +13,9 @@
 #include <optional>
 #include <unordered_map>
 
-// Moved from Northern Fables, ported there from the recovered B21_ConversionRuntime BowStagger: CalculateStagger reports
-// "small" for a positive Skyrim magnitude and remembers the fractional value per HitData (kept across Copy and dropped on
-// destroy); Actor::Stagger then feeds that value to AIProcess::SetStaggerMagnitude and the target graph's staggerMagnitude
-// float, and the block AP drain scales by it.
+// CalculateStagger reports "small" for a positive Skyrim magnitude and remembers the fractional value per HitData (kept
+// across Copy and dropped on destroy). Actor::Stagger then feeds that value to AIProcess::SetStaggerMagnitude and the
+// target graph's staggerMagnitude float, and the block AP drain scales by it.
 namespace fusionframework::tes::bowstagger {
 namespace {
 
@@ -28,14 +29,12 @@ static_assert(offsetof(RE::HitData, flags) == 0xC4);
 using CalculateFn = std::int32_t (*)(RE::HitData*, RE::Actor*, RE::Actor*);
 using CopyFn = void (*)(RE::HitData*, const RE::HitData*);
 using DestroyFn = void (*)(RE::HitData*);
-using StaggerFn = void (*)(RE::Actor*, std::int32_t, RE::BGSAction*, const RE::HitData*);
 using ProcessFn = void (*)(RE::AIProcess*, float);
 using VariableFn = bool (*)(RE::IAnimationGraphManagerHolder*, const RE::BSFixedString&, float);
 using DrainFn = float (*)(const RE::HitData*);
 CalculateFn originalCalculate{};
 CopyFn originalCopy{};
 DestroyFn originalDestroy{};
-StaggerFn originalStagger{};
 ProcessFn originalProcess{};
 VariableFn originalVariable{};
 DrainFn originalDrain{};
@@ -109,8 +108,7 @@ std::optional<float> SourceMagnitude(const RE::HitData* hit, RE::Actor* attacker
     static REL::Relocation<PredicateFn> isBashing{ ids::IsBashing };
     static REL::Relocation<PredicateFn> isBlocking{ RE::ID::Actor::GetBlocking };
     if (isBashing(attacker)) return std::nullopt;
-    // The recovered runtime required the attacker's race ATKD row. Attackers whose race is not a
-    // converted source race (the player, FO4 NPCs) have no source attack data: use multiplier 1.
+    // Attackers whose race is not a converted source race (the player, FO4 NPCs) have no source attack data: multiplier 1.
     float attackMultiplier = 1.0F;
     if (weapon->second.stagger != 0.0F) {
         if (const auto attackerRace = races.find(attacker->race); attackerRace != races.end()) {
@@ -153,7 +151,8 @@ void Destroy(RE::HitData* hit)
     originalDestroy(hit);
 }
 
-void Stagger(RE::Actor* actor, std::int32_t magnitude, RE::BGSAction* action, const RE::HitData* hit)
+// Inside FusionFramework's Actor::Stagger, once every filter (B21_Vehicles' seated riders) let it run.
+bool Stagger(actors::internal::StaggerFn originalStagger, RE::Actor* actor, std::int32_t magnitude, RE::BGSAction* action, const RE::HitData* hit)
 {
     const auto source = hit && rules::UsesFractionalMagnitude(magnitude, static_cast<std::int32_t>(hit->stagger.get())) ? Read(hit) : std::nullopt;
     struct Scope {
@@ -162,7 +161,7 @@ void Stagger(RE::Actor* actor, std::int32_t magnitude, RE::BGSAction* action, co
     } scope{reaction};
     const Reaction current{actor, source.value_or(0.0F)};
     reaction = source ? &current : nullptr;
-    originalStagger(actor, magnitude, action, hit);
+    return originalStagger(actor, magnitude, action, hit);
 }
 
 void SetMagnitude(RE::AIProcess* process, float magnitude)
@@ -239,12 +238,18 @@ void Install()
         { ids::CalculateStagger, reinterpret_cast<void*>(&CalculateHit), reinterpret_cast<void**>(&originalCalculate) },
         { ids::HitCopy, reinterpret_cast<void*>(&Copy), reinterpret_cast<void**>(&originalCopy) },
         { ids::HitDestroy, reinterpret_cast<void*>(&Destroy), reinterpret_cast<void**>(&originalDestroy) },
-        { ids::ActorStagger, reinterpret_cast<void*>(&Stagger), reinterpret_cast<void**>(&originalStagger) },
         { ids::SetMagnitude, reinterpret_cast<void*>(&SetMagnitude), reinterpret_cast<void**>(&originalProcess) },
         { RE::ID::IAnimationGraphManagerHolder::SetGraphVariableFloat, reinterpret_cast<void*>(&SetVariable), reinterpret_cast<void**>(&originalVariable) },
         { ids::BlockDrain, reinterpret_cast<void*>(&Drain), reinterpret_cast<void**>(&originalDrain) },
     };
-    if (fusionframework::hooks::Install(hooks, "bow stagger")) spdlog::info("Bow stagger: active for {} weapons, {} races", weapons.size(), races.size());
+    if (!fusionframework::hooks::Install(hooks, "bow stagger")) return;
+    actors::internal::SetStaggerAround(&Stagger);
+    if (!actors::Install()) {
+        actors::internal::SetStaggerAround(nullptr);
+        spdlog::error("Bow stagger: Actor::Stagger hook failed; staggers keep FO4's magnitudes");
+        return;
+    }
+    spdlog::info("Bow stagger: active for {} weapons, {} races", weapons.size(), races.size());
 }
 
 void Reset()

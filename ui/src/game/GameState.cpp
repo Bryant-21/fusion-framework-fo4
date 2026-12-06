@@ -7,18 +7,21 @@
 #include "game/GameState.h"
 
 #include <atomic>
+#include <utility>
 
 namespace fusionui::game::GameState {
     namespace {
         constexpr auto kMenuName = "FUSIONUI_CursorMenu";
-        // Main::freezeTime alone left the world running in game (M1 gate); a kPausesGame menu is
+        // Main::freezeTime alone does not stop the world in game; a kPausesGame menu is
         // the engine's own pause, the same one the Pip-Boy uses.
         constexpr auto kPauseMenuName = "FUSIONUI_PauseCursorMenu";
         RE::BSTSmartPointer<RE::BSInputEnableLayer> lock;
         std::atomic<bool> active{};
         const char* shownMenu{};
         std::atomic<bool> atTitle{};
+        std::atomic<bool> pauseMenu{};
         std::atomic<bool> saveLoading{};
+        bool savedCursorOverride{};
 
         void SetGameCursorVisible(bool visible);
 
@@ -83,6 +86,11 @@ namespace fusionui::game::GameState {
                                          RE::UserEvents::SENDER_ID::kMenu);
         }
         if (auto* controlMap = RE::ControlMap::GetSingleton()) controlMap->SetTextEntryMode(true);
+        // MenuCursor drops mouse moves while a gamepad counts as active, and with a device switcher (Addictol) that is
+        // the last device of the frame, so stick noise after a mouse move freezes the pointer. The console sets the
+        // same override.
+        if (auto* cursor = RE::MenuCursor::GetSingleton())
+            savedCursorOverride = std::exchange(cursor->allowGamepadCursorOverride, true);
         if (auto* ui = RE::UI::GetSingleton()) ui->RefreshCursor();
         SetGameCursorVisible(false);
     }
@@ -94,6 +102,7 @@ namespace fusionui::game::GameState {
         shownMenu = nullptr;
         lock.reset();
         if (auto* controlMap = RE::ControlMap::GetSingleton()) controlMap->SetTextEntryMode(false);
+        if (auto* cursor = RE::MenuCursor::GetSingleton()) cursor->allowGamepadCursorOverride = savedCursorOverride;
         SetGameCursorVisible(true);
     }
 
@@ -109,6 +118,8 @@ namespace fusionui::game::GameState {
     bool Active() { return active; }
     void SetAtTitle(bool open) { atTitle = open; }
     bool AtTitle() { return atTitle; }
+    void SetPauseMenu(bool open) { pauseMenu = open; }
+    bool PauseMenu() { return pauseMenu; }
 
     bool StopsHeldInput() {
         const auto* ui = RE::UI::GetSingleton();
@@ -124,7 +135,7 @@ namespace fusionui::game::GameState {
     }
 
     // Modals read and drive the loaded game: at the main menu the player exists but is not set up,
-    // and DevTools crashed reading its actor values there.
+    // so reading its actor values crashes.
     const char* ModalBlockedReason() {
         auto* ui = RE::UI::GetSingleton();
         if (!ui) return "the UI is not ready";

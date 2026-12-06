@@ -6,9 +6,9 @@
 
 namespace bridge::flight
 {
-    // FO4 combat AI never chooses flight for a creature: flight is directed (packages, scenes, scripts). This is the director
-    // Tales' ScorchbeastRaceScript proved in game, made native for bridged races that both fly and walk: a random dwell per
-    // state, an early flip after losing a share of health, land out of combat, no flight indoors.
+    // FO4 combat AI never chooses flight for a creature, so flight is directed (packages, scenes, scripts). For bridged races
+    // that both fly and walk, this picks a random dwell per state. It flips early after the creature loses a share of its
+    // health, lands out of combat, and never takes off indoors.
     struct Cadence
     {
         float groundMin{ 20 }, groundMax{ 60 };
@@ -79,7 +79,7 @@ namespace bridge::flight
         }
 
         // A playing action (breath, bite) holds the order back, not the dwell: a dragon breathing nonstop took 2 to 4
-        // minutes to leave the ground on a 20 to 60 s dwell (11-15).
+        // minutes to leave the ground on a 20 to 60 s dwell.
         void Wait(float seconds)
         {
             if (dwell >= 0) {
@@ -88,8 +88,8 @@ namespace bridge::flight
         }
     };
 
-    // A living flyer's landing (no PathingRequestFlyLand brought it down): sink in flight clips, start the land clip near the
-    // ground and time the sink so it ends there, touch down (FlightLanded) only on the ground.
+    // A living flyer's landing, when no PathingRequestFlyLand brought it down. It sinks in flight clips, starts the land clip
+    // near the ground and times the sink to end there, and touches down (FlightLanded) only on the ground.
     struct DescentSettings
     {
         float landClipHeight{ 400 };  // feet above ground when the land clip starts
@@ -105,7 +105,6 @@ namespace bridge::flight
         float sinkRate{};  // u/s down
     };
 
-    // height: feet above ground, none when no ground was found. landClip: the land clip started (landLeft = its seconds left).
     inline DescentStep Descent(std::optional<float> height, bool flying, bool landClip, float landLeft, float elapsed,
         const DescentSettings& settings = {})
     {

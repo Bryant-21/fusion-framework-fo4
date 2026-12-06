@@ -3,6 +3,8 @@
 
 #include <atomic>
 #include <mutex>
+#include <numbers>
+#include <optional>
 
 namespace fusionframework::travel {
 namespace {
@@ -52,37 +54,25 @@ public:
     }
 };
 
-bool ShowDestinationsNative(std::monostate, RE::TESObjectREFR* hub, float radius)
+void Consider(RE::TESObjectREFR* door, const RE::TESWorldSpace* home, std::vector<RE::ObjectRefHandle>& handles,
+              std::vector<Destination>& found)
 {
-    auto* home = hub ? WorldOf(*hub) : nullptr;
-    if (!home) return false;
-    std::vector<RE::ObjectRefHandle> handles;
-    std::vector<Destination> found;
-    int scanned = 0;
-    const auto visit = [&](RE::TESObjectREFR* door) {
-        ++scanned;
-        const auto* data = door ? Teleport(*door) : nullptr;
-        if (!data) return RE::BSContainer::ForEachResult::kContinue;
-        const auto* target = data->linkedDoor.get().get();
-        auto* world = TargetWorld(*data, target);
-        spdlog::info("travel: door {:08X} -> {:08X} in {}", door->GetFormID(), target ? target->GetFormID() : 0,
-                     world ? world->GetFormEditorID() : "no world");
-        if (world && world != home) {
-            found.push_back({handles.size(), world, Label(target, *world)});
-            handles.push_back(door->GetHandle());
-        }
-        return RE::BSContainer::ForEachResult::kContinue;
-    };
-    // Load doors are persistent: they live in the world's persistent cell until their own cell attaches.
-    const auto origin = hub->GetPosition();
-    if (auto* cell = hub->GetParentCell()) cell->ForEachReferenceInRange(origin, radius, visit);
-    if (home->persistentCell) home->persistentCell->ForEachReferenceInRange(origin, radius, visit);
-    const auto rows = Unique(std::move(found));
-    if (rows.empty()) {
-        spdlog::warn("travel: no destinations near {:08X}: {} refs in range, persistent cell {}", hub->GetFormID(), scanned,
-                     home->persistentCell ? "scanned" : "missing");
-        return false;
+    const auto* data = door ? Teleport(*door) : nullptr;
+    if (!data) return;
+    const auto* target = data->linkedDoor.get().get();
+    auto* world = TargetWorld(*data, target);
+    spdlog::info("travel: door {:08X} -> {:08X} in {}", door->GetFormID(), target ? target->GetFormID() : 0,
+                 world ? world->GetFormEditorID() : "no world");
+    if (world && world != home) {
+        found.push_back({handles.size(), world, Label(target, *world)});
+        handles.push_back(door->GetHandle());
     }
+}
+
+bool Show(std::vector<Destination> found, const std::vector<RE::ObjectRefHandle>& handles)
+{
+    const auto rows = Unique(std::move(found));
+    if (rows.empty()) return false;
 
     std::vector<std::string> labels;
     {
@@ -116,8 +106,60 @@ bool ShowDestinationsNative(std::monostate, RE::TESObjectREFR* hub, float radius
             data->buttonText.emplace_back(std::move(text));
         }
     });
-    spdlog::info("travel: {} destinations from {:08X}", rows.size(), hub->GetFormID());
+    spdlog::info("travel: {} destinations", rows.size());
     return true;
+}
+
+bool ShowDestinationsNative(std::monostate, RE::TESObjectREFR* hub, float radius)
+{
+    auto* home = hub ? WorldOf(*hub) : nullptr;
+    if (!home) return false;
+    std::vector<RE::ObjectRefHandle> handles;
+    std::vector<Destination> found;
+    int scanned = 0;
+    const auto visit = [&](RE::TESObjectREFR* door) {
+        ++scanned;
+        Consider(door, home, handles, found);
+        return RE::BSContainer::ForEachResult::kContinue;
+    };
+    // Load doors are persistent: they live in the world's persistent cell until their own cell attaches.
+    const auto origin = hub->GetPosition();
+    if (auto* cell = hub->GetParentCell()) cell->ForEachReferenceInRange(origin, radius, visit);
+    if (home->persistentCell) home->persistentCell->ForEachReferenceInRange(origin, radius, visit);
+    if (Show(std::move(found), handles)) return true;
+    spdlog::warn("travel: no destinations near {:08X}: {} refs in range, persistent cell {}", hub->GetFormID(), scanned,
+                 home->persistentCell ? "scanned" : "missing");
+    return false;
+}
+
+bool ShowDoorsNative(std::monostate, std::optional<std::vector<RE::TESObjectREFR*>> listed)
+{
+    const auto given = listed.value_or(std::vector<RE::TESObjectREFR*>{});
+    const auto* player = RE::PlayerCharacter::GetSingleton();
+    const auto* here = player ? WorldOf(*player) : nullptr;
+    std::vector<RE::ObjectRefHandle> handles;
+    std::vector<Destination> found;
+    for (auto* door : given) Consider(door, here, handles, found);
+    if (Show(std::move(found), handles)) return true;
+    spdlog::warn("travel: none of {} doors leads to another worldspace", given.size());
+    return false;
+}
+
+RE::TESObjectREFR* LinkedDoorNative(std::monostate, RE::TESObjectREFR* door)
+{
+    const auto* data = door ? Teleport(*door) : nullptr;
+    return data ? data->linkedDoor.get().get() : nullptr;
+}
+
+// MoveTo offsets: the door's arrival point relative to its linked door, then the arrival heading in degrees.
+std::vector<float> ArrivalOffsetNative(std::monostate, RE::TESObjectREFR* door)
+{
+    const auto* data = door ? Teleport(*door) : nullptr;
+    const auto* target = data ? data->linkedDoor.get().get() : nullptr;
+    if (!target) return {};
+    const auto at = target->GetPosition();
+    return {data->position.x - at.x, data->position.y - at.y, data->position.z - at.z,
+            data->rotation.z * 180.0f / std::numbers::pi_v<float>};
 }
 
 bool AnsweredNative(std::monostate)
@@ -135,6 +177,9 @@ RE::TESObjectREFR* DestinationNative(std::monostate)
 bool Bind(RE::BSScript::IVirtualMachine* vm)
 {
     vm->BindNativeMethod(kScript, "ShowDestinations", ShowDestinationsNative);
+    vm->BindNativeMethod(kScript, "ShowDoors", ShowDoorsNative);
+    vm->BindNativeMethod(kScript, "LinkedDoor", LinkedDoorNative);
+    vm->BindNativeMethod(kScript, "ArrivalOffset", ArrivalOffsetNative);
     vm->BindNativeMethod(kScript, "Answered", AnsweredNative);
     vm->BindNativeMethod(kScript, "Destination", DestinationNative);
     return true;

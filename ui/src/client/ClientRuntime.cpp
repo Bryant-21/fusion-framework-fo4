@@ -2,6 +2,7 @@
 #include "client/DrawDataPolicy.h"
 #include "client/PadKeyboardView.h"
 #include "fusionui/fo76/Style.h"
+#include "fusionui/fo76/Theme.h"
 #include "fusionui/Icons.h"
 #include "fusionui/Crosshairs.h"
 #include "fusionui/Paths.h"
@@ -17,7 +18,7 @@
 #include <cstddef>
 
 namespace fusionui::common {
-    void WarmShaders(ID3D11Device* device);  // kit/ImageModes.cpp
+    void WarmShaders(ID3D11Device* device);
 }
 
 namespace fusionui {
@@ -31,9 +32,9 @@ namespace fusionui {
 
 namespace fusionui::client {
     ClientRuntime::ClientRuntime(Client& client, std::string name, bool padPointer, bool scaleWithResolution, bool settings,
-                                 std::string settingsTitle)
+                                 std::string settingsTitle, std::string settingsLabel, void (*settingsReset)())
         : client_(client), name_(std::move(name)), scaleWithResolution_(scaleWithResolution), settings_(settings),
-          settingsHost_(std::move(settingsTitle)), pointer_(padPointer) {}
+          settingsHost_(std::move(settingsTitle), std::move(settingsLabel), settingsReset), pointer_(padPointer) {}
 
     ClientRuntime::~ClientRuntime() {
         if (!context_) return;
@@ -104,7 +105,7 @@ namespace fusionui::client {
         input.eventCount = static_cast<std::uint32_t>(events_.size());
         input.cursorX = pointer.x;
         input.cursorY = pointer.y;
-        // M0: the game cursor is not a usable pointer under our UI, so FusionUI always draws its own.
+        // The game cursor is not a usable pointer under our UI, so FusionUI always draws its own.
         // Free-cursor views (map canvas) set MouseDrawCursor = true for gamepad inside their frame.
         io.MouseDrawCursor = (frame.flags & FUSIONUI_FRAME_DRAW_CURSOR) != 0 &&
                              (frame.activeDevice == FUSIONUI_DEVICE_KEYBOARD_MOUSE || pointer.active);
@@ -127,16 +128,15 @@ namespace fusionui::client {
         backCancels_ = std::exchange(backCancelsAsked, false);
         if (GImGui->PlatformImeData.WantTextInput && frame.activeDevice == FUSIONUI_DEVICE_GAMEPAD)
             DrawPadKeyboard(keyboard_, common::UiScale());
-        // The game-style pointer replaces ImGui's arrow and Font Awesome glyphs its blocky bitmap shapes;
-        // anything without a glyph stays ImGui's.
         if (io.MouseDrawCursor && ImGui::IsMousePosValid()) {
             auto* list = ImGui::GetForegroundDrawList();
             const float scale = ImGui::GetStyle().MouseCursorScale;
-            icons::Load(ctx.d3d);  // the traced cursor's pack; no-op once loaded
+            const ImU32 ink = fo76::theme::MenuInk();
+            icons::Load(ctx.d3d);
             if (ImGui::GetMouseCursor() == ImGuiMouseCursor_Arrow) {
                 io.MouseDrawCursor = false;
-                common::DrawGameCursor(list, io.MousePos, common::HudColor(), scale);
-            } else if (common::DrawShapeCursor(list, ImGui::GetMouseCursor(), io.MousePos, common::HudColor(), scale))
+                common::DrawGameCursor(list, io.MousePos, ink, scale);
+            } else if (common::DrawShapeCursor(list, ImGui::GetMouseCursor(), io.MousePos, ink, scale))
                 io.MouseDrawCursor = false;
         }
         ImGui::Render();

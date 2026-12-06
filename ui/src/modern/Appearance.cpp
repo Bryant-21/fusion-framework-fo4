@@ -1,5 +1,6 @@
 #include "fusionui/Paths.h"
 #include "fusionui/Common.h"
+#include "fusionui/GameStyle.h"
 #include "fusionui/modern/AppearanceCodec.h"
 #include "fusionui/modern/Theme.h"
 #include "kit/Settings.h"
@@ -54,9 +55,25 @@ namespace fusionui::modern::theme {
             return error ? std::filesystem::file_time_type{} : time;
         }
 
+        bool FollowsHud(const Store& store) { return store.section == appearance::Section("FUSIONUI_Settings"); }
+
+        // The shared Theme is the game style (FusionUI.toml [Style] sStyle), which the HUD and map draw in too. Automatic
+        // leaves each window its own default (Modern for tools). The exception is Fusion Settings, which takes the style
+        // the HUD resolves to.
+        appearance::Lookup WithGameStyle(appearance::Lookup shared, bool followHud) {
+            return [shared = std::move(shared), followHud](std::string_view key) -> std::optional<std::string> {
+                if (key != "Theme") return shared(key);
+                if (followHud) return std::string(appearance::FamilyName(gamestyle::Current().family));
+                const auto style = gamestyle::Saved().style;
+                if (style == "auto" || style.empty()) return std::nullopt;
+                return std::string(appearance::FamilyName(screens::GameFamily(style)));
+            };
+        }
+
         void Load(Store& store) {
-            const auto client = Reader(store.section);
-            const auto shared = store.section == kSection ? appearance::Lookup{} : Reader(kSection);
+            const bool sharedSection = store.section == kSection;
+            const auto client = sharedSection ? WithGameStyle(Reader(kSection), false) : Reader(store.section);
+            const auto shared = sharedSection ? appearance::Lookup{} : WithGameStyle(Reader(kSection), FollowsHud(store));
             store.appearance = appearance::Resolve(client, shared, store.defaults);
             store.loadedWrite = LastWrite();
             store.loaded = true;
@@ -83,7 +100,8 @@ namespace fusionui::modern::theme {
         if (!store.loaded) {
             Load(store);
         } else if (now >= store.nextCheck) {
-            if (LastWrite() != store.loadedWrite) Load(store);
+            // A Pip-Boy swap changes the HUD's style without a write.
+            if (LastWrite() != store.loadedWrite || FollowsHud(store)) Load(store);
         }
         if (now >= store.nextCheck) store.nextCheck = now + std::chrono::seconds(1);
         return store.appearance;
@@ -138,6 +156,20 @@ namespace fusionui::modern::theme {
         store.loadedWrite = LastWrite();
     }
 
+    bool OwnFamily() {
+        const auto& store = Current();
+        return store.section != kSection && settings::Shared().Load().Has(store.section, "Theme");
+    }
+
+    std::string_view FollowLabel() { return FollowsHud(Current()) ? "Follow HUD style" : "Follow Fusion style"; }
+
+    void FollowGameStyle() {
+        auto& store = Current();
+        if (store.section == kSection) return;
+        settings::Shared().Update([&](auto& document) { document.Remove(store.section, "Theme"); });
+        Load(store);
+    }
+
     void SetFamily(Family family, bool allWindows) {
         auto& store = Current();
         CurrentAppearance();
@@ -149,10 +181,17 @@ namespace fusionui::modern::theme {
                 document.Set(store.section, "Theme", name);
                 return;
             }
-            document.Set(kSection, "Theme", name);
-            for (auto& entry : document.Root().at(kSection).as_table())
-                if (entry.second.is_table()) entry.second.as_table().erase("Theme");
+            document.Remove(kSection, "Theme");
+            auto& root = document.Root().as_table();
+            if (const auto modern = root.find(kSection); modern != root.end() && modern->second.is_table())
+                for (auto& entry : modern->second.as_table())
+                    if (entry.second.is_table()) entry.second.as_table().erase("Theme");
         });
+        if (allWindows) {
+            auto style = gamestyle::Saved();
+            style.style = family == Family::Modern ? "auto" : name;
+            gamestyle::Save(style);
+        }
         store.loadedWrite = LastWrite();
     }
 }

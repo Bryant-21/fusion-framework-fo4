@@ -1,6 +1,6 @@
 #pragma once
 // Work a Fusion mod must finish before the player starts or loads a game (F4FS compiling shaders at the title). Owners
-// publish it; menus that offer Continue / New / Load ask Active() and wait while it is set. No owner, no wait.
+// publish it; menus that offer Continue / New / Load ask Active() and wait while it is set. With no owner, nothing waits.
 #include <cstdint>
 #include <optional>
 #include <string>

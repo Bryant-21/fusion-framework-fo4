@@ -4,7 +4,9 @@
 #include "fusionframework/Require.h"
 #include "fusionframework/Translations.h"
 #include "fusionframework/Travel.h"
+#include "fusionframework/WorldStyle.h"
 #include "FrameworkToml.h"
+#include "ContainerNetworks.h"
 #include "game/Host.h"
 #include "animation/AnimationBridge.h"
 #include "archives/ArchiveSettings.h"
@@ -28,6 +30,7 @@
 #include "fixes/StreamerColdList.h"
 #include "fixes/StreamerSlots.h"
 #include "modelswap/ModelSwap.h"
+#include "loadscreens/LoadScreens.h"
 #include "music/BattleMusic.h"
 #include "tes/Progression.h"
 #include "tes/Tes.h"
@@ -46,6 +49,7 @@ void Install();
 namespace fusionframework::alternatestart {
 void CheckSelection();
 void ApplySuppression();
+void InstallIntroRoute();
 bool RegisterPapyrus();
 }
 
@@ -54,6 +58,19 @@ void Save(const F4SE::SerializationInterface* serial);
 bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length);
 void Revert();
 void Refresh();
+}
+
+namespace fusionframework::languages {
+void Init();
+}
+
+namespace fusionframework::condition {
+void InvalidateSelections();
+void BeforeLoad();
+void AfterLoad();
+void Save(const F4SE::SerializationInterface* serial);
+bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length);
+void Revert();
 }
 
 namespace fusionframework::pipboy {
@@ -70,6 +87,7 @@ void Save(const F4SE::SerializationInterface* serial)
 {
     fusionframework::vendors::Save(serial);
     fusionframework::perksystem::Save(serial);
+    fusionframework::condition::Save(serial);
     progression.save(serial);
 }
 
@@ -77,6 +95,7 @@ void Revert(const F4SE::SerializationInterface*)
 {
     fusionframework::vendors::Revert();
     fusionframework::perksystem::Revert();
+    fusionframework::condition::Revert();
     progression.revert();
 }
 
@@ -86,13 +105,14 @@ void Load(const F4SE::SerializationInterface* serial)
     std::uint32_t type{}, version{}, length{};
     while (serial->GetNextRecordInfo(type, version, length))
         if (!fusionframework::vendors::Load(serial, type, version, length) &&
-            !fusionframework::perksystem::Load(serial, type, version, length))
+            !fusionframework::perksystem::Load(serial, type, version, length) &&
+            !fusionframework::condition::Load(serial, type, version, length))
             progression.load(serial, type, version, length);
 }
 
 fusionfixes::Settings fixes;
 
-// Before Main::StartUp starts the streamer threads, as F4FS installed them.
+// Before Main::StartUp starts the streamer threads.
 void InstallSwitchedFixes()
 {
     const auto toml = fusionframework::config::LoadPluginToml("FusionFramework");
@@ -129,9 +149,13 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fixes.collisionMarkerOverlap) fusionfixes::markeroverlap::Install();
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
+        fusionframework::alternatestart::InstallIntroRoute();
         fusionframework::pipboy::Install();
+        fusionui::gamestyle::SetWorldStyleSource(fusionframework::world::Style);
         if (fusionframework::FrameworkToml().Load().GetBool("BattleMusic", "bEnabled", true))
             fusionframework::battlemusic::Install();
+        if (fusionframework::FrameworkToml().Load().GetBool("LoadScreens", "bEnabled", true))
+            fusionframework::loadscreens::Install();
         if (fusionframework::FrameworkToml().Load().GetBool("ModelSwaps", "bEnabled", true))
             fusionframework::modelswap::Install();
         fusionframework::vendors::quicktrade::Install();
@@ -141,15 +165,24 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::pipboy::BeforeLoad();
         fusionframework::pipboy::AfterLoad();
         fusionframework::perksystem::Refresh();
+        fusionframework::networks::OnGameLoaded();
+        fusionframework::condition::InvalidateSelections();
+        fusionframework::condition::Revert();
+        fusionframework::condition::AfterLoad();
         break;
     case F4SE::MessagingInterface::kPreLoadGame:
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::BeforeLoad();
+        fusionframework::condition::InvalidateSelections();
+        fusionframework::condition::BeforeLoad();
         break;
     case F4SE::MessagingInterface::kPostLoadGame:
         if (message->data) fusionframework::pipboy::AfterLoad();
         if (message->data) fusionframework::modelswap::OnGameLoaded();
+        if (message->data) fusionframework::networks::OnGameLoaded();
         fusionframework::perksystem::Refresh();
+        fusionframework::condition::InvalidateSelections();
+        if (message->data) fusionframework::condition::AfterLoad();
         break;
     default:
         break;
@@ -183,6 +216,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
     F4SE::Init(a_f4se, info);
     fusionframework::dll_log::Open("FusionFramework");
     InstallSwitchedFixes();
+    fusionframework::languages::Init();
     if (auto* serial = F4SE::GetSerializationInterface()) {
         serial->SetUniqueID('FFWK');
         serial->SetSaveCallback(Save);

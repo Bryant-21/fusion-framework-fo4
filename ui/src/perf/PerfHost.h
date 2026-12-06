@@ -15,22 +15,16 @@
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 
-// The elected host's performance service: metric store, core sampler, settings, capture. No game code,
-// so the desktop preview runs it too.
+// No game code, so the desktop preview runs it too.
 namespace fusionui::perf {
-    // Documents\My Games\Fallout4\F4SE\FusionUI\Captures
     std::filesystem::path CaptureDirectory();
-    // Fills the framework 14 fields of a host table.
     void FillHostApi(FUSIONUI_HostApi& table);
 
     class Host {
     public:
         static Host& Get();
 
-        // Registers the core metrics, the overlay and the MOD SETTINGS page. `info` lands in every
-        // capture summary (game runtime, loaded FusionUI mods).
         void Start(nlohmann::json info = nlohmann::json::object());
-        // Before Start: keep settings in another file (the preview).
         void SetSettingsFile(std::filesystem::path file) { settingsFile_ = std::move(file); }
         // Render thread, once per Present, before any UI draws.
         void OnPresent(ID3D11Device* device, ID3D11DeviceContext* context);

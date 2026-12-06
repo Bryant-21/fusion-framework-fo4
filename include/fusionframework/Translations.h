@@ -3,7 +3,6 @@
 #include "fusionframework/Paths.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdint>
 #include <format>
 #include <mutex>
@@ -15,10 +14,39 @@
 namespace fusionframework::translations {
 
 namespace detail {
-    // Per DLL: each mod's lookups are cleared by its own Load.
+    // FusionFramework.dll's Fusion Settings language: every DLL's tables follow it, so a mod's page in the Fusion
+    // window switches with the framework's. Null without the framework (the game's sLanguage then).
+    inline const char* FrameworkLanguage()
+    {
+        using Fn = const char* (*)();
+        auto* module = ::GetModuleHandleW(L"FusionFramework.dll");
+        const auto fn = module ? reinterpret_cast<Fn>(::GetProcAddress(module, "FusionFramework_TranslationsLanguage")) : nullptr;
+        return fn ? fn() : nullptr;
+    }
+
+    // Bumped by the framework each time it reloads every table in another language.
+    inline std::uint32_t FrameworkGeneration()
+    {
+        using Fn = std::uint32_t (*)();
+        static const Fn fn = [] {
+            auto* module = ::GetModuleHandleW(L"FusionFramework.dll");
+            return module ? reinterpret_cast<Fn>(::GetProcAddress(module, "FusionFramework_TranslationsGeneration")) : nullptr;
+        }();
+        return fn ? fn() : 0;
+    }
+
+    inline std::string Lower(std::string_view text)
+    {
+        std::string out{text};
+        std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return out;
+    }
+
+    // Per DLL: each mod's lookups are cleared by its own Load and by a framework language switch.
     struct TextCache {
         std::mutex lock;
         std::unordered_map<std::string, std::string> text;
+        std::uint32_t generation{};
     };
     inline TextCache& Cache()
     {
@@ -27,9 +55,26 @@ namespace detail {
     }
 }
 
-// Adds Data/F4SE/Plugins/<table>_en.txt (required) and the selected language table to Scaleform.
-// `auto` follows Fallout 4's sLanguage; a configured language overrides it for this plugin only.
-inline void Load(std::string_view table, std::string_view languageOverride = "auto")
+// Fallout 4's sLanguage, lower case ("en", "de", "cn", ...).
+inline std::string GameLanguage()
+{
+    const auto* setting = RE::GetINISetting("sLanguage:General");
+    const auto language = detail::Lower(setting ? setting->GetString() : "en");
+    return language.empty() ? "en" : language;
+}
+
+// The language tables load in: the Fusion Settings choice, or the game's when that is "auto" or absent.
+inline std::string ActiveLanguage()
+{
+    const auto* chosen = detail::FrameworkLanguage();
+    const auto language = detail::Lower(chosen ? chosen : "");
+    return language.empty() || language == "auto" ? GameLanguage() : language;
+}
+
+// Adds Data/F4SE/Plugins/<table>_en.txt (required) and <table>_<language>.txt (optional) to the Scaleform
+// translator; a later line replaces an earlier one, so a language table missing a key keeps the English.
+// Loose tables, so the file can sit outside any archive. Call at kGameDataReady, on the main thread.
+inline void Load(std::string_view table, std::string_view language = {})
 {
     auto* manager = RE::BSScaleformManager::GetSingleton();
     auto* translator = manager ? manager->GetTranslator() : nullptr;
@@ -37,48 +82,28 @@ inline void Load(std::string_view table, std::string_view languageOverride = "au
         spdlog::error("translations: Scaleform translator unavailable at GameDataReady");
         return;
     }
-    const auto load = [&](std::string_view language, bool required) {
-        const auto relative = std::format("F4SE/Plugins/{}_{}.txt", table, language);
+    const auto load = [&](std::string_view code, bool required) {
+        const auto relative = std::format("F4SE/Plugins/{}_{}.txt", table, code);
         const auto path = paths::GameRoot() / "Data" / relative;
         std::error_code error;
         if (!std::filesystem::is_regular_file(path, error)) {
             if (required) spdlog::error("translations: missing loose table {}", path.string());
-            return false;
+            return;
         }
         RE::BSResourceStreamParser stream(relative.c_str());
         if (!stream.Begin()) {
             spdlog::error("translations: cannot open loose table {}", relative);
-            return false;
+            return;
         }
         RE::BSStreamParser<wchar_t> parser(&stream);
         const auto before = translator->translator.translationMap.size();
         translator->AddTranslations(&parser);
         spdlog::info("translations: loaded {}; table entries {} -> {}", relative,
             before, translator->translator.translationMap.size());
-        return true;
     };
+    const auto code = language.empty() ? ActiveLanguage() : detail::Lower(language);
     load("en", true);
-    std::string language{languageOverride};
-    auto normalized = language;
-    std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
-    if (normalized.empty() || normalized == "auto") {
-        language.clear();
-        if (const auto* setting = RE::GetINISetting("sLanguage:General")) language = setting->GetString();
-        normalized = language;
-        std::transform(normalized.begin(), normalized.end(), normalized.begin(), [](unsigned char c) {
-            return static_cast<char>(std::tolower(c));
-        });
-    }
-    if (!normalized.empty() && normalized != "en") {
-        if (normalized == "zh" || normalized == "zh-cn" || normalized == "zh_cn" ||
-            normalized == "zh_hans" || normalized == "zh-hans") {
-            if (!load(language, false)) load("zhhans", false);
-        } else {
-            load(language, false);
-        }
-    }
+    if (code != "en") load(code, false);
     translator->Release();
     // Text looked up before this table loaded fell back to English.
     std::scoped_lock guard{detail::Cache().lock};
@@ -110,36 +135,58 @@ namespace detail {
     }
 }
 
-// Movies that set text in fontconfig aliases ($MAIN_Font...) draw a $ key GFx translates inside
-// such a field as missing glyphs in game, so movies receive the translated text instead.
+// Movies that set text in fontconfig aliases ($MAIN_Font...) draw a $ key as missing glyphs in game when GFx translates
+// it inside such a field, so movies receive the translated text instead.
 inline std::string Translate(std::string_view key)
 {
     return detail::Lookup(key, key).value_or(std::string{key});
 }
 
-// Native UI text: `key` ("$MOD_Name", or one of FO4's own "$KEY"s) in the game's language, `english`
+// Native UI text: `key` ("$MOD_Name", or one of FO4's own "$KEY"s) in the active language, `english`
 // when no loaded table has it. `modkit mod translate-ui` collects these calls into <table>_en.txt
 // and machine-translates it, so both arguments must be string literals. Cached; any thread.
 inline std::string Text(std::string_view key, std::string_view english)
 {
     auto& cache = detail::Cache();
     std::scoped_lock guard{cache.lock};
+    if (const auto generation = detail::FrameworkGeneration(); generation != cache.generation) {
+        cache.text.clear();
+        cache.generation = generation;
+    }
     if (const auto found = cache.text.find(std::string{key}); found != cache.text.end()) return found->second;
     auto text = detail::Lookup(key, english);
     if (!text) return std::string{english};
     return cache.text.emplace(key, std::move(*text)).first->second;
 }
 
-// Text without a manually assigned key uses a stable key derived from its English fallback.
-// This is useful for data-driven labels such as the built-in crosshair catalog.
-inline std::string Text(std::string_view english)
+// `modkit mod translate-ui` keys a Text(english) call by this hash of its English.
+inline std::string KeyOf(std::string_view english)
 {
     std::uint64_t hash = 14695981039346656037ull;
     for (const auto byte : english) {
         hash ^= static_cast<unsigned char>(byte);
         hash *= 1099511628211ull;
     }
-    return Text(std::format("$FF_{:016X}", hash), english);
+    return std::format("$T_{:016X}", hash);
+}
+
+// Text keyed by its own English, for UI written as plain literals and for labels that arrive as data (another mod's
+// setting names, binding sources). translate-ui collects the literals, and a table can carry the data labels by hand.
+inline std::string Text(std::string_view english)
+{
+    return Text(KeyOf(english), english);
+}
+
+// A translated std::format pattern; one whose {} fields do not fit the arguments falls back to the English
+// pattern instead of throwing mid-frame.
+template <class... Args>
+std::string Format(std::string_view english, const Args&... args)
+{
+    try {
+        return std::vformat(Text(english), std::make_format_args(args...));
+    } catch (const std::format_error&) {
+        return std::vformat(english, std::make_format_args(args...));
+    }
 }
 
 }

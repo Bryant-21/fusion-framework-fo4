@@ -41,7 +41,7 @@ inline std::optional<std::string> PluginAuthor(std::span<const std::uint8_t> fil
 
 // A child that uses its parent's LOD draws the parent's tiles (TESWorldSpace::GetTerrainManager), and the engine
 // hides those over loaded cells only when the child counts as the LOD's world. That is right only on the parent's
-// own cell grid: a map offset shifts the parent's LOD, so the child's grid keys would name other parent cells.
+// own cell grid. A map offset shifts the parent's LOD, so the child's grid keys would name other parent cells.
 constexpr bool SharesParentLodGrid(bool hasParent, bool usesParentLod, float mapOffsetX, float mapOffsetY)
 {
     return hasParent && usesParentLod && mapOffsetX == 0.0F && mapOffsetY == 0.0F;

@@ -1,11 +1,9 @@
 #pragma once
-// Fallout 76's C.A.M.P. build menu (workshop build menu), drawn natively. The menu is a plain view model
+// The fo76 style's C.A.M.P. build menu, drawn natively. The menu is a plain view model
 // in, a result out: the owner (Tales' CampBuildMenu) fills the model from its catalog each frame, keeps
 // the returned navigation state, and acts on activate / back / mode / category changes. Positions are
-// FO76's (1920 x 1080 stage, from workshopmenunew.swf and its library), including the movie's per-aspect
-// frames (16:9 / 16:10 / 21:9 / 32:9). Draw inside fo4::BeginMenu(id, 0, kFo76Stage) / EndMenu.
+// in the 1920 x 1080 stage, with per-aspect frames (16:9 / 16:10 / 21:9 / 32:9). Draw inside fo4::BeginMenu(id, 0, kFo76Stage) / EndMenu.
 #include "fusionui/Abi.h"
-#include "styles/fo76/ButtonHints.h"
 #include "fusionui/fo76/Stage.h"
 #include "core/CampBuildNav.h"
 

@@ -1,5 +1,5 @@
 #pragma once
-// Fallout 76's Daily Ops report (dailyopshud.swf DailyOpsModalManager) in FO76's 1920 x 1080 stage units.
+// The fo76 style's Daily Ops report, in 1920 x 1080 stage units.
 #include "fusionui/screens/DailyOps.h"
 
 namespace fusionui::fo76::dailyops {

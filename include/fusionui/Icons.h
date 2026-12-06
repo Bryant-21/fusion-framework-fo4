@@ -23,7 +23,6 @@ namespace fusionui::icons {
     // from OnContextCreated or at the top of Draw. The first call also registers fusionui's own packs as Fallback
     // packs: AssetDir()/icons/fusion.json, then every other pack FusionUI installs there (fo76, map, fo4, ...).
     void Load(ID3D11Device* device);
-    // A pack supplies art for `key`.
     bool HasArt(std::string_view key);
     // Draws `key` centred at `center`, `size` pixels tall, in `tint` (pack art is tinted through its
     // four bands; glyphs are drawn in the tint). `angle` turns pack art clockwise (radians) about its centre

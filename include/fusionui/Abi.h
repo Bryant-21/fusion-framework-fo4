@@ -17,7 +17,9 @@ typedef void (*FUSIONUI_TaskCallback)(void* user);
 enum { FUSIONUI_DEVICE_KEYBOARD_MOUSE = 0, FUSIONUI_DEVICE_GAMEPAD = 1 };
 enum { FUSIONUI_KIND_MODAL = 0, FUSIONUI_KIND_OVERLAY = 1 };
 enum { FUSIONUI_FLAG_PAUSES_GAME = 1u << 0, FUSIONUI_FLAG_SETTINGS = 1u << 1, FUSIONUI_FLAG_CAPTURES_CHARACTERS = 1u << 2,
-       FUSIONUI_FLAG_DRAWS_DURING_LOAD = 1u << 3 /* overlay keeps drawing under a load or fade (the load screen) */ };
+       FUSIONUI_FLAG_DRAWS_DURING_LOAD = 1u << 3 /* overlay keeps drawing under a load or fade (the load screen) */,
+       FUSIONUI_FLAG_OPENS_AT_TITLE = 1u << 4 /* modal may open, and any client shows, over the title menu */,
+       FUSIONUI_FLAG_OVER_PAUSE_MENU = 1u << 5 /* shows and keeps input over the pause menu; others hide until it closes */ };
 enum { FUSIONUI_FRAME_DRAW_CURSOR = 1u << 0 };
 
 enum FUSIONUI_EventType {
@@ -218,6 +220,9 @@ typedef struct FUSIONUI_HostApi {
     /* Opens the panel and leaves (page, label) for its settingsTakeJump, which returns it once. */
     uint32_t (*settingsJump)(FUSIONUI_ClientId id, const char* page, const char* label);
     uint32_t (*settingsTakeJump)(FUSIONUI_ClientId id, FUSIONUI_SettingsHit* out);
+    /* Framework 1.2. As open, but a modal opens above the focused modal, which stays drawn (without input) and is
+       focused again when this one closes. */
+    uint32_t (*openOver)(FUSIONUI_ClientId id);
 } FUSIONUI_HostApi;
 
 #define FUSIONUI_HOSTAPI_MIN_SIZE ((uint32_t)(offsetof(FUSIONUI_HostApi, setCursor) + sizeof(void*)))

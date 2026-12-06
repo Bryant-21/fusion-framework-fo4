@@ -19,6 +19,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <cfloat>
+
 #include <algorithm>
 #include <cstring>
 #include <utility>
@@ -30,6 +32,7 @@ namespace fusionui::game {
         }
         std::uint32_t ApiOpen(FUSIONUI_ClientId id) noexcept { return Host::Get().Open(id) ? 1u : 0u; }
         void ApiClose(FUSIONUI_ClientId id) noexcept { Host::Get().Close(id); }
+        std::uint32_t ApiOpenOver(FUSIONUI_ClientId id) noexcept { return Host::Get().Open(id, true) ? 1u : 0u; }
         std::uint32_t ApiIsOpen(FUSIONUI_ClientId id) noexcept { return Host::Get().IsOpen(id) ? 1u : 0u; }
         std::uint32_t ApiAvailable() noexcept { return Host::Get().Available() ? 1u : 0u; }
         std::uint32_t ApiActiveDevice() noexcept { return Host::Get().ActiveDevice(); }
@@ -62,14 +65,19 @@ namespace fusionui::game {
             catch (...) { return 0; }
         }
 
-        // A modal shown under a loading screen took the game state mid-load: the world came back
-        // black and the UI could not close. A load or the main menu therefore closes the focused modal.
+        // A modal shown under a loading screen would take the game state mid-load: the world comes back
+        // black and the UI cannot close. A load or the main menu therefore closes the focused modal.
+        // The pause menu only hides it (Host::MenusChanged), to come back when the menu closes.
         class BlockingMenuWatch : public RE::BSTEventSink<RE::MenuOpenCloseEvent> {
         public:
             static BlockingMenuWatch* Get() { static BlockingMenuWatch watch; return &watch; }
             RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent& e,
                                                   RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override {
                 if (e.menuName == RE::MainMenu::MENU_NAME) GameState::SetAtTitle(e.opening);
+                if (e.menuName == RE::PauseMenu::MENU_NAME) {
+                    GameState::SetPauseMenu(e.opening);
+                    Host::Get().MenusChanged();
+                }
                 if (!e.opening) return RE::BSEventNotifyControl::kContinue;
                 if (e.menuName == RE::LoadingMenu::MENU_NAME) Host::Get().CloseFocusedModal("loading screen");
                 else if (e.menuName == RE::MainMenu::MENU_NAME) Host::Get().CloseFocusedModal("main menu");
@@ -98,6 +106,7 @@ namespace fusionui::game {
             t.settingsSearch = &ApiSettingsSearch;
             t.settingsJump = &ApiSettingsJump;
             t.settingsTakeJump = &ApiSettingsTakeJump;
+            t.openOver = &ApiOpenOver;
             return t;
         }();
         return &table;
@@ -123,7 +132,7 @@ namespace fusionui::game {
         advanceMainMenu = table.write_vfunc(0x04, AdvanceMainMenu);
     }
 
-    // M0 Q4 mapping B: MenuCursor is in window-client pixels; the render target can differ in size.
+    // MenuCursor is in window-client pixels; the render target can differ in size.
     void CursorToPixels(float rawX, float rawY, float width, float height, float& x, float& y) {
         float clientHeight = height;
         const float clientWidth = ClientWidth(width, clientHeight);
@@ -154,6 +163,7 @@ namespace fusionui::game {
             ui->RegisterSink<RE::MenuOpenCloseEvent>(BlockingMenuWatch::Get());
             // The host can start from the title menu's own advance, after its open event.
             GameState::SetAtTitle(fusionui::fo4::menurefs::IsOpen<RE::MainMenu>());
+            GameState::SetPauseMenu(fusionui::fo4::menurefs::IsOpen<RE::PauseMenu>());
         }
         InputCapture::Install();
         RenderHooks::Install();
@@ -180,33 +190,39 @@ namespace fusionui::game {
         return id;
     }
 
-    bool Host::Open(FUSIONUI_ClientId id) {
+    bool Host::Open(FUSIONUI_ClientId id, bool over) {
         bool settings{};
         {
             std::scoped_lock guard(mutex_);
             settings = settings_.Contains(id);
         }
         if (settings) return OpenSettings(id);
-        FUSIONUI_ClientDesc notify{};
+        FUSIONUI_ClientDesc notify{}, covered{};
         bool overlay{};
         {
             std::scoped_lock guard(mutex_);
             const auto* client = Find(id);
             overlay = client && client->desc.kind == FUSIONUI_KIND_OVERLAY;
             if (client && !overlay)
-                if (const auto* reason = GameState::ModalBlockedReason()) {
+                if (const auto* reason = (client->desc.flags & FUSIONUI_FLAG_OPENS_AT_TITLE) ? GameState::SettingsBlockedReason()
+                                                                                              : GameState::ModalBlockedReason()) {
                     spdlog::info("FusionUI: '{}' not opened: {}", client->name, reason);
                     return false;
                 }
-            const bool wasFocused = focus_.Focused() == id;
-            if (!focus_.Open(id)) return false;
-            wantsGameState_ = focus_.WantsGameState();
+            const auto previous = focus_.Focused();
+            // A modal the pause menu hides stays open under one opened now, such as a pause-menu row's window.
+            if (previous && previous != id && !HoldsGameState()) over = true;
+            if (!(over ? focus_.OpenOver(id) : focus_.Open(id))) return false;
+            wantsGameState_ = HoldsGameState();
             anyOpen_ = !focus_.RenderOrder().empty();
-            if (!wasFocused && focus_.Focused() == id)
+            if (previous != id && focus_.Focused() == id) {
                 if (const auto* c = Find(id)) notify = c->desc;
+                if (const auto* c = Find(previous)) covered = c->desc;
+            }
         }
         // Overlays open from any thread and never change focus, so the game state stays as it is.
         if (!overlay) ApplyGameState();
+        if (covered.focusChanged) covered.focusChanged(covered.user, 0);
         if (notify.focusChanged) notify.focusChanged(notify.user, 1);
         return true;
     }
@@ -251,13 +267,14 @@ namespace fusionui::game {
             if (!target) return false;
             const auto current = focus_.Focused();
             if (current == target) return true;
-            if (current && !settings_.Contains(current)) return false;
+            const bool panel = settings_.Contains(current);
+            if (current && !panel && HoldsGameState()) return false;
             if (const auto* client = Find(current)) closed = client->desc;
-            focus_.Close(current);
-            focus_.Open(target);
+            if (panel) focus_.Close(current);
+            focus_.OpenOver(target);
             settings_.Select(target);
             modern::theme::SaveWindowText("FUSIONUI_Settings", "LastPanel", settings_.Label(target));
-            wantsGameState_ = focus_.WantsGameState();
+            wantsGameState_ = HoldsGameState();
             anyOpen_ = !focus_.RenderOrder().empty();
             opened = Find(target)->desc;
         }
@@ -269,7 +286,7 @@ namespace fusionui::game {
     }
 
     void Host::Close(FUSIONUI_ClientId id) {
-        FUSIONUI_ClientDesc notify{};
+        FUSIONUI_ClientDesc notify{}, uncovered{};
         bool overlay{};
         {
             std::scoped_lock guard(mutex_);
@@ -277,22 +294,42 @@ namespace fusionui::game {
             overlay = client && client->desc.kind == FUSIONUI_KIND_OVERLAY;
             const bool wasFocused = id != 0 && focus_.Focused() == id;
             focus_.Close(id);
-            wantsGameState_ = focus_.WantsGameState();
+            wantsGameState_ = HoldsGameState();
             anyOpen_ = !focus_.RenderOrder().empty();
             if (wasFocused) {
                 translator_.ReleaseAll(pending_);
                 pending_.clear();
                 if (const auto* c = Find(id)) notify = c->desc;
+                if (const auto* c = Find(focus_.Focused())) uncovered = c->desc;
             }
         }
         if (!overlay) ApplyGameState();
         if (notify.focusChanged) notify.focusChanged(notify.user, 0);
+        if (uncovered.focusChanged) uncovered.focusChanged(uncovered.user, 1);
     }
 
     void Host::SetPausesGame(FUSIONUI_ClientId id, bool pausesGame) {
         {
             std::scoped_lock guard(mutex_);
             if (!focus_.SetPausesGame(id, pausesGame || settings_.Contains(id))) return;
+        }
+        ApplyGameState();
+    }
+
+    bool Host::HoldsGameState() {
+        const auto* client = Find(focus_.Focused());
+        return client && core::hud::ShowsOverMenus(GameState::PauseMenu(), {.mainMenu = GameState::AtTitle()}, client->desc.flags);
+    }
+
+    // Main thread (menu open / close events). No focus callbacks: the hidden modal keeps its focus and state for when it
+    // shows again, and some clients start over on focus.
+    void Host::MenusChanged() {
+        {
+            std::scoped_lock guard(mutex_);
+            const bool holds = HoldsGameState();
+            // Keys held as the menu took over are released; the client reads those releases when it shows again.
+            if (wantsGameState_ && !holds) translator_.ReleaseAll(pending_);
+            wantsGameState_ = holds;
         }
         ApplyGameState();
     }
@@ -336,8 +373,8 @@ namespace fusionui::game {
         bool wanted{}, pause{};
         {
             std::scoped_lock guard(mutex_);
-            wanted = focus_.WantsGameState();
-            // No world to pause at the title menu; MOD SETTINGS is the only modal that opens there.
+            wanted = HoldsGameState();
+            // No world to pause at the title menu, where only MOD SETTINGS and FUSIONUI_FLAG_OPENS_AT_TITLE modals open.
             pause = focus_.WantsPause() && !GameState::AtTitle();
         }
         if (wanted && !GameState::Active()) {
@@ -374,7 +411,7 @@ namespace fusionui::game {
             std::scoped_lock guard(mutex_);
             if (!focused) translator_.ReleaseAll(pending_);
             pending_.push_back({FUSIONUI_EV_FOCUS, 0, focused ? 1u : 0u, 0.0F, 0.0F});
-            reenter = focused && focus_.WantsGameState();
+            reenter = focused && HoldsGameState();
             pause = focus_.WantsPause();
         }
         if (reenter)
@@ -386,34 +423,43 @@ namespace fusionui::game {
     }
 
     void Host::CloseFocusedModal(const char* reason) {
-        FUSIONUI_ClientId focused{};
-        {
-            std::scoped_lock guard(mutex_);
-            focused = focus_.Focused();
-            if (const auto* c = Find(focused)) spdlog::info("FusionUI: {} opened; closing '{}'", reason, c->name);
+        for (;;) {
+            FUSIONUI_ClientId focused{};
+            {
+                std::scoped_lock guard(mutex_);
+                focused = focus_.Focused();
+                if (const auto* c = Find(focused)) spdlog::info("FusionUI: {} opened; closing '{}'", reason, c->name);
+            }
+            if (!focused) return;
+            Close(focused);
         }
-        if (focused) Close(focused);
     }
 
     void Host::RenderClients(bool modalPass, ID3D11Device* device, ID3D11DeviceContext* context, float width, float height,
                              float deltaSeconds, std::uint32_t frameFlags) {
         std::vector<FUSIONUI_Event> events;
-        std::vector<FUSIONUI_ClientDesc> targets;
+        std::vector<FUSIONUI_ClientDesc> covered, targets;
         std::uint32_t activeDevice{};
-        // The modal pass is not gated: a load closes the focused modal, and a modal open across a fade still
-        // holds the cursor and input, so it must stay visible. Read before mutex_: IsOpen takes the UI's menu lock.
-        const auto load = modalPass ? core::hud::LoadState{} : GameState::Load();
+        // The modal pass is not gated by loads: a load closes the focused modal, and a modal open across a fade still
+        // holds the cursor and input, so it must stay visible. Both passes hide whatever does not opt in under the
+        // pause and title menus (HoldsGameState). Read before mutex_: IsOpen takes the UI's menu lock.
+        const bool pauseMenu = GameState::PauseMenu();
+        const auto load = modalPass ? core::hud::LoadState{.mainMenu = GameState::AtTitle()} : GameState::Load();
         {
             std::scoped_lock guard(mutex_);
             lastWidth_ = width;
             lastHeight_ = height;
             const auto focused = focus_.Focused();
+            const auto& below = focus_.Below();
             for (const auto id : focus_.RenderOrder()) {
-                if ((id == focused) != modalPass) continue;
-                if (const auto* c = Find(id); c && core::hud::OverlayDraws(load, c->desc.flags)) targets.push_back(c->desc);
+                if ((id == focused || std::ranges::contains(below, id)) != modalPass) continue;
+                if (const auto* c = Find(id); c && core::hud::OverlayDraws(load, c->desc.flags) &&
+                                              core::hud::ShowsOverMenus(pauseMenu, load, c->desc.flags))
+                    (id == focused || !modalPass ? targets : covered).push_back(c->desc);
             }
-            if (targets.empty()) return;
-            if (modalPass) events.swap(pending_);
+            if (targets.empty() && covered.empty()) return;
+            // Input is the focused modal's; while the pause menu hides it, it waits for the modal to show again.
+            if (modalPass && !targets.empty()) events.swap(pending_);
             activeDevice = translator_.ActiveDevice();
         }
         const auto hud = RE::HUDMenuUtils::GetGameplayHUDColor();
@@ -425,6 +471,9 @@ namespace fusionui::game {
         const FUSIONUI_Frame frame{sizeof(FUSIONUI_Frame), frameFlags, width, height, deltaSeconds, cx, cy, activeDevice,
                                 modalPass ? 1u : 0u, device, context, events.data(),
                                 static_cast<std::uint32_t>(events.size()), hudColor};
+        const FUSIONUI_Frame coveredFrame{sizeof(FUSIONUI_Frame), frameFlags & ~FUSIONUI_FRAME_DRAW_CURSOR, width, height,
+                                          deltaSeconds, -FLT_MAX, -FLT_MAX, activeDevice, 0u, device, context, nullptr, 0u, hudColor};
+        for (const auto& desc : covered) desc.render(desc.user, &coveredFrame);
         for (const auto& desc : targets) desc.render(desc.user, &frame);
     }
 

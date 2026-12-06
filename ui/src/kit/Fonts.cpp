@@ -8,7 +8,7 @@ namespace fusionui::fo76 {
         struct State {
             float textScale = 1.0F;
             ImU32 accent = 0;
-            ImU32 appliedHud = 0;  // the HUD colour ApplyColors last saw through theme::Hud
+            ImU32 appliedHud = 0;
             theme::ColorScheme appliedScheme = theme::ColorScheme::Hud;
         };
         State& Current() { return common::ContextSlot<State>(); }

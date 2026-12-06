@@ -11,7 +11,4 @@ namespace fusionui::screens {
         bool enabled = true;
         std::uint32_t padButton = common::kNoPad;  // FUSIONUI_PAD_*: its glyph replaces `key` while a pad is active
     };
-
-    // The bar's plate spans [plateTop, plateTop + 42] around `centerX`; FO76's ButtonHintBar_mc sits 5 above it.
-    void ButtonHintBar(std::span<const ButtonHint> hints, float centerX, float plateTop, ImU32 ink);
 }

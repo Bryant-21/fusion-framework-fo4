@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace fusionui::common {
-    void BindMipSampler(const ImDrawList*, const ImDrawCmd*);  // kit/ImageModes.cpp
+    void BindMipSampler(const ImDrawList*, const ImDrawCmd*);
 }
 
 namespace fusionui::common::padart {
@@ -17,9 +17,9 @@ namespace fusionui::common::padart {
         using Set = std::array<Texture, FUSIONUI_PAD_COUNT>;
         struct Store {
             ID3D11Device* device{};
-            std::array<Set, 2> sets;  // Xbox, PlayStation
+            std::array<Set, 2> sets;
             Set hudArt, hudLight;     // PlayStation in HUD colour: the art under it, and its light parts as a white mask
-            std::array<Texture, 2> outlines;  // Xbox, PlayStation
+            std::array<Texture, 2> outlines;
         };
         Store& Current() { static Store store; return store; }
 

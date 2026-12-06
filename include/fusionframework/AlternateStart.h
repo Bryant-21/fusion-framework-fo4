@@ -36,7 +36,6 @@ constexpr bool IsValidId(std::string_view id)
     return dotted && !partEmpty;
 }
 
-// The configured value trimmed and lowercased.
 inline std::string Normalize(std::string_view value)
 {
     constexpr std::string_view space = " \t\r\n";
@@ -71,7 +70,6 @@ struct Point {
     float x{}, y{}, z{};
 };
 
-// Index of the point closest to target within radius, or none.
 inline std::optional<std::size_t> NearestWithin(std::span<const Point> points, Point target, float radius)
 {
     std::optional<std::size_t> best;
@@ -86,7 +84,6 @@ inline std::optional<std::size_t> NearestWithin(std::span<const Point> points, P
     return best;
 }
 
-// What a quest record carries: stages, objectives and aliases.
 struct QuestContent {
     std::size_t stages{}, objectives{}, aliases{};
 };
@@ -106,6 +103,29 @@ inline std::optional<std::size_t> RichestQuest(std::span<const QuestContent> can
         }
     }
     return best;
+}
+
+// Fallout 4's new-game video (MQ101 stage 0 plays "Intro.bk2"), directly in Data/Video: FNVIntro.bk2 and a converted
+// game's own Video/FOLON/Intro.bk2 are not it.
+constexpr bool IsNewGameIntro(std::string_view path)
+{
+    constexpr std::string_view name = "Intro.bk2";
+    constexpr std::string_view folder = "Video";
+    const auto separator = [](char c) { return c == '/' || c == '\\'; };
+    if (path.size() < name.size() || !SameName(path.substr(path.size() - name.size()), name)) return false;
+    auto rest = path.substr(0, path.size() - name.size());
+    if (rest.empty()) return true;
+    if (!separator(rest.back())) return false;
+    rest.remove_suffix(1);
+    if (rest.size() < folder.size() || !SameName(rest.substr(rest.size() - folder.size()), folder)) return false;
+    rest.remove_suffix(folder.size());
+    return rest.empty() || separator(rest.back());
+}
+
+// The path BinkOpen gets for `video` (relative to Data/Video) in place of the intro at `introPath`.
+inline std::string ReplacedIntroPath(std::string_view introPath, std::string_view video)
+{
+    return std::string{introPath.substr(0, introPath.size() - std::string_view{"Intro.bk2"}.size())} + std::string{video};
 }
 
 struct StartChoice {
@@ -134,16 +154,20 @@ std::string Selected();
 bool IsSelected(std::string_view id);
 // From plugin load on: start-game-enabled quests of a converted plugin (found by EditorID) that start id replaces.
 // While id is selected (re-read at data load, new game and every load) they do not start with a new game, so
-// their stage 0 never runs under the FO4 intro; otherwise their flag is untouched.
+// their stage 0 never runs under the FO4 intro. Otherwise their flag is untouched.
 void SuppressStartGameQuests(std::string_view id, std::string_view plugin, std::initializer_list<std::string_view> editorIDs);
-// The source game's own character creation (FNV/FO3 tag skills and traits) for start `id`: a UI mod registers it at
+// From plugin load on: while start id is selected, Fallout 4's new-game intro plays `video` (a path under
+// Data/Video, "B21Legacy/Fallout INTRO Vsk.bk2") instead. An empty video skips the intro, for a start whose opening
+// plays its own or has none. A video that does not open is skipped too (logged).
+void ReplaceIntro(std::string_view id, std::string_view video);
+// The source game's own character creation (FNV/FO3 tag skills and traits) for start `id`. A UI mod registers it at
 // plugin load or later. SourceGameStartQuest opens it on the UI thread once the player leaves FO4's SPECIAL and
-// appearance menus, and waits until the UI calls FinishCharacterStep (any thread). The last registration wins;
-// with none the start goes straight on.
+// appearance menus, and waits until the UI calls FinishCharacterStep (any thread). The last registration wins.
+// With none registered, the start goes straight on.
 using CharacterStep = void (*)(std::string_view id);
 void RegisterCharacterStep(std::string_view id, CharacterStep open);
 void FinishCharacterStep();
-// UI thread, while FO4's LooksMenu is open in character creation (Game.ShowRaceMenu mode 0): switches the edited
+// UI thread, while FO4's LooksMenu is open in character creation (Game.ShowRaceMenu mode 0). Switches the edited
 // character to sex (0 male, 1 female) and rebuilds the menu's bone regions. False outside character creation.
 bool ChangeLooksMenuSex(RE::IMenu& looksMenu, std::uint32_t sex);
 }

@@ -7,7 +7,7 @@
 
 // NPC_DATA::autoCalcHealth (TESNPC+0x238) is an int16 packed against autoCalcActionPoints in an 8-byte struct, so it
 // cannot be widened. The correction goes into the actor's Health actor value, a float, from the game's load events
-// rather than a code hook: no addresses, so every runtime CommonLibF4 covers is covered. Moved from Tales.
+// rather than a code hook. It needs no addresses, so every runtime CommonLibF4 covers is covered.
 namespace fusionfixes::autocalchealth {
     namespace {
         constexpr RE::TESFormID kHealthActorValue{ 0x0002D4 };

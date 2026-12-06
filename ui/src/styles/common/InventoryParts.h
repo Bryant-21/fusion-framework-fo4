@@ -1,5 +1,4 @@
 #pragma once
-// Row pieces shared by the inventory screens and the HUD's quick-loot / item-hover panels.
 #include "fusionui/screens/Inventory.h"
 #include "styles/Frames.h"
 #include "styles/Controls.h"
@@ -37,7 +36,10 @@ namespace fusionui::styles::inventory::parts {
         if (!stat.labelIcon.empty()) Icon(stat.labelIcon, x + 7, y + 9, 15, ink);
         Text(label, y, 14, stat.label, ink, Align::Left, false, width / 2 - (label - x));
         const int compare = std::clamp(stat.compare, -3, 3);
-        const float right = x + width - std::abs(compare) * 8;
+        // A workbench change sits at the row's end, the value left of it.
+        const float delta = stat.delta.text.empty() ? 0 : TextWidth(14, stat.delta.text, true) + 6;
+        if (delta > 0) Text(x + width, y, 14, stat.delta.text, stat.delta.Ink(), Align::Right, true);
+        const float right = x + width - delta - std::abs(compare) * 8;
         Text(right, y, 14, stat.value, ink, Align::Right, true, width / 2 - 22);
         if (!stat.valueIcon.empty()) Icon(stat.valueIcon, right - std::min(TextWidth(14, stat.value), width / 2 - 22) - 12, y + 9, 15, ink);
         for (int i = 0; i < std::abs(compare); ++i) {
@@ -47,7 +49,7 @@ namespace fusionui::styles::inventory::parts {
     }
 
     inline void Selection(Rect box, bool selected, bool focused, ImU32 ink, bool player) {
-        // Starfield's InvItem / InvCategory: every row sits on a flat plate (10%), the highlighted one at 40% while its list has focus; no bar, no outline.
+        // Starfield's InvItem / InvCategory: every row sits on a flat plate (10%), the highlighted one at 40% while its list has focus, with no bar or outline.
         if (FamilyNow() == Family::Starfield) {
             Box(box.x, box.y, box.width, box.height - 2, modern::theme::Backing(IM_COL32(16, 27, 39, 0)));
             return Box(box.x, box.y, box.width, box.height - 2, Fade(ink, selected && focused ? 0.4F : 0.1F));
@@ -60,12 +62,12 @@ namespace fusionui::styles::inventory::parts {
             const auto chevron = core::selection::ChevronStroke(edge, dir, box.y, box.y + box.height);
             for (const auto& p : chevron.points) kit::Canvas()->PathLineTo(At(p.x, p.y));
             kit::Canvas()->PathStroke(ink, ImDrawFlags_None, Px(chevron.thickness));
-        } else if (Classic()) {
-            Box(box.x, box.y, box.width, box.height - 1, Fade(ink, 40.0F / 255));
-            kit::Canvas()->AddRect(At(box.x, box.y), At(box.x + box.width, box.y + box.height - 1), ink, 0, 0, Px(1));
-        } else {
+        } else if (FamilyNow() == Family::Skyrim) {
+            // Skyrim's inventory lifts the selected row on a dark plate over a rule, which no other screen of its style does.
             Box(box.x, box.y, box.width, box.height, IM_COL32(0, 0, 0, 160));
             Line(box.x, box.y + box.height - 1, box.x + box.width, box.y + box.height - 1, Fade(ink, 0.65F));
+        } else {
+            frames::Highlight({box.x, box.y, box.width, box.height - 1}, ink);
         }
     }
 }

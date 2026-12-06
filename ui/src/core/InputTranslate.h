@@ -10,7 +10,6 @@ namespace fusionui::core {
     enum class RawDevice : std::uint8_t { Keyboard, Mouse, Gamepad, Other };
     enum class RawKind : std::uint8_t { Button, Thumbstick, Character, MouseMove };
 
-    // Engine-neutral copy of one game InputEvent; game/InputCapture.cpp fills it.
     struct RawInput {
         RawKind kind{};
         RawDevice device{};
@@ -40,7 +39,7 @@ namespace fusionui::core {
                   std::vector<FUSIONUI_Event>& out);
 
         std::uint32_t device_{FUSIONUI_DEVICE_KEYBOARD_MOUSE};
-        float travel_{};  // mouse travel since travelStart_, while the pad is the device
+        float travel_{};
         double travelStart_{};
         std::set<std::uint32_t> keys_, mouse_, pad_;
     };

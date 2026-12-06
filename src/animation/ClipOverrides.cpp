@@ -1,5 +1,4 @@
-// kNVSE-style clip overrides and plays for graph actors (docs/animation-bridge.md "Clip overrides"). The tables come from
-// the converter; the override itself is a detour of AnimationFileManagerSingleton::GetBindingForClipGeneratorImpl, the
+// The override is a detour of AnimationFileManagerSingleton::GetBindingForClipGeneratorImpl, the
 // call every hkbClipGenerator makes for its animation binding, installed on the first enabled override only.
 #include "fusionframework/Game.h"
 #include "fusionframework/AnimationBridgeAPI.h"
@@ -54,22 +53,41 @@ namespace bridge::clips
         std::mutex logMutex;
         std::set<std::pair<std::uint32_t, std::string>> logged;
 
-        std::atomic_bool hooked;
+        std::atomic_bool refreshing;
         void* (*originalGetBinding)(void*, void*, void*){};
 
         std::string Lower(std::string_view text) { return NormalizePath(text); }
+    }
 
-        // hkReferencedObject::m_memSizeAndRefCount (+8): refcount in the low 16 bits, counted only with a memory size.
-        void AddRef(void* object)
-        {
-            auto* word = reinterpret_cast<volatile long*>(static_cast<std::byte*>(object) + 8);
-            for (long old = *word; (old >> 16) != 0; old = *word) {
-                if (_InterlockedCompareExchange(word, (old & static_cast<long>(0xFFFF0000)) | ((old + 1) & 0xFFFF), old) == old) {
-                    return;
-                }
+    // hkReferencedObject::m_memSizeAndRefCount (+8): refcount in the low 16 bits, counted only with a memory size.
+    void AddRef(void* object)
+    {
+        auto* word = reinterpret_cast<volatile long*>(static_cast<std::byte*>(object) + 8);
+        for (long old = *word; (old >> 16) != 0; old = *word) {
+            if (_InterlockedCompareExchange(word, (old & static_cast<long>(0xFFFF0000)) | ((old + 1) & 0xFFFF), old) == old) {
+                return;
             }
         }
+    }
 
+    // Only for a reference something else still holds (the subgraph's own bindings): it never deletes.
+    void Release(void* object)
+    {
+        auto* word = reinterpret_cast<volatile long*>(static_cast<std::byte*>(object) + 8);
+        for (long old = *word; (old >> 16) != 0 && (old & 0xFFFF) > 1; old = *word) {
+            if (_InterlockedCompareExchange(word, (old & static_cast<long>(0xFFFF0000)) | ((old - 1) & 0xFFFF), old) == old) {
+                return;
+            }
+        }
+    }
+
+    void* OriginalBinding(void* self, void* context, void* clipGenerator)
+    {
+        return originalGetBinding(self, context, clipGenerator);
+    }
+
+    namespace
+    {
         std::string ClipName(const void* clipGenerator)
         {
             // hkbClipGenerator::m_animationName (hkStringPtr, low bit a flag): 0x90 on OG and AE (AE
@@ -166,22 +184,23 @@ namespace bridge::clips
             return 0.0;
         }
 
-        // Wraps a clip's animation binding as GetBindingForDynamicClipImpl does: the game constructor, then
-        // BShkbUtils::ConvertAnimationAnnotations turns the clip's annotations into triggers with the graph's project event
-        // ids ("SoundPlay.X" = event SoundPlay with payload X). Kept for the session (constructor refcount 1).
-        void* Wrap(void* binding, void* projectData, const std::string& clip, const char* project)
-        {
-            auto* wrapper = static_cast<std::byte*>(_aligned_malloc(0x30, 16));
-            std::memset(wrapper, 0, 0x30);
-            static REL::Relocation<void* (*)(void*)> construct{ ids::BindingWithTriggersCtor };
-            construct(wrapper);
-            AddRef(binding);
-            *reinterpret_cast<void**>(wrapper + 0x10) = binding;
-            static REL::Relocation<void (*)(void*, void*, const char*, const char*)> convert{ ids::ConvertAnimationAnnotations };
-            convert(static_cast<std::byte*>(projectData) + 0xA8, wrapper, clip.c_str(), project);  // ProjectDBData event name -> id map
-            return wrapper;
-        }
+    }
 
+    void* Wrap(void* binding, void* eventIds, const std::string& clip, const char* project)
+    {
+        auto* wrapper = static_cast<std::byte*>(_aligned_malloc(0x30, 16));
+        std::memset(wrapper, 0, 0x30);
+        static REL::Relocation<void* (*)(void*)> construct{ ids::BindingWithTriggersCtor };
+        construct(wrapper);
+        AddRef(binding);
+        *reinterpret_cast<void**>(wrapper + 0x10) = binding;
+        static REL::Relocation<void (*)(void*, void*, const char*, const char*)> convert{ ids::ConvertAnimationAnnotations };
+        convert(eventIds, wrapper, clip.c_str(), project);
+        return wrapper;
+    }
+
+    namespace
+    {
         void* OverrideBinding(void* context, void* clipGenerator)
         {
             static REL::Relocation<void* (*)(void*)> graphFromContext{ ids::GetGraphFromContext };
@@ -227,7 +246,7 @@ namespace bridge::clips
                 const std::unique_lock lock(mutex);
                 auto& slot = wrappers[key];
                 if (!slot) {
-                    slot = Wrap(animation, projectData, entry->clip, project);
+                    slot = Wrap(animation, static_cast<std::byte*>(projectData) + 0xA8, entry->clip, project);  // ProjectDBData event name -> id map
                 }
                 binding = slot;
             }
@@ -245,75 +264,87 @@ namespace bridge::clips
             if (auto* binding = OverrideBinding(context, clipGenerator)) {
                 return binding;
             }
+            if (auto* binding = clipswap::Binding(self, context, clipGenerator)) {
+                return binding;
+            }
             return originalGetBinding(self, context, clipGenerator);
         }
 
-        // Reads the converted clip (loose or BA2) and binds it the way the subgraph's own clips are bound.
         std::vector<char> ReadClip(const std::string& clip)
         {
-            std::vector<char> bytes;
-            RE::BSResourceNiBinaryStream stream(("Meshes\\" + clip).c_str());
-            if (!stream) {
+            auto bytes = ReadFile("Meshes\\" + clip);
+            if (bytes.empty()) {
                 spdlog::warn("AnimationBridge: kNVSE clip {} is missing", clip);
-                return bytes;
-            }
-            for (std::array<char, 65536> chunk{};;) {
-                const auto read = stream.DoRead(chunk.data(), chunk.size());
-                if (read == 0) {
-                    break;
-                }
-                bytes.insert(bytes.end(), chunk.data(), chunk.data() + read);
             }
             return bytes;
         }
+    }
 
-        // Game thread: the engine's hkLoader part, on bytes ReadClip read on a worker.
-        void* LoadBinding(const std::string& clip, const std::vector<char>& bytes)
-        {
-            if (bytes.empty()) {
-                return nullptr;
-            }
-            struct LoadOptions
-            {
-                std::uint64_t flags{};
-                void* classRegistry{};
-                void* typeRegistry{};
-            } options;
-            static REL::Relocation<void* (*)(const void*, int, void*, LoadOptions*)> loadOnHeap{ ids::LoadOnHeap };
-            auto* resource = loadOnHeap(bytes.data(), static_cast<int>(bytes.size()), nullptr, &options);
-            if (!resource) {
-                spdlog::warn("AnimationBridge: kNVSE clip {} does not load", clip);
-                return nullptr;
-            }
-            // hkObjectResource::getContentsPointer (vfunc 7) with no type name: the top-level hkRootLevelContainer. The
-            // resource is kept for the session (the binding points into it).
-            using contents_t = void* (*)(void*, const char*, const void*);
-            auto* root = (*reinterpret_cast<contents_t**>(resource))[7](resource, nullptr, nullptr);
-            struct Array
-            {
-                std::byte* data;
-                std::int32_t size;
-                std::int32_t capacity;
-            };
-            const auto* variants = static_cast<const Array*>(root);
-            void* binding{};
-            for (std::int32_t i = 0; variants && i < variants->size && !binding; ++i) {
-                // NamedVariant: name, className (hkStringPtr), variant; hkaAnimationContainer::m_bindings at +0x30.
-                const auto* entry = variants->data + i * 24;
-                const auto className = *reinterpret_cast<const std::uintptr_t*>(entry + 8) & ~std::uintptr_t{ 1 };
-                auto* object = *reinterpret_cast<std::byte* const*>(entry + 16);
-                if (className && object && std::strcmp(reinterpret_cast<const char*>(className), "hkaAnimationContainer") == 0) {
-                    const auto* containerBindings = reinterpret_cast<const Array*>(object + 0x30);
-                    binding = containerBindings->size > 0 ? *reinterpret_cast<void**>(containerBindings->data) : nullptr;
-                }
-            }
-            if (!binding) {
-                spdlog::warn("AnimationBridge: kNVSE clip {} has no animation binding", clip);
-                return nullptr;
-            }
-            return binding;
+    std::vector<char> ReadFile(const std::string& path)
+    {
+        std::vector<char> bytes;
+        RE::BSResourceNiBinaryStream stream(path.c_str());
+        if (!stream) {
+            return bytes;
         }
+        for (std::array<char, 65536> chunk{};;) {
+            const auto read = stream.DoRead(chunk.data(), chunk.size());
+            if (read == 0) {
+                break;
+            }
+            bytes.insert(bytes.end(), chunk.data(), chunk.data() + read);
+        }
+        return bytes;
+    }
 
+    void* LoadBinding(const std::string& clip, const std::vector<char>& bytes)
+    {
+        if (bytes.empty()) {
+            return nullptr;
+        }
+        struct LoadOptions
+        {
+            std::uint64_t flags{};
+            void* classRegistry{};
+            void* typeRegistry{};
+        } options;
+        static REL::Relocation<void* (*)(const void*, int, void*, LoadOptions*)> loadOnHeap{ ids::LoadOnHeap };
+        auto* resource = loadOnHeap(bytes.data(), static_cast<int>(bytes.size()), nullptr, &options);
+        if (!resource) {
+            spdlog::warn("AnimationBridge: clip {} does not load", clip);
+            return nullptr;
+        }
+        // hkObjectResource::getContentsPointer (vfunc 7) with no type name: the top-level hkRootLevelContainer. The
+        // resource is kept for the session (the binding points into it).
+        using contents_t = void* (*)(void*, const char*, const void*);
+        auto* root = (*reinterpret_cast<contents_t**>(resource))[7](resource, nullptr, nullptr);
+        struct Array
+        {
+            std::byte* data;
+            std::int32_t size;
+            std::int32_t capacity;
+        };
+        const auto* variants = static_cast<const Array*>(root);
+        void* binding{};
+        for (std::int32_t i = 0; variants && i < variants->size && !binding; ++i) {
+            // NamedVariant: name, className (hkStringPtr), variant; hkaAnimationContainer::m_bindings at +0x30.
+            const auto* entry = variants->data + i * 24;
+            const auto className = *reinterpret_cast<const std::uintptr_t*>(entry + 8) & ~std::uintptr_t{ 1 };
+            auto* object = *reinterpret_cast<std::byte* const*>(entry + 16);
+            if (className && object && std::strcmp(reinterpret_cast<const char*>(className), "hkaAnimationContainer") == 0) {
+                const auto* containerBindings = reinterpret_cast<const Array*>(object + 0x30);
+                binding = containerBindings->size > 0 ? *reinterpret_cast<void**>(containerBindings->data) : nullptr;
+            }
+        }
+        if (!binding) {
+            spdlog::warn("AnimationBridge: clip {} has no animation binding", clip);
+            return nullptr;
+        }
+        return binding;
+    }
+
+    namespace
+    {
         RE::TESObjectWEAP* EquippedWeapon(RE::Actor& actor)
         {
             auto* process = actor.currentProcess ? actor.currentProcess->middleHigh : nullptr;
@@ -351,7 +382,6 @@ namespace bridge::clips
             return identity;
         }
 
-        // A file override's form; a form list stands for each of its forms (kNVSE ForEachForm).
         void FormsOf(RE::TESForm* form, std::vector<std::uint32_t>& out, int depth = 0)
         {
             if (!form || depth > 8) {
@@ -400,7 +430,6 @@ namespace bridge::clips
                 }
             }
             std::vector<std::pair<std::string, void*>> loaded;
-            // The file read runs on a worker; a clip is bound on the first tick after its read is done.
             for (const auto& clip : wanted) {
                 if (std::ranges::find(loaded, clip, &std::pair<std::string, void*>::first) != loaded.end()) {
                     continue;
@@ -448,24 +477,10 @@ namespace bridge::clips
 
         void InstallHook()
         {
-            if (hooked.exchange(true)) {
-                return;
+            if (InstallDetour() && !refreshing.exchange(true)) {
+                spdlog::info("AnimationBridge: kNVSE clip overrides on");
+                fusionframework::task::Every(std::chrono::milliseconds(250), [] { return true; }, Refresh);
             }
-            if (const auto runtime = REX::FModule::GetExecutingModule().GetFileVersion();
-                runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_11_240) {
-                spdlog::warn("AnimationBridge: runtime {} unsupported; kNVSE clip overrides stay off", runtime.string());
-                return;
-            }
-            const auto status = MH_Initialize();
-            auto* address = reinterpret_cast<void*>(REL::Relocation<std::uintptr_t>{ ids::GetBindingForClipGenerator }.address());
-            if ((status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) ||
-                MH_CreateHook(address, reinterpret_cast<void*>(GetBinding), reinterpret_cast<void**>(&originalGetBinding)) != MH_OK ||
-                MH_EnableHook(address) != MH_OK) {
-                spdlog::error("AnimationBridge: Cannot install the GetBindingForClipGenerator hook; kNVSE clip overrides stay off");
-                return;
-            }
-            spdlog::info("AnimationBridge: kNVSE clip overrides on (GetBindingForClipGenerator hooked)");
-            fusionframework::task::Every(std::chrono::milliseconds(250), [] { return true; }, Refresh);
         }
 
         RE::TESIdleForm* IdleFor(const ClipEntry& entry)
@@ -494,6 +509,28 @@ namespace bridge::clips
             const auto clip = std::ranges::find(table, source, &ClipEntry::source);
             return clip == table.end() ? nullptr : &clip->textKeys;
         }
+    }
+
+    bool InstallDetour()
+    {
+        static const bool installed = [] {
+            if (const auto runtime = REX::FModule::GetExecutingModule().GetFileVersion();
+                runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_11_240) {
+                spdlog::warn("AnimationBridge: runtime {} unsupported; clip overrides and twins stay off", runtime.string());
+                return false;
+            }
+            const auto status = MH_Initialize();
+            auto* address = reinterpret_cast<void*>(REL::Relocation<std::uintptr_t>{ ids::GetBindingForClipGenerator }.address());
+            if ((status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) ||
+                MH_CreateHook(address, reinterpret_cast<void*>(GetBinding), reinterpret_cast<void**>(&originalGetBinding)) != MH_OK ||
+                MH_EnableHook(address) != MH_OK) {
+                spdlog::error("AnimationBridge: Cannot install the GetBindingForClipGenerator hook; clip overrides and twins stay off");
+                return false;
+            }
+            spdlog::info("AnimationBridge: GetBindingForClipGenerator hooked");
+            return true;
+        }();
+        return installed;
     }
 
     void LoadTables()
@@ -603,7 +640,6 @@ namespace bridge::clips
         }
         const auto actorId = actor ? static_cast<RE::Actor*>(actor)->GetFormID() : 0;
         const auto weaponId = weapon ? static_cast<RE::TESForm*>(weapon)->GetFormID() : 0;
-        // kNVSE: a reference's override, a weapon's (SetWeaponAnimationPath), or everyone's
         const auto scopeForm = actorId ? actorId : weaponId;
         bool any = false;
         {

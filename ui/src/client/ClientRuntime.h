@@ -15,7 +15,8 @@ namespace fusionui::client {
     class ClientRuntime {
     public:
         ClientRuntime(Client& client, std::string name, bool padPointer = true, bool scaleWithResolution = true,
-                      bool settings = false, std::string settingsTitle = {});
+                      bool settings = false, std::string settingsTitle = {}, std::string settingsLabel = {},
+                      void (*settingsReset)() = nullptr);
         ~ClientRuntime();
         ClientRuntime(const ClientRuntime&) = delete;
         ClientRuntime& operator=(const ClientRuntime&) = delete;
@@ -42,7 +43,7 @@ namespace fusionui::client {
         std::atomic<bool> resetInput_{};
         PadPointer pointer_;
         core::PadKeyboard keyboard_;
-        bool backCancels_{};  // the client asked last frame (PadKeyboardBackCancels)
+        bool backCancels_{};
         std::vector<FUSIONUI_Event> keyboardEvents_;
         std::vector<FUSIONUI_Event> events_;
     };

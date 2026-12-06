@@ -7,6 +7,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Engine-free half of the exterior precombine index: reads a `.cdx` and builds a B+tree in the
@@ -40,6 +41,11 @@ namespace fusionfixes::precombineindex {
 
     [[nodiscard]] std::vector<Row> ReadRows(const std::filesystem::path& path, std::string& error);
 
+    // `<plugin> - Exterior.cdx`, any case: a conversion's exterior rows, which need the hooks whatever
+    // [Precombines] bOverflowIndex says.
+    [[nodiscard]] bool IsSidecarName(std::wstring_view filename) noexcept;
+    [[nodiscard]] bool HasSidecar(const std::filesystem::path& dir);
+
     // CDX::Register's remap: a nonzero CELL high byte becomes the registering plugin's index.
     void AssignPlugin(std::span<Row> rows, std::uint8_t index) noexcept;
 
@@ -47,7 +53,6 @@ namespace fusionfixes::precombineindex {
     // CELLs (high byte 0) are left out: queries for them only ever reach the engine's tree.
     [[nodiscard]] std::vector<Row> PluginOwnRows(std::vector<Row> rows, std::uint8_t index);
 
-    // Levels a packed tree needs for `rows` rows.
     [[nodiscard]] std::uint32_t LevelsFor(std::size_t rows) noexcept;
 
     // Rows the engine's tree can still take before an insert needs a fourth level and crashes:

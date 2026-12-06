@@ -42,12 +42,24 @@ std::string& Notice()
     return notice;
 }
 
+class DismissCallback final : public RE::IMessageBoxCallback {
+public:
+    void operator()(std::uint8_t) override {}
+};
+
 void ShowNotice(F4SE::MessagingInterface::Message* message)
 {
     static std::atomic_bool shown;
     if (message->type != F4SE::MessagingInterface::kPostLoadGame && message->type != F4SE::MessagingInterface::kNewGame) return;
     if (shown.exchange(true)) return;
-    RE::SendHUDMessage::ShowHUDMessage(Notice().c_str(), nullptr, false, true);
+    const auto show = [] {
+        if (auto* manager = RE::MessageMenuManager::GetSingleton())
+            manager->Create("", Notice().c_str(), new DismissCallback, RE::WARNING_TYPES::kDefault, "OK");
+        else
+            RE::SendHUDMessage::ShowHUDMessage(Notice().c_str(), nullptr, false, true);
+    };
+    if (auto* tasks = F4SE::GetTaskInterface()) tasks->AddUITask(show);
+    else show();
 }
 
 // Data/F4SE/Plugins is not on the loader's search path, so delay-loaded Fusion DLLs resolve from beside the plugin.

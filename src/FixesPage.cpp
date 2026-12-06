@@ -4,12 +4,16 @@
 #include "fusionframework/AlternateStart.h"
 
 #include "fusionui/FusionUI.h"
+#include "fusionui/GameStyle.h"
+#include "fusionui/modern/AppearanceCodec.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
 #include "kit/Settings.h"
 #include "kit/Localization.h"
 
 #include <algorithm>
+#include <cmath>
+#include <format>
 #include <initializer_list>
 #include <map>
 #include <string>
@@ -23,22 +27,27 @@ namespace fusionframework::fixespage {
 namespace {
 namespace theme = fusionui::modern::theme;
 namespace w = fusionui::modern::w;
+using fusionui::localization::Text;
 using config::Document;
 
 // Each switch's value when the page first drew it: the one the game launched with, since these keys are read once.
 std::map<std::string, bool> launched;
 
-void Toggle(bool value, const char* key, const char* label, const char* section = "Fixes", bool restart = true)
+void Toggle(bool value, const char* key, const std::string& label, const std::string& tip, const char* section = "Fixes",
+            bool restart = true)
 {
-    if (w::Switch(fusionui::localization::Text(label).c_str(), value)) FrameworkToml().Update([&](Document& d) { d.Set(section, key, !value); });
+    if (w::Switch(label.c_str(), value)) FrameworkToml().Update([&](Document& d) { d.Set(section, key, !value); });
+    w::Tooltip(tip.c_str());
     if (!restart) return;
     const bool pending = launched.try_emplace(std::string(section) + '.' + key, value).first->second != value;
     ImGui::SameLine(0, theme::Px(8));
-    w::Badge(fusionui::localization::Text(pending ? "Restart pending" : "Restart").c_str(), pending ? w::Tone::Warn : w::Tone::Neutral);
+    w::Badge((pending ? Text("Restart pending") : Text("Restart")).c_str(), pending ? w::Tone::Warn : w::Tone::Neutral);
+    w::Tooltip(Text("Restart the game for this to work.").c_str());
 }
 
-// A FusionUI.toml [Gamepad] key as a combo of (value, label); an unknown value shows as the first option, the default.
-void GamepadChoice(const char* id, const char* key, std::initializer_list<std::pair<const char*, const char*>> options)
+// An unknown value shows as the first option, the default.
+void GamepadChoice(const char* id, const char* key, const std::string& tip,
+                   std::initializer_list<std::pair<const char*, std::string>> options)
 {
     auto& store = fusionui::settings::Shared();
     const auto value = store.Load().GetString("Gamepad", key, options.begin()->first);
@@ -46,9 +55,11 @@ void GamepadChoice(const char* id, const char* key, std::initializer_list<std::p
     for (const auto& option : options)
         if (value == option.first) current = &option;
     ImGui::SetNextItemWidth(-1);
-    if (!ImGui::BeginCombo(id, fusionui::localization::Text(current->second).c_str())) return;
+    const bool open = ImGui::BeginCombo(id, current->second.c_str());
+    w::Tooltip(tip.c_str());
+    if (!open) return;
     for (const auto& option : options)
-        if (ImGui::Selectable(fusionui::localization::Text(option.second).c_str(), &option == current) && &option != current)
+        if (ImGui::Selectable(option.second.c_str(), &option == current) && &option != current)
             store.Update([&](Document& d) { d.Set("Gamepad", key, option.first); });
     ImGui::EndCombo();
 }
@@ -60,35 +71,35 @@ public:
     {
         ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
         ImGui::BeginChild("frameworkFixes", { -theme::Px(24), -theme::Px(16) });
-        w::Title(fusionui::localization::Text("Engine Fixes"));
+        w::Title(Text("Engine Fixes"));
         const auto toml = FrameworkToml().Load();
         const auto fixes = fusionfixes::ReadSettings(toml);
-        w::Muted(fusionui::localization::Text("Switches marked Restart take effect on the next game launch."));
-        w::Heading(fusionui::localization::Text("File streamer"));
-        Toggle(fixes.streamerColdListFix, "bStreamerColdListFix", "Cold list fix");
-        Toggle(fixes.streamerAtomicSignal, "bStreamerAtomicSignal", "Atomic read counters");
-        Toggle(fixes.streamerTombstoneRebuild, "bStreamerTombstoneRebuild", "Rebuild page-cache table");
-        Toggle(fixes.bsFilePrefetchLifetime, "bBSFilePrefetchLifetime", "Prefetch lifetime fix");
-        Toggle(fixes.grassShapeRace, "bGrassShapeRace", "Grass shape race on fast grid shifts");
-        w::Heading(fusionui::localization::Text("Interface"));
-        Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", "Fast Scaleform strings");
-        Toggle(fixes.scaleformFirstInit, "bScaleformFirstInit", "Scaleform first-frame render target");
-        w::Heading(fusionui::localization::Text("World and actors"));
-        Toggle(fixes.autoCalcHealth, "bAutoCalcHealth", "Auto-calculated health above 32767");
-        Toggle(fixes.collisionMarkerOverlap, "bCollisionMarkerOverlap", "Actors placed inside collision markers stay put");
-        Toggle(fixes.combatAttackLocation, "bCombatAttackLocation", "Combat attack-location search");
-        Toggle(fixes.interiorCoordinateLimit, "bInteriorCoordinateLimit", "Large interior coordinates");
-        Toggle(fixes.objectCloth, "bObjectCloth", "Cloth on placed objects, held weapons and worn mod parts");
-        Toggle(fixes.clothOffScreen, "bClothOffScreen", "NPC cloth keeps moving out of view");
-        Toggle(fixes.musicContinuity, "bMusicContinuity", "Music keeps playing across cells with the same music");
-        Toggle(fixes.dialogueConditionScope, "bDialogueConditionScope", "Dialogue alias conditions under XDI");
-        Toggle(fixes.patrolStartAtNearest, "bPatrolStartAtNearest", "Patrol \"Start At Nearest\"");
-        Toggle(fixes.storyConditionScope, "bStoryConditionScope", "Story Manager alias conditions");
-        w::Heading(fusionui::localization::Text("Precombines"));
-        Toggle(fixes.precombineOverflowIndex, "bOverflowIndex", "Large precombine mods", "Precombines");
-        w::Heading(fusionui::localization::Text("Diagnostics"));
+        w::Muted(Text("Switches marked Restart take effect on the next game launch."));
+        w::Heading(Text("File streamer"));
+        Toggle(fixes.streamerColdListFix, "bStreamerColdListFix", Text("Cold list fix"), Text("Stops a rare crash while the game loads. Leave it on."));
+        Toggle(fixes.streamerAtomicSignal, "bStreamerAtomicSignal", Text("Atomic read counters"), Text("Stops the game from sometimes freezing while it loads. Leave it on."));
+        Toggle(fixes.streamerTombstoneRebuild, "bStreamerTombstoneRebuild", Text("Rebuild page-cache table"), Text("Keeps loading fast in long play sessions. Leave it on."));
+        Toggle(fixes.bsFilePrefetchLifetime, "bBSFilePrefetchLifetime", Text("Prefetch lifetime fix"), Text("Stops a rare crash while the game loads. Leave it on."));
+        Toggle(fixes.grassShapeRace, "bGrassShapeRace", Text("Grass shape race on fast grid shifts"), Text("Stops a crash when you move fast or fast travel. Leave it on."));
+        w::Heading(Text("Interface"));
+        Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster. Leave it on."));
+        Toggle(fixes.scaleformFirstInit, "bScaleformFirstInit", Text("Scaleform first-frame render target"), Text("Stops a crash when the game starts. Leave it on."));
+        w::Heading(Text("World and actors"));
+        Toggle(fixes.autoCalcHealth, "bAutoCalcHealth", Text("Auto-calculated health above 32767"), Text("Very tough enemies keep their full health instead of glitching."));
+        Toggle(fixes.collisionMarkerOverlap, "bCollisionMarkerOverlap", Text("Actors placed inside collision markers stay put"), Text("Turrets and bosses stay where they belong instead of being pushed away."));
+        Toggle(fixes.combatAttackLocation, "bCombatAttackLocation", Text("Combat attack-location search"), Text("Stops a crash during fights. Leave it on."));
+        Toggle(fixes.interiorCoordinateLimit, "bInteriorCoordinateLimit", Text("Large interior coordinates"), Text("In very big indoor areas, things stay where they belong instead of piling up at the door."));
+        Toggle(fixes.objectCloth, "bObjectCloth", Text("Cloth on placed objects, held weapons and worn mod parts"), Text("Flags and cloth on objects and gear move properly instead of crashing the game."));
+        Toggle(fixes.clothOffScreen, "bClothOffScreen", Text("NPC cloth keeps moving out of view"), Text("Capes and clothes keep moving when you look away, so they don't jump when you look back."));
+        Toggle(fixes.musicContinuity, "bMusicContinuity", Text("Music keeps playing across cells with the same music"), Text("Music keeps playing between areas instead of starting over."));
+        Toggle(fixes.dialogueConditionScope, "bDialogueConditionScope", Text("Dialogue alias conditions under XDI"), Text("Fixes missing dialogue options in some mods."));
+        Toggle(fixes.patrolStartAtNearest, "bPatrolStartAtNearest", Text("Patrol \"Start At Nearest\""), Text("Guards on patrol start walking from the nearest spot."));
+        Toggle(fixes.storyConditionScope, "bStoryConditionScope", Text("Story Manager alias conditions"), Text("Fixes some mod quests that never start."));
+        w::Heading(Text("Precombines"));
+        Toggle(fixes.precombineOverflowIndex, "bOverflowIndex", Text("Large precombine mods"), Text("Test feature. Stops a crash at startup with some very big mods."), "Precombines");
+        w::Heading(Text("Diagnostics"));
         Toggle(toml.GetBool("AnimationBridge", "bTailRestPoseOnly", false), "bTailRestPoseOnly",
-               "Converted tails hold their rest pose", "AnimationBridge", false);
+               Text("Converted tails hold their rest pose"), Text("For testing only. Leave it off."), "AnimationBridge", false);
         ImGui::EndChild();
     }
 };
@@ -101,21 +112,22 @@ public:
     {
         ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
         ImGui::BeginChild("frameworkFeatures", { -theme::Px(24), -theme::Px(16) });
-        w::Title(fusionui::localization::Text("Features"));
+        w::Title(Text("Features"));
         const auto toml = FrameworkToml().Load();
         const auto formats = archives::ReadSettings(toml);
-        w::Muted(fusionui::localization::Text("Switches marked Restart take effect on the next game launch."));
-        w::Heading(fusionui::localization::Text("Gameplay"));
-        Toggle(toml.GetBool("QuickTrade", "bEnabled", true), "bEnabled", "Quick trade with vendors", "QuickTrade");
-        Toggle(toml.GetBool("BattleMusic", "bEnabled", true), "bEnabled", "Converted worlds' own combat music", "BattleMusic");
-        Toggle(toml.GetBool("ModelSwaps", "bEnabled", true), "bEnabled", "Skin mods swap weapon and armor meshes", "ModelSwaps");
-        w::Heading(fusionui::localization::Text("Elder Scrolls"));
-        Toggle(toml.GetBool("Bows", "bEnabled", true), "bEnabled", "Bows and crossbows", "Bows");
-        Toggle(toml.GetBool("Bows", "bStagger", true), "bStagger", "Skyrim bow stagger", "Bows");
-        Toggle(toml.GetBool("HandCasting", "bEnabled", true), "bEnabled", "Hand casting", "HandCasting");
-        w::Heading(fusionui::localization::Text("Archives"));
-        Toggle(formats.starfieldArchives, "bStarfieldArchives", "Starfield BA2 archives", "Archives");
-        Toggle(formats.skyrimArchives, "bSkyrimArchives", "Skyrim SE BSA archives", "Archives");
+        w::Muted(Text("Switches marked Restart take effect on the next game launch."));
+        w::Heading(Text("Gameplay"));
+        Toggle(toml.GetBool("QuickTrade", "bEnabled", true), "bEnabled", Text("Quick trade with vendors"), Text("Trade with shop owners straight away, without talking first."), "QuickTrade");
+        Toggle(toml.GetBool("BattleMusic", "bEnabled", true), "bEnabled", Text("Converted worlds' own combat music"), Text("Places from other games play their own fight music."), "BattleMusic");
+        Toggle(toml.GetBool("LoadScreens", "bEnabled", true), "bEnabled", Text("Converted worlds' own loading screens"), Text("Places from other games show their own loading screens."), "LoadScreens");
+        Toggle(toml.GetBool("ModelSwaps", "bEnabled", true), "bEnabled", Text("Skin mods swap weapon and armor meshes"), Text("Weapon and armor skins from mods change how your gear looks."), "ModelSwaps");
+        w::Heading(Text("Elder Scrolls"));
+        Toggle(toml.GetBool("Bows", "bEnabled", true), "bEnabled", Text("Bows and crossbows"), Text("Bows and crossbows from Elder Scrolls mods work properly."), "Bows");
+        Toggle(toml.GetBool("Bows", "bStagger", true), "bStagger", Text("Skyrim bow stagger"), Text("Arrows can knock enemies off balance, like in Skyrim."), "Bows");
+        Toggle(toml.GetBool("HandCasting", "bEnabled", true), "bEnabled", Text("Hand casting"), Text("Cast spells from your hands, like in Elder Scrolls games."), "HandCasting");
+        w::Heading(Text("Archives"));
+        Toggle(formats.starfieldArchives, "bStarfieldArchives", Text("Starfield BA2 archives"), Text("Only turn this on if a mod tells you to."), "Archives");
+        Toggle(formats.skyrimArchives, "bSkyrimArchives", Text("Skyrim SE BSA archives"), Text("Only turn this on if a mod tells you to."), "Archives");
         ImGui::EndChild();
     }
 };
@@ -128,17 +140,19 @@ public:
     {
         ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
         ImGui::BeginChild("frameworkNewGame", { -theme::Px(24), -theme::Px(16) });
-        w::Title(fusionui::localization::Text("New Game"));
-        w::Muted(fusionui::localization::Text("Applies to the next new game. Existing saves keep their start."));
-        w::Heading(fusionui::localization::Text("Alternate start"));
+        w::Title(Text("New Game"));
+        w::Muted(Text("Applies to the next new game. Existing saves keep their start."));
+        w::Heading(Text("Alternate start"));
         const auto selected = alternatestart::Selected();
         const auto choices = alternatestart::StartChoices(alternatestart::Registered(), selected);
         const auto current = std::ranges::find(choices, selected, &alternatestart::StartChoice::id);
         ImGui::SetNextItemWidth(-1);
-        if (ImGui::BeginCombo("##start", current->label.c_str())) {
+        const bool startOpen = ImGui::BeginCombo("##start", Text(current->label).c_str());
+        w::Tooltip(Text("Pick how a new game begins. Your saves don't change.").c_str());
+        if (startOpen) {
             for (const auto& choice : choices) {
                 ImGui::PushID(choice.id.c_str());
-                if (ImGui::Selectable(fusionui::localization::Text(choice.label).c_str(), choice.id == selected) && choice.id != selected)
+                if (ImGui::Selectable(Text(choice.label).c_str(), choice.id == selected) && choice.id != selected)
                     FrameworkToml().Update([&](Document& d) { d.Set("AlternateStart", "sStart", choice.id); });
                 ImGui::PopID();
             }
@@ -156,17 +170,99 @@ public:
     {
         ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
         ImGui::BeginChild("frameworkController", { -theme::Px(24), -theme::Px(16) });
-        w::Title(fusionui::localization::Text("Controller"));
-        w::Muted(fusionui::localization::Text("Button icons in Fusion menus and hints. The game's own menus always show Xbox buttons."));
-        w::Heading(fusionui::localization::Text("Button icons"));
-        GamepadChoice("##padGlyphs", "sPadGlyphs", { { "auto", "Match the connected controller" }, { "xbox", "Xbox" }, { "playstation", "PlayStation" } });
-        w::Heading(fusionui::localization::Text("PlayStation icon colours"));
-        GamepadChoice("##padGlyphColors", "sPadGlyphColors", { { "hud", "HUD colour" }, { "colored", "Controller colours" } });
-        w::Muted(fusionui::localization::Text("Icon colours take effect on the next game launch."));
+        w::Title(Text("Controller"));
+        w::Muted(Text("Button icons in Fusion menus and hints. The game's own menus always show Xbox buttons."));
+        w::Heading(Text("Button icons"));
+        GamepadChoice("##padGlyphs", "sPadGlyphs", Text("Pick which controller buttons are shown."), { { "auto", Text("Match the connected controller") }, { "xbox", Text("Xbox") }, { "playstation", Text("PlayStation") } });
+        w::Heading(Text("PlayStation icon colours"));
+        GamepadChoice("##padGlyphColors", "sPadGlyphColors", Text("Pick the colour of PlayStation buttons."), { { "hud", Text("HUD colour") }, { "colored", Text("Controller colours") } });
+        w::Muted(Text("Icon colours take effect on the next game launch."));
         ImGui::EndChild();
     }
 };
 ControllerPage controllerPage;
+
+template <std::size_t N>
+bool StyleChoice(const char* id, std::string& value, const std::array<fusionui::gamestyle::Option, N>& options)
+{
+    const auto* current = &options.front();
+    for (const auto& option : options)
+        if (value == option.value) current = &option;
+    ImGui::SetNextItemWidth(-1);
+    if (!ImGui::BeginCombo(id, Text(current->label).c_str())) return false;
+    bool changed = false;
+    for (const auto& option : options)
+        if (ImGui::Selectable(Text(option.label).c_str(), &option == current) && &option != current) {
+            value = option.value;
+            changed = true;
+        }
+    ImGui::EndCombo();
+    return changed;
+}
+
+class StylePage final : public fusionui::Client
+{
+public:
+    void Draw(const fusionui::FrameContext&) override
+    {
+        namespace gs = fusionui::gamestyle;
+        ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
+        ImGui::BeginChild("frameworkStyle", { -theme::Px(24), -theme::Px(16) });
+        w::Title(Text("Style"));
+        w::Muted(Text("The look of every Fusion window: the HUD, the map, the gameplay menus and these settings. Automatic: the HUD, the map and these settings follow the converted game whose world you are in, then the Pip-Boy you wear, else Fallout 76; tool windows draw in Modern. Any window can keep its own theme from its quick settings."));
+        auto choice = gs::Saved();
+        const auto before = choice;
+        w::Heading(Text("Style"));
+        StyleChoice("##style", choice.style, gs::kStyles);
+        if (w::Switch(Text("Follow the worn Pip-Boy (Automatic)").c_str(), choice.followsPipboy)) choice.followsPipboy = !choice.followsPipboy;
+        w::Tooltip(Text("Menus change their look to match your Pip-Boy.").c_str());
+        w::Heading(Text("Color scheme"));
+        StyleChoice("##scheme", choice.colorScheme, gs::kColorSchemes);
+        w::Heading(Text("Colorblind"));
+        if (auto colorblind = fusionui::colorblind::Saved(); StyleChoice("##colorblind", colorblind, gs::kColorblindModes))
+            fusionui::colorblind::Save(colorblind);
+        w::Tooltip(Text("Enemies, friends, quests and map locations in colors every color vision tells apart, in the HUD and the map. Your HUD color and color scheme stay.").c_str());
+        w::Heading(Text("Highlight color"));
+        bool automatic = gs::ParseHighlight(choice.highlight) == 0;
+        const bool highlightClicked = w::Switch(Text("Automatic (a darker shade of the HUD color)").c_str(), automatic);
+        w::Tooltip(Text("Turn this off to pick your own highlight colour.").c_str());
+        if (highlightClicked) {
+            automatic = !automatic;
+            choice.highlight = automatic ? "auto" : "E18F1B";
+        }
+        if (!automatic) {
+            const auto c = gs::ParseHighlight(choice.highlight);
+            std::array rgb{ (c >> IM_COL32_R_SHIFT & 0xFF) / 255.0F, (c >> IM_COL32_G_SHIFT & 0xFF) / 255.0F, (c >> IM_COL32_B_SHIFT & 0xFF) / 255.0F };
+            if (w::ColorChooser("##highlight", rgb, { 225 / 255.0F, 143 / 255.0F, 27 / 255.0F }, false))
+                choice.highlight = std::format("{:02X}{:02X}{:02X}", std::lround(rgb[0] * 255), std::lround(rgb[1] * 255), std::lround(rgb[2] * 255));
+        }
+        if (choice != before) gs::Save(choice);
+        SettingsWindowTheme();
+        ImGui::EndChild();
+    }
+
+private:
+    // The same key as the Fusion Settings window's quick-settings theme, so the two pickers always agree.
+    static void SettingsWindowTheme()
+    {
+        w::Heading(Text("Fusion Settings window"));
+        const auto section = fusionui::modern::appearance::Section("FUSIONUI_Settings");
+        auto& store = fusionui::settings::Shared();
+        const auto own = store.Load().GetString(section, "Theme", "");
+        const auto family = fusionui::modern::appearance::ParseFamily(own);
+        const std::string shown = own.empty() ? Text("Follow HUD style") : Text(theme::FamilyLabel(family));
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::BeginCombo("##settingsTheme", shown.c_str())) {
+            if (ImGui::Selectable(Text("Follow HUD style").c_str(), own.empty()) && !own.empty())
+                store.Update([&](auto& d) { d.Remove(section, "Theme"); });
+            for (const auto& info : theme::Families)
+                if (ImGui::Selectable(Text(info.label).c_str(), !own.empty() && info.family == family))
+                    store.Update([&](auto& d) { d.Set(section, "Theme", std::string(info.name)); });
+            ImGui::EndCombo();
+        }
+    }
+};
+StylePage stylePage;
 }
 
 void Register()
@@ -179,6 +275,8 @@ void Register()
                                       .settingsIcon = fusionui::modern::icon::Play, .settingsCategory = "Fusion" });
     fusionui::Register(controllerPage, { .name = "FusionFrameworkController", .settings = true, .settingsLabel = "Controller",
                                          .settingsIcon = fusionui::modern::icon::Gamepad, .settingsCategory = "Fusion" });
+    fusionui::Register(stylePage, { .name = "FusionFrameworkStyle", .settings = true, .settingsLabel = "Style",
+                                    .settingsIcon = fusionui::modern::icon::Palette, .settingsCategory = "Fusion" });
     perksystem::RegisterPage();
 }
 }

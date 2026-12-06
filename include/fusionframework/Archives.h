@@ -1,6 +1,5 @@
 #pragma once
 
-// ===========================================================================
 // Other games' archive formats in Fallout 4 ([Archives] in FusionFramework.toml).
 //
 // Starfield BA2 (header v2/v3, LZ4 chunks): Fallout 4 reads a 24-byte header (v1/v7/v8). Starfield's v2 adds 8 bytes
@@ -10,9 +9,6 @@
 // Skyrim SE BSA (v105, LZ4 frames): Fallout 4 still registers "BSA\0" archives through BSALoader, which reads the
 // v104 layout (16-byte folder records, zlib). v105 has 24-byte folder records, and a compressed file is a u32 size
 // followed by an LZ4 frame.
-//
-// This half has no engine dependency and is host-tested; the hooks that use it are in src/archives.
-// ===========================================================================
 
 #include <array>
 #include <cstddef>
@@ -104,8 +100,6 @@ namespace fusionframework::archives
 		};
 		std::vector<Entry> entries_;
 	};
-
-	// ---- Skyrim SE BSA v105 --------------------------------------------------------------------
 
 	inline constexpr std::size_t kBsaHeaderSize = 36;
 	inline constexpr std::uint32_t kBsaVersionSse = 105;

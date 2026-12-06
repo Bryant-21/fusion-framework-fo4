@@ -5,8 +5,8 @@
 #include <cstdint>
 #include <span>
 
-// Pure bow rules (no RE:: types), moved from Northern Fables: arrow/bolt choice (the recovered RidingAmmoRules.h) and the
-// Skyrim stagger formulas (the recovered BowStaggerRules.h). Animation types are Skyrim WEAP DNAM's: 7 bow, 9 crossbow.
+// Pure bow rules (no RE:: types): arrow/bolt choice and the Skyrim stagger formulas. Animation types are Skyrim
+// WEAP DNAM's: 7 bow, 9 crossbow.
 namespace fusionframework::tes::rules {
 
 struct AmmoCandidate {
@@ -38,8 +38,8 @@ inline const AmmoCandidate* SelectAmmo(std::span<const AmmoCandidate> candidates
 }
 
 // FO4's combat inventory pairs a ranged weapon only with the AMMO it names. A converted bow names one base arrow while
-// Skyrim's archers carry any arrow, so the bow is paired with the one carried ammo SelectAmmo would load, unless that is
-// its own (the engine pairs it then): one combat item per bow.
+// Skyrim's archers carry any arrow. So the bow is paired with the one carried ammo SelectAmmo would load, unless that
+// is its own (the engine pairs it then). That gives one combat item per bow.
 inline bool PairsCombatAmmo(std::span<const AmmoCandidate> carried, std::uint8_t weaponType, std::uintptr_t own, std::uintptr_t ammo)
 {
     const auto* pick = SelectAmmo(carried, weaponType, own);

@@ -88,7 +88,7 @@ inline std::vector<Skin> ParseCatalog(const std::vector<nlohmann::json>& documen
     return skins;
 }
 
-// FO76 lets one skin occupy a weapon at a time; with several, the first attached wins.
+// One skin occupies a weapon at a time; with several, the first attached wins.
 inline const std::string* FindReplacement(std::span<const Models* const> active, std::string_view path)
 {
     if (active.empty() || path.empty()) return nullptr;

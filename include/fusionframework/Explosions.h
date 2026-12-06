@@ -28,4 +28,12 @@ static_assert(sizeof(SpawnData) == 0x90);
 using Listener = void (*)(RE::Explosion* explosion, const SpawnData& data);
 // Listeners run in ascending `order`.
 bool AddListener(std::int32_t order, Listener listener);
+
+// Explosion::CheckInit3D, which loads an explosion's 3D, starts its sounds and shakes the camera. The detour is
+// installed with the first listener. Ascending `order` on both sides.
+using InitBefore = void (*)(RE::Explosion* explosion);
+bool BeforeInit3D(std::int32_t order, InitBefore listener);
+// `initialized`: what the engine returned (the 3D is in).
+using InitAfter = void (*)(RE::Explosion* explosion, bool initialized);
+bool AfterInit3D(std::int32_t order, InitAfter listener);
 }

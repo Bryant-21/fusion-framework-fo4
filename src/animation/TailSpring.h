@@ -47,7 +47,6 @@ namespace bridge::tail
     // back at rest.
     bool Step(std::vector<Bone>& bones, const Params& params, const Input& input);
 
-    // Pelvis motion -> spring input: finite differences of the pelvis position and the model heading, low-passed and capped.
     struct Motion
     {
         kf::Value<3> position{};
@@ -73,7 +72,6 @@ namespace bridge::tail
 
     Chain MakeChain(const anim::Native& pelvisRest, const std::vector<anim::Native>& boneRest);
 
-    // World transforms of the chain's bones for a pelvis world transform and the spring angles.
     std::vector<anim::Native> Pose(const anim::Native& pelvisWorld, const Chain& chain, const std::vector<Bone>& bones);
 
     bool Finite(const anim::Native& transform);

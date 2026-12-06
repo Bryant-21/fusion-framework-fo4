@@ -12,7 +12,6 @@ namespace fusionui::icons {
     };
 
     inline constexpr KeyGlyph kFallbacks[] = {
-        // C.A.M.P. build categories and actions
         {"camp.category.structures", "\xEF\x80\x95"},  // house
         {"camp.category.floors", "\xEF\x80\x8A"},      // table-cells
         {"camp.category.walls", "\xEF\x9B\x99"},       // dungeon
@@ -102,7 +101,7 @@ namespace fusionui::icons {
         {"photo.tab.cinematic", "\xEF\x86\x85"},       // sun
         {"photo.tab.filters", "\xEF\x94\xBF"},         // palette
         {"photo.tab.overlay", "\xEF\x80\xBE"},         // image
-        {"loading.survivalguide", "\xEF\x80\xAD"},     // book (FO76 italic "Survival Guide" wordmark)
+        {"loading.survivalguide", "\xEF\x80\xAD"},     // book
         {"hud.hit.reflected", "\xEF\x8F\xA5"},         // reply
         {"compass.quest.distance", "\xEF\x8F\x85"},    // location-dot
         {"compass.quest.npc", "\xEF\x80\x87"},         // user
@@ -117,8 +116,8 @@ namespace fusionui::icons {
         {"paperdoll.helmet", "\xEF\x80\x87"},          // user
         {"paperdoll.goggles", "\xEF\x80\x87"},         // user
         {"paperdoll.gasmask", "\xEF\x80\x87"},         // user
-        {"loading.vault", "\xEF\x80\x93"},             // gear (FO76's vault cog)
-        {"cursor", "\xEF\x89\x85"},                    // mouse-pointer; FO76 cursor fill; drawn over cursor.outline in one frame
+        {"loading.vault", "\xEF\x80\x93"},             // gear
+        {"cursor", "\xEF\x89\x85"},                    // mouse-pointer; drawn over cursor.outline in one frame
         {"cursor.outline", "\xEF\x89\x85"},            // mouse-pointer
         {"loading.vault.number", "4"},                 // drawn still over the spinning cog
         {"ui.chevron.up", "\xEF\x84\x82"},             // angles-up
@@ -143,7 +142,6 @@ namespace fusionui::icons {
         {"hud.radio", "\xEF\x80\xA8"},                 // volume-high
         {"hud.voice.muted", "\xEF\x84\xB1"},           // microphone-slash
         {"hud.voice.channel", "\xEF\x83\x80"},         // users
-        // Favorites wheel item types
         {"item.type.pistol", "\xEE\x86\x9B"},          // gun
         {"item.type.rifle", "\xEE\x95\x8E"},           // person-rifle
         {"item.type.melee", "\xEF\x9B\xA3"},           // hammer
@@ -161,7 +159,6 @@ namespace fusionui::icons {
         {"item.type.misc", "\xEF\x85\x81"},            // ellipsis
         {"item.type.holotape", "\xEF\x93\x9B"},        // tape
         {"item.unique", "\xEF\x8E\xA5"},               // gem
-        // Currencies
         {"currency.caps.hud", "\xEF\x94\x9E"},         // coins
         {"currency.caps","\xEF\x94\x9E"},             // coins
         {"currency.scrip", "\xEF\x95\x83"},            // receipt
@@ -175,7 +172,6 @@ namespace fusionui::icons {
         {"shop.equipped", ""},             // circle-check
         {"currency.supplies", "\xEF\x91\xA6"},         // box
         {"currency.tadpole", "\xEF\x94\xAE"},          // frog
-        // HUD and status
         {"hud.revive", "\xEF\x91\xB9"},                // kit-medical
         {"hud.hunger", "\xEF\x83\xB5"},                // utensils
         {"hud.thirst", "\xEF\x81\x83"},                // droplet
@@ -193,13 +189,11 @@ namespace fusionui::icons {
         {"hud.rank", "\xE2\x97\x8F"},                  // circle
         {"hud.time.sun", "\xEF\x86\x85"},              // sun
         {"hud.time.moon", "\xEF\x86\x86"},             // moon
-        // Challenges
         {"challenge.daily", "\xEF\x84\xB3"},           // calendar
         {"challenge.weekly", "\xEF\x81\xB3"},          // calendar-days
         {"challenge.world", "\xEF\x82\xAC"},           // globe
         {"challenge.character", "\xEF\x80\x87"},       // user
         {"challenge.complete", "\xE2\x9C\x93"},        // check
-        // Equipment bonuses, legendary, item rows
         {"bonus.damage", "\xEE\x93\x9C"},              // burst
         {"bonus.armor", "\xEF\x8F\xAD"},               // shield-halved
         {"bonus.weight", "\xEF\x97\x8D"},              // weight-hanging
@@ -217,7 +211,6 @@ namespace fusionui::icons {
         {"item.junk", "\xEF\x80\x93"},                 // gear
         {"stat.ammo", "\xEE\x86\x9B"},                 // gun
         {"stat.damage", "\xEF\x81\x9B"},               // crosshairs
-        // Damage types
         {"damage.ballistic", "\xEF\x81\x9B"},          // crosshairs
         {"damage.energy", "\xE2\x9A\xA1"},             // bolt
         {"damage.fire", "\xEF\x81\xAD"},               // fire
@@ -226,14 +219,13 @@ namespace fusionui::icons {
         {"damage.radiation", "\xEF\x9E\xB9"},          // radiation
         {"damage.explosive", "\xEF\x87\xA2"},          // bomb
         {"damage.bleed", "\xEF\x81\x83"},              // droplet
-        // Resistances (FO76 draws them apart from damage only for ballistic: shield vs crosshair)
+        // Resistances (told apart from damage only for ballistic: shield vs crosshair)
         {"resist.ballistic", "\xEF\x8F\xAD"},          // shield-halved
         {"resist.energy", "\xE2\x9A\xA1"},             // bolt
         {"resist.fire", "\xEF\x81\xAD"},               // fire
         {"resist.cold", "\xE2\x9D\x84"},               // snowflake
         {"resist.poison", "\xE2\x98\xA0"},             // skull-crossbones
         {"resist.radiation", "\xEF\x9E\xB9"},          // radiation
-        // HUD meters and combat
         {"hud.rads", "\xEF\x9E\xB9"},                  // radiation
         {"hud.ap", "\xE2\x9A\xA1"},                    // bolt
         {"hud.crit.star", "\xE2\xAD\x90"},             // star
@@ -251,7 +243,6 @@ namespace fusionui::icons {
         {"hud.overheat", "\xEF\x81\xAD"},              // fire
         {"hud.fusioncore", "\xEF\x97\x9F"},            // car-battery
         {"hud.feral", "\xEF\x95\x96"},                 // face-angry
-        // Active-effect cards
         {"effect.mutation", "\xEF\x91\xB1"},           // dna
         {"effect.disease", "\xEE\x81\xB4"},            // virus
         {"effect.radiation", "\xEF\x9E\xB9"},          // radiation
@@ -284,7 +275,6 @@ namespace fusionui::icons {
         {"effect.chargeup", "\xEF\x9B\xA3"},           // hammer
         {"effect.buff.positive", "\xEF\x81\x95"},      // circle-plus
         {"effect.buff.negative", "\xEF\x81\x96"},      // circle-minus
-        // Compass markers
         {"compass.quest", "\xE2\x99\xA6"},             // diamond
         {"compass.quest.main", "\xE2\x96\xA0"},        // square
         {"compass.enemy", "\xE2\x97\x8F"},             // circle
@@ -357,6 +347,12 @@ namespace fusionui::icons {
         {"fo76.crosshair.shotgun", ""},
         {"fo76.crosshair.sniper", ""},
         {"fo76.crosshair.sniper_ring", ""},
+        {"fo76.tutorial.head0", ""},
+        {"fo76.tutorial.head0.skin", ""},
+        {"fo76.tutorial.head1", ""},
+        {"fo76.tutorial.head1.skin", ""},
+        {"fo76.tutorial.head2", ""},
+        {"fo76.tutorial.head2.skin", ""},
     };
 
     inline constexpr const char* kPlaceholderGlyph = "\xEF\x81\x99";  // circle-question

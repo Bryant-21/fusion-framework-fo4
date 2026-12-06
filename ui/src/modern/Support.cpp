@@ -1,4 +1,5 @@
 #include "fusionui/modern/Support.h"
+#include "kit/Localization.h"
 
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
@@ -40,8 +41,8 @@ namespace fusionui::modern {
 
     void SupportPage() {
         const auto& fonts = theme::CurrentFonts();
-        w::Title("Support");
-        w::Wrapped("I do this for free, but you can support me below.", theme::Muted);
+        w::Title(localization::Text("Support"));
+        w::Wrapped(localization::Text("I do this for free, but you can support me below."), theme::Muted);
         ImGui::Dummy({0, theme::Px(10)});
 
         const float cardWidth = std::min(theme::Px(420), ImGui::GetContentRegionAvail().x);
@@ -74,6 +75,6 @@ namespace fusionui::modern {
             ImGui::PopID();
         }
         ImGui::Dummy({0, theme::Px(6)});
-        w::Muted("Links open in your web browser; the game keeps running.");
+        w::Muted(localization::Text("Links open in your web browser; the game keeps running."));
     }
 }

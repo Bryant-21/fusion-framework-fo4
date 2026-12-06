@@ -1,4 +1,5 @@
 #include "styles/common/Menus.h"
+#include "styles/Controls.h"
 #include "styles/Frames.h"
 #include "fusionui/Common.h"
 
@@ -15,24 +16,14 @@ namespace fusionui::styles::menus {
             for (const auto& text : lines) y = Wrapped(x, y, size, width, text, ink, false, Align::Left) + 2;
             return y;
         }
-
-        int Action(float x, float y, float width, std::string_view text, ImU32 ink, const char* key, std::uint32_t pad) {
-            const auto min = At(x, y), max = At(x + width, y + 29);
-            const bool hover = ImGui::IsMouseHoveringRect(min, max);
-            Panel(x, y, width, 29, Fade(ink, hover ? 1.0F : 0.65F));
-            if (common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD)
-                common::PadGlyph(kit::Canvas(), At(x + 17, y + 14), Px(9), pad, ink);
-            else Text(x + 8, y + 6, 13, key, ink, Align::Left, false, 48);
-            Text(x + 59, y + 6, 15, text, ink, Align::Left, false, width - 67);
-            return hover && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        }
     }
 
     int DrawDailyOps(const DailyOpsReport& report, const Palette& palette, float alpha) {
         Anchor(Edge::Center);
+        // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
+        const ShadowScope menuShadow(modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout4 ? TextShadow::None : TextShadow::Soft);
         const auto ink = Fade(palette.hud, alpha);
-        Panel(210, 78, 860, 570, ink);
-        Text(640, 96, 30, "DAILY OPS", ink, Align::Center);
+        TitledPanel(210, 78, 860, 570, "DAILY OPS", ink);
         if (!report.rewardsPage) {
             Text(640, 146, 17, report.timeLabel + "  " + report.time, ink, Align::Center, true, 800);
             float y = 183;
@@ -95,8 +86,10 @@ namespace fusionui::styles::menus {
             }
             Text(640, 580, 12, report.tooltip, ink, Align::Center, false, 800);
         }
-        if (!report.rewardsPage && Action(365, 604, 310, report.viewRewards, ink, "Enter", FUSIONUI_PAD_A)) return 0;
-        if (Action(report.rewardsPage ? 485.0F : 695.0F, 604, report.rewardsPage ? 310.0F : 220.0F, report.exit, ink, "Esc", FUSIONUI_PAD_B)) return 1;
-        return -1;
+        std::vector<fo4::Hint> hints;
+        if (!report.rewardsPage) hints.push_back({FUSIONUI_PAD_A, "Enter", report.viewRewards.c_str()});
+        hints.push_back({FUSIONUI_PAD_B, "Esc", report.exit.c_str()});
+        const int clicked = controls::ScreenHints(hints, ink);
+        return clicked < 0 ? -1 : report.rewardsPage ? 1 : clicked;
     }
 }

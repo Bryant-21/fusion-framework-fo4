@@ -117,7 +117,8 @@ namespace fusionui::core::hudlayout {
     Layout Read(const cfg::Document& document, Family family, std::string_view preset) {
         Layout layout;
         for (const auto& info : kComponents) {
-            const auto table = Table(family, preset, info.key);
+            auto table = Table(family, preset, info.key);
+            if (info.from != Id::None && !document.Table(table)) table = Table(family, preset, InfoOf(info.from).key);
             auto& t = layout[info.id];
             const auto finite = [](double v, float fallback) { return std::isfinite(v) ? static_cast<float>(v) : fallback; };
             t.x = finite(document.GetFloat(table, "x", 0), 0);

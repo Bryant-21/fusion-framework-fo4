@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-// Per-plugin JSON catalog contract (B21_TalesFromAppalachia/docs/2026-10-12-plugin-catalogs-plan.md, sections 1-2).
+// Per-plugin JSON catalog contract.
 // Pure logic: no RE:: types. Mirrored by creation_lib/catalog/plugin_catalog.py; both run
 // creation_lib/resources/catalog_schemas/plugin_catalog_cases.json.
 namespace fusionframework::catalog {

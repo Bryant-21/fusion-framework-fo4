@@ -1,6 +1,7 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Config.h"
+#include "fusionframework/Hooks.h"
 #include "fusionframework/Paths.h"
 #include "FrameworkToml.h"
 #include "GameIDs.h"
@@ -25,6 +26,40 @@ std::atomic_int sexChoice{-1};
 std::mutex stepMutex;
 std::map<std::string, CharacterStep, std::less<>> characterSteps;
 std::atomic_bool stepPending{};
+std::mutex introMutex;
+std::map<std::string, std::string, std::less<>> introVideos;
+
+using BinkOpen = void* (*)(const char*, std::uint32_t);
+BinkOpen originalBinkOpen{};
+
+std::optional<std::string> IntroVideo(std::string_view id)
+{
+    const std::scoped_lock lock(introMutex);
+    const auto found = introVideos.find(id);
+    return found == introVideos.end() ? std::nullopt : std::optional{found->second};
+}
+
+// Tales hooks the same export with its own MinHook for tales.vault76; the two detours chain.
+void* BinkOpenHook(const char* path, std::uint32_t flags)
+{
+    if (path && IsNewGameIntro(path)) {
+        const auto selected = Selected();
+        if (const auto video = IntroVideo(selected)) {
+            if (video->empty()) {
+                spdlog::info("alternate start: {} skips Fallout 4's intro", selected);
+                return nullptr;
+            }
+            const auto target = ReplacedIntroPath(path, *video);
+            if (auto* movie = originalBinkOpen(target.c_str(), flags)) {
+                spdlog::info("alternate start: {} plays {} as the intro", selected, target);
+                return movie;
+            }
+            spdlog::error("alternate start: {} did not open; Fallout 4's intro is skipped", target);
+            return nullptr;
+        }
+    }
+    return originalBinkOpen(path, flags);
+}
 
 bool FromPlugin(const RE::TESForm& form, std::string_view plugin)
 {
@@ -57,7 +92,7 @@ public:
     void operator()(std::uint8_t button) override { sexChoice = button == 1 ? 1 : 0; }
 };
 
-// Male / Female message box; SexChoice() reads -1 until a button is pressed.
+// SexChoice() reads -1 until a button is pressed.
 void ShowSexChoice(std::monostate)
 {
     sexChoice = -1;
@@ -114,7 +149,7 @@ bool IsSelectedNative(std::monostate, RE::BSFixedString id)
     return IsSelected(id.c_str());
 }
 
-// Opens the character step registered for id on the UI thread; false (and nothing pending) when there is none.
+// UI thread.
 bool ShowCharacterStepNative(std::monostate, RE::BSFixedString id)
 {
     CharacterStep open{};
@@ -157,8 +192,31 @@ void SuppressStartGameQuests(std::string_view id, std::string_view plugin, std::
     suppressions.push_back(std::move(entry));
 }
 
-// Main thread (F4SE messages): restores the flags cleared for the previous selection, then clears the selected
-// start's. Quests already started in a save are unaffected; the flag only gates the new-game start.
+void ReplaceIntro(std::string_view id, std::string_view video)
+{
+    if (id == kVanilla || !IsValidId(id)) {
+        spdlog::error("alternate start: intro for invalid start id '{}' not registered", id);
+        return;
+    }
+    const std::scoped_lock lock(introMutex);
+    introVideos.insert_or_assign(std::string{id}, std::string{video});
+}
+
+// The start is read again at each BinkOpen, so a selection changed in the settings applies to the next new game.
+void InstallIntroRoute()
+{
+    {
+        const std::scoped_lock lock(introMutex);
+        if (introVideos.empty() || originalBinkOpen) return;
+    }
+    auto* module = ::GetModuleHandleW(L"bink2w64.dll");
+    const auto target = module ? reinterpret_cast<std::uintptr_t>(::GetProcAddress(module, "BinkOpen")) : 0;
+    if (!target || !hooks::Install({target, reinterpret_cast<void*>(BinkOpenHook), reinterpret_cast<void**>(&originalBinkOpen)},
+                                   "alternate start intro"))
+        spdlog::error("alternate start: BinkOpen not hooked; Fallout 4's intro plays under every start");
+}
+
+// Main thread (F4SE messages). Quests already started in a save are unaffected. The flag only gates the new-game start.
 void ApplySuppression()
 {
     const auto selected = Selected();

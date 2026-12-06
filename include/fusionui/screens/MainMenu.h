@@ -6,8 +6,8 @@
 #include <vector>
 
 namespace fusionui::screens::mainmenu {
-    // A picture the selected large title row shows, placed as FO76 places its Vault Boy: x from the row's label
-    // left edge, y from the top of its banner, stage units.
+    // A picture the selected large title row shows, placed with x from the row's label left edge and y from
+    // the top of its banner, stage units.
     struct RowArt {
         ImTextureID texture{};
         float x = 0, y = 0, width = 0, height = 0;

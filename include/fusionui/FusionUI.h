@@ -1,6 +1,7 @@
 #pragma once
 #include "fusionui/Abi.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace F4SE { class MessagingInterface; }
@@ -33,9 +34,8 @@ namespace fusionui {
         // Right stick shows and moves a pointer that A clicks. Views that drive their own pointer
         // (the map) turn this off.
         bool padPointer = true;
-        // Kit sizes follow common::UiScale (the Windows display scale, or the DLL's override; see
-        // fusionui/Common.h). Views laid out in physical
-        // pixels, like the map's former web UI, turn this off and scale with the text scale alone.
+        // Kit sizes follow common::UiScale (see fusionui/Common.h). Views laid out in physical pixels turn this off
+        // and scale with the text scale alone.
         bool scaleWithResolution = true;
         // Draw this client's content inside MOD SETTINGS, with a shared mod selector on the left.
         bool settings = false;
@@ -50,6 +50,21 @@ namespace fusionui {
         // Overlays hide while a save or cell loads and while the screen fades (they draw above LoadingMenu and
         // FaderMenu); only a client that draws the load screen itself opts out.
         bool drawsDuringLoad = false;
+        // Puts every setting on this page back to its default; the page header then shows "Reset all" with a confirm popup.
+        // Render thread.
+        void (*settingsReset)() = nullptr;
+        // A modal that reads no game state may open over the title menu too (a message box the engine shows there);
+        // others are refused until a game is loaded. An overlay with it draws over the title menu (the menu's own
+        // art); others hide there. Older DLLs ignore it and refuse.
+        bool opensAtTitle = false;
+        // While the pause menu is open (Esc, or FO4 pausing on its own when the window loses focus) every client hides,
+        // and a modal gives up input and cursor but stays open and comes back when the menu closes. Opt in only for what
+        // belongs over the pause menu: its own rows, or a box mirroring a vanilla menu shown over it. Settings pages
+        // and a load screen during a load show without it.
+        // The tail padding 1.2 headers ended with. Their size argument covers it, so it is never read as an option.
+        std::uint8_t reservedPadding[7]{};
+        bool showsOverPauseMenu = false;
+        // New fields go here, at the end: Register reads only as much of this struct as the caller's headers had.
     };
 
     class Client {
@@ -69,11 +84,15 @@ namespace fusionui {
     };
 
     // Must be called before the game reaches kPostLoad completion or any time after; calls made
-    // before kPostLoad are queued. `client` must outlive the plugin.
-    bool Register(Client& client, const ClientOptions& options);
+    // before kPostLoad are queued. `client` must outlive the plugin. Leave `optionsSize` at its default: it tells the
+    // DLL how long the caller's ClientOptions is, so a plugin built against older headers keeps working on a newer DLL.
+    bool Register(Client& client, const ClientOptions& options, std::size_t optionsSize = sizeof(ClientOptions));
     // Main-thread safe from any thread (marshaled). Returns false if another modal holds focus
     // or no host is available.
     bool Open(Client& client);
+    // As Open, but over the focused modal instead of being refused: that one stays drawn underneath, without input,
+    // and gets focus back when this client closes. Use it for a window a modal opens from itself (the map's Challenges).
+    bool OpenOver(Client& client);
     void Close(Client& client);
     void SetPausesGame(Client& client, bool pausesGame);
     bool IsOpen(const Client& client);

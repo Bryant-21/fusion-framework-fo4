@@ -7,7 +7,7 @@ class Actor;
 class TESObjectWEAP;
 }
 
-// Source-game bows and crossbows (moved from Northern Fables): the weapons and arrows/bolts of every
+// Source-game bows and crossbows: the weapons and arrows/bolts of every
 // Data/F4SE/Plugins/FusionFramework/Weapons/<plugin>.json whose plugin is loaded. A cataloged bow in an actor's right hand
 // is kept loaded with compatible ammunition and fires on the source graph's arrowRelease event (graph or animation bridge).
 // [Bows] in FusionFramework.toml switches it and its Skyrim stagger. Nothing hooks or ticks without a catalog.

@@ -1,6 +1,6 @@
 #pragma once
-// kNVSE-style clip overrides (docs/animation-bridge.md "Clip overrides"): the converter's clip tables and the override
-// registry, engine-free so the host tests (tests/animation/ClipOverrideTests.cpp) cover them.
+// kNVSE-style clip overrides: the converter's clip tables and the override registry, engine-free so the host tests
+// (tests/animation/ClipOverrideTests.cpp) cover them.
 
 #include <algorithm>
 #include <cstdint>
@@ -170,7 +170,6 @@ namespace bridge::clips
         return table;
     }
 
-    // A registration: a script command's or an AnimGroupOverride folder's KF.
     struct Override
     {
         Scope scope{ Scope::Everyone };

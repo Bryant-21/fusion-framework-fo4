@@ -1,8 +1,7 @@
 #pragma once
-// FO76's keypad menu (keypadmenu.swf) drawn natively. FO76 draws only KeyRects_mc, the 4 x 3 selector frames
-// over the 3D keypad it zooms the camera to; with no keypad model on screen the keys, title, code readout and
-// hint bar are drawn under FO76's frames at their 16:9 positions. Draw inside fo4::BeginMenu(id, dim,
-// kFo76Stage).
+// The fo76 style's keypad menu drawn natively: the 4 x 3 selector frames over the 3D keypad the camera zooms to.
+// With no keypad model on screen the keys, title, code readout and hint bar are drawn under the frames at their
+// 16:9 positions. Draw inside fo4::BeginMenu(id, dim, kFo76Stage).
 #include "fusionui/fo76/Theme.h"
 #include "core/Keypad.h"
 

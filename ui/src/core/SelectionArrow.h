@@ -10,11 +10,10 @@ namespace fusionui::core::selection {
     struct Point { float x, y; };
     struct Chevron { std::array<Point, 3> points; float thickness; };
 
-    // `edge` is the bar's end, `dir` +1 when the arrow points right and -1 when left; top and bottom bound the row.
+    // `dir` is +1 when the arrow points right, -1 when left.
     inline Chevron ChevronStroke(float edge, float dir, float top, float bottom) {
         const float mid = (top + bottom) / 2, half = (bottom - top) / 2;
         const float tip = edge + dir * (kPoint + kGap + kBand / 2), back = tip - dir * kArm;
-        // The band's width along the row, turned into the stroke's width across the arm.
         const float thickness = kBand * half / std::hypot(kArm, half);
         // A butt cap sticks out of the row by half the stroke times the arm's slope; pull the ends in by that much.
         const float inset = thickness / 2 * kArm / std::hypot(kArm, half);

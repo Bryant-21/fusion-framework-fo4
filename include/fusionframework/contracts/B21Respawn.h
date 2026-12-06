@@ -33,14 +33,14 @@ struct B21Respawn_Standing
 struct B21Respawn_Hooks
 {
     std::uint32_t size;
-    // True when the mod kept the player alive (a death-preventing perk); nothing else happens.
+    // True when the mod kept the player alive (a death-preventing perk). Nothing else happens then.
     bool (*interceptDeath)(RE::PlayerCharacter* player);
     // A B21Respawn_DeathHandling for this death.
     std::int32_t (*classifyDeath)(RE::PlayerCharacter* player);
     // RESPAWN on a B21Respawn_DeathScreen death, and after loading a save made on one. True once attempted; false
     // while the mod cannot recover yet (B21_Respawn retries for a few seconds of play).
     bool (*recoverAfterDeath)();
-    // The mod's own reviver (a perk that sends a stranger): true when it should come for this lethal hit.
+    // The mod's own reviver (a perk that sends a stranger). True when it should come for this lethal hit.
     bool (*reviverRolls)(RE::PlayerCharacter* player);
     // Places that reviver beside the player; null when it cannot.
     RE::Actor* (*reviverSpawn)(RE::PlayerCharacter* player);

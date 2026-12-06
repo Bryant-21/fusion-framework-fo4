@@ -1,6 +1,7 @@
 #include "styles/fo76/DailyOps.h"
 #include "styles/fo76/HudDraw.h"
 #include "fusionui/fo76/Theme.h"
+#include "styles/Controls.h"
 
 #include <algorithm>
 #include <array>
@@ -18,8 +19,10 @@ namespace fusionui::fo76::dailyops {
         constexpr ImU32 kBlack = IM_COL32(0, 0, 0, 255);
         constexpr ImU32 kWhite = IM_COL32(255, 255, 255, 255);
 
-        // A Flash text field placed by its top edge and font size (2-unit gutter, then the ascender).
-        void Field(float x, float top, float size, std::string_view text, ImU32 color, bool bold, Align align, Fx fx = {}) {
+        // A text field placed by its top edge and font size (2-unit gutter, then the ascender), under the menu
+        // text shadow.
+        constexpr Fx kMenuText{&kTextShadow};
+        void Field(float x, float top, float size, std::string_view text, ImU32 color, bool bold, Align align, Fx fx = kMenuText) {
             Caps(x, top + 2.0F + kCapTopEm * size, size * kCapEm, text, color, bold, align, 0.0F, fx);
         }
 
@@ -41,20 +44,19 @@ namespace fusionui::fo76::dailyops {
         Anchor(Edge::Center);
         auto* list = fo4::Canvas();
         const float frame = report.age * 30.0F;
-        // Background (bitmap 12): slanted dark panel, blue rim, the skull watermark bottom right.
+        // Background: slanted dark panel, blue rim, the skull watermark bottom right.
         const std::array<ImVec2, 4> panel{ImVec2{63.9F, 79.8F}, {1663.9F, 79.8F}, {1852.9F, 960.8F}, {249.9F, 960.8F}};
         Poly(panel, 0, Fade(IM_COL32(16, 19, 22, 231), alpha));
         Outline(panel, 0, Fade(IM_COL32(53, 75, 102, 255), alpha), 2.0F);
         Icon("dailyops.logo", 1690, 845, 210, IM_COL32(43, 127, 192, 255), alpha * 0.45F);
         if (icons::HasArt("dailyops.wordmark")) Icon("dailyops.wordmark", 940.85F, 189.55F, 428.0F, kWhite, alpha);
         else Field(940.85F, 150, 64, "DAILY OPS", Fade(kWhite, alpha), true, Align::Center);
-        constexpr DropShadow kCopy{kBlack, 45.0F, 2.0F, 0.0F, 1.0F};
         const auto rank = [&](int i, const DailyOpsRank& r, int unearnedBefore, float a) {
             constexpr float kCx[] = {531.0F, 936.1F, 1354.0F};
             const float cx = kCx[i];
             const auto pose = DailyOpsRankAt(r.state, unearnedBefore, frame);
-            // Earned layout at pose 1, the measured locked layout at the locked scales; old ranks are darkened
-            // (-33 a channel) and so is everything still locked.
+            // Earned layout at pose 1, the locked layout at the locked scales. Old ranks are darkened
+            // (-33 a channel), and so is everything still locked.
             const float u = (pose.title - 0.596F) / (1.0F - 0.596F), v = (pose.time - 0.85F) / 0.15F;
             const float dim = r.state == DailyOpsRank::State::Previously ? 0.75F : 0.75F + 0.25F * std::clamp(u, 0.0F, 1.0F);
             const auto blue = Fade(Mix(IM_COL32(43, 127, 192, 255), kBlack, 1.0F - dim), a);
@@ -64,16 +66,15 @@ namespace fusionui::fo76::dailyops {
             if (pose.lockAlpha > 0)
                 Icon("item.locked", cx + 4 - pose.lockShift, 594.3F - pose.lockShift, 64 * pose.lock, kWhite, a * pose.lockAlpha, kGlowOnly);
             if (r.state != DailyOpsRank::State::Locked && pose.note > 0) {
-                // "RANK ACHIEVED" / "PREVIOUSLY EARNED" over the shield, 70 px in two lines with a black halo.
-                constexpr DropShadow kRankHalo{kBlack, 0.0F, 0.0F, 8.0F, 1.0F};
+                // "RANK ACHIEVED" / "PREVIOUSLY EARNED" over the shield, 70 px in two lines.
                 const auto lines = Wrap(r.note, 70 * kCapEm, 220, true);
                 float top = 600.0F - 42.0F * static_cast<float>(lines.size());
                 for (const auto& line : lines) {
-                    Field(cx, top, 70, line, Fade(kWhite, a * pose.note), true, Align::Center, {&kRankHalo});
+                    Field(cx, top, 70, line, Fade(kWhite, a * pose.note), true, Align::Center);
                     top += 84.0F;
                 }
             }
-            Field(cx, 727.7F + 48.3F * u, 47.7F + 32.3F * u, r.title, Fade(Mix(kWhite, kBlack, 1.0F - dim), a), true, Align::Center, {&kCopy});
+            Field(cx, 727.7F + 48.3F * u, 47.7F + 32.3F * u, r.title, Fade(Mix(kWhite, kBlack, 1.0F - dim), a), true, Align::Center);
             Field(cx, 784.3F + 86.1F * v, 20.4F + 3.6F * v, r.time, Fade(kWhite, a * dim), true, Align::Center);
             if (r.state == DailyOpsRank::State::Locked && !r.note.empty())
                 Field(cx, 812.0F, 20.4F, r.note, Fade(kWhite, a * 0.75F), true, Align::Center);
@@ -138,7 +139,8 @@ namespace fusionui::fo76::dailyops {
         std::vector<fo4::Hint> hints;
         if (!report.rewardsPage) hints.push_back({FUSIONUI_PAD_A, "Enter", report.viewRewards.c_str()});
         hints.push_back({FUSIONUI_PAD_B, "Esc", report.exit.c_str()});
-        const int clicked = fo76::HintBar(hints, 982.5F);
+        const int clicked = styles::controls::ScreenHints(hints, theme::Hud(theme::Ink));
+        CornerPlate("Daily Ops");
         return clicked < 0 ? -1 : report.rewardsPage ? 1 : clicked;
     }
 }

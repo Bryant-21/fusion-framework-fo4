@@ -26,7 +26,6 @@ namespace fusionui::core {
         std::uint32_t Panels(FUSIONUI_SettingsPanel* panels, std::uint32_t capacity) const;
 
         void SetIndex(FUSIONUI_ClientId id, const FUSIONUI_SettingsEntry* entries, std::uint32_t count);
-        // Every query word must appear in a panel name or in an entry's label, section or help; best first.
         std::uint32_t Search(std::string_view query, FUSIONUI_SettingsHit* out, std::uint32_t capacity) const;
         void QueueJump(FUSIONUI_ClientId id, std::string_view page, std::string_view label);
         bool TakeJump(FUSIONUI_ClientId id, FUSIONUI_SettingsHit& out);

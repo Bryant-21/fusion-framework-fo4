@@ -1,7 +1,7 @@
 #pragma once
-// Fallout 76's title menu, pause menu, settings page and loading screen, drawn natively. Each screen is a
+// The fo76 style's title menu, pause menu, settings page and loading screen, drawn natively. Each screen is a
 // plain view model in, a result out: the owner (Tales' MainMenuUi) fills the rows from the live vanilla
-// list each frame and acts on what the result reports. Positions are FO76's 1920 x 1080 stage
+// list each frame and acts on what the result reports. Positions are in the 1920 x 1080 stage
 // (core/MainMenuLayout.h); the lists hug the left screen edge. Draw inside fo4::BeginMenu(id, 0, kFo76Stage).
 #include "fusionui/fo76/Theme.h"
 #include "core/MainMenuLayout.h"

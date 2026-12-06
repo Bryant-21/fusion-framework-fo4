@@ -1,4 +1,5 @@
 #include <F4SE/F4SE.h>
+#include "kit/Localization.h"
 #include <RE/Fallout.h>
 
 #include "fusionui/fo4/MenuRefs.h"
@@ -307,7 +308,7 @@ namespace fusionui::game::McmRuntime {
             void Draw(const FrameContext&) override {
                 // MCM rows read and write the save's scripts and globals, which do not exist at the title menu.
                 if (GameState::AtTitle()) {
-                    ImGui::TextDisabled("Load a save to change this mod's settings.");
+                    ImGui::TextDisabled("%s", localization::Text("Load a save to change this mod's settings.").c_str());
                     return;
                 }
                 std::size_t page{};

@@ -1,7 +1,4 @@
 #pragma once
-// Navigation of FO76's C.A.M.P. build menu, engine-free: the category list (each main category, plus the
-// sub-categories of the selected one), the item tile column and the selected tile's variant grid. The
-// menu reports the new state; the owner keeps it and republishes the items when the category changes.
 #include <algorithm>
 #include <span>
 #include <vector>
@@ -14,10 +11,10 @@ namespace fusionui::core::camp {
         int category = 0;
         int sub = -1;  // sub-category of `category`, -1 for the main row
         int item = 0;
-        int firstRow = 0;   // first visible category row (rows as RowsOf lists them)
-        int firstItem = 0;  // first visible tile
+        int firstRow = 0;
+        int firstItem = 0;
         int variant = 0;           // in the selected tile's variant grid; kept while the grid loses focus
-        int firstVariantRow = 0;   // first visible grid row
+        int firstVariantRow = 0;
     };
 
     struct NavInput {
@@ -38,24 +35,22 @@ namespace fusionui::core::camp {
         int variants = 0;  // the selected tile's variants; fewer than 2 has no grid
         int variantColumns = 3, visibleVariantRows = 8;
         bool horizontalStrips = false;
-        // FO76's sortSelectedToTop (Build): the list starts at the selected main category, its sub-categories
-        // below it, so an opened category takes over the panel. Modify lists every row.
+        // Build: the list starts at the selected main category, its sub-categories below it, so an opened category
+        // takes over the panel. Modify lists every row.
         bool selectedToTop = true;
     };
 
     struct NavStep {
         NavState state;
         bool categoryChanged = false, itemChanged = false, focusChanged = false, variantChanged = false;
-        bool activate = false;  // accept on an item or a variant
-        bool back = false;      // cancel on the category list
+        bool activate = false;
+        bool back = false;
     };
 
     struct Row {
         int category, sub;
     };
 
-    // Category rows: every main category, an opened one (a sub-category selected) followed by its sub-categories,
-    // as FO76's BSNestedList lists them. Step's firstRow decides which are shown.
     inline std::vector<Row> RowsOf(const NavShape& shape, int category, bool opened) {
         std::vector<Row> rows;
         for (int c = 0; c < static_cast<int>(shape.subCounts.size()); ++c) {
@@ -72,13 +67,12 @@ namespace fusionui::core::camp {
         return 0;
     }
 
-    // First row so that `selected` is fully inside `viewport`, moving `first` as little as possible.
     inline int FollowRows(int first, int selected, std::span<const float> heights, float viewport) {
         const int count = static_cast<int>(heights.size());
         if (count == 0) return 0;
         selected = std::clamp(selected, 0, count - 1);
         first = std::clamp(first, 0, selected);
-        const auto span = [&](int from, int to) {  // height of rows [from, to]
+        const auto span = [&](int from, int to) {
             float h = 0;
             for (int i = from; i <= to; ++i) h += heights[i];
             return h;
@@ -102,8 +96,6 @@ namespace fusionui::core::camp {
         return shape.subRow;
     }
 
-    // Variants: a 3-wide grid; up / down move a row and stop at the ends, left from the first column goes
-    // back to the tiles (FO76's edge bounce).
     inline void StepVariants(NavState& s, const NavShape& shape, const NavInput& in, NavStep& out) {
         const int cols = std::max(1, shape.variantColumns);
         const int col = s.variant % cols;
@@ -137,11 +129,11 @@ namespace fusionui::core::camp {
                 s.category = rows[at].category;
                 s.sub = rows[at].sub;
             } else if ((in.accept || in.dx > 0) && s.sub < 0 && categories && shape.subCounts[s.category] > 0) {
-                s.sub = 0;  // open the category
+                s.sub = 0;
             } else if ((in.accept || in.dx > 0) && shape.items > 0) {
                 s.focus = Focus::Items;
             } else if ((in.cancel || (input.dx < 0 && !shape.horizontalStrips)) && s.sub >= 0) {
-                s.sub = -1;  // collapse the opened category (Left too, as the user asked)
+                s.sub = -1;
             } else if (in.cancel) {
                 out.back = true;
             }

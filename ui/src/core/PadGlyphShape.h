@@ -6,8 +6,6 @@
 #include <string_view>
 
 namespace fusionui::core::padglyph {
-    // FO4's Controller_Buttons font: face buttons and sticks are circles, bumpers stadiums, triggers tabs
-    // rounded on top; the rest (View, Menu, D-pad) a rounded box.
     enum class Shape : std::uint8_t { Circle, Bumper, Trigger, Box };
 
     constexpr Shape ShapeOf(std::uint32_t button) {
@@ -28,7 +26,6 @@ namespace fusionui::core::padglyph {
         return shape == Shape::Circle ? 2.0F * r : std::max(2.6F * r, textWidth + r);
     }
 
-    // A two-letter name (LS, RS, L3) shrinks to fit inside its circle.
     constexpr float TextScale(Shape shape, float r, float textWidth) {
         const float room = 1.45F * r;
         return shape == Shape::Circle && textWidth > room ? room / textWidth : 1.0F;
@@ -40,17 +37,15 @@ namespace fusionui::core::padglyph {
 
     constexpr float Stroke(float r) { return std::max(1.5F, 0.14F * r); }
 
-    // assets/pads/<xbox|playstation>/<name>.png: the shipped button art, cropped to its ink.
     constexpr std::string_view ArtName(std::uint32_t button) {
         constexpr std::string_view kNames[]{"a", "b", "x", "y", "lb", "rb", "lt", "rt", "back", "start", "ls", "rs",
                                             "dpad_up", "dpad_down", "dpad_left", "dpad_right"};
         return button < std::size(kNames) ? kNames[button] : std::string_view{};
     }
 
-    // The PNGs are cropped to their ink, so their anti-aliased edge sat on the quad's edge and the rasteriser cut it
-    // off. They load inside transparent padding of at least kArtBleed texels a side (a texel still at mip 4, about
-    // the smallest a hint glyph samples), rounded up to a multiple of 32 so the first five mips halve without
-    // dropping an odd last row.
+    // The PNGs are cropped to their ink, so the rasteriser would cut their anti-aliased edge at the quad's edge. They
+    // load inside transparent padding of at least kArtBleed texels a side (a texel still at mip 4, about the smallest
+    // a hint glyph samples), rounded up to a multiple of 32 so the first five mips halve without dropping an odd row.
     inline constexpr int kArtBleed = 16;
     constexpr int PaddedExtent(int ink) { return (ink + 2 * kArtBleed + 31) / 32 * 32; }
     constexpr int PadOffset(int ink) { return (PaddedExtent(ink) - ink) / 2; }
@@ -75,20 +70,16 @@ namespace fusionui::core::padglyph {
     constexpr bool LetteredPlayStationArt(std::uint32_t button) {
         return button >= FUSIONUI_PAD_LB && button <= FUSIONUI_PAD_START;
     }
-    // Options and Share are a box that stretches its middle to fit the word.
     constexpr bool StretchesToLabel(std::uint32_t button) { return button == FUSIONUI_PAD_BACK || button == FUSIONUI_PAD_START; }
 
     inline constexpr float kLabelCap = 0.55F;  // capitals' share of the art's height
     inline constexpr float kLabelFit = 0.8F;   // widest the label may run across fixed-width art
 
-    // Font size for a label whose capitals stand `capPerEm` of an em and that runs `widthPerEm` ems wide: kLabelCap of
-    // the art's height, shrunk to kLabelFit of its width unless the art stretches.
     constexpr float LabelFontSize(Size art, float capPerEm, float widthPerEm, bool stretches) {
         if (capPerEm <= 0) return 0;
         const float size = kLabelCap * art.height / capPerEm;
         return stretches || widthPerEm <= 0 ? size : std::min(size, kLabelFit * art.width / widthPerEm);
     }
 
-    // A stretching box keeps half its height of margin around the label and never shrinks below its art.
     constexpr float LabelBoxWidth(Size art, float textWidth) { return std::max(art.width, textWidth + 0.5F * art.height); }
 }

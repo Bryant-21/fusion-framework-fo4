@@ -1,4 +1,5 @@
 #include "perf/Overlay.h"
+#include "kit/Localization.h"
 #include "perf/PerfHost.h"
 #include "game/GameState.h"
 #include "fusionui/Common.h"
@@ -89,8 +90,6 @@ namespace fusionui::perf {
             return {*high, *low, static_cast<float>(sum / static_cast<double>(values.size()))};
         }
 
-        // A plot box with a labelled value axis (top, middle, 0) and time axis (window ... now), faint grid,
-        // smoothed traces, and a dot where the first trace peaks and bottoms out.
         void DrawGraph(const char* id, std::initializer_list<Trace> traces, float top, float windowSeconds, float width, float height) {
             auto* list = ImGui::GetWindowDrawList();
             const float textHeight = ImGui::GetTextLineHeight();
@@ -153,7 +152,6 @@ namespace fusionui::perf {
             list->AddRect(min, max, sp.edge);
         }
 
-        // A colour swatch, a name and a right-aligned value, the way PresentMon lists its series.
         void DrawLegendRow(ImU32 color, const char* label, const std::string& value, float valueX) {
             const float side = ImGui::GetTextLineHeight() * 0.7F;
             const auto pos = ImGui::GetCursorScreenPos();
@@ -175,7 +173,6 @@ namespace fusionui::perf {
             float labelWidth = 0.0F;
             for (const auto& line : lines)
                 if (!line.header) labelWidth = std::max(labelWidth, ImGui::CalcTextSize(line.label.c_str()).x);
-            // Measured from where the lines start, so a column of the full list lines up too.
             const float startX = ImGui::GetCursorPosX();
             labelWidth += theme::Px(16);
             const auto& sp = w::skin::P();
@@ -194,7 +191,6 @@ namespace fusionui::perf {
             }
         }
 
-        // The full list in as many columns as the overlay width holds, each column a group.
         void DrawLineColumns(const std::vector<Line>& lines, ImU32 hud) {
             float labelWidth = 0.0F, valueWidth = 0.0F;
             for (const auto& line : lines) {
@@ -267,7 +263,7 @@ namespace fusionui::perf {
                     gpuHistory_.resize(store.History(core.gpuMs, gpuHistory_.data(), MetricStore::kHistory));
                     const double gpu = gpuHistory_.empty() ? std::numeric_limits<double>::quiet_NaN() : RecentAverage(gpuHistory_);
                     {
-                        // Numbers in Regular (rules.md:140); accent ink follows the skin.
+                        // Numbers in Regular; accent ink follows the skin.
                         w::FontScope reg(theme::CurrentFonts().body, theme::HeadingSize);
                         w::skin::ShadowTextItem(std::format("{:.0f}", average > 0.0 ? 1000.0 / average : 0.0), sp.accent);
                     }
@@ -364,7 +360,6 @@ namespace fusionui::perf {
                     views.push_back({meta->id, meta->owner, host.IsPinned(i)});
                 }
                 MetricStore::Snapshot snapshot;
-                // Full lists every metric below, so its pinned block keeps only the host's own rows.
                 for (const auto& row : PinnedRows(views)) {
                     const auto* meta = metas[row.index];
                     if (mode >= FUSIONUI_PERF_MODE_FULL && meta->owner != "fusionui") break;
@@ -408,7 +403,7 @@ namespace fusionui::perf {
             void Draw(const FrameContext&) override {
                 ImGui::SetCursorPos({theme::Px(24), theme::Px(20)});
                 ImGui::BeginChild("performanceContent", {-theme::Px(24), -theme::Px(16)});
-                w::Title("Performance");
+                w::Title(localization::Text("Performance"));
                 fusionui::perf::DrawPage();
                 ImGui::EndChild();
             }
@@ -421,7 +416,8 @@ namespace fusionui::perf {
     Client& OverlayClient() { return overlay; }
 
     void RegisterPerfClients() {
-        fusionui::Register(overlay, {.name = "FUSIONUI_Performance", .modal = false, .padPointer = false});
+        fusionui::Register(overlay, {.name = "FUSIONUI_Performance", .modal = false, .padPointer = false, .opensAtTitle = true,
+                                     .showsOverPauseMenu = true});
         fusionui::Register(page, {.name = "FUSIONUI_PerformancePage", .settings = true, .settingsLabel = "Performance",
                                .settingsIcon = modern::icon::Performance, .settingsCategory = "Fusion", .settingsVersion = ""});
     }

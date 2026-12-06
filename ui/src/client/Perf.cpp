@@ -29,7 +29,6 @@ namespace fusionui::perf {
         std::atomic<const FUSIONUI_HostApi*> hostApi{};
         const FUSIONUI_HostApi* Api() { return hostApi.load(std::memory_order_acquire); }
 
-        // Metrics constructed in this module; each resolves to a host handle once a host exists.
         struct Local {
             std::string id, label, group;
             std::uint32_t unit{}, flags{};
@@ -171,7 +170,6 @@ namespace fusionui::perf {
             return row && row->hasValue ? FormatValue(row->current, row->unit) : "n/a";
         }
 
-        // `values` gives the caption's statistics, `series` the trace.
         void Graph(const char* id, const std::vector<float>& values, const std::vector<float>& series, const char* caption,
                    float height) {
             if (values.empty() || series.empty()) {
@@ -266,9 +264,9 @@ namespace fusionui::perf {
                 if (matches(row) && std::ranges::find(owners, row.owner) == owners.end()) owners.push_back(row.owner);
             ImGui::SameLine();
             ImGui::AlignTextToFramePadding();
-            w::Muted(std::format("{} metrics from {} owners", rows.size(), owners.size()));
+            w::Muted(localization::Format("{} metrics from {} owners", rows.size(), owners.size()));
             if (owners.empty()) {
-                w::EmptyState(localization::Text(rows.empty() ? "No metrics registered yet." : "No metric matches the filter."));
+                w::EmptyState(rows.empty() ? localization::Text("No metrics registered yet.") : localization::Text("No metric matches the filter."));
                 return;
             }
             ImGui::BeginChild("##metricList", {0, ListHeight()});
@@ -392,7 +390,7 @@ namespace fusionui::perf {
                 if (w::Primary(localization::Text("Start capture").c_str())) h->perfCaptureStart();
             } else if (status.state == FUSIONUI_CAPTURE_WRITING) {
                 w::Button(localization::Text("Writing...").c_str(), false);
-            } else if (w::Danger(localization::Text(status.state == FUSIONUI_CAPTURE_WAITING ? "Cancel" : "Stop capture").c_str())) {
+            } else if (w::Danger((status.state == FUSIONUI_CAPTURE_WAITING ? localization::Text("Cancel") : localization::Text("Stop capture")).c_str())) {
                 h->perfCaptureStop();
             }
             ImGui::SameLine();
@@ -423,7 +421,7 @@ namespace fusionui::perf {
 
             w::Heading(localization::Text("Past captures"), static_cast<int>(state.files.size()));
             if (state.files.empty()) {
-                w::Muted(localization::Text("No captures in") + " " + ToUtf8(CaptureDirectory()) + ".");
+                w::Muted(localization::Format("No captures in {} yet.", ToUtf8(CaptureDirectory())));
                 return;
             }
             ImGui::BeginChild("##captureList", {0, ListHeight()});

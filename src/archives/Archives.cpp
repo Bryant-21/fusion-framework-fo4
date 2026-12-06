@@ -295,8 +295,6 @@ namespace fusionframework::archives
 		return (it->offset & kRawBit) ? ChunkCodec::Raw : ChunkCodec::Lz4;
 	}
 
-	// ---- Skyrim SE BSA v105 --------------------------------------------------------------------
-
 	namespace
 	{
 		constexpr std::size_t kBsaFolderRecordSize = 24;

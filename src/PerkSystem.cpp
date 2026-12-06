@@ -33,7 +33,6 @@ struct Entry {
     std::vector<RE::BGSPerk*> grants;
 };
 
-// The FO4 perks and points kept aside while a system owns the chart, and the gate perks the framework added.
 struct Baseline {
     bool active{};
     std::int32_t perkPoints{};
@@ -196,7 +195,6 @@ RE::BGSPerk* Resolve(const F4SE::SerializationInterface* serial, std::uint32_t s
     return form ? form->As<RE::BGSPerk>() : nullptr;
 }
 
-// ---- settings page ----
 namespace theme = fusionui::modern::theme;
 namespace w = fusionui::modern::w;
 
@@ -219,8 +217,8 @@ public:
             labels.reserve(3);
             for (auto mode : { Mode::kOwn, Mode::kBeside, Mode::kFo4 }) {
                 if (!(entry.system.modes & Bit(mode))) continue;
-                translatedLabels.push_back(fusionui::localization::Text(mode == Mode::kOwn ? "Own perk chart" :
-                    mode == Mode::kBeside ? "Beside Fallout 4" : "Fallout 4 only"));
+                translatedLabels.push_back(mode == Mode::kOwn ? fusionui::localization::Text("Own perk chart") :
+                    mode == Mode::kBeside ? fusionui::localization::Text("Beside Fallout 4") : fusionui::localization::Text("Fallout 4 only"));
                 labels.push_back(translatedLabels.back().c_str());
                 modes.push_back(mode);
             }
@@ -228,7 +226,9 @@ public:
                                                   entry.system.defaultMode);
             const auto at = std::ranges::find(modes, configured) - modes.begin();
             ImGui::PushID(entry.id.c_str());
-            if (const int picked = w::Segmented("mode", labels, static_cast<int>(at)); picked >= 0)
+            const int picked = w::Segmented("mode", labels, static_cast<int>(at));
+            w::Tooltip(fusionui::localization::Text("Pick how characters from this game level up. Restart the game for this to work.").c_str());
+            if (picked >= 0)
                 FrameworkToml().Update([&](config::Document& d) { d.Set("PerkSystem", entry.id, std::string(ModeName(modes[picked]))); });
             ImGui::PopID();
         }

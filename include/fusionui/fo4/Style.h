@@ -27,7 +27,7 @@ namespace fusionui::fo4 {
     float Px(float stageUnits);
     ImVec2 Stage(float x, float y);
 
-    // Stage a layer's coordinates are authored in: FO4's movies are 1280 x 720, FO76's 1920 x 1080.
+    // Stage a layer's coordinates are authored in: FO4's movies are 1280 x 720, the fo76 style's 1920 x 1080.
     struct StageSize {
         float w = 1280.0F, h = 720.0F;
     };
@@ -51,7 +51,7 @@ namespace fusionui::fo4 {
               Align align = Align::Left);
     // Width in stage units.
     float TextWidth(float size, std::string_view text, bool bold = false, float spacing = 0.0F);
-    // Text in another font (common::Fonts) at that font's own advances, e.g. FO76's non-condensed faces.
+    // Text in another font (common::Fonts) at that font's own advances, e.g. a non-condensed face.
     void TextIn(ImFont* font, float x, float y, float size, std::string_view text, ImU32 color, Align align = Align::Left);
     float TextWidthIn(ImFont* font, float size, std::string_view text);
 
@@ -138,7 +138,7 @@ namespace fusionui::fo4 {
         constexpr float kLow = 77.0F / 256.0F;
         return frame < 14.0F ? 1.0F - (1.0F - kLow) * frame / 14.0F : kLow + (1.0F - kLow) * std::min((frame - 14.0F) / 15.0F, 1.0F);
     }
-    // Bracketed hint bar metrics (stage units). The defaults are FO4's; FO76's trade menus use the same
+    // Bracketed hint bar metrics (stage units). The defaults are FO4's; the fo76 style's trade menus use the same
     // "[ KEY) LABEL ... ]" form at their own sizes (fo76::kHintBar).
     struct HintBarStyle {
         float centerX = 640.0F;

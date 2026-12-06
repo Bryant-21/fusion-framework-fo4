@@ -17,7 +17,7 @@
 
 // Shared Elder Scrolls progression (include/fusionframework/tes/ProgressionAPI.h). FO4 kept Skyrim's skill-usage call sites
 // (magic casters and targets, cloaks, commanded actors, the stealth meter, sneak attacks, Game.AdvanceSkill) but
-// stubbed PlayerCharacter::UseSkill (vtable 0x108, a nullsub on OG and AE): that slot is the native feed. Hits,
+// stubbed PlayerCharacter::UseSkill (vtable 0x108, a nullsub on OG and AE). That slot is the native feed. Hits,
 // locks, pickpocketing, barter and crafting come from FO4's own events. Level-ups set the player's level with
 // PlayerCharacter::SetLevel; FO4's own experience is dropped while a ruleset is active.
 namespace fusionframework::tes::progression {
@@ -406,8 +406,6 @@ const char* ActiveOwner()
     const auto* owner = Active();
     return owner ? owner->name.c_str() : nullptr;
 }
-
-// ---- co-save ----
 
 struct Row {
     RE::TESFormID formID;

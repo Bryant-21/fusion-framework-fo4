@@ -30,6 +30,7 @@ struct World {
     std::vector<catalog::FormKey> worldspaces;  // empty: every cell the catalog's plugin owns
     std::optional<catalog::FormKey> death;           // stands in for FO4's death music
     std::optional<catalog::FormKey> dungeonCleared;  // stands in for FO4's dungeon cleared music
+    std::vector<std::pair<catalog::FormKey, catalog::FormKey>> swaps;  // any other music type, and what plays for it
 };
 
 // One document, Data/F4SE/Plugins/FusionFramework/BattleMusic/<plugin>.json. nullopt with `error` set when malformed.
@@ -65,11 +66,26 @@ inline std::optional<World> Parse(const nlohmann::json& document, std::string& e
             return std::nullopt;
         }
     }
+    if (const auto swaps = document.find("swaps"); swaps != document.end()) {
+        if (!swaps->is_object()) {
+            error = "swaps must be an object";
+            return std::nullopt;
+        }
+        for (const auto& [from, to] : swaps->items()) {
+            const auto fromKey = ParseKey(from);
+            const auto toKey = to.is_string() ? ParseKey(to.get<std::string>()) : std::nullopt;
+            if (!fromKey || !toKey) {
+                error = "bad swap " + from;
+                return std::nullopt;
+            }
+            world.swaps.emplace_back(*fromKey, *toKey);
+        }
+    }
     return world;
 }
 
 // A world that lists worldspaces claims the exterior cells of those worldspaces. One that lists none claims every
-// interior cell and every exterior worldspace its plugin owns, as Tales' FO76 music gate did. `owned` tells whether a
+// interior cell and every exterior worldspace its plugin owns. `owned` tells whether a
 // form id belongs to the catalog's plugin; `worldspace` is 0 for an interior.
 template <class Owned>
 bool Claims(const std::vector<std::uint32_t>& worldspaces, bool exterior, std::uint32_t cell, std::uint32_t worldspace,
