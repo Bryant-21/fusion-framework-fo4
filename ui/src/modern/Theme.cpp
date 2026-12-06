@@ -4,6 +4,7 @@
 #include "fusionui/GameStyle.h"
 #include "core/StyleFonts.h"
 #include "kit/Localization.h"
+#include "kit/TextFonts.h"
 #include "fusionui/fo76/Style.h"
 
 #include <algorithm>
@@ -38,9 +39,8 @@ namespace fusionui::modern::theme {
         // Font Awesome icons plus the arrows, stars and box glyphs the text fonts lack.
         // Font Awesome Solid and Brands share one code point space, so both merge into the text fonts.
         // Next comes Roboto for the Cyrillic and Latin Extended letters the game-style faces lack, then CJK. `under` fills
-        // `file`'s gaps ahead of all of them. `sizeScale` is as in common::LoadFont.
-        ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir, bool bold = false,
-                     const std::filesystem::path& under = {}, float sizeScale = 1.0F) {
+        // the face's gaps ahead of all of them.
+        std::vector<common::FontMerge> Merge(const std::filesystem::path& iconDir, bool bold, const std::filesystem::path& under) {
             std::vector<common::FontMerge> merge;
             if (!under.empty()) merge.push_back({under});
             if (!iconDir.empty()) {
@@ -52,7 +52,18 @@ namespace fusionui::modern::theme {
                 merge.push_back({iconDir / (bold ? "Roboto-Bold.ttf" : "Roboto-Regular.ttf")});
                 for (const auto& cjk : localization::CjkFonts(bold)) merge.push_back({iconDir / cjk});
             }
-            return common::LoadFont(file, merge, sizeScale);
+            return merge;
+        }
+
+        // A text face, under the player's font when one applied. `sizeScale` is as in common::LoadFont.
+        ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir, bool bold = false,
+                     const std::filesystem::path& under = {}, float sizeScale = 1.0F) {
+            return common::LoadTextFont(file, Merge(iconDir, bold, under), sizeScale);
+        }
+
+        // Monospace faces keep their own shape: aligned columns and the terminal look depend on it.
+        ImFont* LoadMono(const std::filesystem::path& file, const std::filesystem::path& iconDir) {
+            return common::LoadFont(file, Merge(iconDir, false, {}));
         }
 
         ImVec4 Blend(ImU32 a, ImU32 b, float weight) {
@@ -350,7 +361,7 @@ namespace fusionui::modern::theme {
         auto& fonts = current.fonts;
         fonts.body = Load(dir / "Roboto-Regular.ttf", dir);
         fonts.bold = Load(dir / "Roboto-Bold.ttf", dir, true);
-        fonts.mono = Load(dir / "Inconsolata-Medium.ttf", dir);
+        fonts.mono = LoadMono(dir / "Inconsolata-Medium.ttf", dir);
         const auto& kit = common::CurrentFonts();
         if (!fonts.body) fonts.body = kit.regular ? kit.regular : ImGui::GetIO().Fonts->AddFontDefault();
         if (!fonts.bold) fonts.bold = kit.bold ? kit.bold : fonts.body;
@@ -362,7 +373,7 @@ namespace fusionui::modern::theme {
         if (!condensed.bold) condensed.bold = fonts.bold;
         condensed.card = Load(dir / "BreeSerif-Regular.ttf", dir);
         if (!condensed.card) condensed.card = condensed.body;
-        auto* terminal = Load(dir / "ShareTechMono-Regular.ttf", dir);
+        auto* terminal = LoadMono(dir / "ShareTechMono-Regular.ttf", dir);
         if (!terminal) terminal = fonts.mono;
         condensed.mono = terminal;
         current.terminal = {terminal, terminal, terminal};

@@ -5,17 +5,20 @@
 
 #include "fusionui/FusionUI.h"
 #include "fusionui/GameStyle.h"
+#include "fusionui/Paths.h"
 #include "fusionui/modern/AppearanceCodec.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
 #include "kit/Settings.h"
 #include "kit/Localization.h"
+#include "kit/TextFonts.h"
 
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <initializer_list>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -237,11 +240,69 @@ public:
                 choice.highlight = std::format("{:02X}{:02X}{:02X}", std::lround(rgb[0] * 255), std::lround(rgb[1] * 255), std::lround(rgb[2] * 255));
         }
         if (choice != before) gs::Save(choice);
+        FontChoice();
         SettingsWindowTheme();
         ImGui::EndChild();
     }
 
 private:
+    // Read once per launch (common::LaunchFont): windows keep the fonts they were built with.
+    static void FontChoice()
+    {
+        namespace fo = fusionui::core::fontoverride;
+        using fusionui::localization::Format;
+        const std::string section{ fusionui::gamestyle::kSection };
+        auto& store = fusionui::settings::Shared();
+        const auto doc = store.Load();
+        const auto saved = doc.GetString(section, fo::kFileKey, "");
+        const auto savedScale = fo::ClampScale(doc.GetFloat(section, fo::kScaleKey, 1.0));
+        w::Heading(Text("Font"));
+        w::Muted(Text("Put .ttf or .otf font files in Data/Interface/Fusion/Fonts to pick them here. Letters a font lacks come from the style's own fonts."));
+        const auto styleFonts = Text("Style's own fonts");
+        ImGui::SetNextItemWidth(-1);
+        const bool open = ImGui::BeginCombo("##font", saved.empty() ? styleFonts.c_str() : saved.c_str());
+        w::Tooltip(Text("Pick the font of every Fusion window: the HUD, the map, the menus and these settings.").c_str());
+        if (open) {
+            if (ImGui::Selectable(styleFonts.c_str(), saved.empty()) && !saved.empty())
+                store.Update([&](Document& d) { d.Set(section, fo::kFileKey, std::string()); });
+            for (const auto& name : fo::List(fo::FontDir(fusionui::AssetDir())))
+                if (ImGui::Selectable(name.c_str(), name == saved) && name != saved)
+                    store.Update([&](Document& d) { d.Set(section, fo::kFileKey, name); });
+            ImGui::EndCombo();
+        }
+        if (!saved.empty()) {
+            ImGui::TextUnformatted(Text("Font size").c_str());
+            // Saved when the drag ends, not on every frame of it.
+            static std::optional<float> dragging;
+            float percent = dragging.value_or(savedScale * 100.0F);
+            if (w::SliderFloat("##fontScale", percent, fo::kMinScale * 100.0F, fo::kMaxScale * 100.0F, "%.0f%%")) dragging = percent;
+            if (ImGui::IsItemDeactivatedAfterEdit() && dragging) {
+                store.Update([&](Document& d) { d.Set(section, fo::kScaleKey, static_cast<double>(std::round(*dragging) / 100.0F)); });
+                dragging.reset();
+            }
+            w::Tooltip(Text("Makes your font bigger or smaller. Letters from the style's own fonts keep their size.").c_str());
+        }
+        const auto& atLaunch = fusionui::common::LaunchFont();
+        if (saved != atLaunch.name || std::abs(savedScale - atLaunch.scale) > 0.001F) {
+            w::Badge(Text("Restart pending"), w::Tone::Warn);
+            w::Tooltip(Text("Restart the game for this to work.").c_str());
+        } else {
+            switch (atLaunch.status) {
+            case fo::Status::Missing:
+                w::Callout(Format("{} is not in Data/Interface/Fusion/Fonts. Fusion windows use the style's own fonts.", atLaunch.name));
+                break;
+            case fo::Status::Unreadable:
+                w::Callout(Format("{} could not be read as a font. Fusion windows use the style's own fonts.", atLaunch.name));
+                break;
+            case fo::Status::NoLatin:
+                w::Callout(Format("{} has no Latin letters or digits. Fusion windows use the style's own fonts.", atLaunch.name));
+                break;
+            default: break;
+            }
+        }
+        w::Muted(Text("The font takes effect on the next game launch."));
+    }
+
     // The same key as the Fusion Settings window's quick-settings theme, so the two pickers always agree.
     static void SettingsWindowTheme()
     {

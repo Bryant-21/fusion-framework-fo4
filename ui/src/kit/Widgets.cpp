@@ -82,30 +82,41 @@ namespace fusionui::fo76 {
         ImGui::EndTooltip();
     }
 
-    void PromptBar(std::span<const Prompt> prompts, std::uint32_t device, ImVec2 anchor) {
-        auto* list = ImGui::GetForegroundDrawList();
-        const float k = TextScale();
-        const float r = 12.0F * k;
-        float x = anchor.x;
-        for (auto it = prompts.rbegin(); it != prompts.rend(); ++it) {
-            const auto labelSize = ImGui::CalcTextSize(it->label);
-            x -= labelSize.x;
-            list->AddText({x, anchor.y - labelSize.y}, ImGui::GetColorU32(ImGuiCol_Text), it->label);
-            x -= 8.0F * k;
-            if (device == FUSIONUI_DEVICE_GAMEPAD) {
-                const float w = PadGlyphWidth(r, it->padButton) * 0.5F;
-                x -= w;
-                PadGlyph(list, {x, anchor.y - labelSize.y * 0.5F}, r, it->padButton, ImGui::GetColorU32(ImGuiCol_Text));
-                x -= w;
-            } else {
-                const auto key = ImGui::CalcTextSize(it->keyLabel);
-                const ImVec2 min{x - key.x - 12.0F * k, anchor.y - labelSize.y - 2.0F * k};
-                list->AddRect(min, {x, anchor.y + 2.0F * k}, ImGui::GetColorU32(ImGuiCol_Border));
-                list->AddText({min.x + 6.0F * k, anchor.y - labelSize.y}, ImGui::GetColorU32(ImGuiCol_Text), it->keyLabel);
-                x = min.x;
+    namespace {
+        // Lays the prompts out leftward from the anchor, drawing them when `list` is set; returns how far left they reach.
+        float LayOutPrompts(std::span<const Prompt> prompts, std::uint32_t device, ImVec2 anchor, ImDrawList* list) {
+            const float k = TextScale();
+            const float r = 12.0F * k;
+            float x = anchor.x;
+            for (auto it = prompts.rbegin(); it != prompts.rend(); ++it) {
+                if (it != prompts.rbegin()) x -= 22.0F * k;
+                const auto labelSize = ImGui::CalcTextSize(it->label);
+                x -= labelSize.x;
+                if (list) list->AddText({x, anchor.y - labelSize.y}, ImGui::GetColorU32(ImGuiCol_Text), it->label);
+                x -= 8.0F * k;
+                if (device == FUSIONUI_DEVICE_GAMEPAD) {
+                    const float w = PadGlyphWidth(r, it->padButton) * 0.5F;
+                    x -= w;
+                    if (list) PadGlyph(list, {x, anchor.y - labelSize.y * 0.5F}, r, it->padButton, ImGui::GetColorU32(ImGuiCol_Text));
+                    x -= w;
+                } else {
+                    const auto key = ImGui::CalcTextSize(it->keyLabel);
+                    const ImVec2 min{x - key.x - 12.0F * k, anchor.y - labelSize.y - 2.0F * k};
+                    if (list) {
+                        list->AddRect(min, {x, anchor.y + 2.0F * k}, ImGui::GetColorU32(ImGuiCol_Border));
+                        list->AddText({min.x + 6.0F * k, anchor.y - labelSize.y}, ImGui::GetColorU32(ImGuiCol_Text), it->keyLabel);
+                    }
+                    x = min.x;
+                }
             }
-            x -= 22.0F * k;
+            return x;
         }
     }
+
+    void PromptBar(std::span<const Prompt> prompts, std::uint32_t device, ImVec2 anchor) {
+        LayOutPrompts(prompts, device, anchor, ImGui::GetForegroundDrawList());
+    }
+
+    float PromptBarWidth(std::span<const Prompt> prompts, std::uint32_t device) { return -LayOutPrompts(prompts, device, {}, nullptr); }
 }
 

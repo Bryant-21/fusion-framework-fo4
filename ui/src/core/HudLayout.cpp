@@ -84,6 +84,11 @@ namespace fusionui::core::hudlayout {
         return {x, y};
     }
 
+    std::array<float, 2> PartPivot(Id id, Rect box, int edge, float stageWidth, float stageHeight) {
+        if (ScalesAboutStageCentre(id)) return {stageWidth / 2, stageHeight / 2};
+        return Pivot(box, edge, stageHeight);
+    }
+
     float SnapAxis(float lo, float hi, std::span<const float> targets, float grid, float threshold, float* guide) {
         const std::array<float, 3> lines{lo, (lo + hi) / 2, hi};
         float best = threshold, correction = 0;

@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -142,6 +143,20 @@ namespace fusionui::core::hudlayout {
     };
     Rect Union(Rect a, Rect b);
 
+    // The HUD stage scales with the display height, like FO4's HUD. On a display narrower than the stage's aspect
+    // (16:10, 4:3) that stage would run past both sides, so the width decides there and height is left over.
+    inline float StageScale(float displayWidth, float displayHeight, float stageWidth, float stageHeight) {
+        return displayWidth * stageHeight < displayHeight * stageWidth ? displayWidth / stageWidth : displayHeight / stageHeight;
+    }
+    // Screen x of stage x = 0 for a group anchored to the left (-1), centre (0) or right (1) screen edge; `stageWidth` in pixels.
+    inline float EdgeX(int edge, float displayWidth, float stageWidth) {
+        return edge < 0 ? 0.0F : edge > 0 ? displayWidth - stageWidth : (displayWidth - stageWidth) / 2;
+    }
+    // Screen y of stage y = 0 when `spare` pixels of height are left over: the stage point `pivotY` keeps the share of
+    // the screen height it has on a height-scaled stage, so a part hugging the top or bottom keeps hugging it and the
+    // stage centre stays on the screen centre.
+    inline float EdgeY(float spare, float pivotY, float stageHeight) { return spare * std::clamp(pivotY / stageHeight, 0.0F, 1.0F); }
+
     struct Placement {
         float x, y, scale;
     };
@@ -151,6 +166,12 @@ namespace fusionui::core::hudlayout {
     // Scale pivot of a component's unscaled box: its anchored side (edge -1 left, 0 centre, 1 right) and the side
     // nearer the screen edge it hugs vertically, so content growing away from that edge keeps the pivot still.
     std::array<float, 2> Pivot(Rect box, int edge, float stageHeight);
+    // The crosshair (with the hit markers in its part) is drawn about the stage centre, so it scales about that fixed
+    // point: a box-edge pivot slid it up or down as it grew, and its spreading box moved the pivot every frame.
+    inline bool ScalesAboutStageCentre(Id id) { return id == Id::Crosshair; }
+    // The pivot a part scales about, in stage units: the stage centre for ScalesAboutStageCentre parts (no box
+    // needed), else Pivot of last frame's box.
+    std::array<float, 2> PartPivot(Id id, Rect box, int edge, float stageWidth, float stageHeight);
 
     // Snaps to a target line or grid line within `threshold`; `guide` receives the line it snapped to.
     float SnapAxis(float lo, float hi, std::span<const float> targets, float grid, float threshold, float* guide = nullptr);

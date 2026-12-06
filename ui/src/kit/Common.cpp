@@ -2,6 +2,7 @@
 #include "fusionui/GameStyle.h"
 #include "core/StyleFonts.h"
 #include "kit/Localization.h"
+#include "kit/TextFonts.h"
 #include "fusionui/Paths.h"
 #include "kit/Settings.h"
 #include "client/InputMap.h"
@@ -117,17 +118,48 @@ namespace fusionui::common {
 
     ImFont* LoadFont(const std::filesystem::path& file, std::span<const FontMerge> merge) { return LoadFont(file, merge, 1.0F); }
 
+    namespace {
+        void MergeFonts(std::span<const FontMerge> merge) {
+            for (const auto& extra : merge) {
+                ImFontConfig config;
+                config.MergeMode = true;
+                config.GlyphOffset = extra.glyphOffset;
+                AddFont(extra.file, config);
+            }
+        }
+    }
+
     ImFont* LoadFont(const std::filesystem::path& file, std::span<const FontMerge> merge, float sizeScale) {
         ImFontConfig main;
         main.ExtraSizeScale = sizeScale;
         auto* font = AddFont(file, main);
         if (!font) return nullptr;
-        for (const auto& extra : merge) {
-            ImFontConfig config;
-            config.MergeMode = true;
-            config.GlyphOffset = extra.glyphOffset;
-            AddFont(extra.file, config);
-        }
+        MergeFonts(merge);
+        return font;
+    }
+
+    const core::fontoverride::Choice& LaunchFont() {
+        static const auto choice = [] {
+            namespace fo = core::fontoverride;
+            const auto doc = settings::Shared().Load();
+            return fo::Resolve(doc.GetString(gamestyle::kSection, fo::kFileKey, ""), doc.GetFloat(gamestyle::kSection, fo::kScaleKey, 1.0),
+                               fo::FontDir(AssetDir()));
+        }();
+        return choice;
+    }
+
+    ImFont* LoadTextFont(const std::filesystem::path& file, std::span<const FontMerge> merge, float sizeScale) {
+        const auto& custom = LaunchFont();
+        if (custom.status != core::fontoverride::Status::Applied) return LoadFont(file, merge, sizeScale);
+        ImFontConfig main;
+        main.ExtraSizeScale = custom.scale;
+        auto* font = AddFont(custom.file, main);
+        if (!font) return LoadFont(file, merge, sizeScale);
+        ImFontConfig under;
+        under.MergeMode = true;
+        under.ExtraSizeScale = sizeScale;
+        AddFont(file, under);
+        MergeFonts(merge);
         return font;
     }
 
@@ -147,11 +179,11 @@ namespace fusionui::common {
         };
         const auto symbolsRegular = symbols(false), symbolsBold = symbols(true);
         auto& fonts = Current().fonts;
-        fonts.regular = LoadFont(fontDir / "RobotoCondensed-Regular.ttf", symbolsRegular);
-        fonts.bold = LoadFont(fontDir / "RobotoCondensed-Bold.ttf", symbolsBold);
+        fonts.regular = LoadTextFont(fontDir / "RobotoCondensed-Regular.ttf", symbolsRegular);
+        fonts.bold = LoadTextFont(fontDir / "RobotoCondensed-Bold.ttf", symbolsBold);
         if (!fonts.regular) fonts.regular = io.Fonts->AddFontDefault();
         if (!fonts.bold) fonts.bold = fonts.regular;
-        fonts.wide = LoadFont(fontDir / "Roboto-Regular.ttf", symbolsRegular);
+        fonts.wide = LoadTextFont(fontDir / "Roboto-Regular.ttf", symbolsRegular);
         if (!fonts.wide) fonts.wide = fonts.regular;
         fonts.icons = LoadFont(fontDir / "Font_Awesome_7_Free-Solid-900.otf");
         // London's type at Roboto Condensed's em. Roboto Condensed supplies what it lacks (Railway has no ASCII
@@ -163,8 +195,8 @@ namespace fusionui::common {
         };
         auto& london = Current().london;
         london = fonts;
-        if (auto* regular = LoadFont(fontDir / "Railway.otf", londonMerge(false), core::styles::kRailwayScale)) london.regular = regular;
-        if (auto* bold = LoadFont(fontDir / "Cabin-Bold.ttf", londonMerge(true), core::styles::kCabinBoldScale)) london.bold = bold;
+        if (auto* regular = LoadTextFont(fontDir / "Railway.otf", londonMerge(false), core::styles::kRailwayScale)) london.regular = regular;
+        if (auto* bold = LoadTextFont(fontDir / "Cabin-Bold.ttf", londonMerge(true), core::styles::kCabinBoldScale)) london.bold = bold;
         return fonts;
     }
 

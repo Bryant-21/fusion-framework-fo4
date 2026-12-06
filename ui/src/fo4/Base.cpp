@@ -53,6 +53,13 @@ namespace fusionui::fo4 {
             // Boxes from the last frame each part drew: unscaled stage units (the scale pivot) and screen pixels.
             std::array<hl::Rect, hl::kCount> local{}, screen{};
             std::array<int, hl::kCount> drawnFrame{};
+            // `local` once the part has drawn this frame is only what it drew so far; a part nested in another of the
+            // same id (the compass's labels) places itself by the whole box of the frame before.
+            std::array<hl::Rect, hl::kCount> completed{};
+            const hl::Rect& Placing(hud::LayoutId id) const {
+                const auto index = static_cast<std::size_t>(id);
+                return drawnFrame[index] == ImGui::GetFrameCount() ? completed[index] : local[index];
+            }
         };
         Parts& CurrentParts() { return common::ContextSlot<Parts>(); }
 
@@ -89,6 +96,7 @@ namespace fusionui::fo4 {
             const int frame = ImGui::GetFrameCount();
             if (parts.drawnFrame[index] != frame) {
                 parts.drawnFrame[index] = frame;
+                parts.completed[index] = parts.local[index];
                 parts.local[index] = local;
                 parts.screen[index] = box;
             } else {
@@ -209,9 +217,10 @@ namespace fusionui::fo4 {
         void Begin(const char* id, StageSize stage) {
             BeginLayer(id, stage, ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing |
                                       ImGuiWindowFlags_NoBringToFrontOnFocus);
-            // HUD groups hug the screen edges at any aspect, scaled by height like FO4's HUD.
+            // HUD groups hug the screen edges at any aspect, scaled by height like FO4's HUD (by width when narrower than 16:9).
             auto& f = Current();
-            f.scale = f.base = ImGui::GetIO().DisplaySize.y / stage.h;
+            const auto& display = ImGui::GetIO().DisplaySize;
+            f.scale = f.base = hl::StageScale(display.x, display.y, stage.w, stage.h);
             auto& parts = CurrentParts();
             parts.family = layout::CurrentFamily();
             parts.layout = parts.preview ? *parts.preview : layout::Saved(parts.family);
@@ -222,18 +231,21 @@ namespace fusionui::fo4 {
             CloseRange();
             auto& f = Current();
             f.edge = edge;
-            const float width = ImGui::GetIO().DisplaySize.x, stageWidth = f.stage.w * f.base;
-            const float edgeX = edge == Edge::Left ? 0.0F : edge == Edge::Right ? width - stageWidth : (width - stageWidth) / 2;
-            f.origin = f.layoutOrigin = {edgeX, 0.0F};
+            const auto& display = ImGui::GetIO().DisplaySize;
+            const int side = edge == Edge::Left ? -1 : edge == Edge::Right ? 1 : 0;
+            const float edgeX = hl::EdgeX(side, display.x, f.stage.w * f.base), spareY = display.y - f.stage.h * f.base;
+            // Outside a part (world-projected pieces, menus on a HUD layer) the stage sits centred in leftover height.
+            f.origin = f.layoutOrigin = {edgeX, spareY / 2};
             f.scale = f.layoutScale = f.base;
             const auto& parts = CurrentParts();
             if (f.part == LayoutId::None || !hl::Editable(parts.family, f.part)) return;
             auto transform = parts.layout[f.part];
-            const auto& box = parts.local[static_cast<std::size_t>(f.part)];
-            // shortcut: a part's first frame has no box to pivot on, so it draws unscaled for that one frame.
-            if (box.Empty()) transform.scale = 1;
-            const auto pivot = hl::Pivot(box, edge == Edge::Left ? -1 : edge == Edge::Right ? 1 : 0, f.stage.h);
-            const auto placed = hl::Place(edgeX, 0.0F, f.base, transform, pivot[0], pivot[1]);
+            const auto& box = parts.Placing(f.part);
+            // shortcut: a box-pivoted part's first frame has no box to pivot on, so it draws unscaled (and top-aligned in
+            // leftover height) for that one frame.
+            if (box.Empty() && !hl::ScalesAboutStageCentre(f.part)) transform.scale = 1;
+            const auto pivot = hl::PartPivot(f.part, box, side, f.stage.w, f.stage.h);
+            const auto placed = hl::Place(edgeX, hl::EdgeY(spareY, pivot[1], f.stage.h), f.base, transform, pivot[0], pivot[1]);
             f.layoutOrigin = {placed.x, placed.y};
             f.layoutScale = placed.scale;
             const auto fit = hl::StyleFit(parts.family, f.part);

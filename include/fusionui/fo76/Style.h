@@ -57,4 +57,6 @@ namespace fusionui::fo76 {
     };
     // Bottom-right prompt row; draws pad glyphs or key caps depending on the active device.
     void PromptBar(std::span<const Prompt> prompts, std::uint32_t activeDevice, ImVec2 anchorBottomRight);
+    // How wide PromptBar draws these prompts in the current font.
+    float PromptBarWidth(std::span<const Prompt> prompts, std::uint32_t activeDevice);
 }

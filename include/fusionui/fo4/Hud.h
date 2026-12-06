@@ -15,7 +15,9 @@ namespace fusionui::fo4::hud {
 
     // A full-screen layer that never takes input or focus; draw HUD pieces between Begin and End. The
     // stage scales with the display height; Anchor picks which screen edge stage x = 0 / w lines up with
-    // (Begin starts centred), so a group laid out for 16:9 keeps hugging its edge at 21:9 or 32:9.
+    // (Begin starts centred), so a group laid out for 16:9 keeps hugging its edge at 21:9 or 32:9. Narrower
+    // than 16:9 (16:10, 4:3) it scales with the width instead and each part keeps its share of the height
+    // (core::hudlayout::EdgeY), so nothing runs past the sides.
     void Begin(const char* id, StageSize stage = kFo4Stage);
     void End();
     enum class Edge { Left, Center, Right };
