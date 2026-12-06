@@ -1,0 +1,7 @@
+# Contributors
+
+Thanks to everyone who has contributed to Fusion Framework.
+
+| Contributor | Contributions |
+|---|---|
+| [wushen233](https://github.com/wushen233) | UI localization: Chinese corrections and 12-language coverage; OG Health damage modifier hook |

@@ -7,6 +7,7 @@ if fusionframework_standalone then
     includes(os.getenv("COMMONLIBF4_DIR") or "lib/commonlibf4")
     set_project("fusion-framework-fo4")
     set_languages("c++23")
+    set_encodings("utf-8")
     set_warnings("allextra")
     add_rules("mode.debug", "mode.releasedbg")
     set_defaultmode("releasedbg")
@@ -136,8 +137,7 @@ target("FusionFramework")
     add_rules("commonlibf4.plugin", {
         name = "FusionFramework",
         author = "B21",
-        description = "Shared runtime core and UI for B21 F4SE plugins",
-        version = "1.2.0"
+        description = "Shared runtime core and UI for B21 F4SE plugins"
     })
     add_rules("fusion.exports", { prefixes = { "fusionframework::", "fusionui::", "Im" }, packages = { "imgui" } })
     add_rules("fusionui.map-icons")

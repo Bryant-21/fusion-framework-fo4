@@ -91,19 +91,36 @@ namespace fusionui::core::iconruns {
         }
     }
 
+    // Each stretch of runs that shares a colour, with the tint it draws in: the run's own colour at the caller's alpha, or
+    // the caller's tint. Icons keep their layers in drawing order, so a later colour lies over an earlier one.
+    template <class Draw>
+    void ForEachColor(std::span<const screens::hud::IconRun> runs, ImU32 tint, Draw draw) {
+        for (std::size_t start = 0; start < runs.size();) {
+            std::size_t end = start + 1;
+            while (end < runs.size() && runs[end].color == runs[start].color) ++end;
+            const auto c = runs[start].color;
+            draw(runs.subspan(start, end - start), c ? IM_COL32(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, tint >> IM_COL32_A_SHIFT & 0xFF) : tint);
+            start = end;
+        }
+    }
+
     template <class ToScreen>
     void DrawRuns(ImDrawList* list, std::span<const screens::hud::IconRun> runs, float cx, float cy, float box, ImU32 tint, ToScreen to) {
         const auto fit = FitRuns(runs, cx, cy, box);
         if (!fit) return;
         const ImVec2 origin = to(0.0F, 0.0F), unit = to(1.0F, 1.0F);
         const float sx = unit.x - origin.x, sy = unit.y - origin.y;
-        DrawCoverage(list, Rasterize(runs, fit->x0, fit->y0, origin.x + sx * fit->left, origin.y + sy * fit->top, sx * fit->unit, sy * fit->unit), tint);
+        ForEachColor(runs, tint, [&](std::span<const screens::hud::IconRun> part, ImU32 ink) {
+            DrawCoverage(list, Rasterize(part, fit->x0, fit->y0, origin.x + sx * fit->left, origin.y + sy * fit->top, sx * fit->unit, sy * fit->unit), ink);
+        });
     }
 
     template <class ToScreen>
     void DrawGrid(ImDrawList* list, std::span<const screens::hud::IconRun> runs, int grid, float cx, float cy, float size, ImU32 tint, ToScreen to) {
         if (grid <= 0) return;
         const ImVec2 a = to(cx - size / 2, cy - size / 2), b = to(cx + size / 2, cy + size / 2);
-        DrawCoverage(list, Rasterize(runs, 0, 0, a.x, a.y, (b.x - a.x) / static_cast<float>(grid), (b.y - a.y) / static_cast<float>(grid)), tint);
+        ForEachColor(runs, tint, [&](std::span<const screens::hud::IconRun> part, ImU32 ink) {
+            DrawCoverage(list, Rasterize(part, 0, 0, a.x, a.y, (b.x - a.x) / static_cast<float>(grid), (b.y - a.y) / static_cast<float>(grid)), ink);
+        });
     }
 }
