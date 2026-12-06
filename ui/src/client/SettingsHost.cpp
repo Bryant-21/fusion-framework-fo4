@@ -408,7 +408,8 @@ namespace fusionui::client {
             if (skinned) {
                 const float hintCy = std::floor((panes.hintY0 + panes.hintY1) / 2);
                 const char* key = frame.device == Device::Gamepad ? "B" : "ESC";
-                w::KeyHint(dl, std::floor(origin.x + (size.x - w::KeyHintWidth(key, "Close")) / 2), hintCy, key, "Close");
+                const auto closeLabel = localization::Text("Close");
+                w::KeyHint(dl, std::floor(origin.x + (size.x - w::KeyHintWidth(key, closeLabel)) / 2), hintCy, key, closeLabel);
             }
         }
         ImGui::End();

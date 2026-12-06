@@ -4,6 +4,7 @@
 #include "core/MenuStyles.h"
 #include "core/MenuTimings.h"
 #include "fusionui/fo76/Theme.h"
+#include "kit/Localization.h"
 #include <format>
 
 namespace fusionui::styles::menus {
@@ -48,26 +49,31 @@ namespace fusionui::styles::menus {
             if (slot.condition >= 0) { Text(center - 105, y, 13, "CND", ink, kit::Align::Right, false); Condition(center - 90, y + 8, 190, slot.condition, ink); }
         }
 
-        std::vector<fo4::Hint> HintsFor(const wheel::Model& model, bool gamepad) {
+        std::vector<fo4::Hint> HintsFor(const wheel::Model& model, bool gamepad, std::vector<std::string>& labels) {
             const auto facts = screens::wheel::FactsOf(model);
             const int selected = model.state.selected;
             const bool repair = selected >= 0 && selected < rules::kSlots && model.slots[static_cast<std::size_t>(selected)].condition >= 0;
             std::vector<fo4::Hint> hints;
+            labels.reserve(16);
+            const auto add = [&](std::uint32_t button, const char* key, std::string_view label) {
+                labels.push_back(localization::Text(label));
+                hints.push_back({button, key, labels.back().c_str()});
+            };
             for (auto hint : rules::Hints(model.state, facts, gamepad, repair, static_cast<int>(model.wheels.size()))) {
                 switch (hint) {
-                case rules::Hint::Tent: hints.push_back({FUSIONUI_PAD_Y, "T", "Survival Tent"}); break;
-                case rules::Hint::Scroll: hints.push_back({common::kNoPad, "Mouse wheel", "Scroll"}); break;
-                case rules::Hint::Select: hints.push_back({static_cast<std::uint32_t>(model.state.listOpen ? FUSIONUI_PAD_A : FUSIONUI_PAD_RS), model.state.listOpen ? "Space" : "Arrows", "Select"}); break;
-                case rules::Hint::Use: if (!model.state.listOpen) hints.push_back({FUSIONUI_PAD_A, "Space", "Use"}); break;
-                case rules::Hint::Change: hints.push_back({static_cast<std::uint32_t>(model.wheels.size() > 1 ? FUSIONUI_PAD_X : FUSIONUI_PAD_RB), "C", "Change"}); break;
-                case rules::Hint::Inspect: hints.push_back({FUSIONUI_PAD_RS, "X", "Inspect"}); break;
-                case rules::Hint::InspectRepair: hints.push_back({FUSIONUI_PAD_RS, "X", "Inspect/Repair"}); break;
-                case rules::Hint::Back: hints.push_back({FUSIONUI_PAD_B, "Tab", "Back"}); break;
-                case rules::Hint::Wheel: hints.push_back({FUSIONUI_PAD_LB, "Mouse wheel", "Wheel"}); break;
-                case rules::Hint::Rename: hints.push_back({common::kNoPad, "R", model.renaming ? "Done" : "Rename"}); break;
-                case rules::Hint::LeftHand: hints.push_back({FUSIONUI_PAD_LS, "G", "Left Hand"}); break;
-                case rules::Hint::Category: hints.push_back({FUSIONUI_PAD_LB, "Left/Right", "Category"}); break;
-                case rules::Hint::Sort: hints.push_back({FUSIONUI_PAD_X, "F1", "Sort"}); break;
+                case rules::Hint::Tent: add(FUSIONUI_PAD_Y, "T", "Survival Tent"); break;
+                case rules::Hint::Scroll: add(common::kNoPad, "Mouse wheel", "Scroll"); break;
+                case rules::Hint::Select: add(static_cast<std::uint32_t>(model.state.listOpen ? FUSIONUI_PAD_A : FUSIONUI_PAD_RS), model.state.listOpen ? "Space" : "Arrows", "Select"); break;
+                case rules::Hint::Use: if (!model.state.listOpen) add(FUSIONUI_PAD_A, "Space", "Use"); break;
+                case rules::Hint::Change: add(static_cast<std::uint32_t>(model.wheels.size() > 1 ? FUSIONUI_PAD_X : FUSIONUI_PAD_RB), "C", "Change"); break;
+                case rules::Hint::Inspect: add(FUSIONUI_PAD_RS, "X", "Inspect"); break;
+                case rules::Hint::InspectRepair: add(FUSIONUI_PAD_RS, "X", "Inspect/Repair"); break;
+                case rules::Hint::Back: add(FUSIONUI_PAD_B, "Tab", "Back"); break;
+                case rules::Hint::Wheel: add(FUSIONUI_PAD_LB, "Mouse wheel", "Wheel"); break;
+                case rules::Hint::Rename: add(common::kNoPad, "R", model.renaming ? "Done" : "Rename"); break;
+                case rules::Hint::LeftHand: add(FUSIONUI_PAD_LS, "G", "Left Hand"); break;
+                case rules::Hint::Category: add(FUSIONUI_PAD_LB, "Left/Right", "Category"); break;
+                case rules::Hint::Sort: add(FUSIONUI_PAD_X, "F1", "Sort"); break;
                 }
             }
             return hints;
@@ -252,7 +258,8 @@ namespace fusionui::styles::menus {
             const float slide = skyrim ? core::menus::MenuFrame(core::menus::SkyrimFavoritesSlide, model.state.openAge) : 0;
             const float x = (skyrim ? 430.0F : 72.0F) + slide, top = skyrim ? 454.0F : 300.0F, width = skyrim ? 340.0F : 420.0F;
             frames::Panel(x - 15, top - 38, width + 30, skyrim ? 245.0F : 360.0F, slotInk);
-            Text(x + width, top - 31, 20, model.tab, slotAccent, kit::Align::Right, true, width);
+            const auto tab = model.tab == "FAVORITES" ? localization::Text("Favorites") : localization::Text(model.tab);
+            Text(x + width, top - 31, 20, tab, slotAccent, kit::Align::Right, true, width);
             const int first = skyrim ? std::max(0, selected) - 3 : 0, visible = skyrim ? 7 : 12;
             float y = top;
             for (int row = 0; row < visible; ++row) {
@@ -298,7 +305,8 @@ namespace fusionui::styles::menus {
                 else if (slot.equipped) Icon("item.equipped", x + 18, y - 16, 10, color);
                 if (slot.condition >= 0) Condition(x - 21, y + 22, 42, slot.condition, color);
             }
-            Text(640, 85.0F, 20, model.tab, slotAccent, kit::Align::Center, true, 330);
+            const auto tab = model.tab == "FAVORITES" ? localization::Text("Favorites") : localization::Text(model.tab);
+            Text(640, 85.0F, 20, tab, slotAccent, kit::Align::Center, true, 330);
             if (selected >= 0 && selected < rules::kSlots) Info(model.slots[static_cast<std::size_t>(selected)], 1040.0F, 290.0F, slotInk, 360.0F);
         } else {
             fo4cross::Draw(model, slotInk, alpha * dim);
@@ -306,22 +314,23 @@ namespace fusionui::styles::menus {
         }
         // Fallout 4's cross sits bottom right, so its quick inventory opens on the left.
         if (model.state.listOpen) QuickInventory(model, list ? 850.0F : starfield ? 915.0F : 90.0F, list ? 360.0F : 330.0F, ink, accent);
-        const auto hints = HintsFor(model, common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD);
+        std::vector<std::string> hintLabels;
+        const auto hints = HintsFor(model, common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD, hintLabels);
         controls::ScreenHints(hints, ink, false);
     }
 
     void QuickInventory(const wheel::Model& model, float x, float width, ImU32 ink, ImU32 accent) {
         const float bottom = 635, header = 160, top = header + 60;
         frames::Panel(x, header - 38, width, bottom - header + 38, ink);
-        Text(x + width / 2, header - 29, 20, model.listTitle, accent, kit::Align::Center, true, width - 20);
-        Text(x + 15, header, 16, std::format("< {} >", rules::CategoryLabel(model.state.category)), accent, kit::Align::Left, true, width / 2);
-        Text(x + width - 15, header, 16, std::format("Sort: {}", rules::SortLabel(model.state.sort)), ink, kit::Align::Right, false, width / 2 - 20);
+        Text(x + width / 2, header - 29, 20, localization::Text(model.listTitle), accent, kit::Align::Center, true, width - 20);
+        Text(x + 15, header, 16, std::format("< {} >", localization::Text(rules::CategoryLabel(model.state.category))), accent, kit::Align::Left, true, width / 2);
+        Text(x + width - 15, header, 16, std::format("{}: {}", localization::Text("Sort"), localization::Text(rules::SortLabel(model.state.sort))), ink, kit::Align::Right, false, width / 2 - 20);
         kit::Canvas()->AddRect(At(x + 12, header + 26), At(x + width - 12, header + 52), Fade(ink, 0.6F), 0, 0, Px(1));
-        if (model.state.search.empty()) Text(x + 20, header + 31, 15, "Search", Fade(ink, 0.45F), kit::Align::Left, false, width - 40);
+        if (model.state.search.empty()) Text(x + 20, header + 31, 15, localization::Text("Search"), Fade(ink, 0.45F), kit::Align::Left, false, width - 40);
         else Text(x + 20, header + 31, 15, model.state.search + "_", ink, kit::Align::Left, false, width - 40);
         const int count = static_cast<int>(model.rows.size()), visible = static_cast<int>((bottom - top) / 30);
         const int first = std::clamp(model.state.listIndex - visible + 1, 0, std::max(0, count - visible));
-        if (!count) Text(x + width / 2, top + 12, 18, model.noItems, ink, kit::Align::Center, false, width - 25);
+        if (!count) Text(x + width / 2, top + 12, 18, localization::Text(model.noItems), ink, kit::Align::Center, false, width - 25);
         for (int i = first; i < count && i < first + visible; ++i) {
             const auto& row = model.rows[static_cast<std::size_t>(i)];
             const float y = top + (i - first) * 30;
@@ -387,9 +396,11 @@ namespace fusionui::styles::menus {
                     Text(kCx, kCy + kTabOut + 38, 15, std::format("{} ({})", slot.ammo, slot.ammoCount), slotInk, kit::Align::Center, false);
             }
         }
-        Text(kCx, 40, 20, model.tab, slotAccent, kit::Align::Center, true, 330);
+        const auto tab = model.tab == "FAVORITES" ? localization::Text("Favorites") : localization::Text(model.tab);
+        Text(kCx, 40, 20, tab, slotAccent, kit::Align::Center, true, 330);
         if (model.state.listOpen) QuickInventory(model, 880, 360, ink, accent);
-        const auto hints = HintsFor(model, common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD);
+        std::vector<std::string> hintLabels;
+        const auto hints = HintsFor(model, common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD, hintLabels);
         controls::ScreenHints(hints, ink, false);
     }
 }

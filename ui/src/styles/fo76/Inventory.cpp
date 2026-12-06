@@ -2,6 +2,7 @@
 #include "fusionui/Icons.h"
 #include "fusionui/modern/Theme.h"
 #include "styles/Controls.h"
+#include "kit/Localization.h"
 #include "core/IconRuns.h"
 #include "core/InventoryRows.h"
 
@@ -324,7 +325,7 @@ namespace fusionui::fo76 {
             const float top = bottom - kCardPad - static_cast<float>(rows) * kCardRowH - kCardHeader - 1.0F - extra;
             Window(centerX - kCardW / 2, top, centerX + kCardW / 2, bottom);
             Rect(centerX - kCardW / 2 + 1.9F, top + 1.0F, centerX + kCardW / 2 - 1.9F, top + 1.0F + kCardHeader, theme::CardHeader);
-            ShadowText(centerX, top + 1.0F + 6.0F, 24.0F, "ITEM STATS", theme::Hud(theme::Gold), true, -0.4F, Align::Center);
+            ShadowText(centerX, top + 1.0F + 6.0F, 24.0F, localization::Text("ITEM STATS"), theme::Hud(theme::Gold), true, -0.4F, Align::Center);
             const CardBox box{centerX - kRowW / 2, centerX + kRowW / 2, top + 1.0F + kCardHeader + extra};
             for (int i = 0; i < rows; ++i) Rect(box.left, box.RowTop(i), box.right, box.RowTop(i) + kCardRowH - 2.0F, theme::CardRow);
             return box;
@@ -361,7 +362,7 @@ namespace fusionui::fo76 {
             // gold at 524.7 with no plate, then mod rows (277 x 33.4, text 24) from 564.6.
             Window(1323.7F, 519.7F, 1613.9F, 930.2F);
             Rect(1323.7F + 1.9F, 519.7F + 1.0F, 1613.9F - 1.9F, 519.7F + 1.0F + kCardHeader, theme::CardHeader);
-            ShadowText(1468.8F, 526.7F, 24.0F, "CURRENT MODS", theme::Hud(theme::Gold), true, -0.4F, Align::Center);
+            ShadowText(1468.8F, 526.7F, 24.0F, localization::Text("CURRENT MODS"), theme::Hud(theme::Gold), true, -0.4F, Align::Center);
             constexpr float kLeft = 1331.1F, kTop = 564.6F, kPitch = 35.0F;
             for (std::size_t i = 0; i < mods.size(); ++i) {
                 const float top = kTop + static_cast<float>(i) * kPitch;
@@ -513,11 +514,11 @@ namespace fusionui::fo76 {
                 int kind = 0;  // 0 stat, 1 condition, 2 legendary
             };
             std::vector<Row> rows;
-            if (item.legendaryStars > 0) rows.push_back({"Legendary", {}, {}, 0, 2});
+            if (item.legendaryStars > 0) rows.push_back({localization::Text("Legendary"), {}, {}, 0, 2});
             if (item.condition >= 0.0F) rows.push_back({"CND", {}, {}, 0, 1});
             for (const auto& s : item.stats) rows.push_back({s.label, s.value, s.valueIcon, s.compare, 0});
-            if (item.weight >= 0.0F) rows.push_back({"Weight", inv::FormatNumber(item.weight), {}, 0, 0});
-            if (item.value >= 0) rows.push_back({"Value", std::to_string(item.value), item.currency, 0, 0});
+            if (item.weight >= 0.0F) rows.push_back({localization::Text("Weight"), inv::FormatNumber(item.weight), {}, 0, 0});
+            if (item.value >= 0) rows.push_back({localization::Text("Value"), std::to_string(item.value), item.currency, 0, 0});
             // The scroll mask: 300 tall, or 200 under the paper doll.
             const int shown = std::min<int>(static_cast<int>(rows.size()), mini ? 5 : 8);
             const ImU32 ink = Tint(tint, 1.0F);
@@ -658,7 +659,7 @@ namespace fusionui::fo76 {
         int r = 0;
         if (legendary) {
             const float top = box.RowTop(r++);
-            ShadowText(box.left + 6.1F, top + 2.5F, kCardText, "Legendary", theme::Hud(theme::Ink));
+            ShadowText(box.left + 6.1F, top + 2.5F, kCardText, localization::Text("Legendary"), theme::Hud(theme::Ink));
             const float w = StarsWidth(item.legendaryStars, 14.0F, 16.0F);
             Stars(item.legendaryStars, box.right - 7.3F - w, top + kCardRowH / 2, 14.0F, 16.0F, theme::Hud(theme::Ink), true);
         }
@@ -668,8 +669,8 @@ namespace fusionui::fo76 {
             ConditionMeter(box.left + 108.2F, top + 4.2F, item.condition);
         }
         for (const auto& stat : item.stats) StatLine(box, box.RowTop(r++), stat);
-        if (weight) StatLine(box, box.RowTop(r++), {"Weight", inv::FormatNumber(item.weight), {}, {}, 0, item.weightDelta});
-        if (value) StatLine(box, box.RowTop(r++), {"Value", std::to_string(item.value), {}, item.currency, 0, item.valueDelta});
+        if (weight) StatLine(box, box.RowTop(r++), {localization::Text("Weight"), inv::FormatNumber(item.weight), {}, {}, 0, item.weightDelta});
+        if (value) StatLine(box, box.RowTop(r++), {localization::Text("Value"), std::to_string(item.value), {}, item.currency, 0, item.valueDelta});
         return box.firstRow - extra - kCardHeader - 2.0F;
     }
 
@@ -736,7 +737,7 @@ namespace fusionui::fo76 {
         TitleBlock(item.name, item.legendaryStars, item.unique, item.effects);
         fusionui::fo76::ItemCard(item, 457.2F, 929.8F, CardLook::Inspect);
         if (!item.mods.empty()) ModsPanel(item.mods);
-        CornerPlate("Inspect", kTradeCorner);
+        CornerPlate(localization::Text("Inspect"), kTradeCorner);
         return styles::controls::ScreenHints(hints, theme::Hud(theme::Ink));
     }
 

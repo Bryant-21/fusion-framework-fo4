@@ -2,6 +2,7 @@
 #include "styles/common/InventoryParts.h"
 #include "styles/Frames.h"
 #include "styles/Controls.h"
+#include "kit/Localization.h"
 #include "fusionui/fo76/Theme.h"
 #include "core/IconRuns.h"
 #include "core/InventoryStyles.h"
@@ -70,7 +71,7 @@ namespace fusionui::styles::inventory {
         float DrawCard(const view::Item& item, float center, float bottom, ImU32 ink, float maximum = 450, bool interactive = true, float widthLimit = FLT_MAX, CardMode mode = CardMode::Details) {
             if (item.disabled) ink = Fade(ink, 0.5F);
             const float width = std::min(CardWidth(center), widthLimit), left = center - width / 2, inner = width - 24;
-            const std::string title = mode == CardMode::Stats ? "ITEM STATS" : item.name + (item.count == 1 ? "" : std::format(" ({})", item.count));
+            const std::string title = mode == CardMode::Stats ? localization::Text("ITEM STATS") : item.name + (item.count == 1 ? "" : std::format(" ({})", item.count));
             const rules::RowFlags flags{item.equipped, item.favorite, item.tagged, item.quest, item.setItem, item.setActive, item.locked};
             const auto lead = rules::LeadIcon(flags);
             const auto trailing = rules::TrailingIcons(flags);
@@ -116,8 +117,8 @@ namespace fusionui::styles::inventory {
                 y += 23;
             }
             for (const auto& stat : item.stats) if (HasStat(stat)) { Stat(stat, left + 12, y, inner, ink); y += 23; }
-            if (item.weight >= 0) { Stat({"Weight", rules::FormatNumber(item.weight), {}, {}, 0, item.weightDelta}, left + 12, y, inner, ink); y += 23; }
-            if (item.value >= 0) Stat({"Value", std::to_string(item.value), {}, item.currency, 0, item.valueDelta}, left + 12, y, inner, ink);
+            if (item.weight >= 0) { Stat({localization::Text("Weight"), rules::FormatNumber(item.weight), {}, {}, 0, item.weightDelta}, left + 12, y, inner, ink); y += 23; }
+            if (item.value >= 0) Stat({localization::Text("Value"), std::to_string(item.value), {}, item.currency, 0, item.valueDelta}, left + 12, y, inner, ink);
             kit::Canvas()->PopClipRect();
             if (full > height) {
                 const float thumb = (height - 16) * height / full;
@@ -625,7 +626,7 @@ namespace fusionui::styles::inventory {
         Effects(item.effects, center, top - 12, ink);
         const float x = Width() - 365, width = 335;
         frames::Panel(x, 130, width, 495, ink);
-        Text(x + width / 2, 142, 20, "CURRENT MODS", ink, Align::Center, true, width - 24);
+        Text(x + width / 2, 142, 20, localization::Text("CURRENT MODS"), ink, Align::Center, true, width - 24);
         float full = 0;
         for (const auto& mod : item.mods) full += WrappedHeight(15, width - 30 - std::max(0, mod.stars) * 15, mod.text) + 10;
         auto* storage = ImGui::GetStateStorage();
