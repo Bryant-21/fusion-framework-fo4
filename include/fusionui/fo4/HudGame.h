@@ -12,7 +12,7 @@ namespace fusionui::fo4::hud {
     // nor any of `alsoHiddenBy`. Overlays draw above every vanilla menu, so check this each Draw.
     bool Visible(std::span<const std::string_view> alsoHiddenBy = {});
 
-    // World point -> display pixels through the world camera, or nullopt when it is behind the camera
+    // World point -> display pixels through the world camera FO4's own HUD markers use, or nullopt when it is behind the camera
     // or more than `margin` (fraction of the screen) off screen. Call from Draw so the point matches the
     // frame being drawn.
     std::optional<ImVec2> Project(float x, float y, float z, float margin = 0.0F);

@@ -25,6 +25,9 @@
 namespace fusionframework::perksystem {
 void RegisterPage();
 }
+namespace fusionframework::backupspage {
+void RegisterPage();
+}
 
 namespace fusionframework::fixespage {
 namespace {
@@ -339,5 +342,6 @@ void Register()
     fusionui::Register(stylePage, { .name = "FusionFrameworkStyle", .settings = true, .settingsLabel = "Style",
                                     .settingsIcon = fusionui::modern::icon::Palette, .settingsCategory = "Fusion" });
     perksystem::RegisterPage();
+    backupspage::RegisterPage();
 }
 }

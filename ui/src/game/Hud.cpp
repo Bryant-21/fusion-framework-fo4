@@ -29,11 +29,12 @@ namespace fusionui::fo4::hud {
     }
 
     std::optional<ImVec2> Project(float x, float y, float z, ImVec2 viewport, float margin) {
-        auto* camera = RE::Main::WorldRootCamera();
-        if (!camera) return std::nullopt;
-        float nx = 0, ny = 0, nz = 0;
-        if (!camera->WorldPtToScreenPt3(RE::NiPoint3{x, y, z}, nx, ny, nz, 1e-5F)) return std::nullopt;
-        const auto pixel = core::hud::NormalizedToScreen(nx, ny, nz, viewport.x, viewport.y, margin);
+        // FO4's own HUD markers project through the copy of the world camera HUDMenuUtils takes, under its lock, before
+        // each frame's world is drawn. The live camera read here, unlocked and at Present, is not guaranteed to be the
+        // camera that frame was drawn with, and markers drawn from it shook against the world.
+        RE::NiPoint3 screen{0, 0, -1};  // left untouched (behind the camera) when there is no copy yet or no projection
+        RE::HUDMenuUtils::WorldPtToScreenPt3(RE::NiPoint3{x, y, z}, screen);
+        const auto pixel = core::hud::NormalizedToScreen(screen.x, screen.y, screen.z, viewport.x, viewport.y, margin);
         if (!pixel) return std::nullopt;
         return ImVec2{(*pixel)[0], (*pixel)[1]};
     }
