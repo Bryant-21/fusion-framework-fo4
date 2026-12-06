@@ -136,7 +136,8 @@ target("FusionFramework")
     add_rules("commonlibf4.plugin", {
         name = "FusionFramework",
         author = "B21",
-        description = "Shared runtime core and UI for B21 F4SE plugins"
+        description = "Shared runtime core and UI for B21 F4SE plugins",
+        version = "1.2.0"
     })
     add_rules("fusion.exports", { prefixes = { "fusionframework::", "fusionui::", "Im" }, packages = { "imgui" } })
     add_rules("fusionui.map-icons")
