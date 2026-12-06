@@ -1,6 +1,7 @@
 #pragma once
 // The game style every Fusion window draws in (the HUD, the map, gameplay menus): FusionUI.toml [Style], set from
 // Fusion Settings, the HUD's or the map's options. Separate from the tool windows' appearance (modern::theme).
+#include "fusionui/Colorblind.h"
 #include "fusionui/fo76/Theme.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/screens/Style.h"
@@ -15,6 +16,7 @@ namespace fusionui::gamestyle {
     inline constexpr std::string_view kSection = "Style";
 
     // auto|fo76|fo76minimal|fo4|london|fnv|fo3|skyrim|starfield; hud|dark|fo76|starfield; "auto" or RRGGBB.
+    // Its layout is shared with released plugins through Saved() / Save(): [Style] sColorblind is colorblind::Saved().
     struct Choice {
         std::string style = "auto";
         bool followsPipboy = true;
@@ -32,11 +34,17 @@ namespace fusionui::gamestyle {
                                         Option{"starfield", "Starfield"}};
     inline constexpr std::array kColorSchemes{Option{"hud", "HUD Color"}, Option{"dark", "Dark"}, Option{"fo76", "Fallout 76"},
                                               Option{"starfield", "Starfield"}};
+    // [Style] sColorblind: off, then colorblind::kPalettes.
+    inline constexpr auto kColorblindModes = [] {
+        std::array<Option, colorblind::kPalettes.size() + 1> modes{Option{"off", "Off"}};
+        for (std::size_t i = 0; i < colorblind::kPalettes.size(); ++i) modes[i + 1] = {colorblind::kPalettes[i].id, colorblind::kPalettes[i].label};
+        return modes;
+    }();
 
     // FusionUI.toml [Style] (sStyle, bStyleFollowsPipboy, sColorScheme, sHighlightColor), re-read at most once a second;
     // any thread.
     Choice Saved();
-    // Whether FusionUI.toml has a [Style] table yet (FusionHUD copies its old [General] keys over once when not).
+    // Whether FusionUI.toml has a [Style] table yet.
     bool Stored();
     void Save(const Choice& choice);
 
@@ -71,7 +79,7 @@ namespace fusionui::gamestyle {
         if (setting != "auto" && !setting.empty()) return setting;
         return providerStyle.empty() ? "fo76" : providerStyle;
     }
-    // sColorScheme as the Fallout 76 styles' scheme; Starfield draws as Dark (its white over Fallout 76's dark backers).
+    // sColorScheme as the Fallout 76 styles' scheme; Starfield draws as Dark (its white over the Fallout 76 style's dark backers).
     constexpr fo76::theme::ColorScheme ParseColorScheme(std::string_view value) {
         using fo76::theme::ColorScheme;
         return value == "fo76" ? ColorScheme::Fo76 : value == "dark" || value == "starfield" ? ColorScheme::Dark : ColorScheme::Hud;

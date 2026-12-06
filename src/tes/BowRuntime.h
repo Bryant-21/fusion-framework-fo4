@@ -8,8 +8,7 @@
 #include <string_view>
 
 namespace fusionframework::tes::bows {
-// kGameDataReady: the Weapons catalogs, then (with any cataloged weapon) the arrowRelease/staffRelease listeners and the
-// 10 Hz binding tick; a cataloged staff also activates hand casting. [Bows] and [HandCasting] bEnabled pick the rows.
+// kGameDataReady. [Bows] and [HandCasting] bEnabled pick the rows.
 void Load();
 // False from kPreLoadGame until kPostLoadGame / kNewGame.
 void SetLoaded(bool loaded);
@@ -30,9 +29,8 @@ inline float Number(const nlohmann::json& object, const char* name, float fallba
 }
 
 namespace fusionframework::tes::bowstagger {
-// One Weapons/<plugin>.json "bow_stagger" section.
 void Load(const nlohmann::json& section, std::string_view file);
 void Install();
-// Drops remembered per-hit magnitudes (call when a save loads).
+// Call when a save loads.
 void Reset();
 }

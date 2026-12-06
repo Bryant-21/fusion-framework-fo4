@@ -28,7 +28,6 @@ namespace bridge::tail
                 { t * x * z - s * y, t * y * z + s * x, t * z * z + c } } };
         }
 
-        // The model-frame `axis` in the frame whose rotation (local -> model) is `rotate`.
         kf::Value<3> ToLocal(const std::array<kf::Value<3>, 3>& rotate, const kf::Value<3>& axis)
         {
             kf::Value<3> local{};
@@ -121,7 +120,6 @@ namespace bridge::tail
         motion.yaw = yaw;
         motion.history = std::min(motion.history + 1, 2);
         motion.time += std::min(seconds, 0.25F);
-        // The world acceleration in the model frame.
         const auto component = [&](std::size_t axis) {
             return model[0][axis] * motion.accel[0] + model[1][axis] * motion.accel[1] + model[2][axis] * motion.accel[2];
         };

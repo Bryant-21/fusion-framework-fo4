@@ -28,8 +28,8 @@ namespace bridge::clipswap
         constexpr std::ptrdiff_t kRootSubGraph = 0xC0;    // SharedBehaviorGraphData::pRootSubGraph
         constexpr std::ptrdiff_t kAnimationPaths = 0x138; // BSSubBehaviorGraphSingletonData::AnimationPathA (376) - SharedData (64)
         // The subgraph's event name -> id map (singleton +112): what OnLoadFinished converts its clips' annotations with
-        // (OG 1.10.163 and AE 1.11.240). The project's map gave a subgraph clip other events' ids (reloadComplete fired
-        // as jumpStartFromRun, in game 2026-12-02).
+        // (OG 1.10.163 and AE 1.11.240). The project's map gives a subgraph clip other events' ids (reloadComplete fired
+        // as jumpStartFromRun).
         constexpr std::ptrdiff_t kEventIds = 0x30;
         constexpr std::ptrdiff_t kContextBehavior = 0x10; // hkbContext::m_behavior
         constexpr std::ptrdiff_t kNodeUserData = 0x30;    // hkbNode::m_userData: a subgraph behavior's root subgraph
@@ -78,7 +78,6 @@ namespace bridge::clipswap
             std::vector<std::string> required;
         };
 
-        // A file looked up through BSResource: absent, or there (a twin also loaded and bound).
         struct File
         {
             bool done{};
@@ -110,7 +109,7 @@ namespace bridge::clipswap
         std::vector<std::pair<std::string, bool>> inFlight;
         std::atomic_bool ticking;
 
-        // Under the unique lock: asks for a file once.
+        // Under the unique lock.
         void Want(const std::string& path, bool twin)
         {
             if (files.try_emplace(path).second) {
@@ -150,7 +149,6 @@ namespace bridge::clipswap
             return out;
         }
 
-        // The file a clip plays from: the first of the subgraph's folders that has it; null while unknown or nowhere.
         const std::string* Source(const std::vector<std::string>& folders, const std::string& stem, std::vector<std::string>& unknown)
         {
             for (const auto& folder : folders) {
@@ -240,7 +238,7 @@ namespace bridge::clipswap
             }
         }
 
-        // Under the unique lock: every clip of the graph's subgraphs asked for, its twin once the source is known.
+        // Under the unique lock.
         void Look(const void* graph, const Rule& rule)
         {
             for (const auto& subgraph : Subgraphs(graph)) {
@@ -391,7 +389,6 @@ std::vector<std::string> Twins(const void* graph)
     if (found == graphs.end()) {
         return out;
     }
-    // Subgraphs loaded since Set are looked at here too.
     Look(graph, found->second);
     for (const auto& subgraph : Subgraphs(graph)) {
         const auto& map = *reinterpret_cast<const RE::BSTHashMap<RE::BSFixedString, void*>*>(subgraph.shared);

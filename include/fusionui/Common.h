@@ -1,7 +1,4 @@
 #pragma once
-// Look-neutral core shared by every FusionUI style (fo76, modern, fo4): per-context state, fonts,
-// controller helpers, the game cursor and image modes. A style header includes this; menus include a
-// style header.
 #include "fusionui/Abi.h"
 #include "fusionui/CssFilter.h"
 #include "fusionui/Texture.h"
@@ -26,7 +23,7 @@ namespace fusionui::common {
     struct Fonts {
         ImFont* regular{};
         ImFont* bold{};
-        ImFont* wide{};   // Roboto (not condensed): FO76's tile labels and keyboard key names
+        ImFont* wide{};   // Roboto (not condensed): tile labels and keyboard key names
         ImFont* icons{};  // Font Awesome 7 Free Solid, not merged: fusionui/Icons.h glyph fallbacks
     };
 
@@ -46,7 +43,6 @@ namespace fusionui::common {
     // The same with `file`'s glyphs `sizeScale` times larger at a given font size (ImFontConfig::ExtraSizeScale), its
     // line height unchanged.
     ImFont* LoadFont(const std::filesystem::path& file, std::span<const FontMerge> merge, float sizeScale);
-    // <Windows>/Fonts/<name>, e.g. seguisym.ttf (Segoe UI Symbol: arrows, stars and box glyphs).
     std::filesystem::path WindowsFont(const wchar_t* name);
 
     // The style a context uses registers how to rebuild itself from ImGui defaults at a UI scale; a
@@ -74,7 +70,6 @@ namespace fusionui::common {
     ImU32 HudColor();
     void SetHudColor(ImU32 color);
 
-    // The last item has keyboard/controller focus and the nav cursor is showing.
     bool ItemNavFocused();
     // For a focused (not active) slider-like item: D-pad / left stick left-right move `value` by
     // `step` of the range without pressing A first. Call right after the item.
@@ -84,20 +79,25 @@ namespace fusionui::common {
     // OR into a Button's padButton to show the glyph without pressing the button: for buttons whose
     // pad button the view already handles globally.
     inline constexpr std::uint32_t kPadGlyphOnly = 0x80000000u;
+    // A chord as a hint's padButton: hold `first`, then press `second` (both FUSIONUI_PAD_*). PadGlyph draws the two glyphs
+    // with a plus between, so a hint bar shows it wherever it shows one button (IsPadGlyph).
+    constexpr std::uint32_t PadChord(std::uint32_t first, std::uint32_t second) { return (first + 1) << 8 | second; }
+    // A padButton PadGlyph draws: one FUSIONUI_PAD_* button or a PadChord of two.
+    constexpr bool IsPadGlyph(std::uint32_t pad) { return (pad & 0xFF) < FUSIONUI_PAD_COUNT && (pad >> 8) <= FUSIONUI_PAD_COUNT; }
     namespace pad {
         inline constexpr ImU32 A = IM_COL32(0x92, 0xD4, 0x77, 0xFF);
         inline constexpr ImU32 B = IM_COL32(0xFF, 0x89, 0x7E, 0xFF);
         inline constexpr ImU32 X = IM_COL32(0x8A, 0xCA, 0xFF, 0xFF);
         inline constexpr ImU32 Y = IM_COL32(0xF5, 0xCB, 0x5B, 0xFF);
     }
-    // Controller button glyph, its face button 2 * radius tall: the shipped Xbox or PlayStation art (AssetDir()/pads), face
-    // buttons in their controller's colours and the Xbox rest in `ink`, which also sets the alpha. FusionUI.toml [Gamepad]
-    // sPadGlyphColors = "hud" (default) instead draws the PlayStation art's light parts and labels in `ink` over its dark
-    // body; "colored" keeps the controller's colours. Until the art is loaded
-    // it draws the button's shape: a circle for A/B/X/Y and the sticks, a stadium, a trigger tab or a box with its name.
+    // Controller button glyph, its face button 2 * radius tall. It uses the shipped Xbox or PlayStation art
+    // (AssetDir()/pads). Face buttons keep their controller's colours and the rest of the Xbox art is drawn in `ink`,
+    // which also sets the alpha. FusionUI.toml [Gamepad] sPadGlyphColors = "hud" (default) instead draws the PlayStation
+    // art's light parts and labels in `ink` over its dark body. "colored" keeps the controller's colours. Until the art
+    // is loaded it draws the button's shape: a circle for A/B/X/Y and the sticks, a stadium, a trigger tab or a box with
+    // its name.
     void PadGlyph(ImDrawList* list, ImVec2 center, float radius, std::uint32_t padButton, ImU32 ink = IM_COL32(0xFF, 0xFF, 0xCB, 0xFF));
     float PadGlyphWidth(float radius, std::uint32_t padButton);
-    // Pressed this frame (no repeat) while the current window tree is focused.
     bool PadPressed(std::uint32_t padButton);
 
     // Pointer, tip at `tip`: the traced cursor picked with SetCursorIcon (its "<key>.outline" layer drawn dark
@@ -107,7 +107,7 @@ namespace fusionui::common {
     // wait/progress are the game pointer with a spinner.
     // False for shapes it has no glyph for, or when the modern fonts are not loaded.
     bool DrawShapeCursor(ImDrawList* list, ImGuiMouseCursor shape, ImVec2 pos, ImU32 color, float scale);
-    // The mod's default cursor: "cursor" (optional FO76 pack), "fo4.cursor", "skyrim.cursor", ... when shipped.
+    // The mod's default cursor: "cursor" (optional fo76 pack), "fo4.cursor", "skyrim.cursor", ... when shipped.
     // Empty picks the hand-drawn arrowhead. Appearance can override this choice or follow the game theme.
     void SetCursorIcon(std::string_view key);
     // A whole texture with the Pip-Boy screen look: dark grayscale, screen-tinted toward `shadow` and

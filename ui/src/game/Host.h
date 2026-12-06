@@ -15,7 +15,6 @@ namespace fusionui::game {
     // Runs once; `early` (the first main-menu frames) waits until the UI and renderer exist, else kGameDataReady starts it.
     void StartHost(bool early);
     void ArmEarlyStart();  // hooks MainMenu's advance to call StartHost(true)
-    // FusionFramework.dll's F4SE listener (src/Plugin.cpp) forwards every F4SE message here.
     void OnF4SEMessage(const void* f4seMessage);
 
     class Host {
@@ -24,7 +23,8 @@ namespace fusionui::game {
 
         void Start();
         FUSIONUI_ClientId RegisterClient(const FUSIONUI_ClientDesc& desc);
-        bool Open(FUSIONUI_ClientId id);
+        // over: a modal opens above the focused one instead of being refused (FocusArbiter::OpenOver).
+        bool Open(FUSIONUI_ClientId id, bool over = false);
         bool OpenSettings(FUSIONUI_ClientId id);
         std::uint32_t SettingsPanels(FUSIONUI_SettingsPanel* panels, std::uint32_t capacity);
         const char* SettingsCategory(FUSIONUI_ClientId id);
@@ -47,7 +47,8 @@ namespace fusionui::game {
         void OnRawInput(const core::RawInput& input, bool events = true);
         void OnWindowFocus(bool focused);
         void CloseFocusedModal(const char* reason);
-        // modalPass: true = draw the focused modal client, false = draw open overlays.
+        // The pause menu opened or closed: a focused modal it hides gives up the game state, and takes it back after.
+        void MenusChanged();
         void RenderClients(bool modalPass, ID3D11Device* device, ID3D11DeviceContext* context, float width, float height,
                            float deltaSeconds, std::uint32_t frameFlags);
         void DeviceLost();
@@ -59,6 +60,8 @@ namespace fusionui::game {
             std::string name;
         };
         void ApplyGameState();
+        // Under mutex_: a modal is focused and the pause / title menu does not hide it (core::hud::ShowsOverMenus).
+        bool HoldsGameState();
         Client* Find(FUSIONUI_ClientId id);
 
         std::mutex mutex_;
@@ -76,7 +79,7 @@ namespace fusionui::game {
         float lastHeight_{};
     };
 
-    // Maps game cursor units to render-target pixels (M0 Q4) and back.
+    // Map game cursor units to render-target pixels and back.
     void CursorToPixels(float rawX, float rawY, float width, float height, float& x, float& y);
     void PixelsToCursor(float x, float y, float width, float height, float& rawX, float& rawY);
 }

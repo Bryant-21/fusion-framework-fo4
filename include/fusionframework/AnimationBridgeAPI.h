@@ -54,8 +54,8 @@ typedef struct FusionAnimationBridgeAPI
     // The actor's catalog profile; false for an unbridged actor.
     bool (*GetProfile)(void* actor, FusionAnimationBridgeProfile* profile);
     bool (*HasRole)(void* actor, const char* role);
-    // A graph event the actor has no graph for: plays the shout/cast clip whose attack_event it is; any other event ends a
-    // playing shout/cast. Refused (false) during a takeoff. True when the bridge took it.
+    // A graph event the actor has no graph for. It plays the shout/cast clip whose attack_event it is, and any other
+    // event ends a playing shout/cast. Refused (false) during a takeoff. True when the bridge took it.
     bool (*PlayEvent)(void* actor, const char* event);
     // Plays the role's clip (the actor's style picks it). True when the actor has one.
     bool (*PlayRole)(void* actor, const char* role);
@@ -68,13 +68,13 @@ typedef struct FusionAnimationBridgeAPI
     bool (*PlayHandRole)(void* actor, int hand, int phase);
     // The actor's current gait and action (a rider's graph follows its bridged mount). False for an unbridged actor.
     bool (*GetLocomotion)(void* actor, FusionAnimationBridgeLocomotion* locomotion);
-    // A race that flies and walks: FUSIONAB_FLIGHT_AIR takes it off and keeps it in the air, FUSIONAB_FLIGHT_GROUND lands it
-    // and keeps it down, in and out of combat, until FUSIONAB_FLIGHT_FREE hands the choice back to the bridge. A save load
-    // frees every actor. False for an actor that is not such a flyer.
+    // A race that flies and walks. FUSIONAB_FLIGHT_AIR takes it off and keeps it in the air. FUSIONAB_FLIGHT_GROUND lands
+    // it and keeps it down, in and out of combat, until FUSIONAB_FLIGHT_FREE hands the choice back to the bridge. A save
+    // load frees every actor. False for an actor that is not such a flyer.
     bool (*SetFlightHold)(void* actor, int hold);
-    // A rider steers such a flyer while it cruises (fly state 2): it turns toward `heading` (radians, the game's heading),
-    // flies along its own heading at `speed` u/s and climbs at `climb` u/s (negative sinks). One call lasts half a second:
-    // call it every tick while steering; without it the actor's own movement controller flies it again.
+    // A rider steers such a flyer while it cruises (fly state 2). The flyer turns toward `heading` (radians, the game's
+    // heading), flies along its own heading at `speed` u/s and climbs at `climb` u/s (negative sinks). One call lasts
+    // half a second, so call it every tick while steering. Without it the actor's own movement controller flies it again.
     bool (*SetFlightSteer)(void* actor, float heading, float speed, float climb);
     // kNVSE-style clip overrides (docs/animation-bridge.md "Clip overrides"). `clip` is the KF path a converted script names
     // (meshes-relative, any case or slash; a folder names all its KFs), resolved through the converter's kNVSE clip tables.

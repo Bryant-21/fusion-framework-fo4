@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-// The menu skins' mouse cursors, approved 2026-11-22 (concept v3). Shapes are in twips (1/20 px at 720 lines; callers
+// The menu skins' mouse cursors. Shapes are in twips (1/20 px at 720 lines; callers
 // scale by max(1, height / 720)), the arrow's point is the hotspot (0, 0).
 // FO4 skin: the vanilla menu arrow (Interface\CursorMenu.swf, shape 1): a black rim, the fill in the HUD colour.
 // Second skin: its menu arrow redrawn from the same numbers: a 181c1d rim, an f5cb5b ring, a radial core ffffcb -> f5cb5b.

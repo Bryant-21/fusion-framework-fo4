@@ -28,7 +28,7 @@ using ValueModifier = std::int32_t (*)(RE::TESBoundObject* object, const RE::Ext
 bool AddValueModifier(std::int32_t order, ValueModifier modifier);
 
 // The legendary stars and effect lines an item shows, the same on every surface (HUD lists, inspect card, pickups).
-// When no reader answers, the engine does: the mod ExtraDataList::GetLegendaryMod returns (what FO4's own Inspect
+// When no reader answers, the engine does. The mod ExtraDataList::GetLegendaryMod returns (what FO4's own Inspect
 // screen describes) is one star, with its FULL name and DESC as the line. B21_Legendary answers with its multi-star
 // items. No hook is installed.
 struct LegendaryEffect {
@@ -38,7 +38,7 @@ struct LegendaryEffect {
 };
 // `name` and `text` are valid only during the call.
 using LegendaryEffectSink = void (*)(void* context, const LegendaryEffect& effect);
-// Any thread. Returns the item's stars (0: not legendary) and sends its lines to `sink` when set; or returns < 0,
+// Any thread. Returns the item's stars (0 if not legendary) and sends its lines to `sink` when set. Returns < 0,
 // without calling `sink`, to leave the item to the next reader.
 using LegendaryReader = std::int32_t (*)(const RE::TESBoundObject* object, const RE::ExtraDataList* extra,
                                          LegendaryEffectSink sink, void* context);

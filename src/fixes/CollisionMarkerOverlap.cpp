@@ -17,9 +17,9 @@
 namespace fusionfixes::markeroverlap {
     namespace {
         // TESObjectREFR::InitHavokForCollisionObject builds every CollisionMarker as a solid body in system group 3, and
-        // bhkCollisionFilter::IsCollisionEnabled never lets two bodies of one system group collide. FO76 stands actors
-        // inside markers that block actors (each anti-air turret in an L_ACTORZONE sphere) and leaves them there; FO4
-        // shoves them out. A marker the actor stands in when either loads takes the actor's system group: it stops
+        // bhkCollisionFilter::IsCollisionEnabled never lets two bodies of one system group collide. Converted content places
+        // actors inside markers that block actors (a turret inside an L_ACTORZONE sphere), and FO4 shoves them out. A
+        // marker the actor stands in when either loads takes the actor's system group: it stops
         // pushing that actor and still blocks everyone else. docs/fixes/collision-marker-overlap.md
         constexpr std::uint32_t kCollisionMarker = 0x21;
         // shortcut: markers centred farther than this from the actor are not checked; raise it if a bigger marker shows up.
@@ -168,7 +168,6 @@ namespace fusionfixes::markeroverlap {
                              "pushing it", a_ref.GetFormID(), a_actor.GetFormID(), paired);
         }
 
-        // Each ray walks down from the top of the actor to just above its floor, one surface at a time.
         void ClaimColumn(RE::Actor& a_actor)
         {
             auto* cell = a_actor.parentCell;

@@ -38,7 +38,7 @@ namespace fusionui::screens::wheel {
     }
 
     struct Palette {
-        ImU32 ink = IM_COL32(0xFF, 0xFF, 0xCB, 0xFF);     // icons, hotkeys, ammo, CND (FO76 cream at its default HUD colour; drawn under the HUD colour)
+        ImU32 ink = IM_COL32(0xFF, 0xFF, 0xCB, 0xFF);     // icons, hotkeys, ammo, CND (cream at the default HUD colour; drawn under the HUD colour)
         ImU32 accent = IM_COL32(0xF5, 0xCB, 0x5B, 0xFF);  // title, selection outline and glow, tab
     };
 

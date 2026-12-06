@@ -21,7 +21,7 @@ namespace fusionui::core {
         if (desc.size >= offsetof(FUSIONUI_ClientDesc, settingsCategory) + sizeof(desc.settingsCategory) &&
             desc.settingsCategory && desc.settingsCategory[0]) category = desc.settingsCategory;
         if (std::string_view(category) == "UI 21") category = "Script Extender";
-        if (std::string_view(category) == "B21") category = "Bryant21";  // mods built before the rename still send "B21"
+        if (std::string_view(category) == "B21") category = "Bryant21";  // older mods still send "B21"
         panels_.push_back({id, label ? label : "", icon, category});
     }
 
@@ -41,7 +41,6 @@ namespace fusionui::core {
         return First();
     }
 
-    // The panel the sidebar lists first: BACUP, Fusion, "Bryant21", Script Extender, then other categories A-Z, each by label.
     FUSIONUI_ClientId SettingsRegistry::First() const {
         const auto lower = [](std::string text) {
             std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });

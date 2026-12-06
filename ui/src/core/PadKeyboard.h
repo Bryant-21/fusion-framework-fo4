@@ -19,7 +19,7 @@ namespace fusionui::core {
         PadKeyAction action;
         std::uint8_t span;  // columns out of PadKeyboard::kColumns: letters 2, function keys 3
         const char* label;  // non-Char keys
-        std::uint32_t badge{kNoPadBadge};  // FUSIONUI_PAD_* that does the same thing
+        std::uint32_t badge{kNoPadBadge};
     };
 
     // On-screen keyboard for controller users. While visible it rewrites a frame's controller input
@@ -42,7 +42,7 @@ namespace fusionui::core {
         [[nodiscard]] bool Symbols() const { return symbols_; }
         [[nodiscard]] bool BackCancels() const { return backCancels_; }
         [[nodiscard]] const PadKey& Focused() const;
-        // The character `key` types in the current layer (0 for non-Char keys).
+        // 0 for non-Char keys.
         [[nodiscard]] char Character(const PadKey& key) const;
         [[nodiscard]] static int KeyStart(std::span<const PadKey> row, std::size_t index);
 

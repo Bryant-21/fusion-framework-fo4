@@ -78,7 +78,7 @@ const LoadedWorld* WorldOf(const RE::TESObjectCELL& cell)
     return nullptr;
 }
 
-// Track conditions (FO76 picks by the strongest enemy's keywords) are tested once, when the fight's music starts.
+// Track conditions are tested once, when the fight's music starts.
 bool AnyTrackPlayable(const RE::BGSMusicType& type)
 {
     return std::ranges::any_of(type.tracks, [](const RE::BSIMusicTrack* track) { return track && track->TestCanPlay(); });

@@ -22,7 +22,6 @@
 
 extern "C" const FusionAnimationBridgeAPI* FusionFramework_GetAnimationBridgeAPI();
 
-// Moved from Northern Fables (Bows.cpp and its arrowRelease listener) so every converted Elder Scrolls game shares it.
 namespace fusionframework::tes::bows {
 namespace {
 
@@ -74,7 +73,6 @@ const RE::TESObjectWEAP* EquippedStaff(RE::Actor& actor)
     return found != weapons.end() && found->second.animationType == kStaff ? weapon : nullptr;
 }
 
-// The source graphs send one release per shot; drop duplicate graph copies of it.
 bool FirstRelease(const RE::Actor& actor)
 {
     const auto now = std::chrono::steady_clock::now();
@@ -121,7 +119,7 @@ std::vector<rules::AmmoCandidate> CarriedAmmo(RE::Actor& actor)
     return candidates;
 }
 
-// Ported from the recovered RidingAmmo::Prepare. The weapon instance, the equipped AMMO and the
+// The weapon instance, the equipped AMMO and the
 // process's current ammo must all name the chosen arrows: TESObjectWEAP::Fire launches the instance's
 // projectile and Actor::UseAmmo consumes the current ammo.
 bool Bind(RE::Actor& actor, const WeaponInfo& weapon, RE::BGSObjectInstance& item)
@@ -299,7 +297,7 @@ std::vector<RE::Actor*> LoadedActors()
     return actors;
 }
 
-// Main thread, ~10 Hz: keep cataloged bows loaded with compatible arrows/bolts.
+// Main thread, ~10 Hz.
 void Tick()
 {
     InstallGraphHook();
@@ -395,7 +393,6 @@ void Load()
     if (stagger) bowstagger::Install();
     if (weapons.empty()) return;
     InstallCombatAmmo();
-    // A cataloged staff is cast by hand casting (the player, FO4's AI) or, for a converted creature's clip, on staffRelease.
     if (staffCasting) hands::Activate();
     if (const auto* bridge = FusionFramework_GetAnimationBridgeAPI(); !bridge->Subscribe(&OnBridgeEvent, nullptr))
         spdlog::warn("Bows: animation bridge subscription failed; bridged archers will not fire");

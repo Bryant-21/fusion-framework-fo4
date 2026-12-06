@@ -11,7 +11,6 @@
 #include <mutex>
 #include <string>
 
-// The R) Trade choice beside the activate prompt (fusionframework::activatechoices), answered by quick trade itself.
 namespace fusionframework::vendors::quicktrade {
 namespace {
 std::string tradeLabel;

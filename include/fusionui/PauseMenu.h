@@ -1,6 +1,6 @@
 #pragma once
 // Rows a plugin adds to the vanilla pause menu's own list (MainPanel_mc.List_mc.entryList), where FO4 and
-// other mods put theirs: the row is real list data, so the stock menu, menu replacers and Tales' FO76 pause
+// other mods put theirs: the row is real list data, so the stock menu, menu replacers and Tales' pause
 // menu (which draws the live list) all show it. fusionui's MOD SETTINGS row is one of these.
 #include <functional>
 #include <string>

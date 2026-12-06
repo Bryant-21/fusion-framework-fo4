@@ -18,8 +18,8 @@ namespace fusionui::core {
                    (vk >= 0xA0 && vk <= 0xA5) || vk == 0x90 || vk == 0x91 || (vk >= 0xAD && vk <= 0xB7);
         }
 
-        // The game also sends Esc, Backspace, Enter and Tab as CharacterEvents (M0 Q7); those
-        // already arrive as key events, so only printable text passes.
+        // The game also sends Esc, Backspace, Enter and Tab as CharacterEvents; those already
+        // arrive as key events, so only printable text passes.
         bool Printable(std::uint32_t ch) { return ch >= 0x20 && ch != 0x7F; }
 
         // A button first seen already held (heldSeconds > 0; FO4's own QJustPressed needs 0) was pressed

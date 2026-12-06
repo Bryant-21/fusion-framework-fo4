@@ -58,8 +58,7 @@ void NotifyActorReset(RE::Actor* actor)
     EachListener([&](const Listeners& listener) { if (listener.actorReset) listener.actorReset(actor); });
 }
 
-// The player's use of `selected` costs what `rule` says; writes it and unequips the item when it broke. The rule is
-// asked only for the player's unbroken gear: perk rules roll dice and report procs.
+// The rule is asked only for the player's unbroken gear: perk rules roll dice and report procs.
 template <class Rule>
 WriteResult Wear(const EquipmentSelection& selected, Rule&& rule)
 {
@@ -165,7 +164,6 @@ std::shared_ptr<EquipmentIdentity> BindIdentity(EquipmentSelection selected)
     return identity;
 }
 
-// `equipIndex`: the hand that attacks, which tells two like weapons apart.
 std::shared_ptr<Attack> NewAttack(RE::TESObjectREFR& owner, const RE::BGSObjectInstanceT<RE::TESObjectWEAP>& weapon, std::uint32_t equipIndex)
 {
     auto attack = std::make_shared<Attack>();

@@ -31,7 +31,7 @@ namespace fusionui::styles::menus {
             if (value > 1) frames::Bar(x, y, width, 3, value - 1, ink);
         }
 
-        // The left-hand weapon's mark, the Pip-Boy list's boxed L (FusionInventoryList.as DrawHand): x, y its top left.
+        // x, y: its top left.
         void HandMark(float x, float y, float size, ImU32 ink) {
             kit::Canvas()->AddRect(At(x, y), At(x + size, y + size), ink, 0, 0, Px(size * 0.12F));
             const ImVec2 l[] = {At(x + size * 0.36F, y + size * 0.2F), At(x + size * 0.36F, y + size * 0.78F), At(x + size * 0.74F, y + size * 0.78F)};
@@ -59,7 +59,6 @@ namespace fusionui::styles::menus {
                 case rules::Hint::Scroll: hints.push_back({common::kNoPad, "Mouse wheel", "Scroll"}); break;
                 case rules::Hint::Select: hints.push_back({static_cast<std::uint32_t>(model.state.listOpen ? FUSIONUI_PAD_A : FUSIONUI_PAD_RS), model.state.listOpen ? "Space" : "Arrows", "Select"}); break;
                 case rules::Hint::Use: if (!model.state.listOpen) hints.push_back({FUSIONUI_PAD_A, "Space", "Use"}); break;
-                // With several wheels the bumpers change wheels, so Change moves to X.
                 case rules::Hint::Change: hints.push_back({static_cast<std::uint32_t>(model.wheels.size() > 1 ? FUSIONUI_PAD_X : FUSIONUI_PAD_RB), "C", "Change"}); break;
                 case rules::Hint::Inspect: hints.push_back({FUSIONUI_PAD_RS, "X", "Inspect"}); break;
                 case rules::Hint::InspectRepair: hints.push_back({FUSIONUI_PAD_RS, "X", "Inspect/Repair"}); break;
@@ -74,8 +73,7 @@ namespace fusionui::styles::menus {
             return hints;
         }
 
-        // The wheel layout's ring on the 1280 x 720 stage: twelve slot wedges, the hotkeys outside them, the wheels' tabs
-        // round those, the selected item's art in the centre disc.
+        // The ring on the 1280 x 720 stage.
         namespace radial {
             constexpr float kCx = 640, kCy = 330, kDisc = 86, kIn = 92, kOut = 158, kIconR = 125, kIcon = 34, kHotkey = 170;
             constexpr float kTabIn = 182, kTabOut = 210;
@@ -84,7 +82,6 @@ namespace fusionui::styles::menus {
 
             void Disc(float r, ImU32 color) { kit::Canvas()->AddCircleFilled(At(kCx, kCy), Px(r), color, 96); }
 
-            // Annular sector with straight sides.
             void Wedge(float theta, float r0, float r1, float half0, float half1, ImU32 color) {
                 constexpr int kSteps = 12;
                 auto* list = kit::Canvas();
@@ -113,8 +110,6 @@ namespace fusionui::styles::menus {
                 kit::Canvas()->AddPolyline(points, 2 * (kSteps + 1), color, ImDrawFlags_Closed, Px(thickness));
             }
 
-            // Each style's own selection mark on a wedge: FO4's and Starfield's solid plate, FO3 / New Vegas' faint box and
-            // rule, Skyrim's rule along the outer edge with its diamond, Fusion's tint and outline.
             void Highlight(Family family, float theta, float r0, float r1, float half0, float half1, ImU32 color) {
                 switch (family) {
                 case Family::Fallout4:
@@ -138,7 +133,7 @@ namespace fusionui::styles::menus {
                 }
             }
 
-            // Turns the vertices drawn since `from` by `angle` round `pivot` (screen pixels).
+            // `pivot` in screen pixels.
             void Rotate(int from, ImVec2 pivot, float angle) {
                 auto& vertices = kit::Canvas()->VtxBuffer;
                 const float c = std::cos(angle), s = std::sin(angle);
@@ -148,8 +143,9 @@ namespace fusionui::styles::menus {
                 }
             }
 
-            // Bold text along the circle of radius `r`, centred on `theta`, each glyph upright to the arc: clockwise on the
-            // upper half, counter-clockwise on the lower so both read left to right. Shrinks to `room` (arc length).
+            // Bold text along the circle of radius `r`, centred on `theta`, with each glyph upright to the arc. It runs
+            // clockwise on the upper half and counter-clockwise on the lower, so both read left to right. Shrinks to `room`
+            // (arc length).
             void ArcText(std::string_view text, float theta, float r, float size, float room, ImU32 color) {
                 if (text.empty()) return;
                 if (const float width = TextWidth(size, text, true); width > room) size = std::max(8.0F, size * room / width);
@@ -181,7 +177,7 @@ namespace fusionui::styles::menus {
 
             // FO4 menu text has no outline or shadow; (x, y) is the glyph box top in the 720-line stage.
             void Label(float x, float y, float size, std::string_view text, ImU32 color, bool bold, kit::Align align, float fit) {
-                if (const float width = TextWidth(size, text, bold, 0); fit > 0 && width > fit) size *= fit / width;  // TEXTAUTOSZ_SHRINK
+                if (const float width = TextWidth(size, text, bold, 0); fit > 0 && width > fit) size *= fit / width;
                 const float s = Scale();
                 kit::Text(x * s, y * s, size * s, text, color, bold, 0, align);
             }
@@ -238,23 +234,14 @@ namespace fusionui::styles::menus {
                     Label(ammoAt.x, ammoAt.y, 24 * kScale, std::format("{} ({})", slot.ammo, slot.ammoCount), ink, false, kit::Align::Center, 296 * kScale);
                 }
             }
-
-            // FO4's own bracketed button-hint bar, on this 720-line stage.
-            void Hints(std::span<const fo4::Hint> hints) {
-                const float s = Scale();
-                kit::HintBarStyle style;
-                for (float* v : {&style.height, &style.keySize, &style.keyDy, &style.labelSize, &style.labelDy, &style.keyPad, &style.keyGap,
-                                 &style.tailPad, &style.spacing, &style.bracketWidth, &style.bracketThickness, &style.bracketGap, &style.glyphRadius, &style.pad})
-                    *v *= s;
-                style.centerX = kit::CurrentStage().w / 2;
-                kit::HintBar(hints, 680 * s, style);
-            }
         }
     }
 
     void DrawWheel(const wheel::Model& model, float alpha) {
         Anchor(Edge::Center);
         const auto family = modern::theme::CurrentAppearance().family;
+        // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
+        const ShadowScope menuShadow(family == Family::Fallout4 ? TextShadow::None : TextShadow::Soft);
         const bool skyrim = family == Family::Skyrim, list = wheel::UsesList(family), starfield = family == Family::Starfield;
         const float open = skyrim ? core::menus::MenuFrame(core::menus::SkyrimFavoritesOpen, model.state.openAge) / 256.0F : 1;
         const auto ink = Fade(fo76::theme::Hud(model.palette.ink), alpha * open), accent = Fade(fo76::theme::Hud(model.palette.accent), alpha * open);
@@ -280,12 +267,12 @@ namespace fusionui::styles::menus {
                         if (skyrim) frames::Diamond(x + width + 8, y + height / 2, 4, color);
                         else kit::Canvas()->AddRect(At(x, y), At(x + width, y + height), color, 0, 0, Px(1));
                     }
-                    Text(x + 7, y + 4, 15, rules::HotkeyLabel(index), color, kit::Align::Left, false);
+                    Text(x + 7, TextTop(y, height, 15, false), 15, rules::HotkeyLabel(index), color, kit::Align::Left, false);
                     if (slot.equipped) Icon("item.equipped", x + 36, y + height / 2, 13, color);
                     const auto name = slot.name.empty() ? std::string("—") : wheel::Title(slot);
                     // The Pip-Boy 3000's item lists are left aligned after the equipped mark; Skyrim's favorites hug the right.
-                    if (skyrim) Text(x + width - 9, y + 4, 18, name, color, kit::Align::Right, active, width - 65, 1);
-                    else Text(x + 52, y + 4, 19, name, color, kit::Align::Left, active, width - 61);
+                    if (skyrim) Text(x + width - 9, TextTop(y, height, 18, active), 18, name, color, kit::Align::Right, active, width - 65, 1);
+                    else Text(x + 52, TextTop(y, height, 19, active), 19, name, color, kit::Align::Left, active, width - 61);
                 }
                 y += height;
             }
@@ -320,15 +307,13 @@ namespace fusionui::styles::menus {
         // Fallout 4's cross sits bottom right, so its quick inventory opens on the left.
         if (model.state.listOpen) QuickInventory(model, list ? 850.0F : starfield ? 915.0F : 90.0F, list ? 360.0F : 330.0F, ink, accent);
         const auto hints = HintsFor(model, common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD);
-        if (!list && !starfield) fo4cross::Hints(hints);
-        else controls::Hints(hints, 672, ink, false);
+        controls::ScreenHints(hints, ink, false);
     }
 
     void QuickInventory(const wheel::Model& model, float x, float width, ImU32 ink, ImU32 accent) {
         const float bottom = 635, header = 160, top = header + 60;
         frames::Panel(x, header - 38, width, bottom - header + 38, ink);
         Text(x + width / 2, header - 29, 20, model.listTitle, accent, kit::Align::Center, true, width - 20);
-        // The filter: < category >, the sort, then the search (typed by the owner) or its hint.
         Text(x + 15, header, 16, std::format("< {} >", rules::CategoryLabel(model.state.category)), accent, kit::Align::Left, true, width / 2);
         Text(x + width - 15, header, 16, std::format("Sort: {}", rules::SortLabel(model.state.sort)), ink, kit::Align::Right, false, width / 2 - 20);
         kit::Canvas()->AddRect(At(x + 12, header + 26), At(x + width - 12, header + 52), Fade(ink, 0.6F), 0, 0, Px(1));
@@ -346,7 +331,7 @@ namespace fusionui::styles::menus {
             if (row.equipped) { Icon("item.equipped", left + 5, y + 13, 12, ink); left += 20; }
             if (row.slot >= 0) { Icon("item.favorite", left + 5, y + 13, 12, ink); left += 20; }
             const auto name = row.text + (row.count > 1 ? std::format(" ({})", row.count) : "");
-            Text(left, y + 4, 16, name, active ? accent : ink, kit::Align::Left, active, width - (left - x) - 20);
+            Text(left, TextTop(y, 28, 16, active), 16, name, active ? accent : ink, kit::Align::Left, active, width - (left - x) - 20);
         }
     }
 
@@ -354,6 +339,8 @@ namespace fusionui::styles::menus {
         using namespace radial;
         Anchor(Edge::Center);
         const auto family = modern::theme::CurrentAppearance().family;
+        // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
+        const ShadowScope menuShadow(family == Family::Fallout4 ? TextShadow::None : TextShadow::Soft);
         const auto ink = Fade(fo76::theme::Hud(model.palette.ink), alpha), accent = Fade(fo76::theme::Hud(model.palette.accent), alpha);
         const float dim = model.state.listOpen ? 0.4F : 1;
         const auto slotInk = Fade(ink, dim), slotAccent = Fade(accent, dim);
@@ -372,7 +359,6 @@ namespace fusionui::styles::menus {
             const float x = kCx + kIconR * std::cos(theta), y = kCy + kIconR * std::sin(theta);
             const auto color = active && inverted ? IM_COL32_BLACK : Fade(active ? slotAccent : slotInk, active ? 1.0F : 0.8F);
             if (!slot.name.empty()) Silhouette(slot, x, y, kIcon, color, active && inverted);
-            // The left-hand weapon gets the Pip-Boy's boxed L where the equipped mark goes.
             if (slot.leftHand) HandMark(x + 18, y - 30, 16, color);
             else if (slot.equipped) Icon("item.equipped", x + 16, y - 14, 10, color);
             Text(kCx + kHotkey * std::cos(theta), kCy + kHotkey * std::sin(theta) - 7, 12, rules::HotkeyLabel(i), slotInk, kit::Align::Center, false);
@@ -404,7 +390,6 @@ namespace fusionui::styles::menus {
         Text(kCx, 40, 20, model.tab, slotAccent, kit::Align::Center, true, 330);
         if (model.state.listOpen) QuickInventory(model, 880, 360, ink, accent);
         const auto hints = HintsFor(model, common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD);
-        if (family == Family::Fallout4) fo4cross::Hints(hints);
-        else controls::Hints(hints, 672, ink, false);
+        controls::ScreenHints(hints, ink, false);
     }
 }

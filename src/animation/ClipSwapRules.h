@@ -27,7 +27,6 @@ namespace bridge::clipswap
         return out + "\\" + Lower(stem) + Lower(suffix) + ".hkx";
     }
 
-    // A clip's stem from the clip generator's animation name (any folder, any extension), lower case.
     inline std::string StemOf(std::string_view animationName)
     {
         const auto slash = animationName.find_last_of("\\/");

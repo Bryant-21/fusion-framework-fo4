@@ -1,9 +1,9 @@
 #pragma once
-// Who runs a character's progression when converted games bring their own (FO76 perk cards, FNV/FO3 skills, Skyrim
+// Who runs a character's progression when converted games bring their own (perk cards, FNV/FO3 skills, Skyrim
 // skills). Each such mod registers a system; FusionFramework.dll picks the character's system and its mode
 // ([PerkSystem] in FusionFramework.toml, Fusion settings page "Perk Systems") and owns everything shared:
 // - kOwn: the system owns Fallout 4's perk chart. The FO4 chart perks and perk points are set aside in the co-save
-//   (points earned meanwhile too) and given back when the system stops owning it; ChartOwner() names it, so UIs
+//   (points earned meanwhile too) and given back when the system stops owning it. ChartOwner() names it, so UIs
 //   route LevelUpMenu to its menu.
 // - Answers for the player's FO4 HasPerk / DialogueHasPerk conditions and Papyrus Actor.HasPerk: true when the
 //   active system's `satisfies` says so (it decides by its mode which perks it answers).

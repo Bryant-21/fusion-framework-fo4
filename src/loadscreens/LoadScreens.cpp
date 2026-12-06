@@ -10,7 +10,7 @@
 #include <unordered_map>
 
 // FO4 picks a load screen from those whose conditions pass in LoadingMenu::PopulateLoadScreens; the hook sits on the
-// per-screen condition test, so the engine keeps its own art/default split, sorting and random pick.
+// per-screen condition test, so the engine still splits art from defaults, sorts, and picks at random.
 // RE: docs/re/load-screens.md.
 namespace fusionframework::loadscreens {
 namespace {

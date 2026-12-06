@@ -27,9 +27,7 @@
 
 namespace fusionui::modern::w {
     namespace {
-        // Full pill radius in the Modern family, square in the game families.
         float Pill(float height) { return theme::CurrentAppearance().family == theme::Family::Modern ? height / 2 : 0.0F; }
-        // Row heights: Modern is compact (its own style), the game families keep their own rhythm.
         float RowHeight(float normal, float compact) {
             return theme::CurrentAppearance().family == theme::Family::Modern ? theme::Px(compact) : theme::Px(normal);
         }
@@ -53,7 +51,6 @@ namespace fusionui::modern::w {
             const auto family = theme::CurrentAppearance().family;
             const float line = theme::Px(1), inset = theme::Px(7);
             if (family == theme::Family::Fallout76) {
-                // FO76's selection plate: gold at its ends, lighter toward the middle.
                 const ImU32 edge = theme::SelectionFill(), light = theme::AccentHover;
                 const float mid = (min.x + max.x) / 2;
                 list->AddRectFilledMultiColor(min, {mid, max.y}, edge, light, light, edge);
@@ -76,7 +73,6 @@ namespace fusionui::modern::w {
                 break;
             case theme::Family::Fallout3:
             case theme::Family::NewVegas:
-                // the Pip-Boy's highlight box: a tint of the phosphor in a fine frame of it
                 list->AddRect(min, max, theme::Accent, 0, 0, line);
                 break;
             case theme::Family::Modern:
@@ -91,7 +87,6 @@ namespace fusionui::modern::w {
         ImU32 Alpha(ImU32 color, float alpha);
 
         skin::Look FramedLook() {
-            // a skinned window (Fusion Settings) frames its own panes
             if (skin::Active()) return skin::Look::Themed;
             const auto look = skin::LookFor(theme::CurrentAppearance().family);
             return skin::FramesItself(look) ? look : skin::Look::Themed;
@@ -115,7 +110,6 @@ namespace fusionui::modern::w {
             const float x = std::clamp(anchor.x - width, viewport->WorkPos.x + margin,
                                        viewport->WorkPos.x + viewport->WorkSize.x - width - margin);
             const float top = viewport->WorkPos.y, bottom = top + viewport->WorkSize.y;
-            // An anchor in the lower half (a bottom-docked console) opens the popover upward.
             if (anchor.y > top + viewport->WorkSize.y / 2) {
                 const float y = ImGui::GetItemRectMin().y - theme::Px(6);
                 ImGui::SetNextWindowPos({std::floor(x), std::floor(y)}, ImGuiCond_None, {0, 1});
@@ -242,7 +236,6 @@ namespace fusionui::modern::w {
 
     void Title(std::string_view text) {
         if (skin::Active()) {
-            // CORE title: CAPS kTitleSize bold, accent, the skin's edge copies
             const std::string caps = skin::Caps(text);
             const ImVec2 at = ImGui::GetCursorScreenPos();
             const float h = skin::Px(skin::kTitleSize) + skin::S(6);
@@ -259,7 +252,6 @@ namespace fusionui::modern::w {
 
     void Heading(std::string_view text, int count) {
         if (skin::Active()) {
-            // a fold-head bar across the line: CAPS name, the count as a badge
             const auto* window = ImGui::GetCurrentWindow();
             const ImVec2 at = ImGui::GetCursorScreenPos();
             const float h = skin::S(skin::kHeadH), x1 = window->WorkRect.Max.x;
@@ -463,7 +455,6 @@ namespace fusionui::modern::w {
             ImGui::EndDisabled();
             const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
             auto* dl = ImGui::GetWindowDrawList();
-            // A bare glyph, no box; `ink` (when given) keeps its colour, as the close cross keeps red.
             const auto& p = skin::P();
             Glyph(dl, glyph, {(mn.x + mx.x) / 2, (mn.y + mx.y) / 2}, skin::Px(skin::kTextSize),
                   !enabled ? p.dim : ink ? ink : (active || hover) ? p.accent : p.text);
@@ -960,8 +951,6 @@ namespace fusionui::modern::w {
         return false;
     }
 
-    // ---- title-bar kit
-
     namespace {
         struct ResizableWindow {
             bool placed = false;
@@ -1052,7 +1041,7 @@ namespace fusionui::modern::w {
 
     bool QuickSettings(const char* id, QuickSettingsState& state, const std::function<void()>& rows, const char* tooltip, float width) {
         ImGui::PushID(id);
-        // ImGui owns the popup's open state (outside clicks and Esc close it); state.open only mirrors it. A cog click
+        // ImGui owns the popup's open state (outside clicks and Esc close it), and state.open only mirrors it. A cog click
         // while the popup is open already closed it on mouse-down, so its release must not reopen it.
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) state.openAtClick = state.open;
         if (Icon("cog", icon::Gear, tooltip, state.open) && !state.openAtClick) state.toggleRequested = true;
@@ -1215,8 +1204,6 @@ namespace fusionui::modern::w {
     }
 
     namespace {
-        // The skin's top row (Skin.h LayOut): a title pane kSideW wide, then the bar pane with the search box from the
-        // left and the right cluster at kBarRight; the version sits dim before the cluster.
         TopBarEvents DrawSkinTopBar(const TopBar& bar) {
             TopBarEvents events;
             auto* dl = ImGui::GetWindowDrawList();
@@ -1402,7 +1389,6 @@ namespace fusionui::modern::w {
                 columnFlags |= ImGuiTableColumnFlags_DefaultSort;
                 if (!table.ascending) columnFlags |= ImGuiTableColumnFlags_PreferSortDescending;
             }
-            // Stretch columns: readable text (names) gets more of the width than mono IDs.
             ImGui::TableSetupColumn(localization::Text(column.label).c_str(), columnFlags, column.width > 0 ? theme::Px(column.width) : column.mono ? 0.7F : 1.3F);
         }
         if (trailing)
@@ -1465,8 +1451,7 @@ namespace fusionui::modern::w {
                     if (ImGui::IsItemActive()) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, activeColor);
                     else if (ImGui::IsItemHovered() || navFocused) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, hoveredColor);
                     else if (selected) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, selectedColor);
-                    // Controller/keyboard: the focused row is the selection (details follow the D-pad),
-                    // and A/Enter on it is the double click.
+                    // Controller / keyboard: the focused row is the selection (details follow the D-pad); A / Enter on it is the double click.
                     if (navFocused && !key.empty() && key != table.selected) {
                         table.selected = key;
                         events.clicked = index;

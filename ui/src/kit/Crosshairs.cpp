@@ -23,7 +23,7 @@
 namespace fusionui::crosshairs {
     namespace {
         struct Image { std::string key; Texture texture; };
-        // A built-in shape rasterized at one size bucket; `used` is the ImGui frame that last drew it.
+        // `used` is the ImGui frame that last drew it.
         struct Raster { std::string key; int size{}; Texture texture; int used{}; };
         // Raster textures kept at once (RGBA texels): about two full-screen 4K scopes.
         constexpr std::size_t kRasterBudget = 16u << 20;
@@ -42,7 +42,6 @@ namespace fusionui::crosshairs {
         };
         Store& Current() { static Store store; return store; }
 
-        // Built-in art drawn from its shape at the bucket that covers `size`, so it stays sharp at any size.
         bool DrawShape(Store& store, std::string_view key, ImDrawList* list, ImVec2 center, float size, ImU32 tint) {
             const auto shape = std::ranges::find(store.shapes, key, &decltype(store.shapes)::value_type::first);
             if (shape == store.shapes.end() || !store.device) return false;

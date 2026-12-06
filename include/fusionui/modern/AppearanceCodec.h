@@ -1,6 +1,6 @@
 #pragma once
 // How a modern window's appearance (background opacity, text sizes) is stored: one section per
-// client in the shared FusionUI.toml, falling back to the shared [Modern] section older builds wrote,
+// client in the shared FusionUI.toml, falling back to the shared [Modern] section,
 // then to the client's own defaults. Pure: the TOML read/write lives in Appearance.cpp.
 
 #include "fusionui/modern/Theme.h"

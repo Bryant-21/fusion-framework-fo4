@@ -8,13 +8,12 @@
 
 namespace fusionui::core {
     // MenuControls walks its handler array holding a pointer into it, so a change that reallocates the array under
-    // that walk makes the game read a freed block (crash 2026-12-02). Changes wait here until the walk is about to start.
+    // that walk makes the game read a freed block. Changes wait here until the walk is about to start.
     template <class User>
     class HandlerQueue {
     public:
         enum class Op { kAppend, kFront, kRemove };
 
-        // kAppend adds the user once at the end; kFront moves it to (or inserts it at) the front; kRemove takes it out.
         void Post(User user, Op op) {
             std::scoped_lock guard(lock_);
             pending_.emplace_back(user, op);

@@ -29,8 +29,8 @@ namespace bridge::clips
     void* LoadBinding(const std::string& clip, const std::vector<char>& bytes);
     // Wraps a clip's animation binding as GetBindingForDynamicClipImpl does: the game constructor, then
     // BShkbUtils::ConvertAnimationAnnotations turns the clip's annotations into triggers with `eventIds`' ids
-    // ("SoundPlay.X" = event SoundPlay with payload X): a root-graph clip takes the project's (pProjectDBData + 0xA8), a
-    // subgraph clip its subgraph's (SharedBehaviorGraphData + 0x30). Kept for the session (constructor refcount 1).
+    // ("SoundPlay.X" = event SoundPlay with payload X). A root-graph clip takes the project's ids (pProjectDBData + 0xA8), and
+    // a subgraph clip takes its subgraph's (SharedBehaviorGraphData + 0x30). Kept for the session (constructor refcount 1).
     void* Wrap(void* binding, void* eventIds, const std::string& clip, const char* project);
 }
 

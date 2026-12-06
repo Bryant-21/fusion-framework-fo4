@@ -5,6 +5,7 @@
 #include "fusionui/PauseMenu.h"
 #include "fusionui/Settings.h"
 #include "fusionui/fo4/MenuRefs.h"
+#include "kit/Localization.h"
 
 #include <spdlog/spdlog.h>
 
@@ -61,7 +62,7 @@ bool TextIs(const Value& row, std::string_view text)
     return row.IsObject() && row.GetMember("text", &value) && value.IsString() && value.GetString() == text;
 }
 
-// Any row a B21 plugin added (current or older fusionui builds, Tales' former PHOTO MODE flag).
+// Any row a B21 plugin added (current or older fusionui builds, Tales' PHOTO MODE flag).
 bool B21Row(const Value& row)
 {
     return !StringMember(row, "fusionuiEntry").empty() || Flagged(row, "FusionUISettings") || Flagged(row, "b21PhotoMode");
@@ -185,8 +186,11 @@ const char* EnsureEntries(RE::IMenu& menu, bool title)
     std::vector<Wanted> wanted;
     {
         const std::lock_guard lock(entriesMutex);
+        // Our own row is translated here, every frame: the title menu opens before kGameDataReady loads our table.
         for (const auto& entry : entries)
-            if (!title || entry.id == kSettingsId) wanted.push_back({entry.id, entry.label, !entry.shown || entry.shown(), !entry.enabled || entry.enabled()});
+            if (!title || entry.id == kSettingsId)
+                wanted.push_back({entry.id, entry.id == kSettingsId ? localization::Text(entry.label) : entry.label,
+                    !entry.shown || entry.shown(), !entry.enabled || entry.enabled()});
     }
     if (wanted.empty()) return nullptr;
     auto* movie = menu.uiMovie.get();
@@ -233,6 +237,10 @@ const char* EnsureEntries(RE::IMenu& menu, bool title)
             rows.GetElement(*found, &row);
             if (!row.GetMember("disabled", &disabled) || !disabled.IsBoolean() || disabled.GetBoolean() == want.enabled) {
                 row.SetMember("disabled", Value(!want.enabled));
+                changed = true;
+            }
+            if (!TextIs(row, want.label)) {
+                row.SetMember("text", Value(want.label.c_str()));
                 changed = true;
             }
             continue;
@@ -331,7 +339,7 @@ void Install()
 {
     pause::AddEntry({.id = std::string(pause::kSettingsId), .label = "FUSION SETTINGS", .shown = [] { return !SettingsPanels().empty(); },
         .activate = [] {
-            // Settings bring their own cursor and pause; a pause menu left open under them kept its own
+            // Settings bring their own cursor and pause; a pause menu left open under them would keep its own
             // cursor and input as well. The title menu stays open under them (its input is stopped) to come back to.
             if (OpenSettings() && fusionui::fo4::menurefs::IsOpen(RE::BSFixedString("PauseMenu")))
                 if (auto* queue = RE::UIMessageQueue::GetSingleton())

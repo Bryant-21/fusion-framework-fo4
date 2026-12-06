@@ -118,7 +118,7 @@ namespace fusionui::icons {
         GameIcon{"camp.resource.powergenerated", {"camp.resource.powergenerated", "fo4.workshop.power", "skyrim.tales.bolt", "starfield.tales.bolt", "fo3.tales.bolt", "camp.resource.powergenerated"}},
         GameIcon{"camp.resource.safety", {"camp.resource.safety", "fo4.pipboy.defense", "skyrim.tales.shield", "starfield.tales.shield", "fo3.tales.shield", "camp.resource.safety"}},
         GameIcon{"camp.resource.food", {"camp.resource.food", "fo4.pipboy.food", "skyrim.tales.food", "starfield.resource.edible", "fo3.tales.food", "camp.resource.food"}},
-        // FO4's settlement bar; a game without its own art borrows FO76's or FO4's.
+        // FO4's settlement bar; a game without its own art borrows the fo76 or fo4 pack's.
         GameIcon{"settlement.people", {"camp.category.dwellers", "camp.category.dwellers", "skyrim.tales.person", "starfield.tales.person", "fo3.tales.person", "camp.category.dwellers"}},
         GameIcon{"settlement.food", {"camp.resource.food", "fo4.pipboy.food", "skyrim.tales.food", "starfield.resource.edible", "fo3.tales.food", "fnv.item.food"}},
         GameIcon{"settlement.water", {"camp.resource.water", "fo4.pipboy.water", "skyrim.tales.water", "starfield.map.natural.watersource", "fo3.tales.water", "fnv.item.water"}},

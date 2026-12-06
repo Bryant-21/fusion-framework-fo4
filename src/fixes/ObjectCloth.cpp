@@ -162,7 +162,7 @@ namespace fusionfixes::objectcloth {
         }
 
         // Object-mod models attach through connect points after LoadBipedParts has started the part's cloth, and that path
-        // never creates any: FO76 backpack flairs hung rigid. Like AttachSkinnedObject, cloth found under the attach node
+        // never creates any, so cloth on an object-mod part hangs rigid. Like AttachSkinnedObject, cloth found under the attach node
         // binds to the biped's skeleton and joins the cell's cloth world, then the actor's cloth cache refreshes.
         using AttachModsFn = const void* (*)(std::uint32_t, RE::Actor&, RE::NiNode*, const void*, bool, const void*, void*);
         void* g_attachMods = nullptr;

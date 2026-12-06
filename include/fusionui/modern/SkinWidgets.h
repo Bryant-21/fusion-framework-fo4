@@ -112,7 +112,7 @@ namespace fusionui::modern::w::skin {
     bool SliderIntItem(const char* id, int& value, int min, int max, const char* format, ImGuiSliderFlags flags);
     bool NavPage(const char* id, std::string_view label, bool selected);
 
-    // FUSIONUI4 pieces. Scroll bar paint (Skin.h Scroll); PopStyle paints it over every window begun since PushStyle.
+    // Scroll bar paint (Skin.h Scroll); PopStyle paints it over every window begun since PushStyle.
     void ScrollMark(ImDrawList* dl, const ScrollPlaces& r);
     // Badge: CAPS kBadgeText in a kBadgeH box with a 1 px frame in the tone's ink (tone as Skin.h ToneInk).
     void BadgeItem(std::string_view text, int tone);
@@ -122,7 +122,7 @@ namespace fusionui::modern::w::skin {
     void TextItem(std::string_view text, ImU32 ink, bool wrap);
     // The icon button's box (kIconBox, field fill, 1 px frame; active or hovered = accent frame).
     void IconMark(ImDrawList* dl, const ImVec2& mn, const ImVec2& mx, bool active, bool hover, bool enabled);
-    // Shader-compile pane paint (Skin.h CompilePaneFor; pixel-identical to the approved 2026-11-21 look).
+    // Shader-compile pane paint (Skin.h CompilePaneFor).
     void DrawCompilePane(ImDrawList* dl, int skin, ImU32 hud, const Rc& pane, const Rc& band, const Rc& bar, const Rc& fill,
                          float centerX, float titleY, float statusY, float u, float line, float titleEm, float statusEm,
                          std::string_view title, std::string_view status, ImFont* regularFont = nullptr, ImFont* boldFont = nullptr);

@@ -4,7 +4,6 @@
 
 namespace fusionfixes::scaleforminit
 {
-    // True when the 5 bytes at a_site are `call rel32` to a_target.
     constexpr bool CallsTarget(const std::uint8_t* a_bytes, std::uintptr_t a_site, std::uintptr_t a_target)
     {
         if (a_bytes[0] != 0xE8)

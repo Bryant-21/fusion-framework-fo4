@@ -43,7 +43,7 @@ namespace fusionui::client {
         std::atomic<bool> resetInput_{};
         PadPointer pointer_;
         core::PadKeyboard keyboard_;
-        bool backCancels_{};  // the client asked last frame (PadKeyboardBackCancels)
+        bool backCancels_{};
         std::vector<FUSIONUI_Event> keyboardEvents_;
         std::vector<FUSIONUI_Event> events_;
     };

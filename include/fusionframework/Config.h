@@ -17,8 +17,8 @@ using Value = toml::ordered_value;
 
 // One TOML config file. Tables are addressed by dotted path ("AdvancedLighting.Lamps"); keys are
 // case-sensitive. Comments above each key survive edits; blank lines and free-floating comments do not,
-// so shipped files keep every comment directly above its key. No engine or Windows includes -- built into
-// both the plugin DLL and the Windows-free doctest targets.
+// so shipped files keep every comment directly above its key. It has no engine or Windows includes because it is
+// built into both the plugin DLL and the Windows-free doctest targets.
 class Document {
 public:
     // Throws std::runtime_error with toml11's located message on malformed text.

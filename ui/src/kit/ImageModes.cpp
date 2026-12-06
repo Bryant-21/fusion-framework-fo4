@@ -37,7 +37,6 @@ float4 main(PS i) : SV_Target {
 }
 )";
 
-        // A CSS filter chain: each step is a colour matrix, clamped before the next.
         constexpr int kMaxFilterSteps = 8;
         constexpr char kFilterPs[] = R"(
 Texture2D t : register(t0);
@@ -86,7 +85,6 @@ float4 main(PS i) : SV_Target {
 }
 )";
 
-        // The CRT pass reads a copy of the render target (t1) instead of an ImGui texture.
         // Modest contrast keeps small UI text readable; glass and refresh effects have separate switches.
         constexpr char kCrtPs[] = R"(
 Texture2D scene : register(t1);
@@ -180,7 +178,6 @@ float4 main(PS i) : SV_Target {
         struct DeviceObjects {
             ID3D11Device* device{};
             Shader pipBoy, filter, colorize, crt, nativeSprite;
-            // The CRT pass's copy of the render target, and the clamp sampler it reads it with.
             ComPtr<ID3D11Texture2D> sceneCopy;
             ComPtr<ID3D11ShaderResourceView> sceneView;
             ComPtr<ID3D11SamplerState> sceneSampler;
@@ -246,7 +243,6 @@ float4 main(PS i) : SV_Target {
                              "fusionui_colorize", sizeof(ColorizeConstants)), sizeof(ColorizeConstants));
         }
 
-        // Copies the bound render target into objects.sceneCopy (resolving MSAA); false when there is none.
         bool CopyRenderTarget(ID3D11Device* device, ID3D11DeviceContext* context, UINT& width, UINT& height) {
             ComPtr<ID3D11RenderTargetView> rtv;
             context->OMGetRenderTargets(1, &rtv, nullptr);

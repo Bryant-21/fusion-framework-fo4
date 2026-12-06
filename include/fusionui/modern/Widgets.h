@@ -103,8 +103,6 @@ namespace fusionui::modern::w {
     // Expand / compress icon, plus Ctrl+Enter. Flips `fullscreen` and returns true when toggled.
     bool FullscreenToggle(bool& fullscreen);
 
-    // ---- The title-bar kit: a user-sized window, the quick-settings cog, the peek eye, the burger.
-
     // Like BeginAppWindow, but the player can move and resize it. Its rectangle is kept per
     // `saveName` in FusionUI.toml and restored (clamped to `minSize` and the display) next time.
     // Always pair with ImGui::End().

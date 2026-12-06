@@ -8,7 +8,7 @@
 
 #include <RE/B/BGSObjectInstanceExtra.h>
 
-// Moved from Tales (FO76 mesh skins, MDSP). While a skin OMOD is attached, every mesh the weapon or armor loads through
+// While a skin OMOD is attached, every mesh the weapon or armor loads through
 // BSModelDB::Demand, Request or the queued AddRequest whose path the skin lists loads its replacement instead. The
 // context is thread-local because instance 3D is built on loader threads as well as the main thread. Armor skins swap the
 // ARMO world model, so a dropped backpack and its workbench and inventory previews load the attached skin's ground model.
@@ -230,7 +230,7 @@ void Install()
     originalQueueModels = reinterpret_cast<QueueModels_t>(queuedTable.write_vfunc(0x16, QueueModels));
 }
 
-// The first worn build after a save load leaves an FO76 backpack's layout at the actor root (bag at the hips, parts
+// The first worn build after a save load leaves a skinned backpack's layout at the actor root (bag at the hips, parts
 // missing); a re-equip builds it right, so the player's 3D is rebuilt once after load when worn armor carries a skin.
 void OnGameLoaded()
 {

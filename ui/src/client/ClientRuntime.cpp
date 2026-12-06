@@ -18,7 +18,7 @@
 #include <cstddef>
 
 namespace fusionui::common {
-    void WarmShaders(ID3D11Device* device);  // kit/ImageModes.cpp
+    void WarmShaders(ID3D11Device* device);
 }
 
 namespace fusionui {
@@ -105,7 +105,7 @@ namespace fusionui::client {
         input.eventCount = static_cast<std::uint32_t>(events_.size());
         input.cursorX = pointer.x;
         input.cursorY = pointer.y;
-        // M0: the game cursor is not a usable pointer under our UI, so FusionUI always draws its own.
+        // The game cursor is not a usable pointer under our UI, so FusionUI always draws its own.
         // Free-cursor views (map canvas) set MouseDrawCursor = true for gamepad inside their frame.
         io.MouseDrawCursor = (frame.flags & FUSIONUI_FRAME_DRAW_CURSOR) != 0 &&
                              (frame.activeDevice == FUSIONUI_DEVICE_KEYBOARD_MOUSE || pointer.active);
@@ -128,13 +128,11 @@ namespace fusionui::client {
         backCancels_ = std::exchange(backCancelsAsked, false);
         if (GImGui->PlatformImeData.WantTextInput && frame.activeDevice == FUSIONUI_DEVICE_GAMEPAD)
             DrawPadKeyboard(keyboard_, common::UiScale());
-        // The game-style pointer replaces ImGui's arrow and Font Awesome glyphs its blocky bitmap shapes;
-        // anything without a glyph stays ImGui's. It takes the client's ink (FO76's under the Fallout 76 scheme).
         if (io.MouseDrawCursor && ImGui::IsMousePosValid()) {
             auto* list = ImGui::GetForegroundDrawList();
             const float scale = ImGui::GetStyle().MouseCursorScale;
             const ImU32 ink = fo76::theme::MenuInk();
-            icons::Load(ctx.d3d);  // the traced cursor's pack; no-op once loaded
+            icons::Load(ctx.d3d);
             if (ImGui::GetMouseCursor() == ImGuiMouseCursor_Arrow) {
                 io.MouseDrawCursor = false;
                 common::DrawGameCursor(list, io.MousePos, ink, scale);

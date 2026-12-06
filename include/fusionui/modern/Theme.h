@@ -49,7 +49,7 @@ namespace fusionui::modern::theme {
         ImFont* body{};
         ImFont* bold{};
         ImFont* mono{};
-        ImFont* card{};  // FO76 perk-card text (Bree Serif for FO76's Chowderhead); set in the FO4 / FO76 set only
+        ImFont* card{};  // perk-card text (Bree Serif); set in the FO4 / FO76 set only
     };
 
     // Text fonts merge Font Awesome and symbols. Missing game fonts fall back to the modern/condensed

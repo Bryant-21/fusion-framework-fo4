@@ -6,6 +6,7 @@
 #include "core/EdgeSnap.h"
 #include "core/FrameBacking.h"
 #include "fusionframework/Config.h"
+#include "styles/HudDraw.h"
 
 #include <imgui_internal.h>
 
@@ -125,7 +126,7 @@ namespace fusionui::fo4 {
     }
 
     void InitContext() {
-        // fo4 menus navigate themselves, as FO4's do; ImGui's nav would fight them for the same keys.
+        // fo4 menus navigate themselves, as FO4's do. ImGui's nav would fight them for the same keys.
         ImGui::GetIO().ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
         const auto apply = [](float) {
             auto& s = ImGui::GetStyle();
@@ -144,7 +145,7 @@ namespace fusionui::fo4 {
     ImVec2 Stage(float x, float y) {
         const auto& f = Current();
         const auto& display = ImGui::GetIO().DisplaySize;
-        // One stage unit: FO76's off-edge fractions, never a deliberate inset.
+        // One stage unit: an off-edge fraction is never a deliberate inset.
         const float snap = std::max(f.scale, 1.0F);
         return {core::SnapToEdge(f.origin.x + x * f.scale, display.x, snap), core::SnapToEdge(f.origin.y + y * f.scale, display.y, snap)};
     }
@@ -170,10 +171,26 @@ namespace fusionui::fo4 {
                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | flags);
             f.list = ImGui::GetWindowDrawList();
         }
+
+        void EndLayer() {
+            Current().list = nullptr;
+            ImGui::End();
+        }
+
+        std::vector<styles::hudDraw::TextShadow>& ShadowsBeforeMenus() {
+            thread_local std::vector<styles::hudDraw::TextShadow> saved;
+            return saved;
+        }
     }
 
     void BeginMenu(const char* id, float dim, StageSize stage) {
         BeginLayer(id, stage, ImGuiWindowFlags_NoScrollWithMouse);
+        // One text shadow per style across every menu. FO4 (London too) draws menu text bare, and the others take their menu
+        // shadow (TextShadowed draws the fo76 style's own text shadow).
+        using styles::hudDraw::TextShadow;
+        auto& shadow = styles::hudDraw::CurrentTextShadow();
+        ShadowsBeforeMenus().push_back(shadow);
+        shadow = modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout4 ? TextShadow::None : TextShadow::Soft;
         const auto& io = ImGui::GetIO();
         if (dim > 0.0F) Canvas()->AddRectFilled({0, 0}, io.DisplaySize, IM_COL32(0, 0, 0, static_cast<int>(dim * 255)));
     }
@@ -181,15 +198,18 @@ namespace fusionui::fo4 {
     StageSize CurrentStage() { return Current().stage; }
 
     void EndMenu() {
-        Current().list = nullptr;
-        ImGui::End();
+        if (auto& saved = ShadowsBeforeMenus(); !saved.empty()) {
+            styles::hudDraw::CurrentTextShadow() = saved.back();
+            saved.pop_back();
+        }
+        EndLayer();
     }
 
     namespace hud {
         void Begin(const char* id, StageSize stage) {
             BeginLayer(id, stage, ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing |
                                       ImGuiWindowFlags_NoBringToFrontOnFocus);
-            // HUD groups hug the screen edges at any aspect, scaled by height like FO4's and FO76's HUDs.
+            // HUD groups hug the screen edges at any aspect, scaled by height like FO4's HUD.
             auto& f = Current();
             f.scale = f.base = ImGui::GetIO().DisplaySize.y / stage.h;
             auto& parts = CurrentParts();
@@ -226,7 +246,7 @@ namespace fusionui::fo4 {
         void End() {
             CloseRange();
             Current().part = LayoutId::None;
-            EndMenu();
+            EndLayer();
         }
 
         Part::Part(LayoutId id) : previous_(Current().part) {
@@ -330,7 +350,7 @@ namespace fusionui::fo4 {
         const float px = Px(size * kEmToImGui);
         auto* list = Canvas();
         const float advance = AdvanceScale(bold);
-        // ImGui has neither letter spacing nor FO4's advances: place each UTF-8 glyph at the scaled width
+        // ImGui has neither letter spacing nor FO4's advances, so each UTF-8 glyph is placed at the scaled width
         // of the text before it (one rounding, where per-glyph widths each round up a pixel) plus tracking.
         const char* begin = text.data();
         const char* end = begin + text.size();
@@ -418,8 +438,7 @@ namespace fusionui::fo4 {
     int HintBar(std::span<const Hint> hints, float y, const HintBarStyle& s) {
         if (hints.empty()) return -1;
         const bool gamepad = s.gamepad.value_or(common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD);
-        // A hint with no pad button shows its key on a pad too, never an empty glyph.
-        const auto glyph = [&](const Hint& hint) { return gamepad && hint.padButton < FUSIONUI_PAD_COUNT; };
+        const auto glyph = [&](const Hint& hint) { return gamepad && common::IsPadGlyph(hint.padButton); };
         std::vector<float> keyWidths, widths;
         std::vector<std::string> labels, keys;
         float total = 0.0F;
@@ -435,8 +454,19 @@ namespace fusionui::fo4 {
         total += s.spacing * static_cast<float>(hints.size() - 1);
         // Centre the visible content: the first key's lead and the last label's tail are insets, not content.
         const float contentW = total - s.keyPad - s.tailPad;
+        // A bar wider than the stage, less 40 units a side, draws again evenly smaller. The 1-unit slack absorbs rounding.
+        const auto stage = CurrentStage();
+        const float room = 2.0F * (std::min(s.centerX, stage.w - s.centerX) - 40.0F * stage.h / 720.0F);
+        if (const float wide = contentW + 2 * (s.pad + s.bracketGap); room > 0.0F && wide > room + 1.0F) {
+            const float shrink = room / wide;
+            HintBarStyle smaller = s;
+            for (float* v : {&smaller.height, &smaller.keySize, &smaller.keyDy, &smaller.labelSize, &smaller.labelDy, &smaller.keyPad, &smaller.keyGap,
+                             &smaller.tailPad, &smaller.spacing, &smaller.bracketWidth, &smaller.bracketThickness, &smaller.bracketGap,
+                             &smaller.glyphRadius, &smaller.pad})
+                *v *= shrink;
+            return HintBar(hints, y, smaller);
+        }
         const float left = s.centerX - contentW / 2 - s.keyPad;
-        // Filled "[" and "]" at the backdrop edges, one pad from the content on every side.
         const float w = s.bracketWidth, t = s.bracketThickness, h = std::max(s.keySize, s.labelSize) + 2 * s.pad;
         const float shift = (h - s.height) / 2;
         const float l0 = left + s.keyPad - s.pad - s.bracketGap, l1 = l0 + w;

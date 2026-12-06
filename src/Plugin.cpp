@@ -112,7 +112,7 @@ void Load(const F4SE::SerializationInterface* serial)
 
 fusionfixes::Settings fixes;
 
-// Before Main::StartUp starts the streamer threads, as F4FS installed them.
+// Before Main::StartUp starts the streamer threads.
 void InstallSwitchedFixes()
 {
     const auto toml = fusionframework::config::LoadPluginToml("FusionFramework");

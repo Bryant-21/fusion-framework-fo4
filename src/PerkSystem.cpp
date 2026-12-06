@@ -33,7 +33,6 @@ struct Entry {
     std::vector<RE::BGSPerk*> grants;
 };
 
-// The FO4 perks and points kept aside while a system owns the chart, and the gate perks the framework added.
 struct Baseline {
     bool active{};
     std::int32_t perkPoints{};
@@ -196,7 +195,6 @@ RE::BGSPerk* Resolve(const F4SE::SerializationInterface* serial, std::uint32_t s
     return form ? form->As<RE::BGSPerk>() : nullptr;
 }
 
-// ---- settings page ----
 namespace theme = fusionui::modern::theme;
 namespace w = fusionui::modern::w;
 

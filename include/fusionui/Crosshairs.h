@@ -31,9 +31,9 @@ namespace fusionui::crosshairs {
     std::filesystem::path Directory();
     // Creates the per-game folders and opens Directory() in Explorer; false when it could not.
     bool OpenDirectory();
-    // Empty choice uses the current Appearance selection; "theme" follows the game and "none" hides it.
-    // Size bounds the transparent source frame, preserving its aim center and aspect ratio.
+    // An empty choice uses the current Appearance selection. "theme" follows the game and "none" hides it.
+    // Size bounds the transparent source frame and keeps its aim center and aspect ratio.
     // Tint 0 follows HUD colour. Unavailable selections fall back to the theme's default.
-    // None or no available default draws nothing and returns false, never a placeholder glyph.
+    // With "none", or no available default, nothing is drawn and it returns false. It never draws a placeholder glyph.
     bool Draw(ImDrawList* list, ImVec2 center, float size = 40.0F, ImU32 tint = 0, std::string_view choice = {});
 }

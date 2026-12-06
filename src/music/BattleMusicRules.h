@@ -85,7 +85,7 @@ inline std::optional<World> Parse(const nlohmann::json& document, std::string& e
 }
 
 // A world that lists worldspaces claims the exterior cells of those worldspaces. One that lists none claims every
-// interior cell and every exterior worldspace its plugin owns, as Tales' FO76 music gate did. `owned` tells whether a
+// interior cell and every exterior worldspace its plugin owns. `owned` tells whether a
 // form id belongs to the catalog's plugin; `worldspace` is 0 for an interior.
 template <class Owned>
 bool Claims(const std::vector<std::uint32_t>& worldspaces, bool exterior, std::uint32_t cell, std::uint32_t worldspace,

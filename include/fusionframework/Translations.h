@@ -135,8 +135,8 @@ namespace detail {
     }
 }
 
-// Movies that set text in fontconfig aliases ($MAIN_Font...) draw a $ key GFx translates inside
-// such a field as missing glyphs in game, so movies receive the translated text instead.
+// Movies that set text in fontconfig aliases ($MAIN_Font...) draw a $ key as missing glyphs in game when GFx translates
+// it inside such a field, so movies receive the translated text instead.
 inline std::string Translate(std::string_view key)
 {
     return detail::Lookup(key, key).value_or(std::string{key});
@@ -171,7 +171,7 @@ inline std::string KeyOf(std::string_view english)
 }
 
 // Text keyed by its own English, for UI written as plain literals and for labels that arrive as data (another mod's
-// setting names, binding sources); translate-ui collects the literals, a table can carry the data labels by hand.
+// setting names, binding sources). translate-ui collects the literals, and a table can carry the data labels by hand.
 inline std::string Text(std::string_view english)
 {
     return Text(KeyOf(english), english);

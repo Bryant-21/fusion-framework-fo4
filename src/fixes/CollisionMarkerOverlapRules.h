@@ -26,7 +26,6 @@ struct Marker {
     float rotate[3][3]{ { 1.0F, 0.0F, 0.0F }, { 0.0F, 1.0F, 0.0F }, { 0.0F, 0.0F, 1.0F } };  // NiMatrix3: world = rotate * local
 };
 
-// The actor as an upright capsule standing on its position.
 struct Standing {
     Vec3 base;
     float height = 0.0F;
@@ -38,7 +37,6 @@ inline bool HasBody(std::uint32_t a_type)
     return a_type == kBox || a_type == kSphere || a_type == kPlane;
 }
 
-// Distance from a point to the marker's solid; 0 inside.
 inline float Distance(const Marker& a_marker, const Vec3& a_point)
 {
     const float d[3]{ a_point.x - a_marker.center.x, a_point.y - a_marker.center.y, a_point.z - a_marker.center.z };
@@ -68,8 +66,8 @@ inline bool Overlaps(const Marker& a_marker, const Standing& a_actor)
     return false;
 }
 
-// The marker is the actor's floor, not a cage: just below its feet is inside the marker and just above is not. FO76
-// stands an emplaced actor on one inside the model it rises out of (the Gleaming Depths Guardian on box 787855).
+// The marker is the actor's floor, not a cage: just below its feet is inside the marker and just above is not.
+// Converted content can stand an emplaced actor on one inside the model it rises out of.
 inline bool StandsOn(const Marker& a_marker, const Vec3& a_feet, float a_tolerance)
 {
     return HasBody(a_marker.type) && Distance(a_marker, { a_feet.x, a_feet.y, a_feet.z - a_tolerance }) == 0.0F &&

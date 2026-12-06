@@ -12,8 +12,6 @@ namespace fusionui::core {
             return {0, 0, 0, action, span, label, badge};
         }
 
-        // Layout of a console on-screen keyboard: letters with their &123 character in the corner, the function keys at
-        // the row ends, each wearing the pad button that does the same thing.
         constexpr std::array kTop{F(PadKeyAction::Escape, "Esc"),
                                   C('q', 'Q', '1'), C('w', 'W', '2'), C('e', 'E', '3'), C('r', 'R', '4'), C('t', 'T', '5'),
                                   C('y', 'Y', '6'), C('u', 'U', '7'), C('i', 'I', '8'), C('o', 'O', '9'), C('p', 'P', '0'),

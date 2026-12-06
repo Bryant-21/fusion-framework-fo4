@@ -29,11 +29,11 @@ using Listener = bool (*)(const Update& update);
 // Listeners run in ascending `order`.
 bool AddListener(std::int32_t order, Listener listener);
 
-// Quick trade, FO76's second activate prompt: looking at a vendor shows "R) Trade" (X on a pad) beside E, and Trade opens
-// barter as the dialogue Trade option does. FusionFramework.dll offers it on every actor the engine's vendor test accepts
-// ([QuickTrade] bEnabled). A mod with its own trade screen claims the references it serves (vending terminals, currency
-// vendors) and opens that screen instead, or refuses a vendor whose trade it gates; claimed references keep Trade with
-// bEnabled off. Main thread, both callbacks.
+// Quick trade, a second activate prompt. Looking at a vendor shows "R) Trade" (X on a pad) beside E, and Trade
+// opens barter as the dialogue Trade option does. FusionFramework.dll offers it on every actor the engine's vendor test
+// accepts ([QuickTrade] bEnabled). A mod with its own trade screen claims the references it serves (vending terminals,
+// currency vendors) and opens that screen instead, or refuses a vendor whose trade it gates. Claimed references keep
+// Trade with bEnabled off. Main thread, both callbacks.
 struct QuickTradeHandler {
     QuickTradeClaim (*claim)(RE::TESObjectREFR& target);  // every crosshair change, and again when Trade is picked
     void (*open)(RE::TESObjectREFR& target);              // after kOpen

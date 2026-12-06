@@ -30,23 +30,23 @@
 extern "C" const FusionAnimationBridgeAPI* FusionFramework_GetAnimationBridgeAPI();
 
 // Skyrim hand and voice casting for actors whose graph has no magic states (FO4 human graphs, the player, graphless
-// creatures), moved from Northern Fables so every converted Elder Scrolls game shares it. FO4 kept Skyrim's caster
-// pipeline: the player's attack and aim buttons already reach AttackBlockHandler::HandleMagicEvent per hand, and the AI
-// casts through the same ActorMagicCaster. Only the graph is missing: each caster step asks it to take a source action
-// (SourceActionMap::DoAction) and then waits for its events. Here the action counts as taken, and the steps the graph
-// events would make (BeginCast* -> StartCharge, MLh/MRh/Voice_SpellFire_Event -> ReleaseCast) run in the per-actor
-// update. Casts a registered caster owner drives (Northern Fables' creature casting) are skipped.
+// creatures). FO4 kept Skyrim's caster pipeline: the player's attack and aim buttons already reach
+// AttackBlockHandler::HandleMagicEvent per hand, and the AI casts through the same ActorMagicCaster. Only the graph is
+// missing. Each caster step asks it to take a source action (SourceActionMap::DoAction) and then waits for its events.
+// Here the action counts as taken, and the steps the graph events would make (BeginCast* -> StartCharge,
+// MLh/MRh/Voice_SpellFire_Event -> ReleaseCast) run in the per-actor update. Casts a registered caster owner drives
+// (Northern Fables' creature casting) are skipped.
 //
 // Also restored here: the left hand for spells (FO4 stubbed the slot -> casting source mapping to "right"), and item
 // charge. FO4 still selects a staff's enchantment into the right hand on equip and charges its casts to
-// RIGHT_ITEM_CHARGE, but casts on-hit weapon enchantments without draining the charge, and never writes the charge
-// back to the item (Actor::RefreshItemCharge is a stub), so each equip refilled it.
+// RIGHT_ITEM_CHARGE. But it casts on-hit weapon enchantments without draining the charge, and it never writes the
+// charge back to the item (Actor::RefreshItemCharge is a stub), so each equip refilled it.
 namespace fusionframework::tes::hands {
 namespace {
 
 using Caster = RE::MagicCaster;
 
-// MagicCaster members (1.10.155 PDB names), as Northern Fables' CreatureCasting CasterPrefix.
+// MagicCaster members (1.10.155 PDB names).
 struct CasterLayout {
     std::byte padding[0x28];
     RE::MagicItem* currentSpell;  // 28
@@ -63,7 +63,6 @@ static_assert(offsetof(CasterLayout, actor) == 0xB8);
 static_assert(offsetof(CasterLayout, magicNode) == 0xC0);
 static_assert(offsetof(CasterLayout, source) == 0xF4);
 
-// MagicCaster::State
 enum : std::int32_t { kRequest = 1, kCharge = 2, kReady = 3, kCast = 4, kFindTargets = 5 };
 // MagicSystem enums (opaque in CommonLib).
 constexpr int kFireAndForget = 1, kConcentration = 2, kTouch = 1, kStaffEnchantment = 12;
@@ -122,7 +121,6 @@ bool HasMagicGraph(const RE::Actor& actor)
     return graph.GetGraphVariableImplBool(left, value) || graph.GetGraphVariableImplBool(right, value);
 }
 
-// Only ActorMagicCaster's charge/ready/release/interrupt steps call this.
 bool DoAction(RE::Actor* actor, std::uint32_t action)
 {
     if (actor && !HasMagicGraph(*actor)) return true;
@@ -139,7 +137,6 @@ RE::BGSEquipSlot* EquipSlot(RE::Actor* actor, std::int32_t source)
     return source == 0 ? leftHand : originalEquipSlot(actor, source);
 }
 
-// Stores the charge actor value on the equipped stacks of the weapon `matches` picks, as Skyrim's RefreshItemCharge did.
 template <class Match>
 void WriteBackCharge(RE::Actor& actor, const RE::ActorValueInfo& resource, Match matches)
 {
@@ -242,7 +239,6 @@ void StoreStaffCharge(RE::Actor& actor, const RE::MagicItem* spell, unsigned sou
 std::mutex clipMutex;
 std::unordered_map<Caster*, float> clipCasts;
 
-// True while the bridged clip still owns the release.
 bool AwaitClip(Caster* caster, std::int32_t state, float delta)
 {
     const std::scoped_lock lock(clipMutex);
@@ -317,7 +313,6 @@ bool IsDualCasting(Caster* caster)
     return call(caster);
 }
 
-// The last casting-graph step sent per hand caster (actor update), with the hand name it used.
 struct SentStep {
     std::int32_t state;
     const char* hand;
@@ -462,8 +457,7 @@ bool AttackEvent(void*, RE::ButtonEvent& event)
     return false;
 }
 
-// Starts `data` at the player's casting hand and aims it at the crosshair pick, as guns do from the muzzle
-// (Projectile::SetOriginAndDirection).
+// As guns do from the muzzle: Projectile::SetOriginAndDirection.
 void AimFromHand(RE::PlayerCharacter& player, const RE::NiNode& hand, RE::ProjectileLaunchData& data)
 {
     data.origin = hand.world.translate;
@@ -485,9 +479,9 @@ void AimFromHand(RE::PlayerCharacter& player, const RE::NiNode& hand, RE::Projec
 }
 
 // The engine launches a spell along the caster's aim angles and then moves it to the magic node
-// (Projectile::Do3DLoaded): from the player's hand it flew parallel to the crosshair line and missed, and from the
-// 1st-person hand, whose skeleton is built around the world origin, it left the cell. The voice is seeded with the
-// 1st-person camera node, so a 1st-person shout started near the world origin too (no effect, nothing pushed).
+// (Projectile::Do3DLoaded), so from the player's hand it flies parallel to the crosshair line and from the
+// 1st-person hand, whose skeleton is built around the world origin, it leaves the cell. The voice is seeded with the
+// 1st-person camera node, so a 1st-person shout starts near the world origin too (no effect, nothing pushed).
 void* Launch(void* result, const RE::ProjectileLaunchData& data)
 {
     auto* player = RE::PlayerCharacter::GetSingleton();
@@ -503,7 +497,6 @@ void* Launch(void* result, const RE::ProjectileLaunchData& data)
     return originalLaunch(result, aimed);
 }
 
-// The casting node of the first of `sources` (0 left, 1 right, 2 voice) whose spell launches `data`'s projectile.
 const RE::NiNode* CastingNode(RE::Actor& actor, const RE::ProjectileLaunchData& data, std::initializer_list<unsigned> sources)
 {
     const auto launches = [&](const RE::EffectItem* effect) {
@@ -518,10 +511,9 @@ const RE::NiNode* CastingNode(RE::Actor& actor, const RE::ProjectileLaunchData& 
     return nullptr;
 }
 
-// The gun routine asks a fighting NPC's combat controller for the aim point filed under its weapon; a spell's is filed
+// The gun routine asks a fighting NPC's combat controller for the aim point filed under its weapon. A spell's is filed
 // under the spell (MagicCaster::FireProjectileFromSource), so for a spell it finds none and fails with the angles
-// left at 0. A held flame, re-aimed every frame, then pointed due north whatever its caster faced (dragon breath,
-// 2026-11-11).
+// left at 0. A held flame, re-aimed every frame, then points due north whatever its caster faces (dragon breath).
 // shortcut: aims at the middle of the combat target, not at the spell's own aim point, which also knows where a
 // hidden target was last seen; look that up (CombatController::GetAimLocation under the spell's owner id) when a
 // mage's flame follows a player it cannot see.
@@ -544,7 +536,7 @@ bool AimAtTarget(RE::ProjectileLaunchData& data)
 }
 
 // A held flame or beam is re-aimed every frame by the gun routine, which measures from the weapon bone while the
-// projectile sits at the casting hand: at close range it pointed well beside the crosshair.
+// projectile sits at the casting hand: at close range it points well beside the crosshair.
 // shortcut: both hands holding the same spell aim from the right hand; tell the two projectiles apart when that shows.
 bool Aim(RE::ProjectileLaunchData& data, bool aimed)
 {

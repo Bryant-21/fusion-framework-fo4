@@ -15,7 +15,7 @@ namespace fusionui::core::menus {
     inline constexpr float kFo4TitleX = 303, kFo4TitleTop = 302, kFo4TitleWidth = 134.1F, kFo4TitlePitch = 29.2F;
     inline constexpr float kFo4TitleBottom = kFo4TitleTop + 9 * kFo4TitlePitch + 0.5F;
     struct ListMetrics { float x, top, width, pitch, font, bottom; };
-    // SettingsPanel_mc (528.35, 284.55) holds SettingsList_mc at (-57, 40.5): four 327.5 x 26 rows, no spacing.
+    // SettingsPanel_mc (528.35, 284.55) holds SettingsList_mc at (-57, 40.5): four 327.5 x 26 rows with no spacing.
     inline constexpr ListMetrics kFo4Categories{471.35F, 325.05F, 327.5F, 26, 19, 325.05F + 4 * 26 + 0.5F};
     // FO3 / FNV StartMenu's main_container: 48-tall rows on its 960-tall canvas, right-justified against the screen's right
     // edge and centred on its height; title and pause share it. Rows end kClassicRight from the edge (each box is fitted to

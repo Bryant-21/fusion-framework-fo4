@@ -15,6 +15,5 @@ namespace fusionui::styles::inventory {
     view::ModalResult PipBoyQuantity(std::string_view, core::inventory::Quantity&, const view::Nav&, ImU32 tint);
     view::ModalResult Quantity(const view::QuantityModal&, core::inventory::Quantity&, const view::Nav&);
     int Confirm(const view::ConfirmModal&, int& selected, const view::Nav&);
-    int Repair(const view::RepairModal&, int& selected, const view::Nav&);
-    void ButtonHintBar(std::span<const view::ButtonHint>, float centerX, float plateTop, ImU32 ink);
+    view::RepairPress ConfirmPanel(const view::RepairModal&, int& selected, const view::Nav&);
 }

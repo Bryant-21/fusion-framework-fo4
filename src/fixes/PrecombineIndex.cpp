@@ -48,7 +48,6 @@ namespace fusionfixes::precombineindex {
 
         std::array<std::atomic<Shadow*>, 256> shadows{};
         std::atomic<std::byte*> engineCdx{};
-        // [Precombines] bOverflowIndex: other plugins' CDX may move out of the engine's tree.
         bool overflowIndex = false;
 
         Shadow* ShadowFor(std::uint64_t key)
@@ -85,8 +84,7 @@ namespace fusionfixes::precombineindex {
         // can't use it, so neither can have a second index.
         bool CanShadow(const char* name, std::uint64_t index) { return name && index != 0 && index < 0xFE; }
 
-        // Returns the plugin's own rows when its `<plugin>.cdx` would overflow the engine's tree,
-        // which then never sees the file. A CDX the game reads from an archive stays with the engine.
+        // A CDX the game reads from an archive stays with the engine.
         std::optional<std::vector<Row>> TakeOver(std::byte* cdx, const char* name, std::uint64_t index)
         {
             if (!overflowIndex || !CanShadow(name, index)) return std::nullopt;
@@ -237,6 +235,10 @@ namespace fusionfixes::precombineindex {
     void Install(bool overflowIndexEnabled)
     {
         overflowIndex = overflowIndexEnabled;
+        if (!overflowIndex && !HasSidecar("Data")) {
+            spdlog::info("precombine index: off ([Precombines] bOverflowIndex) and no `<plugin> - Exterior.cdx` in Data; nothing hooked");
+            return;
+        }
         using fusionframework::hooks::Hook;
         const std::array<Hook, 4> hooks{{
             { fusionframework::ids::PrecombineIndex::Register, reinterpret_cast<void*>(&Register), reinterpret_cast<void**>(&originalRegister) },

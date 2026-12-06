@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
-// The two menu skins (0 = FO4 skin, 1 = second skin), approved 2026-11-21. A client opts in per frame with
+// The two menu skins (0 = FO4 skin, 1 = second skin). A client opts in per frame with
 // w::skin::Begin (SkinWidgets.h); the widgets then draw this look.
 // Pure numbers, engine-free so a host check can pin them. Sizes are px at 1080 (callers scale with theme::Px) and are
 // the same in both skins; only colours differ. Colours are packed like IM_COL32 (a << 24 | b << 16 | g << 8 | r).
@@ -308,11 +308,6 @@ namespace fusionui::modern::skin
 		return p;
 	}
 
-	// How far a Classic pane's soft black backing fades to clear inside its brackets (styles/Frames.h kClassicFeather: the
-	// visible part of solid_black.dds's alpha ramp).
-	inline constexpr float kClassicFeather = 16.0F;
-
-	// ---- sizes (px at 1080, both skins)
 	inline constexpr float kWindowW = 1680.0F, kWindowH = 1000.0F;
 	inline constexpr float kTopBarH = 58.0F, kStatusH = 34.0F, kPaneGap = 8.0F, kSideW = 240.0F;
 	inline constexpr float kBracketLine = 2.0F, kBracketTick = 8.0F;
@@ -334,7 +329,6 @@ namespace fusionui::modern::skin
 	inline constexpr float kKeyH = 21.0F, kKeyMinW = 21.0F, kKeyPad = 9.6F, kKeyLabelGap = 4.0F, kKeyTick = 4.0F;
 	// CORE hint bar standard: the key cap row sits kHintBarGap under the body; fps text kBarRight in from the right.
 	inline constexpr float kHintBarGap = 8.0F, kFpsText = 14.0F;
-	// FUSIONUI4: badges (CAPS in a 1 px frame), callouts (field box + tone bar), icon boxes, slider range words.
 	inline constexpr float kBadgeH = 18.0F, kBadgePad = 6.0F, kBadgeText = 12.0F, kBadgeGap = 6.0F;
 	inline constexpr float kCalloutPad = 10.0F, kCalloutBar = 3.0F;
 	inline constexpr float kIconBox = 22.0F, kRangeText = 10.0F, kRangeDy = 9.0F;
@@ -454,7 +448,7 @@ namespace fusionui::modern::skin
 	// A CORE button's width for its CAPS label of text width a_textW.
 	[[nodiscard]] inline float ButtonW(float a_textW, float a_s) noexcept { return R(a_textW + kButtonPad * a_s); }
 
-	// Shader-compile pane look (moved from Fusion's MenuFusionUI.cpp; approved 2026-11-21, pixel-identical).
+	// Shader-compile pane look.
 	[[nodiscard]] inline float Sz(float a_v) noexcept { return std::max(1.0F, R(a_v)); }
 	[[nodiscard]] inline Col Tint(Col a_hud, float a_k, float a_a) noexcept
 	{

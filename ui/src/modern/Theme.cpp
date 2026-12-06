@@ -37,8 +37,8 @@ namespace fusionui::modern::theme {
 
         // Font Awesome icons plus the arrows, stars and box glyphs the text fonts lack.
         // Font Awesome Solid and Brands share one code point space, so both merge into the text fonts.
-        // Then Roboto for the Cyrillic and Latin Extended letters the game-style faces lack, then CJK. `under` fills
-        // `file`'s gaps ahead of all of them; `sizeScale` as common::LoadFont's.
+        // Next comes Roboto for the Cyrillic and Latin Extended letters the game-style faces lack, then CJK. `under` fills
+        // `file`'s gaps ahead of all of them. `sizeScale` is as in common::LoadFont.
         ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir, bool bold = false,
                      const std::filesystem::path& under = {}, float sizeScale = 1.0F) {
             std::vector<common::FontMerge> merge;
@@ -66,13 +66,11 @@ namespace fusionui::modern::theme {
             return (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT);
         }
 
-        // Dark picks are brightened so accent text stays readable on the dark surfaces.
         ImU32 Readable(float r, float g, float b) {
             float h{}, s{}, v{};
             ImGui::ColorConvertRGBtoHSV(std::clamp(r, 0.0F, 1.0F), std::clamp(g, 0.0F, 1.0F), std::clamp(b, 0.0F, 1.0F), h, s, v);
             v = std::max(v, 0.78F);
             ImGui::ColorConvertHSVtoRGB(h, s, v, r, g, b);
-            // Saturated blues and reds stay dim at full value; lift them toward white until accent text reads on #101114.
             const auto luma = [&] { return 0.2126F * r + 0.7152F * g + 0.0722F * b; };
             for (int step = 0; step < 8 && luma() < 0.38F; ++step) {
                 r += (1 - r) * 0.15F;
@@ -107,7 +105,6 @@ namespace fusionui::modern::theme {
             Scrim = IM_COL32(0x00, 0x00, 0x00, 0x73);
             switch (family) {
             case Family::Fallout4:
-                // FO4 menus: the HUD colour on black, everything else a shade of it (fo4::Fg).
                 Background = Mix(black, hud, 0.04F);
                 Sidebar = Mix(black, hud, 0.07F);
                 Surface = Mix(black, hud, 0.11F);
@@ -126,7 +123,6 @@ namespace fusionui::modern::theme {
                 Sidebar = WithAlpha(Mix(panel, black, 0.25F), static_cast<int>(panel >> IM_COL32_A_SHIFT));
                 Surface = fo76::theme::CardBox;
                 Input = fo76::theme::CardHeader;
-                // FO76's cream text under its gold headers and selection, both in the colour scheme's inks.
                 Border = WithAlpha(hud, 102);
                 Text = fo76::theme::Hud(fo76::theme::Ink);
                 Muted = Mix(black, Text, 0.85F);
@@ -141,7 +137,6 @@ namespace fusionui::modern::theme {
                 Sidebar = IM_COL32(0x13, 0x16, 0x19, 0xFF);
                 Surface = IM_COL32(0x1C, 0x20, 0x24, 0xFF);
                 Input = IM_COL32(0x26, 0x2A, 0x2F, 0xFF);
-                // Fusion HUD draws Skyrim's fine rules in the ink at 0.6
                 Border = Mix(black, hud, 0.6F);
                 Text = hud;
                 Muted = Mix(black, hud, 0.85F);
@@ -188,7 +183,6 @@ namespace fusionui::modern::theme {
                 Text = IM_COL32(0xEC, 0xEE, 0xF2, 0xFF);
                 Muted = IM_COL32(0xA6, 0xAE, 0xBA, 0xFF);
                 Faint = IM_COL32(0x6E, 0x76, 0x82, 0xFF);
-                // After the lift every accent is light enough that near-black text on it out-contrasts white.
                 AssignAccent(readableHud, IM_COL32(0x14, 0x12, 0x0A, 0xFF));
                 Statuses(IM_COL32(0x79, 0xCD, 0x92, 0xFF), IM_COL32(0xED, 0xC5, 0x75, 0xFF), IM_COL32(0xF2, 0x8A, 0x91, 0xFF));
                 break;
@@ -281,7 +275,7 @@ namespace fusionui::modern::theme {
             }
             switch (family) {
             case Family::Modern:
-                // Compact, like the settings skin (Skin.h: 27 px rows): tighter frames and rows, same type size.
+                // Compact, like the settings skin (Skin.h: 27 px rows).
                 s.WindowPadding = {12, 12};
                 s.FramePadding = {8, 4};
                 s.ItemSpacing = {8, 6};
@@ -372,7 +366,6 @@ namespace fusionui::modern::theme {
         if (!terminal) terminal = fonts.mono;
         condensed.mono = terminal;
         current.terminal = {terminal, terminal, terminal};
-        // London's type at Roboto Condensed's em (core/StyleFonts.h), Roboto Condensed filling what it lacks.
         auto& london = current.london;
         london = condensed;
         if (auto* body = Load(dir / "Railway.otf", dir, false, dir / "RobotoCondensed-Regular.ttf", core::styles::kRailwayScale))
@@ -387,13 +380,13 @@ namespace fusionui::modern::theme {
         if (!skyrim.body) skyrim.body = condensed.body;
         auto& starfield = current.starfield;
         // Starfield's $MAIN_Font_Bold is the squared NB Architekt (HUD, titles, list captions) and its body face the
-        // rounded NB Grotesk Semibold (subtitles, message and dialogue text): Chakra Petch and Barlow stand in for them.
+        // rounded NB Grotesk Semibold (subtitles, message and dialogue text). Chakra Petch and Barlow stand in for them.
         starfield.body = Load(dir / "Barlow-SemiBold.ttf", dir, true);
         starfield.bold = Load(dir / "ChakraPetch-Light.ttf", dir);
         starfield.mono = terminal;
         if (!starfield.body) starfield.body = fonts.body;
         if (!starfield.bold) starfield.bold = fonts.bold;
-        // Modern is this context's style from now on: scale changes rebuild it instead of the fo76 default.
+        // Modern is this context's style: scale changes rebuild it instead of the fo76 default.
         common::SetStyleRebuild([](float scale) { Apply(scale); });
     }
 
@@ -419,7 +412,6 @@ namespace fusionui::modern::theme {
 
     float Round(float value) { return CurrentAppearance().family == Family::Modern ? Px(value) : 0.0F; }
 
-    // Modern, Skyrim and FO3 / FNV tint a selection and keep its text; the others fill it solid.
     ImU32 SelectionFill() {
         const auto family = CurrentAppearance().family;
         const bool tinted = family == Family::Modern || family == Family::Skyrim || family == Family::Fallout3 || family == Family::NewVegas;

@@ -11,11 +11,9 @@
 namespace fusionui::localization {
     struct Host {
         std::string (*text)(std::string_view english);
-        // Codes with a table on disk ("en", "de", ...), the saved choice ("auto" or a code), and a new choice.
         std::vector<std::string> (*languages)();
         std::string (*chosen)();
         void (*choose)(std::string_view language);
-        // The language text is in now: the choice, or the game's for "auto".
         std::string (*active)();
     };
     void Install(const Host& host);
@@ -40,6 +38,5 @@ namespace fusionui::localization {
     // Chinese and Japanese share take its shapes. Read when the fonts are built (a switch shows on the next launch).
     std::array<std::string, 3> CjkFonts(bool bold);
 
-    // The language's own name ("Deutsch", "日本語"), or the code for a table this list does not know.
     std::string NativeName(std::string_view code);
 }

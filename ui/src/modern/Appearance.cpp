@@ -55,12 +55,11 @@ namespace fusionui::modern::theme {
             return error ? std::filesystem::file_time_type{} : time;
         }
 
-        // Fusion Settings draws in the HUD's style unless it has its own theme.
         bool FollowsHud(const Store& store) { return store.section == appearance::Section("FUSIONUI_Settings"); }
 
-        // The shared Theme is the game style (FusionUI.toml [Style] sStyle), which the HUD and map draw in too: Automatic
-        // leaves each window its own default (Modern for tools), except Fusion Settings, which takes the style the HUD
-        // resolves to. [Modern] Theme from before the merge is ignored.
+        // The shared Theme is the game style (FusionUI.toml [Style] sStyle), which the HUD and map draw in too. Automatic
+        // leaves each window its own default (Modern for tools). The exception is Fusion Settings, which takes the style
+        // the HUD resolves to.
         appearance::Lookup WithGameStyle(appearance::Lookup shared, bool followHud) {
             return [shared = std::move(shared), followHud](std::string_view key) -> std::optional<std::string> {
                 if (key != "Theme") return shared(key);

@@ -220,7 +220,7 @@ public:
         return found == curves.end() ? std::nullopt : SampleCurve(found->second, level);
     }
 
-    // FO76 prices the recipe the Examine menu matched; for objects with several (named variants) the
+    // The recipe the Examine menu matched; for objects with several (named variants) the
     // first workbench recipe in source order stands in.
     const SourceRepairRecipe* RepairRecipe(std::uint32_t object) const
     {

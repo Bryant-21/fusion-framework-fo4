@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <cwctype>
 #include <fstream>
 #include <limits>
 
@@ -25,6 +26,22 @@ namespace fusionfixes::precombineindex {
             std::byte* page;
             Row max;
         };
+    }
+
+    bool IsSidecarName(std::wstring_view filename) noexcept
+    {
+        constexpr std::wstring_view suffix = L" - Exterior.cdx";
+        return filename.size() > suffix.size() &&
+            std::ranges::equal(filename.substr(filename.size() - suffix.size()), suffix,
+                [](wchar_t a, wchar_t b) { return std::towlower(a) == std::towlower(b); });
+    }
+
+    bool HasSidecar(const std::filesystem::path& dir)
+    {
+        std::error_code error;
+        for (std::filesystem::directory_iterator it(dir, error), end; !error && it != end; it.increment(error))
+            if (IsSidecarName(it->path().filename().native())) return true;
+        return false;
     }
 
     std::vector<Row> ReadRows(const std::filesystem::path& path, std::string& error)

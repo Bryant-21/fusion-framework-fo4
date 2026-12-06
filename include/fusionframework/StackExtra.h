@@ -133,7 +133,7 @@ inline std::optional<Blob> Decode(std::span<const std::byte> src)
     return blob;
 }
 
-// --- tag 1, plugin-keyed (subver 1 and 2) ---
+// Tag 1, plugin-keyed (subver 1 and 2).
 
 struct PluginMod {
     std::string   plugin;  // empty: the source was not resolvable when written
@@ -198,7 +198,7 @@ inline std::optional<PluginMods> DecodePluginMods(const Entry& e)
     return out;
 }
 
-// --- tag 1, runtime-keyed (subver 0x80) ---
+// Tag 1, runtime-keyed (subver 0x80).
 
 struct RuntimeMod {
     std::uint32_t objectID = 0;
@@ -270,7 +270,7 @@ inline std::optional<std::vector<std::pair<std::string, std::uint32_t>>> Depende
     return deps;
 }
 
-// --- live (FusionFramework.dll) ---
+// Live (FusionFramework.dll).
 
 // Reads the stack's mods, custom name (only when one is set) and condition, in that entry order.
 Blob EncodeLive(const RE::ExtraDataList& list, ModKeys keys);

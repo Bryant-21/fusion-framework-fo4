@@ -18,14 +18,15 @@ namespace fusionui::styles::hudDraw {
 
     // Tales shares its 1080-line canvas with overlays; these measurements remain in FO4's 720-line units.
     inline float Scale() { return kit::CurrentStage().h / 720.0F; }
-    // Text shadow per style: Starfield's movies use a hard 1-unit (of 1920) black copy at 45 degrees; the rest keep the outline.
-    // Soft: the menus' blurred drop shadow (kMenuShadow), so full-screen menus over the live world read over bright scenes.
-    // None: the caller draws the shadow itself (Shadowed).
+    // Text shadow per style. Starfield's movies use a hard 1-unit (of 1920) black copy at 45 degrees; the rest keep the outline.
+    // Soft is the menus' blurred drop shadow (kMenuShadow), so full-screen menus over the live world read over bright
+    // scenes. The fo76 style takes its crisp fo76::kTextShadow instead. fo4::BeginMenu sets Soft (None in Fallout 4).
+    // None means the caller draws the shadow itself (Shadowed).
     enum class TextShadow { Outline, Drop, Soft, None };
     inline constexpr fo76::DropShadow kMenuShadow{IM_COL32(0, 0, 0, 255), 45.0F, 2.0F, 4.0F, 2.5F};
-    // FO3 / FNV (and Classic HUD Remastered): a tight, soft dark halo a little down and right under every ink, text, art
-    // and rules alike. Four taps `spread` around `offset`; they stack to ~0.68 under the stroke and fade at its edge.
-    // FO3 keeps it too: a glow in the ink instead left the HUD unreadable over bright ground.
+    // FO3 / FNV (and Classic HUD Remastered) draw a tight, soft dark halo a little down and right under every ink: text,
+    // art and rules alike. Four taps `spread` around `offset` stack to ~0.68 under the stroke and fade at its edge.
+    // FO3 keeps it too, because a glow in the ink left the HUD unreadable over bright ground.
     struct ClassicShadowLook { float offset, spread, alpha; };
     inline constexpr ClassicShadowLook kClassicShadow{0.5F, 0.5F, 0.25F};
     inline bool ClassicFamily() {
@@ -44,13 +45,16 @@ namespace fusionui::styles::hudDraw {
         explicit ShadowScope(TextShadow shadow) { CurrentTextShadow() = shadow; }
         ~ShadowScope() { CurrentTextShadow() = saved; }
     };
+    // Which of Shadowed's passes is drawing: Halo for its four recoloured taps, Ink for the final one. Thread-local in
+    // FusionFramework.dll, so nested Shadowed calls in any module draw once and backings know to cast no halo.
+    enum class HaloPass { None, Halo, Ink };
+    HaloPass& CurrentHaloPass();
     inline ImVec2 At(float x, float y) { return kit::Stage(x * Scale(), y * Scale()); }
     inline float Px(float value) { return kit::Px(value * Scale()); }
     inline ImU32 Fade(ImU32 color, float alpha) {
         const auto a = static_cast<ImU32>(static_cast<float>(color >> IM_COL32_A_SHIFT) * std::clamp(alpha, 0.0F, 1.0F));
         return (color & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
     }
-    // One classic halo tap under `ink`, black, its alpha carrying any fade of the ink.
     inline ImU32 ClassicHalo(ImU32 ink) {
         return Fade(kit::Black, static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255 * kClassicShadow.alpha);
     }
@@ -81,22 +85,36 @@ namespace fusionui::styles::hudDraw {
         return Font(bold)->CalcTextSizeA(Px(size * core::styles::FontEm(family, bold)), FLT_MAX, 0,
                                        text.data(), text.data() + text.size()).x / Px(1) + tracking * static_cast<float>(glyphs - 1);
     }
+    // The y to give Text so the capitals of `size` text sit centred in [top, top + height] in the current style's font.
+    // Measured from the font's own 'H': each family draws a size through its own face and em (FontEm), so a fixed offset
+    // tuned in one sat high or low in another.
+    inline float TextTop(float top, float height, float size, bool bold = true) {
+        const float pixels = Px(size * core::styles::FontEm(modern::theme::CurrentAppearance().family, bold));
+        const ImFontGlyph* h = Font(bold)->GetFontBaked(pixels)->FindGlyph('H');
+        const float capMiddle = h ? (h->Y0 + h->Y1) / 2 : pixels / 2;
+        return top + height / 2 - capMiddle / Px(1);
+    }
     // Calls `paint(dx, dy, ink)` for the current text shadow's layers, then `paint(0, 0, color)`: anything drawn through it
     // (a HUD silhouette beside its label) carries the same shadow as the style's text.
     template <class Paint>
     void TextShadowed(ImU32 color, Paint&& paint) {
         const auto family = modern::theme::CurrentAppearance().family;
         const float inkAlpha = static_cast<float>(color >> IM_COL32_A_SHIFT) / 255;
-        // Black or near-black ink (a highlighted row on its plate, Starfield's #2B2B2B on grey) gets no black shadow: it
-        // only smeared the letters bold.
+        // Black or near-black ink (a highlighted row on its plate, Starfield's #2B2B2B on grey) gets no black shadow,
+        // which only smeared the letters bold.
         const auto channel = [&](int shift) { return (color >> shift & 0xFF) < 0x40; };
         const bool blackInk = channel(IM_COL32_R_SHIFT) && channel(IM_COL32_G_SHIFT) && channel(IM_COL32_B_SHIFT);
         if (blackInk || CurrentTextShadow() == TextShadow::None) {
-            // no shadow
         } else if (CurrentTextShadow() == TextShadow::Outline && ClassicFamily()) {
             ClassicShadowTaps([&](float dx, float dy) { paint(dx, dy, ClassicHalo(color)); });
         } else if (CurrentTextShadow() == TextShadow::Soft) {
-            fo76::ShadowLayers(kMenuShadow, inkAlpha, [&](ImVec2 offset, ImU32 ink) { paint(offset.x / Px(1), offset.y / Px(1), ink); });
+            auto shadow = kMenuShadow;
+            if (family == modern::theme::Family::Fallout76) {
+                // The fo76 style gives text its own crisp shadow, in 1080-line units so it looks the same on any stage.
+                shadow = fo76::kTextShadow;
+                shadow.distance *= kit::CurrentStage().h / 1080.0F;
+            }
+            fo76::ShadowLayers(shadow, inkAlpha, [&](ImVec2 offset, ImU32 ink) { paint(offset.x / Px(1), offset.y / Px(1), ink); });
         } else if (CurrentTextShadow() == TextShadow::Drop || family == modern::theme::Family::Fallout4) {
             // FO4's HUD text carries a soft drop shadow; the four-way outline read as a blocky FNV face there.
             paint(1 / 1.5F, 1 / 1.5F, Fade(kit::Black, inkAlpha));
@@ -145,41 +163,76 @@ namespace fusionui::styles::hudDraw {
         };
         TextShadowed(color, paint);
     }
-    // An item icon's colour: its category tint at the ink's alpha, else the ink.
     inline ImU32 IconInk(ImU32 tint, ImU32 ink) { return tint ? (tint & ~IM_COL32_A_MASK) | (ink & IM_COL32_A_MASK) : ink; }
-    // The ink's alpha fades the whole icon: an atlas icon's drop shadow follows only DrawGame's `alpha`, so a faded ink
+    // The ink's alpha fades the whole icon. An atlas icon's drop shadow follows only DrawGame's `alpha`, so a faded ink
     // alone left the shadow at full strength (a black icon once the ink reached 0).
     inline void Icon(std::string_view key, float x, float y, float size, ImU32 color) {
         const float alpha = static_cast<float>(color >> IM_COL32_A_SHIFT & 0xFF) / 255;
         fusionui::icons::DrawGame(kit::Canvas(), key, At(x, y), Px(size), color | IM_COL32_A_MASK, alpha);
     }
-    inline float WrappedHeight(float size, float width, std::string_view text, bool bold = false) {
-        if (text.empty()) return 0;
+    // The Fallout 4 style draws through kit::Text, whose font and advances the shared font's word wrap doesn't know, so a
+    // line of Chinese measured short and ran past its box. This breaks where TextWidth (the drawn width) passes `width`:
+    // at the last space, else between CJK characters (never before their closing punctuation), else anywhere.
+    inline const char* Fo4WrapEnd(float size, float width, bool bold, const char* begin, const char* end) {
+        const auto decode = [](const char* p, const char* last) {
+            const auto byte = static_cast<unsigned char>(*p);
+            const int extra = byte >= 0xF0 ? 3 : byte >= 0xE0 ? 2 : byte >= 0xC0 ? 1 : 0;
+            char32_t code = extra ? byte & (0x3F >> extra) : byte;
+            for (int i = 1; i <= extra && p + i < last; ++i) code = code << 6 | (static_cast<unsigned char>(p[i]) & 0x3F);
+            return code;
+        };
+        const auto wide = [](char32_t code) { return code >= 0x2E80; };
+        const auto closing = [](char32_t code) {
+            return code == 0x3001 || code == 0x3002 || code == 0xFF0C || code == 0xFF0E || code == 0xFF1A || code == 0xFF1B ||
+                   code == 0xFF01 || code == 0xFF1F || code == 0xFF09 || code == 0x300D || code == 0x300F || code == 0x3011;
+        };
+        float drawn = 0;
+        const char* lastBreak = nullptr;
+        bool previousWide = false;
+        for (const char* p = begin; p < end;) {
+            const char* next = p + 1;
+            while (next < end && (static_cast<unsigned char>(*next) & 0xC0) == 0x80) ++next;
+            const char32_t code = decode(p, end);
+            if (p != begin && (*p == ' ' || *p == '\t' || ((wide(code) || previousWide) && !closing(code)))) lastBreak = p;
+            drawn += TextWidth(size, {p, static_cast<std::size_t>(next - p)}, bold);
+            if (drawn > width && p != begin) return lastBreak ? lastBreak : p;
+            previousWide = wide(code);
+            p = next;
+        }
+        return end;
+    }
+    template <class Line>
+    void WrapLines(float size, float width, std::string_view text, bool bold, Line&& line) {
+        auto* font = Font(bold);
         const auto family = modern::theme::CurrentAppearance().family;
         const float advance = family == modern::theme::Family::Fallout4 && !gamestyle::LondonType() ? (bold ? 7.484F / 8.038F : 7.413F / 7.892F) : 1;
-        const float pixels = Px(size * core::styles::FontEm(family, bold));
-        const float height = Font(bold)->CalcTextSizeA(pixels, FLT_MAX, Px(width) / advance, text.data(), text.data() + text.size()).y;
-        return std::round(height / pixels) * (size + 5);
-    }
-    inline float Wrapped(float x, float y, float size, float width, std::string_view text, ImU32 color, bool bold = false, Align align = Align::Right) {
-        auto* font = Font(bold);
         const char* begin = text.data();
         const char* end = begin + text.size();
         while (begin < end) {
             const auto newline = std::find(begin, end, '\n');
-            const auto family = modern::theme::CurrentAppearance().family;
-            const float advance = family == modern::theme::Family::Fallout4 && !gamestyle::LondonType() ? (bold ? 7.484F / 8.038F : 7.413F / 7.892F) : 1;
-            const char* next = font->CalcWordWrapPosition(Px(size * core::styles::FontEm(family, bold)), begin, newline, Px(width) / advance);
+            const char* next = family == modern::theme::Family::Fallout4
+                ? Fo4WrapEnd(size, width, bold, begin, newline)
+                : font->CalcWordWrapPosition(Px(size * core::styles::FontEm(family, bold)), begin, newline, Px(width) / advance);
             if (next == begin && next != newline) {
                 ++next;
                 while (next < newline && (static_cast<unsigned char>(*next) & 0xC0) == 0x80) ++next;
             }
-            Text(x, y, size, {begin, static_cast<std::size_t>(next - begin)}, color, align, bold);
-            y += size + 5;
+            line(std::string_view{begin, static_cast<std::size_t>(next - begin)});
             begin = next;
             while (begin < end && (*begin == ' ' || *begin == '\t' || *begin == '\r')) ++begin;
             if (begin == newline && begin < end) ++begin;
         }
+    }
+    inline float WrappedHeight(float size, float width, std::string_view text, bool bold = false) {
+        int lines = 0;
+        WrapLines(size, width, text, bold, [&](std::string_view) { ++lines; });
+        return static_cast<float>(lines) * (size + 5);
+    }
+    inline float Wrapped(float x, float y, float size, float width, std::string_view text, ImU32 color, bool bold = false, Align align = Align::Right) {
+        WrapLines(size, width, text, bold, [&](std::string_view line) {
+            Text(x, y, size, line, color, align, bold);
+            y += size + 5;
+        });
         return y;
     }
     // Pad text (fusionui/PadText.h): while a pad is in use each button token draws its shared glyph, else its keyboard
@@ -212,8 +265,6 @@ namespace fusionui::styles::hudDraw {
             x += glyph;
         }
     }
-    // Calls `line(text)` for each line of pad text wrapped at `width` with its glyphs drawn: breaks at spaces outside a
-    // token, keeps blank lines.
     template <class Line>
     void PadLines(float size, float width, std::string_view text, bool bold, Line&& line) {
         const float space = TextWidth(size, " ", bold);
@@ -259,14 +310,14 @@ namespace fusionui::styles::hudDraw {
     // draws it. `draw` runs five times there, so it must have no side effects beyond drawing. Nested calls draw once.
     template <class Draw>
     void Shadowed(Draw&& draw) {
-        thread_local bool inside = false;
-        if (inside || !ClassicFamily()) {
+        auto& pass = CurrentHaloPass();
+        if (pass != HaloPass::None || !ClassicFamily()) {
             draw();
             return;
         }
-        inside = true;
         const ShadowScope bare(TextShadow::None);
         auto* list = kit::Canvas();
+        pass = HaloPass::Halo;
         ClassicShadowTaps([&](float dx, float dy) {
             const int start = list->VtxBuffer.Size;
             draw();
@@ -277,8 +328,9 @@ namespace fusionui::styles::hudDraw {
                 vertex.col = ClassicHalo(vertex.col);
             }
         });
+        pass = HaloPass::Ink;
         draw();
-        inside = false;
+        pass = HaloPass::None;
     }
     inline void Meter(float x, float y, float width, float height, float fill, ImU32 color, bool right = false) {
         Box(x, y, width, height, Fade(color, 0.18F));

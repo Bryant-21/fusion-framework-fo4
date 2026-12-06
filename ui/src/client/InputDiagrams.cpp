@@ -85,7 +85,6 @@ namespace fusionui::keys {
         const auto edge=level==Collision::Overlap ? t::Error : level==Collision::Possible ? t::Warn : rows.empty() ? t::Border : t::Accent;
         const auto fill=level==Collision::Overlap ? t::ErrorFill : level==Collision::Possible ? t::WarnFill : rows.empty() ? t::Background : t::AccentSoft;
         const bool active=selectedKey_==code || ImGui::IsItemHovered() || ImGui::IsItemFocused();
-        // A button on the controller art keeps the art's own outline until it is bound, hovered or picked.
         const bool onArt=pad!=common::kNoPad && !*label;
         if (!onArt || !rows.empty() || active)
             DrawShape(shape,onArt && rows.empty() ? IM_COL32(0,0,0,0) : fill,active ? t::Text : edge,selectedKey_==code ? 2.0F : 1.3F);
@@ -93,7 +92,6 @@ namespace fusionui::keys {
         auto* draw=ImGui::GetWindowDrawList();
         const ImU32 ink=rows.empty() ? t::Muted : t::Text;
         float textLeft=a.x;
-        // On the art the outline is the button; its glyph is in the side list.
         if (pad!=common::kNoPad && !onArt) {
             const float radius=std::min(b.x-a.x,b.y-a.y)*0.22F;
             const float glyphWidth=common::PadGlyphWidth(radius,pad);

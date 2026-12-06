@@ -54,7 +54,6 @@ public:
     }
 };
 
-// Adds the door when it leads to a worldspace other than home (any worldspace when home is null).
 void Consider(RE::TESObjectREFR* door, const RE::TESWorldSpace* home, std::vector<RE::ObjectRefHandle>& handles,
               std::vector<Destination>& found)
 {

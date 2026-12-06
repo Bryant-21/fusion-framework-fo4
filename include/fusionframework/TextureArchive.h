@@ -1,6 +1,5 @@
 #pragma once
 
-// ===========================================================================
 // Raw DDS reads from texture archives (BTDX "DX10" BA2), for any plugin that reads textures itself.
 //
 // BGSM v22+ materials build their own views from DDS bytes, so they read every
@@ -16,7 +15,6 @@
 //   0   'BTDX', u32 version, 'DX10', u32 fileCount, u64 nameTableOffset
 //   24  fileCount records: 24-byte header + chunkCount * 24-byte chunks
 //   nameTableOffset: fileCount * (u16 length + bytes), in record order
-// ===========================================================================
 
 #include <cstddef>
 #include <cstdint>
@@ -69,12 +67,17 @@ namespace fusionframework::archives
 		};
 
 		// Kept open: a menu reads several textures in one frame, and an open per
-		// read cost more than the read. The lock makes each seek+read atomic.
+		// read cost more than the read. A Win32 handle, not a CRT stream: every Fusion DLL shares ucrtbase's
+		// 512-stream table, and ~450 texture archives held as streams filled it, so every other fopen failed.
+		// Reads are positioned, so concurrent readers need no lock.
 		struct Archive
 		{
-			std::ifstream file;
-			std::mutex lock;
+			void* handle = nullptr;
 			bool lz4 = false;  // Starfield v3: chunks are raw LZ4 blocks
+			Archive() = default;
+			Archive(const Archive&) = delete;
+			Archive& operator=(const Archive&) = delete;
+			~Archive();
 		};
 
 		bool ReadAt(std::uint32_t archive, std::uint64_t offset, std::byte* out, std::size_t size) const;

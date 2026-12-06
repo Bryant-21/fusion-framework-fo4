@@ -31,7 +31,7 @@ namespace fusionui::common {
     namespace {
         struct State {
             Fonts fonts;
-            Fonts london;  // gamestyle::LondonType: London's type over `fonts`
+            Fonts london;
             float uiScale = 1.0F;
             std::uint32_t device = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
             ImU32 hud = IM_COL32(18, 255, 21, 255);
@@ -137,8 +137,8 @@ namespace fusionui::common {
         io.LogFilename = nullptr;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-        // Roboto Condensed has no arrows, stars or box glyphs; Segoe UI Symbol fills them in on Windows, and the shipped
-        // Font Awesome Solid carries the marks drawn by code point (Proton has no Segoe UI Symbol).
+        // Roboto Condensed has no arrows, stars or box glyphs. Segoe UI Symbol supplies them on Windows. The shipped
+        // Font Awesome Solid supplies the marks drawn by code point (Proton has no Segoe UI Symbol).
         const auto symbols = [&](bool bold) {
             std::vector<FontMerge> merge{FontMerge{WindowsFont(L"seguisym.ttf")},
                                          FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}}};
@@ -154,8 +154,8 @@ namespace fusionui::common {
         fonts.wide = LoadFont(fontDir / "Roboto-Regular.ttf", symbolsRegular);
         if (!fonts.wide) fonts.wide = fonts.regular;
         fonts.icons = LoadFont(fontDir / "Font_Awesome_7_Free-Solid-900.otf");
-        // London's type at Roboto Condensed's em, Roboto Condensed filling what it lacks (Railway has no ASCII
-        // apostrophe or braces; neither face has Cyrillic).
+        // London's type at Roboto Condensed's em. Roboto Condensed supplies what it lacks (Railway has no ASCII
+        // apostrophe or braces, and neither face has Cyrillic).
         const auto londonMerge = [&](bool bold) {
             auto merge = symbols(bold);
             merge.insert(merge.begin(), FontMerge{fontDir / (bold ? "RobotoCondensed-Bold.ttf" : "RobotoCondensed-Regular.ttf")});
@@ -193,7 +193,6 @@ namespace fusionui::common {
         std::atomic<float> uiScaleOverride{uiscale::kAuto};
         std::atomic<std::uint32_t> monitorDpi{0};
 
-        // The first visible top-level window of this process: the game's (or the preview's) window.
         HWND ProcessWindow() {
             struct Search {
                 DWORD pid;
@@ -286,7 +285,7 @@ namespace fusionui::common {
         return true;
     }
 
-    void BindMipSampler(const ImDrawList*, const ImDrawCmd*);  // kit/ImageModes.cpp
+    void BindMipSampler(const ImDrawList*, const ImDrawCmd*);
 
     namespace {
         constexpr ImU32 kXboxFace[4]{pad::A, pad::B, pad::X, pad::Y};
@@ -298,7 +297,6 @@ namespace fusionui::common {
             return (color & ~IM_COL32_A_MASK) | alpha << IM_COL32_A_SHIFT;
         }
 
-        // Face buttons keep their controller's colours; `ink` colours the rest and gives every glyph its alpha.
         ImU32 GlyphInk(std::uint32_t button, ImU32 ink) {
             return button > FUSIONUI_PAD_Y ? ink : WithAlphaOf((PlayStation() ? kPlayStationFace : kXboxFace)[button], ink);
         }
@@ -337,7 +335,6 @@ namespace fusionui::common {
             float size, width, top, bottom;
         };
 
-        // The label drawn on blank PlayStation art, in the bold UI font at the art's scale.
         Lettering LetteringOf(std::uint32_t button, core::padglyph::Size art) {
             namespace glyph = core::padglyph;
             auto* font = CurrentFonts().bold ? CurrentFonts().bold : ImGui::GetFont();
@@ -358,15 +355,26 @@ namespace fusionui::common {
     }
 
     float PadGlyphWidth(float r, std::uint32_t button) {
+        if (button >> 8 && IsPadGlyph(button)) return PadGlyphWidth(r, (button >> 8) - 1) + r + PadGlyphWidth(r, button & 0xFF);
         if (core::padglyph::Size size{}; ArtOf(button, r, size)) return ArtWidth(button, size);
         return core::padglyph::Width(core::padglyph::ShapeOf(button), r, LabelWidth(r, LabelOf(button)));
     }
 
     void PadGlyph(ImDrawList* list, ImVec2 c, float r, std::uint32_t button, ImU32 ink) {
         namespace glyph = core::padglyph;
+        if (button >> 8 && IsPadGlyph(button)) {
+            const std::uint32_t first = (button >> 8) - 1, second = button & 0xFF;
+            const float w1 = PadGlyphWidth(r, first), w2 = PadGlyphWidth(r, second), left = c.x - (w1 + r + w2) / 2;
+            PadGlyph(list, {left + w1 / 2, c.y}, r, first, ink);
+            const float x = left + w1 + r / 2, arm = r * 0.3F, stroke = glyph::Stroke(r);
+            list->AddLine({x - arm, c.y}, {x + arm, c.y}, ink, stroke);
+            list->AddLine({x, c.y - arm}, {x, c.y + arm}, ink, stroke);
+            PadGlyph(list, {left + w1 + r + w2 / 2, c.y}, r, second, ink);
+            return;
+        }
         if (glyph::Size art{}; const auto* texture = ArtOf(button, r, art)) {
-            // The PlayStation art is drawn in its own colours (its light parts then in `ink` in HUD colour mode), the
-            // white Xbox art in the glyph's.
+            // The PlayStation art keeps its own colours (its light parts take `ink` in HUD colour mode); the white Xbox
+            // art takes the glyph's.
             const bool hudLight = PlayStation() && PadGlyphsInHudColor();
             const ImU32 tint = PlayStation() ? WithAlphaOf(IM_COL32_WHITE, ink) : GlyphInk(button, ink);
             // The quad covers the texture's transparent padding too, so the ink's anti-aliased edge stays inside it.
@@ -377,7 +385,6 @@ namespace fusionui::common {
                         top = c.y - art.height / 2 - glyph::PadOffset(texture->height) * texel, bottom = top + padH * texel;
             list->AddCallback(&BindMipSampler, nullptr);
             if (half > art.width / 2) {
-                // Stretched: both ends at their own size, the art's middle column drawn across the gap.
                 const float capL = left + padW * texel / 2, capR = right - padW * texel / 2;
                 list->AddImage(texture->Id(), {left, top}, {capL, bottom}, {0, 0}, {0.5F, 1}, tint);
                 list->AddImage(texture->Id(), {capL, top}, {capR, bottom}, {0.5F, 0}, {0.5F, 1}, tint);
@@ -399,7 +406,6 @@ namespace fusionui::common {
                                   hudLight ? ink : tint, LabelOf(button));
             return;
         }
-        // Until the art is loaded (or without it, as in a bare preview): the button's shape, drawn.
         ink = GlyphInk(button, ink);
         const auto shape = glyph::ShapeOf(button);
         const char* label = LabelOf(button);

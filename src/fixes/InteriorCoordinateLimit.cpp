@@ -15,7 +15,7 @@ namespace fusionfixes::interiorlimit {
         // Before an interior builds its Havok world, the min/max lambda of
         // TESObjectCELL::CalcRefCenterPoint moves every placed ref (except lights and actors)
         // whose |x| or |y| exceeds 30000 onto the COC arrival point. Vanilla interiors stay
-        // inside about ±24,300, but FO76 shelters surround their play space with backdrop
+        // inside about ±24,300, but converted interiors can surround their play space with backdrop
         // cliffs out to about ±105,000, and those cliffs end up piled in the middle. The
         // lambda loads the bound into a register once for all four tests; that load is
         // pointed at +inf. The constant itself can't change: GameVM timer code reads it too.

@@ -10,6 +10,7 @@
 #include <fstream>
 #include <memory>
 
+#include <Windows.h>
 #include <libdeflate.h>
 
 namespace fusionframework::archives
@@ -187,7 +188,7 @@ namespace fusionframework::archives
 
 				std::vector<std::uint64_t> recordOffsets;
 				// fileCount comes straight from the header. Every record takes at least kRecordSize bytes of the file, so
-				// a corrupt count cannot ask for more than the file could hold (0xFFFFFFFF used to reserve 32 GiB).
+				// a corrupt count cannot ask for more than the file could hold.
 				recordOffsets.reserve(static_cast<std::size_t>(
 					std::min<std::uint64_t>(fileCount, (fileSize - header->size) / kRecordSize)));
 				std::uint64_t offset = header->size;
@@ -211,10 +212,14 @@ namespace fusionframework::archives
 					continue;
 				}
 
+				auto handle = CreateFileW(archivePath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+					OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS, nullptr);
+				if (handle == INVALID_HANDLE_VALUE) {
+					continue;
+				}
 				const auto archiveIndex = static_cast<std::uint32_t>(archives_.size());
 				auto& archive = *archives_.emplace_back(std::make_unique<Archive>());
-				file.clear();
-				archive.file = std::move(file);
+				archive.handle = handle;
 				archive.lz4 = header->lz4;
 				std::size_t cursor = 0;
 				for (std::uint32_t i = 0; i < fileCount && cursor + 2 <= names.size(); ++i) {
@@ -236,10 +241,19 @@ namespace fusionframework::archives
 	bool TextureArchiveIndex::ReadAt(
 		std::uint32_t archive, std::uint64_t offset, std::byte* out, std::size_t size) const
 	{
-		auto& [file, lock, lz4] = *archives_[archive];
-		std::scoped_lock guard(lock);
-		file.clear();
-		return ReadExact(file, offset, out, size);
+		OVERLAPPED at{};
+		at.Offset = static_cast<DWORD>(offset);
+		at.OffsetHigh = static_cast<DWORD>(offset >> 32);
+		DWORD read = 0;
+		return size <= MAXDWORD &&
+		       ReadFile(archives_[archive]->handle, out, static_cast<DWORD>(size), &read, &at) && read == size;
+	}
+
+	TextureArchiveIndex::Archive::~Archive()
+	{
+		if (handle) {
+			CloseHandle(handle);
+		}
 	}
 
 	bool TextureArchiveIndex::Contains(std::string_view path) const
@@ -315,7 +329,7 @@ namespace fusionframework::archives
 				}
 			} else {
 				// packedSize is read from the chunk before anything checks it; the unpacked total is capped above, and
-				// a packed chunk larger than that cap is corrupt (it used to resize to up to 4 GiB first).
+				// a packed chunk larger than that cap is corrupt.
 				if (packedSize > kMaximumTextureBytes) {
 					return std::vector<std::byte>{};
 				}

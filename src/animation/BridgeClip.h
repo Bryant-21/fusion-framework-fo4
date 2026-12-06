@@ -8,7 +8,6 @@
 #include <span>
 #include <string>
 
-// Reader for .b21clip (sampled Skyrim clips written by tools/b21clip_stage; format in AGENTS.md).
 namespace bridge::clip
 {
     // Throws std::runtime_error on malformed input.

@@ -120,7 +120,9 @@ namespace fusionui {
                 (r.options.pausesGame ? static_cast<std::uint32_t>(FUSIONUI_FLAG_PAUSES_GAME) : 0u) |
                 (r.options.settings ? static_cast<std::uint32_t>(FUSIONUI_FLAG_SETTINGS) : 0u) |
                 (r.options.capturesCharacters ? static_cast<std::uint32_t>(FUSIONUI_FLAG_CAPTURES_CHARACTERS) : 0u) |
-                (r.options.drawsDuringLoad ? static_cast<std::uint32_t>(FUSIONUI_FLAG_DRAWS_DURING_LOAD) : 0u),
+                (r.options.drawsDuringLoad ? static_cast<std::uint32_t>(FUSIONUI_FLAG_DRAWS_DURING_LOAD) : 0u) |
+                (r.options.opensAtTitle ? static_cast<std::uint32_t>(FUSIONUI_FLAG_OPENS_AT_TITLE) : 0u) |
+                (r.options.showsOverPauseMenu ? static_cast<std::uint32_t>(FUSIONUI_FLAG_OVER_PAUSE_MENU) : 0u),
                 &r, &RenderThunk, &DeviceLostThunk, &FocusThunk, r.settingsLabel.c_str(), r.settingsIcon.c_str(),
                 r.settingsCategory.c_str()};
             r.id = host->registerClient(&desc);
@@ -173,10 +175,9 @@ namespace fusionui {
         return true;
     }
 
-    // The export plugins built before Register took a size still import. Their ClientOptions (1.0.0 headers) ends
-    // before settingsReset, so reading the full struct took whatever followed theirs on the stack as a reset callback:
-    // a stray "Reset all" over the page that called garbage when used. A 1.1.0 build from before the size argument
-    // cannot be told apart here, so its page has no shared Reset all until it is rebuilt.
+    // The export for plugins built before Register took a size. Their ClientOptions (1.0.0 headers) ends before
+    // settingsReset, so reading the full struct would take stack garbage as a reset callback. A 1.1.0 build from
+    // before the size argument cannot be told apart here, so its page has no shared Reset all until it is rebuilt.
     bool Register(Client& client, const ClientOptions& options) {
         return Register(client, options, client::kClientOptionsV1Size);
     }
@@ -201,6 +202,16 @@ namespace fusionui {
             const auto* r = Find(client);
             return r && r->failed;
         }
+
+        bool ModalBlocked(const Client& client) {
+            bool atTitle{};
+            {
+                std::scoped_lock guard(mutex);
+                const auto* r = Find(client);
+                atTitle = r && r->options.opensAtTitle;
+            }
+            return (atTitle ? game::GameState::SettingsBlockedReason() : game::GameState::ModalBlockedReason()) != nullptr;
+        }
     }
 
     bool Open(Client& client) {
@@ -210,11 +221,20 @@ namespace fusionui {
         // Checked at request time too: an open deferred from an input thread would otherwise run
         // after the load finishes, when the host no longer sees the loading screen.
         const bool modal = IsModal(client);
-        if (modal && game::GameState::ModalBlockedReason()) return false;
+        if (modal && ModalBlocked(client)) return false;
         // An overlay touches no game state, so it opens at once from any thread: LoadingMenu advances on the loading
-        // thread while the main thread is busy loading, and a deferred open landed only after the load had ended.
+        // thread while the main thread is busy loading, and a deferred open would land only after the load ended.
         if (OnGameThread() || !modal) return host->open(id) != 0;
         OnMainThread([id] { if (host) host->open(id); });
+        return true;
+    }
+
+    bool OpenOver(Client& client) {
+        const auto id = IdOf(client);
+        if (!host || !id || HasFailed(client) || !FUSIONUI_HOST_HAS(host, openOver)) return false;
+        if (IsModal(client) && ModalBlocked(client)) return false;
+        if (OnGameThread()) return host->openOver(id) != 0;
+        OnMainThread([id] { if (host) host->openOver(id); });
         return true;
     }
 

@@ -8,7 +8,7 @@
 // CommonLib's Scaleform::RefCountImpl::AddRef increments the plain refCount instead of its atomic_ref
 // (mov eax,[rcx+8]; inc eax; mov [rcx+8],eax), while FO4 counts menus with lock xadd on its UI job and render threads.
 // Every Scaleform::Ptr<IMenu> copy in our DLLs (UI::GetMenu, UI::GetMenuOpen) can lose FO4's increment, and the menu
-// is deleted while the UI still lists it (crash-2026-10-26-00-24-06: WorkshopMenu freed from UI::ProcessMessages).
+// is deleted while the UI still lists it (seen as WorkshopMenu freed from UI::ProcessMessages).
 // CommonLib can't be patched, so menu lookups go through here: IsOpen takes no reference, Ref counts atomically.
 namespace fusionui::fo4::menurefs {
     namespace detail {

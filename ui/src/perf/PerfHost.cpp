@@ -42,7 +42,6 @@ namespace fusionui::perf {
             return std::isfinite(value) ? std::clamp(value, lo, hi) : fallback;
         }
 
-        // The executable's file version ("1.10.984.0"), empty when it has none.
         std::string ExecutableVersion(std::wstring& name) {
             wchar_t path[MAX_PATH]{};
             const auto length = ::GetModuleFileNameW(nullptr, path, MAX_PATH);

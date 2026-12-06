@@ -13,10 +13,9 @@
 #include <optional>
 #include <unordered_map>
 
-// Moved from Northern Fables, ported there from the recovered B21_ConversionRuntime BowStagger: CalculateStagger reports
-// "small" for a positive Skyrim magnitude and remembers the fractional value per HitData (kept across Copy and dropped on
-// destroy); Actor::Stagger then feeds that value to AIProcess::SetStaggerMagnitude and the target graph's staggerMagnitude
-// float, and the block AP drain scales by it.
+// CalculateStagger reports "small" for a positive Skyrim magnitude and remembers the fractional value per HitData (kept
+// across Copy and dropped on destroy). Actor::Stagger then feeds that value to AIProcess::SetStaggerMagnitude and the
+// target graph's staggerMagnitude float, and the block AP drain scales by it.
 namespace fusionframework::tes::bowstagger {
 namespace {
 
@@ -109,8 +108,7 @@ std::optional<float> SourceMagnitude(const RE::HitData* hit, RE::Actor* attacker
     static REL::Relocation<PredicateFn> isBashing{ ids::IsBashing };
     static REL::Relocation<PredicateFn> isBlocking{ RE::ID::Actor::GetBlocking };
     if (isBashing(attacker)) return std::nullopt;
-    // The recovered runtime required the attacker's race ATKD row. Attackers whose race is not a
-    // converted source race (the player, FO4 NPCs) have no source attack data: use multiplier 1.
+    // Attackers whose race is not a converted source race (the player, FO4 NPCs) have no source attack data: multiplier 1.
     float attackMultiplier = 1.0F;
     if (weapon->second.stagger != 0.0F) {
         if (const auto attackerRace = races.find(attacker->race); attackerRace != races.end()) {

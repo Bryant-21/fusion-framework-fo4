@@ -26,6 +26,6 @@ namespace fusionui {
     // Asks the window's mod to open it, from the game thread. False when it isn't installed.
     bool OpenWindow(std::string_view id);
     // Closes `self`, then opens `id`. Both run in order on the game thread, so a modal target finds the
-    // screen free. False, leaving `self` open, when `id` isn't installed.
+    // screen free. False when `id` isn't installed; `self` then stays open.
     bool SwitchToWindow(Client& self, std::string_view id);
 }

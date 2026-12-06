@@ -144,7 +144,7 @@ namespace fusionui::core::crosshairs {
                         continue;
                     }
                     partial[static_cast<std::size_t>(i0)] += static_cast<float>(i0 + 1) - a;
-                    runs[static_cast<std::size_t>(i0) + 1] += 1.0F;  // whole pixels i0+1 .. i1-1, summed below
+                    runs[static_cast<std::size_t>(i0) + 1] += 1.0F;
                     runs[static_cast<std::size_t>(i1)] -= 1.0F;
                     partial[static_cast<std::size_t>(i1)] += b - static_cast<float>(i1);
                 }

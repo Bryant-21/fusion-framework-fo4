@@ -1,5 +1,4 @@
-// kNVSE-style clip overrides and plays for graph actors (docs/animation-bridge.md "Clip overrides"). The tables come from
-// the converter; the override itself is a detour of AnimationFileManagerSingleton::GetBindingForClipGeneratorImpl, the
+// The override is a detour of AnimationFileManagerSingleton::GetBindingForClipGeneratorImpl, the
 // call every hkbClipGenerator makes for its animation binding, installed on the first enabled override only.
 #include "fusionframework/Game.h"
 #include "fusionframework/AnimationBridgeAPI.h"
@@ -383,7 +382,6 @@ namespace bridge::clips
             return identity;
         }
 
-        // A file override's form; a form list stands for each of its forms (kNVSE ForEachForm).
         void FormsOf(RE::TESForm* form, std::vector<std::uint32_t>& out, int depth = 0)
         {
             if (!form || depth > 8) {
@@ -432,7 +430,6 @@ namespace bridge::clips
                 }
             }
             std::vector<std::pair<std::string, void*>> loaded;
-            // The file read runs on a worker; a clip is bound on the first tick after its read is done.
             for (const auto& clip : wanted) {
                 if (std::ranges::find(loaded, clip, &std::pair<std::string, void*>::first) != loaded.end()) {
                     continue;
@@ -643,7 +640,6 @@ namespace bridge::clips
         }
         const auto actorId = actor ? static_cast<RE::Actor*>(actor)->GetFormID() : 0;
         const auto weaponId = weapon ? static_cast<RE::TESForm*>(weapon)->GetFormID() : 0;
-        // kNVSE: a reference's override, a weapon's (SetWeaponAnimationPath), or everyone's
         const auto scopeForm = actorId ? actorId : weaponId;
         bool any = false;
         {

@@ -1,5 +1,6 @@
 #include "fusionui/modern/SkinWidgets.h"
 
+#include "core/FrameBacking.h"
 #include "core/StyleFonts.h"
 #include "fusionui/modern/Theme.h"
 
@@ -57,7 +58,6 @@ namespace fusionui::modern::w::skin {
         c.fo4 = false;
         c.s = theme::Px(1.0F);
         c.active = true;
-        // No skin cursor: the family keeps its own (theme::Appearance::cursor).
     }
     int ThemeSkin() { return theme::CurrentAppearance().family == theme::Family::Fallout4 ? 0 : 1; }
     void End() { Cur().active = false; }
@@ -78,7 +78,6 @@ namespace fusionui::modern::w::skin {
             {ImGuiCol_Button, fo4 ? p.field : p.bg}, {ImGuiCol_ButtonHovered, p.faint}, {ImGuiCol_ButtonActive, p.edge},
             {ImGuiCol_Header, 0}, {ImGuiCol_HeaderHovered, fo4 || !p.headBar ? p.faint : p.headBar},
             {ImGuiCol_HeaderActive, fo4 ? p.sel : p.headBar ? p.headBar : p.faint},
-            // the stock bar stays the input; PopStyle paints CORE's bar over it
             {ImGuiCol_ScrollbarBg, 0}, {ImGuiCol_ScrollbarGrab, 0}, {ImGuiCol_ScrollbarGrabHovered, 0}, {ImGuiCol_ScrollbarGrabActive, 0},
             {ImGuiCol_Separator, fo4 ? p.line : p.rowSep}, {ImGuiCol_TableRowBg, 0}, {ImGuiCol_TableRowBgAlt, 0},
             {ImGuiCol_TableBorderLight, 0}, {ImGuiCol_TableBorderStrong, 0}, {ImGuiCol_TextSelectedBg, p.faint},
@@ -107,7 +106,6 @@ namespace fusionui::modern::w::skin {
         Box(dl, r.thumb.x0, r.thumb.y0, r.thumb.x1, r.thumb.y1, p.scrollThumb);
     }
     void PopStyle() {
-        // Paint CORE's scroll bar over the (now invisible) stock one of every window begun under PushStyle.
         const ImGuiContext& g = *ImGui::GetCurrentContext();
         for (ImGuiWindow* win : g.Windows) {
             if (!win || win->LastFrameActive != g.FrameCount || win->Hidden || !win->ScrollbarY ||
@@ -232,32 +230,6 @@ namespace fusionui::modern::w::skin {
         }
         void Diamond(ImDrawList* dl, float cx, float cy, float r, ImU32 c) { Diamond(dl, cx, cy, r, c, S(1)); }
 
-        // FO3 / FNV's solid_black.dds backing (styles/Frames.h SoftBacking): `c` over the inner box, each edge strip and
-        // corner fanning out to clear at the outer rim f further out.
-        void SoftBacking(ImDrawList* dl, float x, float y, float r, float b, float f, ImU32 c) {
-            const ImU32 clear = c & ~IM_COL32_A_MASK;
-            const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
-            dl->AddRectFilled({x, y}, {r, b}, c);
-            const auto fan = [&](ImVec2 p0, ImVec2 p1, ImVec2 p2, ImVec2 p3, bool corner) {
-                dl->PrimReserve(6, 4);
-                const auto base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
-                dl->PrimWriteVtx(p0, uv, c);
-                dl->PrimWriteVtx(p1, uv, corner ? clear : c);
-                dl->PrimWriteVtx(p2, uv, clear);
-                dl->PrimWriteVtx(p3, uv, clear);
-                for (const int j : {0, 1, 2, 0, 2, 3}) dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + j));
-            };
-            const float l = x - f, t = y - f, rr = r + f, bb = b + f;
-            fan({x, y}, {r, y}, {r, t}, {x, t}, false);
-            fan({r, y}, {r, b}, {rr, b}, {rr, y}, false);
-            fan({r, b}, {x, b}, {x, bb}, {r, bb}, false);
-            fan({x, b}, {x, y}, {l, y}, {l, b}, false);
-            fan({x, y}, {x, t}, {l, t}, {l, y}, true);
-            fan({r, y}, {rr, y}, {rr, t}, {r, t}, true);
-            fan({r, b}, {r, bb}, {rr, bb}, {rr, b}, true);
-            fan({x, b}, {l, b}, {l, bb}, {x, bb}, true);
-        }
-
         void FramedPane(ImDrawList* dl, const Rc& r, ImU32 glass) {
             const auto& p = P();
             if (FramesItself(p.look)) return FramePane(dl, p.look, r, glass, p.paneLine, p.accent, Cur().s);
@@ -292,9 +264,8 @@ namespace fusionui::modern::w::skin {
             Box(dl, r.x0, r.y0, r.x0 + R(3 * s), r.y1, ink);
             return;
         case Look::Classic: {
-            // the backing fades to clear at the brackets, so it has no edge of its own
-            const float f = std::min({R(kClassicFeather * s), (r.x1 - r.x0) / 2, (r.y1 - r.y0) / 2});
-            SoftBacking(dl, r.x0 + f, r.y0 + f, r.x1 - f, r.y1 - f, f, glass);
+            // the backing reaches the brackets and fades out past them, so it has no edge of its own (s is per 1080 line)
+            core::framebacking::ClassicBacking(dl, {r.x0, r.y0}, {r.x1, r.y1}, glass, 1.5F * s);
             const float l = R(2 * s), cap = R(8 * s);
             for (const float x : {r.x0, r.x1 - l}) Box(dl, x, r.y0, x + l, r.y1, line);
             Box(dl, r.x0, r.y0, r.x0 + cap, r.y0 + o, line);
@@ -342,7 +313,6 @@ namespace fusionui::modern::w::skin {
         Box(dl, x0, y0, x1, y1, p.headBar);
         switch (p.look) {
         case Look::Skyrim: {
-            // a fine rule under the head, a small diamond at each end
             const float d = S(3), y = y1 - S(1);
             Box(dl, x0 + d * 2, y, x1 - d * 2, y1, p.edge);
             Diamond(dl, x0 + d + S(1), R(y + S(0.5F)), d, p.accent);
@@ -392,7 +362,6 @@ namespace fusionui::modern::w::skin {
 
     void CheckMark(ImDrawList* dl, float x, float cy, bool on, bool grey, bool head) {
         const auto& p = P();
-        // A square toggle, two checks wide: on fills the track and moves the knob right.
         const float s = S(kCheck), w = s * 2, y0 = cy - s / 2, y1 = cy + s / 2, inset = S(3);
         const ImU32 lit = grey ? p.dim : p.accent;
         Box(dl, x, y0, x + w, y1, on ? lit : p.field);
@@ -407,12 +376,10 @@ namespace fusionui::modern::w::skin {
         const auto& p = P();
         const bool fo4 = Fo4();
         const float h = S(kButtonH);
-        // Filled like Modern's buttons: a tint of the button's colour under caps in that colour; deeper on hover.
         const ImU32 tone = danger ? p.red : (hover || primary) ? p.accent : p.text;
         const ImU32 ink = !enabled ? p.dim : tone;
         const ImU32 edge = !enabled ? p.faint : tone;
         if (p.look == Look::Skyrim) {
-            // no box: a fine rule above and below, the primary closed by diamonds
             const float y0 = cy - h / 2, y1 = cy + h / 2, d = S(3);
             if (enabled && (hover || primary)) Box(dl, x, y0, x + w, y1, (tone & ~IM_COL32_A_MASK) | (hover ? 0x30u : 0x18u) << IM_COL32_A_SHIFT);
             const ImU32 rule = !enabled ? p.faint : (hover || primary || danger) ? tone : p.edge;
@@ -432,9 +399,7 @@ namespace fusionui::modern::w::skin {
             Frame1(dl, x + S(1), cy - h / 2 + S(1), x + w + S(1), cy + h / 2 + S(1), p.e1);
         }
         Frame1(dl, x, cy - h / 2, x + w, cy + h / 2, edge);
-        // The primary (and a segmented row's chosen) button is solid, so the pick reads at a glance.
         if (primary && enabled && !danger) {
-            // FO3 / FNV mark the pick with their highlight box, the others fill it solid
             if (p.look == Look::Classic) {
                 Box(dl, x, cy - h / 2, x + w, cy + h / 2, p.band);
                 Words(dl, x + w / 2, cy, kButtonText, caps, p.accent, false, Al::Centre);
@@ -473,7 +438,7 @@ namespace fusionui::modern::w::skin {
         const float w = S(kResetW), h = S(kResetH);
         Box(dl, x, cy - h / 2, x + w, cy + h / 2, fo4 ? p.field : WithA(p.bg, live ? 217 : 153));
         Frame1(dl, x, cy - h / 2, x + w, cy + h / 2, live ? p.red : (fo4 ? p.faint : p.dim));
-        // The revert arrow is drawn, not a font glyph (Proton has no Segoe UI Symbol): a 3/4 ring open at the upper
+        // The revert arrow is drawn, not a font glyph (Proton has no Segoe UI Symbol). It is a 3/4 ring open at the upper
         // left with its head at the top pointing left, centred in the frame with even margins (FO4 shadow included).
         const float r = S(4.5F), t = S(1.5F), tip = S(3.5F), hh = S(2.75F), sh = fo4 ? S(kEdge2) : 0.0F;
         const float mw = 2 * r + t, mh = hh + 2 * r + t / 2;
@@ -491,8 +456,6 @@ namespace fusionui::modern::w::skin {
         }
         arrow(0, live ? p.red : p.dim);
     }
-
-    // ---- the framework widgets' skinned bodies (Widgets.cpp calls these while a skin is begun)
 
     bool ButtonItem(const char* label, bool enabled, ImVec2 size, bool danger, bool primary) {
         std::string_view text(label);
@@ -525,13 +488,11 @@ namespace fusionui::modern::w::skin {
     }
 
     namespace {
-        // Paints a stock slider just drawn with its colours cleared; skipped while its Ctrl+click entry is open.
         template <class T>
         bool Slider(const char* id, T& value, T min, T max, const char* format, ImGuiSliderFlags flags) {
             const bool typing = ImGui::TempInputIsActive(ImGui::GetID(id));
             const float rail = RailWidth(ImGui::GetContentRegionAvail().x);
             if (!typing && (flags & ImGuiSliderFlags_NoInput) == 0) {
-                // The number box takes typing: a click on it opens the slider's own text entry (keys, clamp, nav kept).
                 // Submitted before the slider so the slider stays the row's last item for its edit/deactivate checks.
                 const ImVec2 at = ImGui::GetCursorScreenPos();
                 ImGui::SetCursorScreenPos({at.x + rail + S(kControlGap), at.y});
@@ -563,10 +524,8 @@ namespace fusionui::modern::w::skin {
                 char number[32];
                 ImFormatString(number, sizeof(number), format, value);
                 const ImVec2 mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
-                // inside BeginDisabled the rail, thumb and number box take the grey inks
                 const bool grey = (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled) != 0;
                 SliderMark(ImGui::GetWindowDrawList(), mn, mx, static_cast<float>(fraction), number, grey);
-                // min and max words at the rail ends while the slider is hovered or held
                 if (ImGui::IsItemHovered() || ImGui::IsItemActive()) {
                     char lo[32], hi[32];
                     ImFormatString(lo, sizeof(lo), format, min);
@@ -586,8 +545,8 @@ namespace fusionui::modern::w::skin {
         return Slider(id, value, min, max, format, flags);
     }
 
-    // One page in a page list: 30 tall, bold label. Selected (bungo 11-22, every selected row): FO4 = the whole row
-    // in the HUD accent with black text; other skins = the whole row in the selection band with inkOnSel; no shadow.
+    // One page in a page list: 30 tall, bold label. When selected, FO4 fills the whole row
+    // in the HUD accent with black text, and the other skins fill it with the selection band and inkOnSel, without a shadow.
     bool NavPage(const char* id, std::string_view label, bool selected) {
         const float w = std::max(S(40), ImGui::GetContentRegionAvail().x);
         const bool pressed = ImGui::InvisibleButton(id, {w, S(kNavPageH)}, ImGuiButtonFlags_EnableNav);

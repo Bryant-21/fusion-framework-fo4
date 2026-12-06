@@ -13,9 +13,7 @@ namespace fusionui::perf {
     class GpuTimer {
     public:
         ~GpuTimer() { Release(); }
-        // Call once per Present; returns the newest finished GPU frame time.
         std::optional<double> Frame(ID3D11Device* device, ID3D11DeviceContext* context);
-        // Closes an open measurement without keeping it (the sampler is going idle).
         void Abandon(ID3D11DeviceContext* context);
         void Release();
 
@@ -36,7 +34,6 @@ namespace fusionui::perf {
         bool failed_{};
     };
 
-    // Process CPU %, working set and local VRAM usage.
     class ProcessSampler {
     public:
         ~ProcessSampler() { Release(); }

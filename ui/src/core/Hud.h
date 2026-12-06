@@ -1,6 +1,4 @@
 #pragma once
-// Engine-free HUD rules shared by every overlay client: when a HUD overlay may draw, where a projected
-// world point lands on screen, and the toast queue's timing.
 #include "fusionui/Abi.h"
 
 #include <array>
@@ -20,7 +18,7 @@ namespace fusionui::core::hud {
         bool mainMenu = false;
         bool gameLoaded = false;
         bool menusHidden = false;  // the console's tm (UI::menuSystemVisible off)
-        int blockingMenus = 0;  // open menus that hide the HUD (Pip-Boy, container, workshop, pause...)
+        int blockingMenus = 0;
     };
 
     // HUD overlays draw on top of every vanilla menu, so they show only when the game's own HUD would.
@@ -28,7 +26,7 @@ namespace fusionui::core::hud {
 
     struct LoadState {
         bool loadingMenu = false;
-        bool faderMenu = false;    // opens for a fade (door, fast travel, sleep, scripted fades)
+        bool faderMenu = false;
         bool saveLoading = false;  // kPreLoadGame to kPostLoadGame: covers the frames before LoadingMenu opens
         // FaderMenu is kAlwaysOpen and ignores the close-all-menus hide, so it can stay open at the title after the
         // title's fade-in; the title has no world for an overlay to stray over, so FaderMenu does not gate there.
@@ -38,10 +36,17 @@ namespace fusionui::core::hud {
     // black, so during a load or fade only FUSIONUI_FLAG_DRAWS_DURING_LOAD clients (the load screen itself) draw.
     bool OverlayDraws(const LoadState& load, std::uint32_t clientFlags);
 
-    // The in-game pause menu is PauseMenu (MainMenu is the title screen). Console is absent on purpose: FO4 keeps its
+    // Whether a client (modal or overlay) with these flags shows while the pause menu (`pauseMenu`) or the title menu
+    // (`load.mainMenu`) is open. FO4 opens the pause menu over anything when the window loses focus, with no key press
+    // the host could hold back, so a client that hides there must also give up input (Host). Settings pages always
+    // show; a load screen shows while its load runs, which starts with the title menu still open.
+    bool ShowsOverMenus(bool pauseMenu, const LoadState& load, std::uint32_t clientFlags);
+
+    // The in-game pause menu is PauseMenu (MainMenu is the title screen). Console is absent on purpose. FO4 keeps its
     // HUD under the console, and hiding ours there released the stock clips' leases. FUSIONUI_CursorMenu is up while
-    // any FusionUI modal is, FUSIONUI_PauseCursorMenu instead while it pauses the game (the full-screen map); FusionTools'
-    // console is one, over the (hidden) vanilla Console, so it does not hide the HUD while the Console is open.
+    // any FusionUI modal is. FUSIONUI_PauseCursorMenu is up instead while the modal pauses the game (the full-screen
+    // map). FusionTools' console is a modal over the (hidden) vanilla Console, so it does not hide the HUD while the
+    // Console is open.
     inline constexpr std::string_view kHidesHud[] = {
         "PipboyMenu", "ContainerMenu", "BarterMenu", "ExamineMenu", "WorkshopMenu", "DialogueMenu",
         "VATSMenu", "LooksMenu", "BookMenu", "TerminalMenu", "CookingMenu", "LevelUpMenu", "PauseMenu",

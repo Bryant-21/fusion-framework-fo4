@@ -1,10 +1,10 @@
 #pragma once
 #include "styles/fo76/InventoryModals.h"
-// FO76's inventory screens drawn natively: the trade (barter) and container windows (securetrade), the
-// inspect card (examinemenu), the item card they share and the Pip-Boy inventory page
-// (newpipboy_invpage + newpipboymenu). Inputs are plain view models, so previews and tests drive them with
-// fake data. Trade, container and inspect use FO76's fixed palette (fo76/Theme.h) on the 1920 x 1080
-// stage: draw them between fo4::BeginMenu(id, dim, kFo76Stage) and fo4::EndMenu(). The Pip-Boy page is
+// The fo76 style's inventory screens drawn natively: the trade (barter) and container windows, the
+// inspect card, the item card they share and the Pip-Boy inventory page. Inputs are plain view models, so
+// previews and tests drive them with fake data. Trade, container and inspect use the fixed palette
+// (fo76/Theme.h) on the 1920 x 1080 stage:
+// draw them between fo4::BeginMenu(id, dim, kFo76Stage) and fo4::EndMenu(). The Pip-Boy page is
 // its own 876 x 700 stage (kPipBoyPage), its white art tinted with the Pip-Boy colour.
 #include "fusionui/fo76/Theme.h"
 

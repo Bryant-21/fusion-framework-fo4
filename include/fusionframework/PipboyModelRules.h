@@ -120,7 +120,7 @@ enum class Action { None, Wait, AddKeyword, RemoveKeyword };
 
 // Per model actor keyword. The Pip-Boy arm graph is picked from the player's actor keywords when the graph is
 // built, so the player keyword has to mirror the worn instance. Menus, power armor and furniture all drive the
-// Pip-Boy graph; swapping it under them is deferred.
+// Pip-Boy graph, so swapping it under them is deferred.
 inline Action Decide(const Observed& seen)
 {
     const bool wanted = seen.worn && seen.instanceHasKeyword;

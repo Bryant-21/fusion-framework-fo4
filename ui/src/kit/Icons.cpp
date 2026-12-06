@@ -57,7 +57,7 @@ namespace fusionui::icons {
             const auto dir = AssetDir() / "icons";
             RegisterPack(dir / "fusion.json", Priority::Fallback);
             std::error_code error;
-            for (const auto& entry : std::filesystem::directory_iterator(dir, error))  // map + per-game packs the mod ships
+            for (const auto& entry : std::filesystem::directory_iterator(dir, error))
                 if (entry.path().extension() == ".json") RegisterPack(entry.path(), Priority::Fallback);
         }
         const std::lock_guard lock(mutex);

@@ -42,7 +42,7 @@ namespace fusionui::common {
             if (hasOutline) icons::DrawRect(list, outline, tip, end, IM_COL32(0x18, 0x1C, 0x1D, 0xFF));
             const bool shaded = appearance.family == modern::theme::Family::Fallout76;
             const int first = list->VtxBuffer.Size;
-            // FO76's cursor shades from its light gold at the tip to gold at the tail; the shading would recolour a shadow too.
+            // The fo76 cursor shades from its light gold at the tip to gold at the tail; the shading would recolour a shadow too.
             icons::DrawRect(list, key, tip, end, color, 1.0F, !hasOutline && !shaded);
             if (shaded)
                 ImGui::ShadeVertsLinearColorGradientKeepAlpha(list, first, list->VtxBuffer.Size, tip, end, fo76::theme::Hud(fo76::theme::GoldLight),

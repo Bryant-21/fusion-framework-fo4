@@ -98,7 +98,7 @@ namespace fusionfixes::prefetch
             if (!VerifySite("BSFile prefetch lifetime", targets[i], bytes[i]))
                 return;
         auto at = targets;
-        // The release entry starts with a je rel32 the detour relocates into a broken trampoline (AE crash 11-01).
+        // The release entry starts with a je rel32 the detour relocates into a broken trampoline (AE crash).
         at[5] += *runtime ? 0 : kCacheReleaseBodyAeOffset;
         if (!Detour("BSFile prefetch lifetime", at, hooks, g_original, count))
             return;

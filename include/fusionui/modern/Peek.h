@@ -1,7 +1,7 @@
 #pragma once
 // Quick peek: the title-bar eye that makes a modern window almost invisible so the scene behind it
 // shows. A click toggles it; pressing and holding peeks only while held. The window keeps its input,
-// so the eye stays clickable while peeking. Pure: no ImGui.
+// so the eye stays clickable while peeking. Pure logic without ImGui.
 
 #include <cmath>
 #include <cstdint>

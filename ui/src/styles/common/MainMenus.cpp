@@ -14,12 +14,12 @@ namespace fusionui::styles::menus {
         namespace layout = core::mainmenu;
         Family CurrentFamily() { return modern::theme::CurrentAppearance().family; }
         bool Classic() { return CurrentFamily() == Family::Fallout3 || CurrentFamily() == Family::NewVegas; }
-        // The title list FO4's MainMenu.swf draws: plain HUD-colour rows on the centred stage, the selected one a solid HUD-colour
-        // box with black text, no shadows and no icons (MainMenuListEntry.SetEntryText).
+        // The title list FO4's MainMenu.swf draws. Rows are plain HUD-colour text on the centred stage, and the selected row
+        // is a solid HUD-colour box with black text. There are no shadows or icons (MainMenuListEntry.SetEntryText).
         bool Fo4Title(const view::List& list) { return CurrentFamily() == Family::Fallout4 && list.kind == view::Kind::Title; }
         bool Fo4Categories(const view::List& list) { return CurrentFamily() == Family::Fallout4 && list.categories; }
-        // MainMenu.swf is authored white and the engine multiplies the whole movie by the HUD colour: an authored grey is
-        // that fraction of the HUD colour.
+        // MainMenu.swf is authored white and the engine multiplies the whole movie by the HUD colour, so an authored grey
+        // is that fraction of the HUD colour.
         ImU32 Shade(ImU32 ink, float fraction) {
             const auto c = ImGui::ColorConvertU32ToFloat4(ink);
             return ImGui::ColorConvertFloat4ToU32({c.x * fraction, c.y * fraction, c.z * fraction, c.w});
@@ -27,34 +27,10 @@ namespace fusionui::styles::menus {
         core::menus::ListMetrics Metrics(const view::List& list);
         float Width() { return ImGui::GetIO().DisplaySize.x / Px(1); }
 
-        // A solid plate's drop shadow, under the plate.
-        void PlateShadow(Rect box, ImU32 ink) {
-            fo76::ShadowLayers(kMenuShadow, static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255, [&](ImVec2 offset, ImU32 shade) {
-                kit::Canvas()->AddRectFilled({At(box.x, box.y).x + offset.x, At(box.x, box.y).y + offset.y},
-                                             {At(box.x + box.width, box.y + box.height).x + offset.x, At(box.x + box.width, box.y + box.height).y + offset.y}, shade);
-            });
-        }
-
         void Mark(Rect box, ImU32 ink) {
-            if (CurrentFamily() == Family::Fallout4) {
-                PlateShadow(box, ink);
-                Box(box.x, box.y, box.width, box.height, ink);
-            }
-            else if (Classic()) {
-                Box(box.x, box.y, box.width, box.height, Fade(ink, 40.0F / 255));
-                kit::Canvas()->AddRect(At(box.x, box.y), At(box.x + box.width, box.y + box.height), ink, 0, 0, Px(1));
-            } else if (CurrentFamily() == Family::Fallout76) {
-                // FO76's settings / pause selection: an opaque gold plate, light in the middle, gold at its edge (in the scheme's gold).
-                const float a = static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255, s = Scale();
-                fo76::RadialRect(box.x * s, box.y * s, (box.x + box.width) * s, (box.y + box.height) * s, Fade(fo76::theme::Hud(fo76::theme::GoldLight), a),
-                                 Fade(fo76::theme::Hud(fo76::theme::Gold), a));
-            } else if (CurrentFamily() == Family::Skyrim) {
-                Line(box.x + 6, box.y + box.height - 2, box.x + box.width - 6, box.y + box.height - 2, ink);
-                frames::Diamond(box.x + box.width, box.y + box.height / 2, 3, ink);
-            } else {
-                Box(box.x, box.y, box.width, box.height, Fade(ink, 0.15F));
-                Box(box.x, box.y, 2, box.height, ink);
-            }
+            if (CurrentFamily() != Family::Skyrim) return frames::Highlight(box, ink);
+            Line(box.x + 6, box.y + box.height - 2, box.x + box.width - 6, box.y + box.height - 2, ink);
+            frames::Diamond(box.x + box.width, box.y + box.height / 2, 3, ink);
         }
 
         void Spinner(float x, float y, float radius, float seconds, ImU32 ink) {
@@ -98,8 +74,6 @@ namespace fusionui::styles::menus {
     view::ListResult DrawList(const view::List& list) {
         const bool fo4Title = Fo4Title(list), fo4Categories = Fo4Categories(list), fo4Stage = fo4Title || fo4Categories;
         Anchor(fo4Stage ? Edge::Center : Edge::Left);
-        // Starfield's MainPanelListEntry text has no shadow on its plates.
-        ShadowScope soft(fo4Stage || CurrentFamily() == Family::Starfield ? TextShadow::None : TextShadow::Soft);
         const auto ink = fo76::theme::MenuInk();
         const bool title = list.kind == view::Kind::Title;
         const auto metrics = Metrics(list);
@@ -137,8 +111,9 @@ namespace fusionui::styles::menus {
             float left = rect.x + 12, right = fo4Title ? left + 121 : rect.x + rect.width - 12;
             if (!row.image.empty() && !fo4Stage) { Icon(row.image, left + 8, rect.y + rect.height / 2, 16, color); left += 26; }
             if (row.busy) { Spinner(right - 8, rect.y + rect.height / 2, 8, static_cast<float>(ImGui::GetTime()), color); right -= 25; }
-            Text(left, rect.y + (rect.height - font) / 2 - 1, font, row.label, color, kit::Align::Left,
-                 skyrim ? selected : CurrentFamily() == Family::Starfield, right - left);
+            const bool bold = skyrim ? selected : CurrentFamily() == Family::Starfield;
+            Text(left, fo4Stage ? rect.y + (rect.height - font) / 2 - 1 : TextTop(rect.y, rect.height, font, bold), font, row.label, color, kit::Align::Left,
+                 bold, right - left);
         }
         kit::Canvas()->PopClipRect();
         return result;
@@ -170,7 +145,6 @@ namespace fusionui::styles::menus {
 
         view::SettingsResult Fo4Page(const view::SettingsPage& page, const fo4::Nav& nav) {
             Anchor(Edge::Center);
-            ShadowScope none(TextShadow::None);
             const auto ink = common::HudColor();
             const bool saves = page.category < 0, characters = !saves && page.categories.empty(), tall = saves && page.tallSaves;
             const int visible = saves || characters ? (tall ? 10 : 3) : 8;
@@ -253,21 +227,20 @@ namespace fusionui::styles::menus {
             }
             if (!page.prompt.empty()) Text(640, tall ? 116.0F : 612.4F, 23, page.prompt, ink, kit::Align::Center, true, 1000);
             result.back = nav.cancel;
-            result.hint = Hints(page.hints, 650, ink, true, 640);
+            result.hint = ScreenHints(page.hints, ink);
             if (result.hint >= 0 && page.hints[static_cast<std::size_t>(result.hint)].padButton == FUSIONUI_PAD_B) result.back = true;
             return result;
         }
     }
 
     namespace {
-        // Starfield's settings panel (settingspanel.swf, measured on the game's Controls page): "SETTINGS" set upright
-        // up the left edge over diagonal white hatching, the page's name above full-width rows: each a slate plate 2
-        // apart, the label in Grotesk, the value in capitals at the right with filled arrows where it can step, a thin
-        // slider track; the selected row solid white with black type. The categories stand left of the rows on the
-        // same plates, as Starfield's settings list does. Hints centred at the bottom.
+        // Starfield's settings panel (settingspanel.swf, measured on the game's Controls page). "SETTINGS" is set upright
+        // up the left edge over diagonal white hatching, with the page's name above full-width rows. Each row is a slate
+        // plate 2 apart: the label in Grotesk, the value in capitals at the right with filled arrows where it can step,
+        // and a thin slider track. The selected row is solid white with black type. The categories stand left of the
+        // rows on the same plates, as Starfield's settings list does. Hints are centred at the bottom.
         view::SettingsResult StarfieldPage(const view::SettingsPage& page, const fo4::Nav& nav) {
             Anchor(Edge::Left);
-            ShadowScope none(TextShadow::None);
             const auto ink = fo76::theme::MenuInk();
             constexpr ImU32 kSlate = IM_COL32(0x3A, 0x43, 0x48, 235), kTrack = IM_COL32(0x52, 0x5B, 0x60, 255);
             auto* list = kit::Canvas();
@@ -303,7 +276,6 @@ namespace fusionui::styles::menus {
                      lit ? IM_COL32_BLACK : ink, kit::Align::Left, true, row.width - 20);
             }
             if (page.category < 0) {
-                // A save's details: its screenshot and lines where the categories stand.
                 const float pw = kCatW, ph = pw * 9 / 16;
                 if (page.preview && page.previewWidth > 0 && page.previewHeight > 0) {
                     const float scale = std::min(pw / page.previewWidth, ph / page.previewHeight);
@@ -322,7 +294,6 @@ namespace fusionui::styles::menus {
             view::SettingsResult result{layout::StepSelection(page.selected, nav.dy, disabled), page.scroll};
             if (Hover(options) && ImGui::GetIO().MouseWheel) result.selected = layout::StepSelection(result.selected, ImGui::GetIO().MouseWheel > 0 ? -1 : 1, disabled);
             result.scroll = layout::ScrollFor(result.selected, page.scroll, count, visible);
-            // The scroll rail left of the rows, its thumb the shown share.
             if (count > visible) {
                 const float rail = visible * kPitch - 2, thumb = rail * visible / count, at = rail * result.scroll / count;
                 Box(kRowsX - 8, kTop, 1.5F, rail, Fade(ink, 0.25F));
@@ -367,13 +338,12 @@ namespace fusionui::styles::menus {
                 if (!row.disabled && updated != row.value) { result.changed = i; result.value = updated; }
             }
             if (!page.prompt.empty()) {
-                // The question on a message-box plate across the middle of the rows; the hints answer it.
                 const Rect plate{options.x, options.y + options.height / 2 - 24, options.width, 48};
                 Box(plate.x, plate.y, plate.width, plate.height, IM_COL32(0x2B, 0x31, 0x3D, 245));
                 Text(plate.x + plate.width / 2, plate.y + (48 - label * emBody) / 2, label, page.prompt, ink, kit::Align::Center, false, plate.width - 20);
             }
             result.back = nav.cancel;
-            result.hint = Hints(page.hints, 667 - 14.5F, ink, true, Width() / 2);
+            result.hint = ScreenHints(page.hints, ink);
             if (result.hint >= 0 && page.hints[static_cast<std::size_t>(result.hint)].padButton == FUSIONUI_PAD_B) result.back = true;
             return result;
         }
@@ -383,7 +353,6 @@ namespace fusionui::styles::menus {
         if (CurrentFamily() == Family::Fallout4) return Fo4Page(page, nav);
         if (CurrentFamily() == Family::Starfield) return StarfieldPage(page, nav);
         Anchor(Edge::Left);
-        ShadowScope soft(TextShadow::Soft);
         const auto family = CurrentFamily();
         const auto ink = fo76::theme::MenuInk();
         const bool skyrim = family == Family::Skyrim, classic = Classic();
@@ -401,8 +370,8 @@ namespace fusionui::styles::menus {
         const int catVisible = page.category < 0 ? 0 : std::max(1, static_cast<int>((640 - catTop) / catPitch));
         const int catFirst = std::clamp(page.category - catVisible + 1, 0, std::max(0, static_cast<int>(page.categories.size()) - catVisible));
         if (classic) frames::SoftBacking(options.x - 20, 0, options.width + 40, 720, 40, modern::theme::Backdrop(IM_COL32(13, 13, 13, 160)));
+        frames::Panel(options.x - 10, options.y - 10, options.width + 20, options.height + 20, ink);
         if (page.category < 0) {
-            // A save's details: one fixed-height box, the screenshot over its lines.
             const Rect box{options.x - 330, options.y, 310, 300};
             frames::Panel(box.x, box.y, box.width, box.height, ink);
             const float pw = box.width - 16, ph = pw * 9 / 16;
@@ -421,14 +390,13 @@ namespace fusionui::styles::menus {
         }
         for (int i = catFirst; i < static_cast<int>(page.categories.size()) && i < catFirst + catVisible; ++i) {
             const auto& label = page.categories[static_cast<std::size_t>(i)];
-            // FO3 / FNV: boxed around the label like the title rows, on the same right edge.
             const float fitted = std::min(catW, TextWidth(font, label, false) + 24), rowY = catTop + (i - catFirst) * catPitch;
             const Rect row = classic ? Rect{catX + catW - fitted, rowY, fitted, catPitch} : Rect{catX, rowY, catW, 38};
             if (i == page.category) Mark(row, ink);
-            const float y = classic ? row.y + (row.height - font) / 2 - 1 : row.y + 5;
+            const float y = TextTop(row.y, row.height, skyrim && i == page.category ? 27.0F : font, !classic);
             Text(row.x + row.width - (classic ? 12.0F : 10.0F), y, skyrim && i == page.category ? 27.0F : font, label,
                  family == Family::Fallout4 && i == page.category ? IM_COL32_BLACK
-                 : CurrentFamily() == Family::Fallout76 ? (i == page.category ? fo76::theme::DarkOnGold : ink)  // FO76: full cream, dark on its plate
+                 : CurrentFamily() == Family::Fallout76 ? (i == page.category ? fo76::theme::DarkOnGold : ink)  // fo76 style: full cream, dark on its plate
                                                : Fade(ink, i == page.category ? 1.0F : 0.6F), kit::Align::Right, !classic, row.width - 20);
         }
         std::vector<bool> disabled;
@@ -450,7 +418,7 @@ namespace fusionui::styles::menus {
                                     : CurrentFamily() == Family::Fallout76 && selected ? fo76::theme::DarkOnGold
                                                                               : ink,
                                     row.disabled ? 0.3F : 1.0F);
-            Text(box.x + 10, box.y + 4, font, row.label, color, kit::Align::Left, false, box.width * 0.57F - 20);
+            Text(box.x + 10, TextTop(box.y, box.height, font, false), font, row.label, color, kit::Align::Left, false, box.width * 0.57F - 20);
             const float valueX = box.x + box.width * 0.79F, valueW = box.width * 0.35F;
             if (row.kind == view::Setting::Kind::Slider) {
                 frames::Bar(valueX - valueW / 2, box.y + pitch / 2 - 2, valueW, 4, row.fraction, color);
@@ -459,11 +427,11 @@ namespace fusionui::styles::menus {
             const bool toggle = row.kind == view::Setting::Kind::Toggle;
             const auto value = toggle ? std::string_view(row.value ? page.onLabel : page.offLabel) :
                 row.value >= 0 && row.value < static_cast<int>(row.options.size()) ? std::string_view(row.options[static_cast<std::size_t>(row.value)]) : std::string_view{};
-            Text(valueX, box.y + 4, font, value, color, kit::Align::Center, true, valueW - 30);
+            Text(valueX, TextTop(box.y, box.height, font), font, value, color, kit::Align::Center, true, valueW - 30);
             int change = selected ? nav.dx : 0;
             if (row.kind == view::Setting::Kind::Stepper) {
-                Text(valueX - valueW / 2, box.y + 3, font, "<", color);
-                Text(valueX + valueW / 2, box.y + 3, font, ">", color, kit::Align::Right);
+                Text(valueX - valueW / 2, TextTop(box.y, box.height, font), font, "<", color);
+                Text(valueX + valueW / 2, TextTop(box.y, box.height, font), font, ">", color, kit::Align::Right);
                 if (Click({valueX - valueW / 2 - 5, box.y, 25, box.height})) change = -1;
                 if (Click({valueX + valueW / 2 - 20, box.y, 25, box.height})) change = 1;
             }
@@ -473,15 +441,13 @@ namespace fusionui::styles::menus {
         }
         kit::Canvas()->PopClipRect();
         if (!page.prompt.empty()) {
-            // The question sits on a plate across the middle of the list; the game's hint bar answers it.
             const Rect plate{options.x, options.y + options.height / 2 - 24, options.width, 48};
             Box(plate.x, plate.y, plate.width, plate.height, modern::theme::Backdrop(IM_COL32(0, 0, 0, 225)));
-            kit::Canvas()->AddRect(At(plate.x, plate.y), At(plate.x + plate.width, plate.y + plate.height), ink, 0, 0, Px(1));
-            Text(plate.x + plate.width / 2, plate.y + 12, font + 3, page.prompt, ink, kit::Align::Center, true, plate.width - 20);
+            frames::Panel(plate.x, plate.y, plate.width, plate.height, ink);
+            Text(plate.x + plate.width / 2, TextTop(plate.y, plate.height, font + 3), font + 3, page.prompt, ink, kit::Align::Center, true, plate.width - 20);
         }
         result.back = nav.cancel;
-        // FO3 / FNV: right-justified at the bottom right, as StartMenu's back and defaults buttons are.
-        result.hint = classic ? Hints(page.hints, 667, ink, true, Width() - 40, fo4::Align::Right) : Hints(page.hints, 667, ink, true, Width() / 2);
+        result.hint = ScreenHints(page.hints, ink);
         if (result.hint >= 0 && page.hints[static_cast<std::size_t>(result.hint)].padButton == FUSIONUI_PAD_B) result.back = true;
         return result;
     }
@@ -497,7 +463,6 @@ namespace fusionui::styles::menus {
         if (fit) kit::Canvas()->AddImage(loading.image, {fit->x, fit->y}, {fit->x + loading.imageWidth * fit->scale, fit->y + loading.imageHeight * fit->scale});
         Anchor(Edge::Left);
         if (loading.minimal) return;
-        ShadowScope soft(TextShadow::Soft);
         const auto ink = fo76::theme::MenuInk();
         if (!loading.spinnerOnly) {
             if (starfield) {
@@ -528,17 +493,19 @@ namespace fusionui::styles::menus {
 
     void DrawDeath(const screens::death::Model& model, float alpha) {
         Anchor(Edge::Center);
+        // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
+        const ShadowScope menuShadow(CurrentFamily() == Family::Fallout4 ? TextShadow::None : TextShadow::Soft);
         const auto ink = Fade(fo76::theme::Hud(model.ink), alpha), title = Fade(fo76::theme::Hud(model.titleColor), alpha);
         const bool ready = model.seconds <= 0;
         const bool skyrim = CurrentFamily() == Family::Skyrim;
         const float top = skyrim ? 420.0F : 535.0F, width = skyrim ? 410.0F : 420.0F;
-        if (CurrentFamily() != Family::Fallout4) frames::Panel((1280 - width) / 2, top, width, ready ? 70.0F : 150.0F, ink);
         if (ready) {
             const fo4::Hint hint{FUSIONUI_PAD_A, "Space", model.hint.c_str()};
-            Hints({&hint, 1}, top + 22, ink, false);
-        } else {
-            Text(640, top + 14, 28, model.title, title, kit::Align::Center, true, width - 30);
-            Text(640, top + 63, 48, core::death::CountdownText(model.seconds), ink, kit::Align::Center);
+            ScreenHints({&hint, 1}, ink, false);
+            return;
         }
+        frames::Panel((1280 - width) / 2, top, width, 150, ink, true);
+        Text(640, top + 14, 28, model.title, title, kit::Align::Center, true, width - 30);
+        Text(640, top + 63, 48, core::death::CountdownText(model.seconds), ink, kit::Align::Center);
     }
 }

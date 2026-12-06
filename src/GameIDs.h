@@ -5,14 +5,12 @@
 namespace fusionframework::ids {
 namespace LeftHand {
     // BipedAnim::RemoveBipedWeapon(BIPED_OBJECT, bool queue3DTasks). OG exact_match (fan PDB); AE ida_names70: the callee
-    // of AE Actor::RemoveWeapon at OG's spot, with OG's buffered-object loop and RemovePart. Moved from Northern Fables
-    // (in game there).
+    // of AE Actor::RemoveWeapon at OG's spot, with OG's buffered-object loop and RemovePart.
     inline constexpr REL::VariantID RemoveBipedWeapon{ 919473, 2194354 };
     // BGSMod::DetachParentsAddedByNode(NiPointer<NiAVObject>* part, NiNode* root): for each of the part's mod attach
     // points (P-Barrel...) detaches the first node of that name found under `root`. OG 0x2F3990, AE 1.11.240 0x4356F0.
     inline constexpr REL::VariantID DetachParentsAddedByNode{ 1548116, 2197536 };
-    // AttackBlockHandler::HandleLeftAttackEvent(const ButtonEvent*): the aim / block button. Moved from B21_DualWield and
-    // Northern Fables, which each detoured it.
+    // AttackBlockHandler::HandleLeftAttackEvent(const ButtonEvent*): the aim / block button.
     inline constexpr REL::VariantID HandleLeftAttack{ 437499, 2234892 };
     // Its call in BipedAnim::RemovePart (ids::AnimationBridge::RemovePart), which passes &BIPOBJECT::partClone and the
     // biped's whole root (redb: OG 1.10.163 0x1BE2C6, AE 1.11.240 0x358DA9; AE checked on disk).
@@ -20,7 +18,6 @@ namespace LeftHand {
     inline constexpr std::ptrdiff_t kRemovePartDetachCallAe = 0x2F9;
 }
 namespace Condition {
-    // Moved from B21_CND (in game there).
     inline constexpr REL::VariantID ActorEquipObject{ 837942, 2230478 };
     inline constexpr REL::VariantID RegisterWeaponFiredEvent{ 528622, 2198914 };
     inline constexpr REL::VariantID ActorResetInventory{ 1265261, 2229723 };
@@ -35,8 +32,7 @@ namespace Explosion {
     inline constexpr REL::VariantID CheckInit3D{ 1166533, 2236681 };
 }
 namespace PerkSystem {
-    // GameScript mem_Actor_HasPerk (Papyrus Actor.HasPerk native). Moved from Tales (PerkGates, in game there);
-    // Tales docs/re/PERK_CARD_VANILLA_GATES_AUDIT_2026-10-16.md.
+    // GameScript mem_Actor_HasPerk (Papyrus Actor.HasPerk native).
     inline constexpr REL::VariantID PapyrusActorHasPerk{ 581736, 2251564 };
 }
 namespace QuickTrade {
@@ -51,7 +47,7 @@ namespace QuickTrade {
     inline constexpr REL::VariantID OpenBarterMenu{ 1391806, 2222699 };
 }
 namespace CharacterCreation {
-    // Moved from Tales (in-game proven there): the chargen sex switch.
+    // The chargen sex switch.
     inline constexpr REL::VariantID ChangeSex{ 723837, 2227266 };
 }
 namespace Damage {
@@ -66,7 +62,7 @@ namespace Damage {
     inline constexpr REL::VariantID CollectDamageType{ 308245, 2236870 };
 }
 namespace PrecombineIndex {
-    // BGSCombinedCellGeometryDB::CDX and its BPTree, moved from Tales. OG: 1.10.155 PDB bridged to 1.10.163 by
+    // BGSCombinedCellGeometryDB::CDX and its BPTree. OG: 1.10.155 PDB bridged to 1.10.163 by
     // .pdata index; AE matched by callers, callees and layout on 1.11.240. Each OG id resolves only in 1.10.163,
     // each AE id in 1.11.137-240. Evidence: docs/re/CDX_SHADOW_INDEX.md.
     inline constexpr REL::VariantID Register{ 1255135, 2199424 };      // CDX::Register(name, index)
@@ -99,7 +95,7 @@ namespace CollisionMarkerOverlap {
     inline constexpr REL::VariantID RefrInitHavok{ 1576827, 2201042 };
     inline constexpr REL::VariantID ActorInitHavok{ 1338178, 2229704 };
 }
-// Moved from F4FS [EngineFixes] (FusionFramework.toml [Fixes]); redb al/decomp + original bytes on 1.10.163 /
+// redb al/decomp + original bytes on 1.10.163 /
 // 1.11.221 / 1.11.240, each byte-gated before patching (docs/fixes/streamer-stability.md and the papyrus/scaleform docs).
 namespace StreamerSlots {
     inline constexpr REL::VariantID FindSlot{ 351502, 2268830 };
@@ -148,7 +144,7 @@ namespace ScaleformFirstInit {
     // `call rel32` at +0x24 on 163, 221 and 240 (redb xrefs).
     inline constexpr std::ptrdiff_t kInitializeCallOffset = 0x24;
 }
-// [Archives] (src/archives), moved from F4FS: redb (1.10.155 PDB names bridged to 163; AE ids from AL, checked on
+// [Archives] (src/archives): redb (1.10.155 PDB names bridged to 163; AE ids from AL, checked on
 // 1.11.221 and 1.11.240). NG 1.10.98x shares the AE ids; its bytes were not checked, the installer's byte gates cover it.
 namespace Archives {
     // BSResource::Archive2::Register: OG 163 0x1b6f6c0, AE 240 0x169c0b0.
@@ -177,7 +173,7 @@ namespace Archives {
     inline constexpr std::uint32_t kReaderEmbeddedNameFlagNgAe = 0x8000;
 }
 namespace PipboyModel {
-    // Moved from Tales. PlayerCharacter::SetAnimationGraphManagerImpl (OG 1459087, AE 2233263) releases and requests
+    // PlayerCharacter::SetAnimationGraphManagerImpl (OG 1459087, AE 2233263) releases and requests
     // the role-4 Pip-Boy subgraph into player+0x8C8 with these two calls; same arguments on 1.10.155 and 1.11.240.
     inline constexpr REL::VariantID RequestAnimationSubGraph{ 185117, 2236382 };  // (Actor, Manager, Role, keywords, priority, handles, ids)
     inline constexpr REL::VariantID ReleaseSubGraph{ 143557, 2236386 };           // (Actor, handles, bool)
@@ -204,7 +200,6 @@ namespace LoadScreens {
     // from 0x1069FD6, the collector inlined into ForEachFormOfType AL 2249240). 19 bytes: player read, jmp IsTrue.
     inline constexpr REL::VariantID CanDisplay{ 78520, 2204239 };
 }
-// Model swaps (src/modelswap), moved from Tales.
 namespace ModelSwap {
     // AE IDs for the two BGSObjectInstanceExtra functions matched by decompile against the
     // 1.10.155 PDB (QueueData Attach3D, 8-argument LoadAndAttach3D); the rest are redb addrlib.
@@ -218,7 +213,6 @@ namespace ModelSwap {
     inline constexpr REL::VariantID ModelQueuedAddRequest{ 1436314, 2275160 };
     inline constexpr REL::VariantID ModelExistsIn{ 629469, 2192609 };
 }
-// Moved from B21_TES (src/tes).
 namespace Magic {
     inline constexpr REL::VariantID GetAssociatedResource{ 153312, 2226466 };
     inline constexpr REL::VariantID UsesResourceWhileCharging{ 1548990, 2226468 };
@@ -231,7 +225,6 @@ namespace Magic {
 namespace Player {
     inline constexpr REL::VariantID SetLevel{ 1165377, 2232966 };
 }
-// Moved from B21_AnimationBridge (src/animation, reached there as bridge::ids).
 namespace AnimationBridge {
     inline constexpr REL::ID SystemTimeClock{ 689807, 2234046, 2234046 };
     // BipedAnim::RemovePart(BIPOBJECT*, bool queue3DTasks): OG 0x1BDF50 exact_match (official PDB name), AE 1.11.240
@@ -353,9 +346,8 @@ namespace AnimationBridge {
     // Actor::GetCurrentFireLocation, CombatProjectileAimController::CalculateFireLocationOffset.
     inline constexpr REL::VariantID GetFireLocationOffset{ 210509, 2231168 };
 }
-// Moved from Northern Fables with its bow runtime (in game there). Ported from the recovered B21_ConversionRuntime (official
-// 155 PDB names, OG exact matches, AE decompilation), re-checked with redb: every OG id resolves to the named PDB function;
-// AE ids match redb's cross-version class.
+// OG ids resolve to the named 155 PDB functions (exact matches); AE ids come from decompilation and match redb's
+// cross-version class.
 namespace Bows {
     // STAGGER_MAGNITUDE HitData::CalculateStagger(HitData*, Actor* aggressor, Actor* target). OG exact_match;
     // AE 2236854 is the bsim match whose only caller is HitData::InitializeHitData (AE 2236843), as on OG.
@@ -365,10 +357,9 @@ namespace Bows {
     // AIProcess::SetStaggerMagnitude. AE 0xD01600 writes the same middle-high +0x35C float as OG.
     inline constexpr REL::VariantID SetMagnitude{ 820386, 2231846 };
     inline constexpr REL::VariantID BlockDrain{ 1015274, 2209016 };                 // CombatFormulas::CalcBlockActionPointsDrain
-    inline constexpr REL::VariantID IsBashing{ 113793, 2231126 };                   // Actor::
+    inline constexpr REL::VariantID IsBashing{ 113793, 2231126 };                   // Actor::IsBashing
     inline constexpr REL::VariantID WeaponEquipIndex{ 652104, 2231095 };            // Actor::GetWeaponEquipIndex. AE by callers (AimAtTarget, Arrow*Handler)
 }
-// Moved from Northern Fables with its hand casting (src/tes/HandCasting.cpp; in game there), each checked against redb there.
 namespace HandCasting {
     inline constexpr REL::VariantID StartCharge{ 873891, 2226329 };         // MagicCaster::
     inline constexpr REL::VariantID StartCast{ 1219769, 2226331 };          // MagicCaster::
@@ -415,7 +406,7 @@ namespace ChildWorldLod {
     // BGSTerrainNode::CheckIntersectsLoadedRange (1.10.155 PDB; OG 0x7C5FA0, AE 1.11.221 0x7DABA0, 1.11.240 0x7DAEB0,
     // 197 bytes each) clears the node's loaded-range flag 0x4000 unless pManager->pWorld == TES::GetWorldSpace(tes);
     // without that flag BGSTerrainNode::Update never runs UpdateBlockVisibility, the per-cell hide of level-4 object
-    // LOD. redb xrefs: `call TES::GetWorldSpace` at +0x1B on all three. Evidence: docs/status/tes.md (2026-11-15).
+    // LOD. redb xrefs: `call TES::GetWorldSpace` at +0x1B on all three. Evidence: docs/status/tes.md.
     inline constexpr REL::VariantID CheckIntersectsLoadedRange{ 663765, 2213659 };
     inline constexpr std::ptrdiff_t kGetWorldSpaceCallOffset = 0x1B;
     // AE only: BGSTerrainNode::Update (1.11.221 0x7D9A80, 1.11.240 0x7D9D90) inlines the same check, with its
@@ -460,7 +451,7 @@ namespace ClothOffScreen {
     inline constexpr std::ptrdiff_t kNoWorldOg = 0x351;
     inline constexpr std::ptrdiff_t kNoWorldAe = 0x3B7;
 }
-// Moved from Tales (ExplorationMusic). Music events go through BattleMusic::ProcessMusicEvent, as vanilla's do.
+// Music events go through BattleMusic::ProcessMusicEvent, as vanilla's do.
 namespace MusicContinuity {
     // BGSPlayerMusicChanger's BSTEventSink<BGSActorCellEvent> vtable. CommonLib only carries AE ids;
     // OG is the 1.10.155 PDB ??_7 RVA 0x2D33EE8 (unchanged on 163), AE resolves 1.11.137-240.
@@ -479,7 +470,6 @@ namespace CombatInventory {
     inline constexpr REL::VariantID AddCompositeItem{ 1191310, 2238356 };
     inline constexpr REL::VariantID AddRangedWeapon{ 179476, 2238360 };
 }
-// Container networks (src/ContainerNetworksWorkbench.cpp), moved from B21_Stash (in game there).
 namespace Workbench {
     // ?BuildSharedContainer@WorkbenchMenuBase@@IEAAXXZ; OG from the 1.10.155 PDB (+0x10 on 163), AE by call-sequence match.
     inline constexpr REL::VariantID BuildSharedContainer{ 589226, 2224943 };

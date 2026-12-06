@@ -49,8 +49,9 @@ namespace fusionui::game::InputCapture {
                     if (e->value > 0.0F) held_.insert(Key(*e));
                     else held_.erase(Key(*e));
                 }
-                // disabled only hides the user event: the title menu under MOD SETTINGS would still take the keys
-                // (Enter would press its selected row), the Pip-Boy under a pad search its tabs. So they stop there.
+                // disabled only hides the user event. The title menu under MOD SETTINGS would still take the keys
+                // (Enter would press its selected row), and the Pip-Boy under a pad would search its tabs. So the
+                // events are stopped there.
                 if (GameState::StopsHeldInput()) const_cast<RE::ButtonEvent*>(e)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
                 if (!Host::Get().WantsGameState()) return;
                 Host::Get().OnRawInput({core::RawKind::Button, Device(e->device.get()), static_cast<std::uint32_t>(e->idCode), e->value, e->heldDownSecs, 0, 0, 0});

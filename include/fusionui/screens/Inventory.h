@@ -1,4 +1,5 @@
 #pragma once
+#include "fusionui/Colorblind.h"
 #include "fusionui/screens/IconRun.h"
 #include "fusionui/screens/InventoryModals.h"
 
@@ -13,8 +14,19 @@ namespace fusionui::screens {
     using fo4::ListModel;
     using fo4::Nav;
 
-    // The Pip-Boy page's stage (newpipboymenu.swf).
+    // The Pip-Boy page's stage.
     inline constexpr fo4::StageSize kPipBoyPage{876.0F, 700.0F};
+
+    // A signed change, e.g. "+59" or "-20%"; empty text shows nothing.
+    struct Delta {
+        std::string text;
+        bool good = true;
+        // #27C3B7 better, #F63122 worse; a colorblind palette's friendly / hostile colours instead.
+        [[nodiscard]] ImU32 Ink() const {
+            return good ? colorblind::Recolor(colorblind::Role::Friendly, IM_COL32(0x27, 0xC3, 0xB7, 255))
+                        : colorblind::Recolor(colorblind::Role::Hostile, IM_COL32(0xF6, 0x31, 0x22, 255));
+        }
+    };
 
     struct StatRow {
         std::string label;
@@ -22,6 +34,14 @@ namespace fusionui::screens {
         std::string labelIcon;  // icon key before the label, e.g. "stat.ammo"
         std::string valueIcon;  // icon key before the value, e.g. "damage.ballistic", "currency.caps"
         int compare = 0;        // -3..3: comparison marks beside the row
+        Delta delta;            // the workbench preview's change, right of the value
+    };
+
+    // One entry of the mod effects bar: the value, then the stat it changes. An entry
+    // without a value is a plain line of text.
+    struct ModEffect {
+        Delta value;
+        std::string label;
     };
 
     // A legendary effect or a mod, with its star count.
@@ -42,15 +62,17 @@ namespace fusionui::screens {
         bool setItem = false;
         bool setActive = false;
         bool locked = false;
-        bool unique = false;    // FO76's unique gem after the name and stars
+        bool unique = false;    // the unique gem after the name and stars
         bool disabled = false;  // can't equip / can't trade: drawn in the unavailable colour
         int legendaryStars = 0;
         float condition = -1.0F;  // 0..2 (CND row); below 0 hides the row, 0 is broken
-        float rowMeter = -1.0F;   // 0..2: the trade row's condition bar (FO76's fridge / freezer freshness); below 0 hides it
+        float rowMeter = -1.0F;   // 0..2: the trade row's condition bar (e.g. fridge / freezer freshness); below 0 hides it
         float weight = -1.0F;     // below 0 hides the Weight row
-        int value = -1;           // below 0 hides the Value row; the barter rows' price column
+        Delta weightDelta;
+        int value = -1;          // below 0 hides the Value row; the barter rows' price column
+        Delta valueDelta;
         std::string currency = "currency.caps";
-        std::string description;        // ItemCard_DescriptionEntry: wrapped text above the card's rows
+        std::string description;        // wrapped text above the card's rows
         std::vector<StatRow> stats;     // rows between CND and Weight
         std::vector<Effect> effects;    // legendary effect lines over the card
         std::vector<Effect> mods;       // inspect: CURRENT MODS
@@ -75,7 +97,7 @@ namespace fusionui::screens {
         std::string currencyAmount;
         std::string currency = "currency.caps";
         // Optional list header strip over the rows (it takes the first row slot): a search field, a column pager and
-        // up to three sortable column headings over Item::cells. All empty / null leaves FO76's plain list.
+        // up to three sortable column headings over Item::cells. All empty / null leaves the plain list.
         std::vector<std::string> headings;
         int sortedHeading = -1;  // draws the sort arrow
         bool descending = false;
@@ -87,13 +109,13 @@ namespace fusionui::screens {
     };
     enum class Side { Player, Other };
 
-    // One trade panel at FO76's position for `side`. Both panels show their selection (as FO76's do); only
+    // One trade panel at the stage position for `side`. Both panels show their selection; only
     // the focused one takes the keyboard / pad; hover selects and a click activates on both. `prices` adds
     // the barter price column (Item::value).
     ListResult InventoryPanel(Side side, const Panel& panel, std::span<const Item> items, ListModel& model, bool focused,
                               const Nav& nav, bool prices = false);
 
-    // Category tab bar (LabelSelector) with its bumper keys and a selector that slides between tabs.
+    // Category tab bar with its bumper keys and a selector that slides between tabs.
     // `enabled` (empty: all) greys out tabs with nothing in them; bumpers skip those. Returns the newly
     // selected tab or -1 (bumpers Z / C or LB / RB, or a click).
     int TabBar(std::span<const std::string> tabs, int selected, std::span<const bool> enabled = {});
@@ -108,7 +130,7 @@ namespace fusionui::screens {
 
     enum class TradeKind { Barter, Container };
     // Everything the trade / container window shows. Spans and models are the caller's.
-    // The keys that step a trade window's tabs, shown beside FO76's tab bar; ImGuiKey_None / common::kNoPad: that
+    // The keys that step a trade window's tabs, shown beside the tab bar; ImGuiKey_None / common::kNoPad: that
     // direction has no key there.
     struct TabKeys {
         ImGuiKey previousKey = ImGuiKey_Z, nextKey = ImGuiKey_C;
@@ -143,7 +165,7 @@ namespace fusionui::screens {
         bool inputConsumed = false;  // category navigation must not also transfer or close
         std::optional<PreviewSlot> preview;
     };
-    // FO76's trade (barter) and container window: tabs, two panels, effects + card of the focused selection,
+    // The trade (barter) and container window: tabs, two panels, effects + card of the focused selection,
     // the corner plate and the hint bar. Buying and selling are per item (the caller's quantity / confirm
     // modals, fo76/Theme.h).
     TradeResult TradeMenu(const TradeView& view, const Nav& nav);
@@ -152,16 +174,16 @@ namespace fusionui::screens {
     // corner plate and the hint bar. Returns the clicked hint or -1.
     int InspectCard(const Item& item, std::span<const Hint> hints);
 
-    // A workbench (ExamineMenu) inventory row, drawn into the box of the stock row it stands in for.
+    // A workbench inventory row, drawn into the box of the stock row it stands in for.
     struct WorkbenchRow {
         Item item;             // Item::cells sit under WorkbenchList::headings
         std::string subtitle;  // small second line under the name; the fo76 style has none
         float top = 0, height = 0;
         bool selected = false;
     };
-    // FO76's own bench screen (examinemenu.swf), which only the Fallout 76 style draws: the item's name and lines over
+    // The bench screen, which only the Fallout 76 style draws: the item's name and lines over
     // the preview, a centre panel round WorkbenchList::rows with its header and an unlock count above it, a right panel
-    // with its own rows, and the mode's corner plate. The host moves the stock lists into these boxes (FO76 stage units).
+    // with its own rows, and the mode's corner plate. The host moves the stock lists into these boxes (stage units).
     struct StageRect {
         float x0, y0, x1, y1;
     };
@@ -186,12 +208,14 @@ namespace fusionui::screens {
         std::string title;                  // over the names; empty with no headings hides the line
         std::vector<std::string> headings;  // over Item::cells, right-aligned
         std::span<const WorkbenchRow> rows;
-        const WorkbenchLayout* layout = nullptr;  // FO76's bench screen round the rows; null draws the rows alone
+        const WorkbenchLayout* layout = nullptr;  // the bench screen round the rows; null draws the rows alone
         bool moreAbove = false, moreBelow = false;  // the list holds entries scrolled out of view
+        // The highlighted mod's effects: the fo76 style's bar over the hint bar, or a line under the rows in the other styles.
+        std::span<const ModEffect> modEffects;
     };
     void WorkbenchItems(const WorkbenchList& list);
 
-    // The Pip-Boy page's paper doll (NewPaperDoll), shown for apparel: the base body (30 % of the Pip-Boy colour)
+    // The Pip-Boy page's paper doll, shown for apparel: the base body (30 % of the Pip-Boy colour)
     // with the slots the selected piece covers drawn over it, and the per-part resistance of one damage type.
     struct PaperDoll {
         enum class Base { Underwear, Clothes, VaultSuit } base = Base::Underwear;
@@ -215,7 +239,7 @@ namespace fusionui::screens {
         std::string damageIcon = "stat.damage";
         ImU32 tint = 0;  // Pip-Boy colour; 0 = the HUD colour
         std::span<const Hint> hints;
-        const PaperDoll* doll = nullptr;  // apparel: the paper doll over a shorter card (ItemCardScrollableMini)
+        const PaperDoll* doll = nullptr;  // apparel: the paper doll over a shorter card
         // Component view (Junk): `list` drives the components ("Steel (12)") instead of the items, and the
         // right side lists the items holding the selected component instead of the card.
         bool componentView = false;
@@ -231,7 +255,7 @@ namespace fusionui::screens {
     };
     PipBoyResult InventoryList(const PipBoyView& view, const Nav& nav);
 
-    // The Pip-Boy page's quantity modal (QuantityMenuNEW: "DROP", or "DESTROY" when over-encumbered) over a dimmed
+    // The Pip-Boy page's quantity modal ("DROP", or "DESTROY" when over-encumbered) over a dimmed
     // page: the header breaking the box's top edge, the count in 60 bold, the slider with its arrows and marker.
     // Arrows / wheel step by one, bumpers by a twentieth, triggers by a quarter; accept / cancel close it.
     ModalResult PipBoyQuantity(std::string_view header, core::inventory::Quantity& quantity, const Nav& nav, ImU32 tint = 0);

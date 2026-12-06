@@ -29,7 +29,6 @@ std::vector<Profile> profiles;
 std::mutex queueLock;
 std::unordered_set<std::uint32_t> pending;
 std::unordered_set<std::uint32_t> reloadPending;
-// Per actor: drawn state and the two hand items last queued. Update only reacts to a change in these (or a pending reload).
 struct HandState {
     bool drawn;
     std::uint32_t right;
@@ -87,8 +86,8 @@ void Equip(RE::Actor& actor)
 
 // FO4 kept Skyrim's block bookkeeping (ActorStateManager::SetStatesAfterAction): blockStart sets wantBlocking only for an
 // actor holding a shield, and only an accepted blockStop clears it. A release the graph refuses (mid-bash, staggered, a
-// menu open) leaves it set, and the melee graphs start Melee_IdleLoc_SM in Block from iWantBlock (that flag) whenever it
-// restarts: the player's shield went up on switches to first person (user, 2026-11-16).
+// menu open) leaves it set. The melee graphs start Melee_IdleLoc_SM in Block from iWantBlock (that flag) whenever it
+// restarts, so the player's shield goes up on switches to first person.
 void ClearStaleBlock(RE::Actor& player, bool shielded)
 {
     using BlockingFn = bool (*)(const RE::Actor*);
@@ -133,9 +132,6 @@ void Update(RE::Actor& actor)
     }
 }
 
-// Diagnostic for the Whiterun guards that keep redrawing (2026-11-16): an equip while drawn replays the draw, so every
-// hand equip (not body armor) on an NPC that carries a converted shield is logged with its callers (module+RVA) and the
-// actor's state.
 using EquipFn = bool (*)(RE::ActorEquipManager*, RE::Actor*, const RE::BGSObjectInstance*, std::uint32_t, std::uint32_t,
     const RE::BGSEquipSlot*, bool, bool, bool, bool, bool);
 EquipFn originalEquip{};

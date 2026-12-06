@@ -21,7 +21,7 @@ inline float Half(std::uint16_t bits)
     return bits & 0x8000 ? -value : value;
 }
 
-// Skinned ground models (power armor, FO76's bows) draw in bind pose, like the offline catalog.
+// Skinned ground models (power armor, bows) draw in bind pose, like the offline catalog.
 // loading: a shape's geometry had no CPU copy yet, which a model polled the frame it loads can show.
 inline bool Collect(RE::NiAVObject& object, const RE::NiTransform& transform, std::vector<Triangle>& triangles, bool& loading,
     unsigned depth = 0)

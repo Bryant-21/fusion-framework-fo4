@@ -60,7 +60,6 @@ std::uint32_t DamageTypeHook(DamageTypeCapture* capture, RE::TESForm* type, std:
     if (!capture || !capture->damageMult) return originalDamageType(capture, type, value);
     const float factor = TypedFactor(*capture, type, value);
     if (factor == 1.0F) return originalDamageType(capture, type, value);
-    // Scale the mult for this type only and put it back.
     const float saved = *capture->damageMult;
     *capture->damageMult = saved * factor;
     const auto result = originalDamageType(capture, type, value);

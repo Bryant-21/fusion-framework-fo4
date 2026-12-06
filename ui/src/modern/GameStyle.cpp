@@ -9,6 +9,7 @@ namespace fusionui::gamestyle {
     namespace {
         std::mutex mutex;
         Choice cached;
+        std::string colorblindId;
         bool stored = false;
         std::chrono::steady_clock::time_point nextRead{};
 
@@ -22,6 +23,7 @@ namespace fusionui::gamestyle {
             stored = doc.Has(section, "sStyle");
             cached = {doc.GetString(section, "sStyle", defaults.style), doc.GetBool(section, "bStyleFollowsPipboy", defaults.followsPipboy),
                       doc.GetString(section, "sColorScheme", defaults.colorScheme), doc.GetString(section, "sHighlightColor", defaults.highlight)};
+            colorblindId = doc.GetString(section, "sColorblind", "");
         }
     }
 
@@ -36,6 +38,25 @@ namespace fusionui::gamestyle {
         Refresh();
         return stored;
     }
+}
+
+namespace fusionui::colorblind {
+    std::string Saved() {
+        std::lock_guard lock(gamestyle::mutex);
+        gamestyle::Refresh();
+        return gamestyle::colorblindId;
+    }
+
+    void Save(std::string_view id) {
+        settings::Shared().Update([&](auto& doc) { doc.Set(std::string(gamestyle::kSection), "sColorblind", std::string(id)); });
+        std::lock_guard lock(gamestyle::mutex);
+        gamestyle::colorblindId = id;
+    }
+
+    const Palette* Current() { return Find(Saved()); }
+}
+
+namespace fusionui::gamestyle {
 
     namespace {
         std::mutex pipboyMutex;

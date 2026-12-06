@@ -92,7 +92,7 @@ public:
     void operator()(std::uint8_t button) override { sexChoice = button == 1 ? 1 : 0; }
 };
 
-// Male / Female message box; SexChoice() reads -1 until a button is pressed.
+// SexChoice() reads -1 until a button is pressed.
 void ShowSexChoice(std::monostate)
 {
     sexChoice = -1;
@@ -149,7 +149,7 @@ bool IsSelectedNative(std::monostate, RE::BSFixedString id)
     return IsSelected(id.c_str());
 }
 
-// Opens the character step registered for id on the UI thread; false (and nothing pending) when there is none.
+// UI thread.
 bool ShowCharacterStepNative(std::monostate, RE::BSFixedString id)
 {
     CharacterStep open{};
@@ -202,8 +202,7 @@ void ReplaceIntro(std::string_view id, std::string_view video)
     introVideos.insert_or_assign(std::string{id}, std::string{video});
 }
 
-// kGameDataReady, once every consumer has registered. Hooked only when some start replaces the intro; the start is
-// read again at each BinkOpen, so a selection changed in the settings applies to the next new game.
+// The start is read again at each BinkOpen, so a selection changed in the settings applies to the next new game.
 void InstallIntroRoute()
 {
     {
@@ -217,8 +216,7 @@ void InstallIntroRoute()
         spdlog::error("alternate start: BinkOpen not hooked; Fallout 4's intro plays under every start");
 }
 
-// Main thread (F4SE messages): restores the flags cleared for the previous selection, then clears the selected
-// start's. Quests already started in a save are unaffected; the flag only gates the new-game start.
+// Main thread (F4SE messages). Quests already started in a save are unaffected. The flag only gates the new-game start.
 void ApplySuppression()
 {
     const auto selected = Selected();

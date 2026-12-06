@@ -36,7 +36,6 @@ constexpr bool IsValidId(std::string_view id)
     return dotted && !partEmpty;
 }
 
-// The configured value trimmed and lowercased.
 inline std::string Normalize(std::string_view value)
 {
     constexpr std::string_view space = " \t\r\n";
@@ -71,7 +70,6 @@ struct Point {
     float x{}, y{}, z{};
 };
 
-// Index of the point closest to target within radius, or none.
 inline std::optional<std::size_t> NearestWithin(std::span<const Point> points, Point target, float radius)
 {
     std::optional<std::size_t> best;
@@ -86,7 +84,6 @@ inline std::optional<std::size_t> NearestWithin(std::span<const Point> points, P
     return best;
 }
 
-// What a quest record carries: stages, objectives and aliases.
 struct QuestContent {
     std::size_t stages{}, objectives{}, aliases{};
 };
@@ -157,20 +154,20 @@ std::string Selected();
 bool IsSelected(std::string_view id);
 // From plugin load on: start-game-enabled quests of a converted plugin (found by EditorID) that start id replaces.
 // While id is selected (re-read at data load, new game and every load) they do not start with a new game, so
-// their stage 0 never runs under the FO4 intro; otherwise their flag is untouched.
+// their stage 0 never runs under the FO4 intro. Otherwise their flag is untouched.
 void SuppressStartGameQuests(std::string_view id, std::string_view plugin, std::initializer_list<std::string_view> editorIDs);
 // From plugin load on: while start id is selected, Fallout 4's new-game intro plays `video` (a path under
-// Data/Video, "B21Legacy/Fallout INTRO Vsk.bk2") instead; an empty video skips it, for a start whose opening plays
-// its own or has none. A video that does not open is skipped too (logged).
+// Data/Video, "B21Legacy/Fallout INTRO Vsk.bk2") instead. An empty video skips the intro, for a start whose opening
+// plays its own or has none. A video that does not open is skipped too (logged).
 void ReplaceIntro(std::string_view id, std::string_view video);
-// The source game's own character creation (FNV/FO3 tag skills and traits) for start `id`: a UI mod registers it at
+// The source game's own character creation (FNV/FO3 tag skills and traits) for start `id`. A UI mod registers it at
 // plugin load or later. SourceGameStartQuest opens it on the UI thread once the player leaves FO4's SPECIAL and
-// appearance menus, and waits until the UI calls FinishCharacterStep (any thread). The last registration wins;
-// with none the start goes straight on.
+// appearance menus, and waits until the UI calls FinishCharacterStep (any thread). The last registration wins.
+// With none registered, the start goes straight on.
 using CharacterStep = void (*)(std::string_view id);
 void RegisterCharacterStep(std::string_view id, CharacterStep open);
 void FinishCharacterStep();
-// UI thread, while FO4's LooksMenu is open in character creation (Game.ShowRaceMenu mode 0): switches the edited
+// UI thread, while FO4's LooksMenu is open in character creation (Game.ShowRaceMenu mode 0). Switches the edited
 // character to sex (0 male, 1 female) and rebuilds the menu's bone regions. False outside character creation.
 bool ChangeLooksMenuSex(RE::IMenu& looksMenu, std::uint32_t sex);
 }

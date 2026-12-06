@@ -8,8 +8,10 @@ namespace fusionui::fo76 {
     using fusionui::screens::ConfirmModal;
     using fusionui::screens::RepairOption;
     using fusionui::screens::RepairModal;
+    using fusionui::screens::ConfirmSource;
+    using fusionui::screens::RepairPress;
     ModalResult Quantity(const QuantityModal& modal, core::inventory::Quantity& quantity, const fo4::Nav& nav);
     int Confirm(const ConfirmModal& modal, int& selected, const fo4::Nav& nav);
-    int Repair(const RepairModal& modal, int& selected, const fo4::Nav& nav);
+    RepairPress ConfirmPanel(const RepairModal& modal, int& selected, const fo4::Nav& nav);
 
 }

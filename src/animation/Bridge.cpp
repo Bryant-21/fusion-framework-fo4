@@ -63,8 +63,8 @@ namespace bridge
             bool flies{};
             bool walks{};  // with flies: lands and walks (dragon), so the fly variant follows the actor's fly state
             // Gamebryo (.kf) leaves a node no playing sequence keys where the last one put it: FNV's 2hrequip/2hrattack3 place the
-            // Weapon bone for the hold and the aim and locomotion clips never key it. Falling back to rest slid the rifle out of the
-            // super mutant's hand after every shot (11-21).
+            // Weapon bone for the hold and the aim and locomotion clips never key it. Falling back to rest slides the rifle out of the
+            // hand after every shot.
             bool holdsUnkeyed{};
             RE::TESRace* flyingRace{};  // with groundRace: the director swaps Actor::race between the two
             RE::TESRace* groundRace{};
@@ -151,7 +151,6 @@ namespace bridge
             bool ceaseFire{};        // ActionRightRelease after the burst's first shot (one before it is the spin-up's)
             bool clipFired{};        // the playing action clip has fired its gun
             flight::Director director;
-            // Flight landing (Land): descend in the air, play the land clip near the ground, send FlightLanded only on it.
             bool descending{};
             bool landClip{};       // the land clip has started this descent
             bool approached{};     // the approach clip was tried this descent
@@ -190,7 +189,7 @@ namespace bridge
             bool sprinting{};  // set by ActionSprintStart/Stop in DoAction; PublishGraph keeps it
             bool requiresDismount{};  // B21MountRequiresDismount: a rider can't stay on (dying, dead, ragdolled, knocked down)
             float speed{};
-            // GetLocomotion: what the animator plays (a rider's graph follows the mount's gait).
+            // What the animator plays, for GetLocomotion. A rider's graph follows the mount's gait.
             Role base{ Role::Idle };
             std::optional<Role> action;
             float clipSpeed{};
@@ -337,8 +336,6 @@ namespace bridge
             return { native.translate, anim::QuaternionFromNative(native.rotate), native.scale };
         }
 
-        // ---- catalog -> profiles ----
-
         using ClipCache = std::unordered_map<std::string, std::vector<kf::Clip>>;
 
         const kf::Clip& LoadClip(const catalog::Creature& creature, const catalog::ClipEntry& entry, ClipCache& cache)
@@ -376,7 +373,6 @@ namespace bridge
         {
             auto entries = creature.clips;
             if (actor) {
-                // Actor clips replace the race's clips of the same role, set and variant.
                 std::erase_if(entries, [&](const catalog::ClipEntry& base) {
                     return std::any_of(actor->clips.begin(), actor->clips.end(), [&](const catalog::ClipEntry& own) {
                         return own.role == base.role && own.set == base.set && own.variant == base.variant;
@@ -473,10 +469,10 @@ namespace bridge
             return profile;
         }
 
-        // Converters before the fix wrote the FNV equip "prn:" bone (the hand) as the held slot node. Actor::RemoveWeapon
-        // sweeps that node's children on every swap (fingers and the Weapon node went with the old gun) and
-        // SetWeaponBonesCulled unculls it on draw, while AttachToParent culled the real attach node, "Weapon": the gun
-        // stayed invisible. Converted guns always hang from "Weapon" (their Prn), so the held slots must name it.
+        // A held slot that names the FNV equip "prn:" bone (the hand) breaks guns. Actor::RemoveWeapon sweeps that node's
+        // children on every swap (the fingers and the Weapon node go with the old gun), and SetWeaponBonesCulled unculls it on
+        // draw while AttachToParent culls the real attach node, "Weapon", so the gun stays invisible. Converted guns always
+        // hang from "Weapon" (their Prn), so the held slots must name it.
         void AimHeldSlotsAtWeaponNode(RE::TESRace& race)
         {
             constexpr std::uint32_t kHeldSlot = 0x013F42, kThrownSlot = 0x046AAC;  // Fallout4.esm EQUP
@@ -592,9 +588,6 @@ namespace bridge
             return found->second.base.get();
         }
 
-        // ---- engine helpers ----
-
-        // Published API subscribers (include/fusionframework/AnimationBridgeAPI.h).
         std::mutex subscriberMutex;
         std::vector<std::pair<FusionAnimationBridgeClipEvent, void*>> subscribers;
 
@@ -664,8 +657,9 @@ namespace bridge
         };
 
         // A graph adds its NIF ragdoll on the AddRagdollToWorld event (AddRagdollHandler -> QueueHavokAdd -> bhkWorld::AddObjects).
-        // A graphless actor never gets it, so its bodies are never instanced: InitHavok's keyframing, KillImpl's SetMotion(DYNAMIC)
-        // and the crosshair's corpse pick all find no body. Same call as the handler; then keyframed alive, dynamic dead.
+        // A graphless actor never gets it, so its bodies are never instanced, and InitHavok's keyframing, KillImpl's
+        // SetMotion(DYNAMIC) and the crosshair's corpse pick all find no body. This makes the same call as the handler. The
+        // bodies are keyframed while the actor is alive and dynamic once it is dead.
         void AddRagdoll(RE::Actor& actor, std::uint32_t preset)
         {
             auto* root = actor.Get3D();
@@ -678,7 +672,6 @@ namespace bridge
             WritePhysics(actor, [&] { SetMotion(root, preset); });
         }
 
-        // Per collision object: node, whether its body is instanced and in the world, motion type, layer and filter.
         void LogBodies(RE::Actor& actor, const std::string& when)
         {
             auto* root = actor.Get3D();
@@ -765,7 +758,6 @@ namespace bridge
             return nullptr;
         }
 
-        // The gun the last ranged action named by equip index, else the first equipped gun.
         const RE::EquippedItem* EquippedGun(RE::Actor& actor)
         {
             auto* process = actor.currentProcess ? actor.currentProcess->middleHigh : nullptr;
@@ -794,8 +786,8 @@ namespace bridge
         }
 
         // Actor::GetFireNode caches TESObjectWEAP::GetFireNode(race weapon bone): a "ProjectileNode" (or "##ProjectileNode") under
-        // the equip slot's node, which a weapon model brings. An embedded creature gun has no model there, so the node stayed null
-        // and Projectile::SetOriginAndDirection launched from the actor's feet; FNV fires from the NNAM node itself.
+        // the equip slot's node, which a weapon model brings. An embedded creature gun has no model there, so the node stays null
+        // and Projectile::SetOriginAndDirection launches from the actor's feet; FNV fires from the NNAM node itself.
         // The per-weapon data outlives a 3D reload (cell change, Disable/Enable, race swap), so a preset bone of the old 3D would
         // stay cached. The bridge keeps a reference to every node it wrote (never freed while cached) and finds it again once the
         // actor's 3D root changes. Key: actor id << 32 | equip index.
@@ -837,7 +829,7 @@ namespace bridge
 
         // The converter wraps FNV/FO3 guns in "LegacyWeaponBasis", turning the barrel from FNV's +X to +Y for FO4's human
         // WEAPON node. A bridged FNV/FO3 creature keeps FNV's own Weapon bone, which holds guns barrel +X and melee blade +Y
-        // in one frame, so the basis pointed its guns straight up. Undone on its held weapons only; humans keep the basis.
+        // in one frame, so the basis points its guns straight up. Undone on its held weapons only; humans keep the basis.
         void UnrotateLegacyGuns(RE::Actor& actor, RE::NiAVObject& root)
         {
             const auto* race = actor.GetVisualsRace();
@@ -883,7 +875,6 @@ namespace bridge
             }
         }
 
-        // Gun-tree queries per gun since the last gate line: CanRangedAttack asked / allowed, fire location answered (aim).
         enum class GunQuery { Asked, Allowed, Aimed };
         std::mutex gunQueryMutex;
         std::unordered_map<std::uint64_t, std::array<int, 3>> gunQueries;
@@ -920,9 +911,8 @@ namespace bridge
             }
         }
 
-        // Diagnostic (2026-11-21): a rifle super mutant's gun came apart after its first shot and it never fired again. Logs
-        // every named node and shape under the held weapon nodes (actor space, heading undone) at an actor's first shots and 1 s
-        // after each; "culled" = app-culled.
+        // Logs every named node and shape under the held weapon nodes (actor space, heading undone) at an actor's
+        // first shots and 1 s after each; "culled" = app-culled.
         std::mutex gunNodeLogMutex;
         std::unordered_map<RE::TESFormID, std::pair<int, std::chrono::steady_clock::time_point>> gunNodeLogs;  // shots logged, follow-up due
 
@@ -1041,8 +1031,7 @@ namespace bridge
             return std::format("{:.0f} u", std::hypot(to.x, to.y));
         }
 
-        // Feet above static/terrain collision straight below, or none (no hit within depth, water, detached cell). Tales'
-        // CampSession pick: the hit fraction is read off Pick's result, never GetHitFraction (it faults).
+        // No hit within depth, water or a detached cell gives none. The hit fraction is read off Pick's result, never GetHitFraction (it faults).
         std::optional<float> HeightAboveGround(RE::Actor& actor, float depth)
         {
             auto* cell = actor.parentCell;
@@ -1050,7 +1039,7 @@ namespace bridge
                 return std::nullopt;
             }
             const auto position = actor.GetPosition();
-            // A heightfield is one-sided: a ray from under the feet of an actor on the terrain passes through it (11-15: grounded
+            // A heightfield is one-sided: a ray from under the feet of an actor on the terrain passes through it (grounded
             // dragons read 3151 u). The layers below leave out the actor's own capsule.
             constexpr float lift = 100;
             const RE::NiPoint3 start{ position.x, position.y, position.z + lift };
@@ -1080,11 +1069,11 @@ namespace bridge
             const auto* gun = EquippedGun(actor);
             const auto* equipped = gun ? gun : EquippedWeapon(actor);
             const auto* weapon = equipped ? equipped->item.object->As<RE::TESObjectWEAP>() : nullptr;
-            // Nothing equipped is fists: with no set preferred, an unarmed super mutant (Marcus) swung 2hm sword clips (11-19).
+            // Nothing equipped is fists: with no set preferred an unarmed creature would swing 2hm sword clips.
             style.sets = anim::SetsForWeapon(weapon ? static_cast<std::uint32_t>(weapon->weaponData.type.get()) : 0);
             if (gun) {
                 // FNV splits guns FO4 merges. The converter's animation keyword names the source type; without one, 2hl launchers
-                // (explosive projectile) and 2hh/2ha automatics come first (Lily's 2ha assault carbine played 2hh minigun clips).
+                // (explosive projectile) and 2hh/2ha automatics come first.
                 std::string_view keyed;
                 static_cast<const RE::BGSKeywordForm*>(weapon)->ForEachKeyword([&](RE::BGSKeyword* keyword) {
                     const char* name = keyword->formEditorID.c_str();
@@ -1102,7 +1091,7 @@ namespace bridge
                                                       : std::vector<std::string>{};
                 std::ranges::stable_partition(style.sets, [&](const std::string& set) { return std::ranges::find(preferred, set) != preferred.end(); });
             }
-            // Feet to feet: a rifle mutant picked Attack3Up a third of the time and shot at the sky at level targets (11-19).
+            // Feet to feet: otherwise a rifle mutant picks Attack3Up a third of the time and shoots at the sky at level targets.
             if (const auto target = actor.currentCombatTarget.get(); target && target.get() != &actor) {
                 const auto to = target->GetPosition() - actor.GetPosition();
                 style.aimPitch = std::atan2(to.z, std::max(1.0F, std::hypot(to.x, to.y)));
@@ -1124,7 +1113,7 @@ namespace bridge
         }
 
         // A gun holder melees only with a clip of its gun's sets or its own mt/default ones, as FNV played only the weapon type's
-        // clips: the any-set fallback had rifle mutants swing 2hm sword and 1gt throw clips one-handed with the rifle (11-19).
+        // clips: the any-set fallback would swing 2hm sword and 1gt throw clips one-handed with the rifle.
         bool GunMeleeWithoutClip(RE::Actor& actor, const Profile& profile, Role role)
         {
             return (role == Role::Attack || role == Role::PowerAttack) && EquippedGun(actor) && profile.clips->Styled(role, StyleFor(actor, profile)).empty();
@@ -1140,8 +1129,8 @@ namespace bridge
             return count;
         }
 
-        // Diagnostic for the 1.11.240 AttachToParent crash on a freed 'Weapon' bone (2026-11-19): what the bone tree holds for
-        // each moved, sole-owned (freed when Bind drops it) or unmatched bone around a "skeleton changed" re-bind.
+        // Debug aid for the 1.11.240 AttachToParent crash on a freed 'Weapon' bone. Logs what the bone tree holds for each
+        // moved, sole-owned (freed when Bind drops it) or unmatched bone around a "skeleton changed" re-bind.
         void LogBoneTree(const ActorPlayback& state, RE::TESFormID id, const char* tag)
         {
             RE::BSFlattenedBoneTree* tree{};
@@ -1245,7 +1234,7 @@ namespace bridge
                 return false;
             };
             // A converted gun's parts can also sit in display clones (B21_Holsters hangs carried guns on the back). Mirroring
-            // those pulled the clones' bolt, clip and trigger to the held gun every frame: the gun looked exploded. Only the
+            // those would pull the clones' bolt, clip and trigger to the held gun every frame. Only the
             // held copy (under the race's "Weapon" node) is posed; other gun copies are left to their owner.
             const auto foreignGunCopy = [&](const RE::NiAVObject* node) { return under(node, "LegacyWeaponBasis") && !under(node, "Weapon"); };
             std::vector<std::string> unmatched;
@@ -1320,7 +1309,6 @@ namespace bridge
                 state.propertyNodes.size());
         }
 
-        // Every ragdoll hand-off goes through here so the next run's log shows which path made the body dynamic.
         void EnterDead(ActorPlayback& state, RE::TESFormID id, const char* why)
         {
             state.phase = Phase::Dead;
@@ -1331,7 +1319,6 @@ namespace bridge
                 state.deadPelvis.y, state.deadPelvis.z);
         }
 
-        // Samples the pelvis after the hand-off: no movement means the bodies stayed keyframed; metres of travel means a blow-up.
         void LogRagdoll(ActorPlayback& state, RE::TESFormID id, std::vector<Effect>& effects)
         {
             static constexpr std::array<float, 3> at{ 0.1F, 0.5F, 2.0F };
@@ -1487,7 +1474,6 @@ namespace bridge
             effects.push_back({ Effect::Kind::Sound, {}, {}, sounds[std::uniform_int_distribution<std::size_t>(0, sounds.size() - 1)(random)] });
         }
 
-        // Role starts, death, combat entry and idle chatter: the sounds FO4 plays from graph SoundPlay events and race data.
         void StateSounds(RE::Actor& actor, const Profile& profile, const anim::Animator& animator, ActorPlayback& state, float seconds,
             std::vector<Effect>& effects)
         {
@@ -1592,12 +1578,10 @@ namespace bridge
             }
         }
 
-        // ---- flight director (races that fly and walk; the ground-twin swap only with a catalog ground_race) ----
-
-        // Tales' ScorchbeastRaceScript, native: FO4 combat AI never chooses flight, so the bridge times takeoff and landing
+        // FO4 combat AI never chooses flight, so the bridge times takeoff and landing
         // (flight::Director) and swaps Actor::race to the Walks-only twin on the ground. The Flies race gets the flying-creature
-        // combat controller, which holds ~2000 u standoff and never reaches melee (Tales, measured in game). The race pointer is
-        // written directly, as Tales does: SetRace reloads the 3D and resets combat.
+        // combat controller, which holds ~2000 u standoff and never reaches melee. The race pointer is
+        // written directly: SetRace reloads the 3D and resets combat.
         void Direct(RE::Actor& actor, const Profile& profile, ActorPlayback& state, float seconds)
         {
             const auto id = actor.GetFormID();
@@ -1605,13 +1589,13 @@ namespace bridge
             const bool takingOff = action == Role::Takeoff;
             const bool airborne = actor.flyState != 0;
             auto pending = requests.find(id);
-            // An order waits for the playing action: a takeoff that cut a breath at its inhale/exhale start dropped the cast cue.
+            // An order waits for the playing action: a takeoff cutting a breath at its inhale/exhale start drops the cast cue.
             if (!action && pending == requests.end()) {
                 const auto* values = RE::ActorValue::GetSingleton();
                 const float max = values && values->health ? actor.GetPermanentActorValue(*values->health) : 0;
                 const float health = max > 0 ? actor.GetActorValue(*values->health) / max : 1;
                 // Actor::CanFly (OG 0xD71C70) on the flying race; its actor value is health. Its graph variable Injured is false
-                // without a graph. Driving a flight that CanFly refuses hung the game for Tales' scorchbeast.
+                // without a graph. Driving a flight that CanFly refuses hung the game.
                 const auto* flying = profile.flyingRace ? profile.flyingRace : actor.race;
                 const bool canFly = flying && (flying->data.flags & 0x80) && actor.allowFlying && !actor.flightBlocked && health > 0;
                 const bool indoors = actor.parentCell && actor.parentCell->IsInterior();
@@ -1645,7 +1629,7 @@ namespace bridge
         constexpr float descentGlide = 300;  // max horizontal u/s while descending without a goal
         constexpr float descentGoalGlide = 1500;  // max horizontal u/s toward a landing goal
 
-        // Skyrim dragons and Tales' scorchbeast come down to fight: the goal is on the line from the target to the flyer, a
+        // Skyrim dragons come down to fight: the goal is on the line from the target to the flyer, a
         // few reaches out, so it lands facing the target within bite and breath range instead of wherever it was circling.
         // shortcut: no navmesh check; the goal is beside the target, who stands on walkable ground. Pick a navmesh point if
         // landings end up inside rocks or water.
@@ -1705,7 +1689,6 @@ namespace bridge
                         effects.push_back({ Effect::Kind::Event, std::string(end) });
                     }
                 }
-                // Without a land clip it sinks on and touches down without one.
                 const auto* clip = animator.Request(Role::Land, StyleFor(actor, profile), "land") ? animator.ActionClip() : nullptr;
                 state.landClip = true;
                 state.landLeft = clip ? clip->stop - clip->start : 0;
@@ -1740,8 +1723,6 @@ namespace bridge
             const std::lock_guard lock(moveMutex);
             descents[id] = { -step.sinkRate, height.value_or(std::numeric_limits<float>::max()), goal };
         }
-
-        // ---- per-frame posing (main thread, F4SE task) ----
 
         void Play(RE::Actor& actor, const Profile& profile, float clock, std::vector<Effect>& effects)
         {
@@ -1824,7 +1805,7 @@ namespace bridge
                 state.hasClock = std::isfinite(clock);
                 state.phaseTime += seconds;
                 {
-                    // G8: keep the bridge's ragdoll in the cell's world (lost on world changes and after each getup; see FindRagdoll).
+                    // Keep the bridge's ragdoll in the cell's world (lost on world changes and after each getup; see FindRagdoll).
                     // Checked at once on a world change, else every second while the bodies are keyframed; a dynamic corpse or
                     // knockdown only on the world change.
                     const void* world = actor.parentCell ? actor.parentCell->GetbhkWorld() : nullptr;
@@ -1892,13 +1873,12 @@ namespace bridge
                             state.lastPelvis.x, state.lastPelvis.y, state.lastPelvis.z);
                     } else if (state.phase == Phase::Alive || state.phase == Phase::Recovering) {
                         // A flyer killed in the air has its death deferred (race FlightDeferKill) until FlightLandEnd: crash-land then.
-                        // 10-27 run: health read 0 of max 0 on the living dragon, so "health <= 0" alone picked the crash clip at
+                        // Health reads 0 of max 0 on a living dragon, so "health <= 0" alone picks the crash clip at
                         // full health. Crash only for a dead actor or a real zero of a real maximum.
                         const auto* values = RE::ActorValue::GetSingleton();
                         const float maxHealth = values && values->health ? actor.GetPermanentActorValue(*values->health) : 0;
                         const bool crash = wanted.role == Role::Land && Flying(actor) &&
                             (actor.IsDead(false) || (maxHealth > 0 && actor.GetActorValue(*values->health) <= 0));
-                        // A living flyer lands by descending first (Descend); the land clip plays near the ground.
                         const bool descend = wanted.role == Role::Land && Flying(actor) && !crash;
                         if (descend && !state.descending) {
                             state.descending = true;
@@ -1910,7 +1890,8 @@ namespace bridge
                                 effects.push_back({ Effect::Kind::Event, "FlightLanding" });  // FlightLandingHandler: fly state 4
                             }
                         }
-                        // Actor::StartFlight(state) sets any state but TAKEOFF itself before ActionFlyStart: already airborne, no takeoff.
+                        // Actor::StartFlight(state) sets any state but TAKEOFF itself before ActionFlyStart, so the actor
+                        // is already airborne and gets no takeoff.
                         const bool airborne = wanted.role == Role::Takeoff && Flying(actor);
                         // An untagged request picks at random among all land clips, the crash clip included.
                         const std::string event = crash ? "crash" : wanted.role == Role::Land && wanted.event.empty() ? "land" : wanted.event;
@@ -1925,7 +1906,7 @@ namespace bridge
                             state.ceaseFire = false;
                             state.clipFired = false;
                         }
-                        // G9 start events (WeaponBeginDrawHandler/BeginSheathe, GetUpStartHandler, *SpellCastHandler). Draw and sheathe
+                        // Start events (WeaponBeginDrawHandler/BeginSheathe, GetUpStartHandler, *SpellCastHandler). Draw and sheathe
                         // go out without a clip too: the request then ends at once with weaponDraw / weaponSheathe.
                         const bool equip = wanted.role == Role::Equip || wanted.role == Role::Unequip;
                         if (const auto begin = anim::StartEvent(wanted.role, started ? animator.ActionClip() : nullptr); !begin.empty() && (started || equip)) {
@@ -1954,7 +1935,7 @@ namespace bridge
                             spdlog::info("AnimationBridge: {:08X}: death clip started (lifeState {}, fDyingTimer {:.1f}s)", id, static_cast<std::uint32_t>(actor.lifeState),
                                 timer ? timer->GetFloat() : -1.0F);
                         } else if (wanted.role == Role::Death) {
-                            // DoAction already told KillImpl a death anim runs, so KillImpl skipped its own SetMotion(DYNAMIC).
+                            // DoAction already told KillImpl a death anim runs, so KillImpl skips its own SetMotion(DYNAMIC).
                             effects.push_back({ Effect::Kind::Motion, {}, {}, nullptr, 1 });
                             EnterDead(state, id, "death clip did not start; bridge set the body dynamic");
                         }
@@ -2003,14 +1984,13 @@ namespace bridge
                 }
 
                 if (state.phase == Phase::Ragdoll) {
-                    // Graphless knockdown: the bodies are dynamic; wait for them to settle, then key the getup from the pose.
                     const auto pelvis = state.bones[state.pelvis].node->world.translate;
                     const float speed = seconds > 0 ? pelvis.GetDistance(state.lastPelvis) / seconds : 0;
                     state.lastPelvis = pelvis;
                     state.still = speed < 8 ? state.still + seconds : 0;
-                    // G8: AIProcess::KnockParalyze (paralysis) sets knock state 3 and sends ActionKnockDown; UpdateKnockState keeps it
+                    // AIProcess::KnockParalyze (paralysis) sets knock state 3 and sends ActionKnockDown; UpdateKnockState keeps it
                     // there while paralysed, then GetUpFromKnock -> DoGetUp (no ragdoll: no ActionGetUp) walks it back to 0. Getting
-                    // up before that stood a paralysed creature up. The bridge's own knockdowns leave the state at 0.
+                    // up before that would stand a paralysed creature up. The bridge's own knockdowns leave the state at 0.
                     // shortcut: 60 s cap in case a knock state never clears; raise it if a long paralysis is cut short.
                     const auto knock = static_cast<std::uint32_t>(actor.knockState);
                     const bool held = knock != 0 && knock != 6;  // 6 = getUp (GetUpStartImpl)
@@ -2099,7 +2079,6 @@ namespace bridge
                     }
                     const float frames = sample && sample->frames ? static_cast<float>(sample->frames) : 1.0F;
                     if (desired > 1 || state.moveLogDistance > 1 || (sample && (sample->requested > 1 || sample->faceTarget))) {
-                        // Sliding check: displaced/s should equal clip root speed x rate, and the direction should match the clip's role.
                         spdlog::info("AnimationBridge: {:08X}: movement requested {:.0f} applied {:.0f} u/s (avg of {} bridge ticks), desired {:.0f}, displaced {:.0f} u in {:.2f}s "
                             "(forward {:.0f} right {:.0f} u/s); turn requested {:.2f} applied {:.2f} measured {:.2f} rad/s; base '{}' role {} root speed {:.0f} x rate {:.2f} = {:.0f} u/s, "
                             "{} base switches; action '{}' ({} ticks, move suppressed {}, turn suppressed {}), faced target {} ticks{}{}",
@@ -2149,8 +2128,8 @@ namespace bridge
                     state.moveLogYaw = 0;
                     state.baseSwitches = 0;
                 }
-                // The UpdateMovement detour moves bridged actors; root-motion drive is only the fallback without it. Before, a
-                // 0.5 s push against the target latched drive on for good and the clips moved the actor on top of the tick.
+                // The UpdateMovement detour moves bridged actors; root-motion drive is only the fallback without it: a
+                // 0.5 s push against the target latches drive on for good and the clips move the actor on top of the tick.
                 if (!movementHooked && !state.drive && seconds > 0) {
                     state.stalled = desired > 20 && measured < desired / 4 ? state.stalled + seconds : 0;
                     if (state.stalled > 0.5F) {
@@ -2181,7 +2160,7 @@ namespace bridge
                 inputs.driveLocomotion = state.drive;
                 inputs.style = StyleFor(actor, profile);
                 // FNV holds a drawn gun in its type's aim pose over idle and locomotion; graphless, nothing sends ActionAim for it,
-                // and the rifle hung from the weaponless mt arms between shots (11-21).
+                // and the rifle hangs from the weaponless mt arms between shots.
                 if (actor.GetWeaponMagicDrawn() && EquippedGun(actor)) {
                     inputs.stance = Role::Aim;
                 }
@@ -2193,7 +2172,7 @@ namespace bridge
                     const auto* gun = EquippedGun(actor);
                     const float range = gun ? std::max(profile.reach, gun->item.object->As<RE::TESObjectWEAP>()->weaponData.maxRange) : profile.reach;
                     inReach = std::hypot(toTarget.x, toTarget.y) <= range && std::abs(facing) < 0.6F;
-                    // ActionFireSingle sends no release (11-15 log): only an automatic's burst holds an AttackLoop.
+                    // ActionFireSingle sends no release: only an automatic's burst holds an AttackLoop.
                     const auto* actionClip = animator.ActionClip();
                     const bool singleShotLoop = actionClip && anim::IsAttackLoop(*actionClip) &&
                                                 !(gun && gun->item.object->As<RE::TESObjectWEAP>()->weaponData.flags.any(RE::WEAPON_FLAGS::kAutomatic));
@@ -2222,7 +2201,7 @@ namespace bridge
                             seconds };
                     } else if (seconds > 0 && std::abs(output.rise) > 1e-3F && Flying(actor)) {
                         // The flight path places a flyer in the plane, but only a clip's root climbs it out of a takeoff (Skyrim
-                        // mttakeoffvertical: 2048 u in 4 s), as the scorchbeast's graph does. A descent's sink overrides it.
+                        // mttakeoffvertical: 2048 u in 4 s). A descent's sink overrides it.
                         pendingMotion[id] = { { 0, 0, output.rise }, seconds };
                     }
                 }
@@ -2248,7 +2227,6 @@ namespace bridge
                     const auto open = player && position.GetDistance(player->GetPosition()) < talkRange
                                           ? MouthOpenness(actor, state, seconds, (talk->stop - talk->start) / talk->frequency)
                                           : std::nullopt;
-                    // No restore needed: the loop above rewrites every bound bone each frame.
                     if (open) {
                         const float time = anim::TalkTime(*talk, *open);
                         for (const auto& track : talk->tracks) {
@@ -2283,7 +2261,7 @@ namespace bridge
                     const auto aim = look && look != &actor ? look->GetPosition() + RE::NiPoint3{ 0, 0, 96 } : RE::NiPoint3{};
                     const auto& profile = *state.profile;
                     float turn{};
-                    bool on = look && look != &actor && !animator.ActionClip() && animator.HeadTrack() > 0;  // off during actions
+                    bool on = look && look != &actor && !animator.ActionClip() && animator.HeadTrack() > 0;
                     if (on) {
                         const auto& last = *state.lookChain.back().second;
                         const auto& world = state.bones[state.lookChain.back().first].node->world;
@@ -2346,7 +2324,6 @@ namespace bridge
                 }
 
                 if (!state.sanityLogged) {
-                    // Where the pose put the rig, the mirrored bone copies and the rendered geometry, relative to the actor.
                     const auto origin = actor.GetPosition();
                     std::size_t shapes{};
                     std::string geometry = "none";
@@ -2394,7 +2371,7 @@ namespace bridge
                             mirrorError, shapes, geometry, body);
                     }
                 } else if (state.limbsWait < 3 && (state.limbsWait += seconds) >= 3) {
-                    // Settled pose of the extremities in the actor's frame (x right, y forward, z up), to compare with offline replays.
+                    // The extremities' settled pose in the actor's frame (x right, y forward, z up), to compare with offline replays.
                     const auto origin = actor.GetPosition();
                     const float facing = actor.data.angle.z;
                     std::string limbs;
@@ -2531,10 +2508,10 @@ namespace bridge
                 StateSounds(actor, profile, animator, state, seconds, effects);
                 UpdateFireOffsets(actor);
                 FollowUpGunNodes(actor);
-                // An FNV automatic keys only its first shot; the engine's AttackLoop fired the rest at the weapon's rate until the clip ended.
+                // An FNV automatic keys only its first shot; the engine's AttackLoop fires the rest at the weapon's rate until the clip ended.
                 const auto* gun = EquippedGun(actor);
                 const auto* gunForm = gun ? gun->item.object->As<RE::TESObjectWEAP>() : nullptr;
-                // An AttackLoop keys no shot at all (2ha rifles fired nothing and kept every round): its first frame is the first.
+                // An AttackLoop keys no shot at all (2ha rifles would fire nothing and keep every round): its first frame is the first.
                 if (animator.ActionRole() == Role::AttackRanged && gun && !state.clipFired && anim::IsAttackLoop(*animator.ActionClip()) &&
                     std::ranges::none_of(effects, [](const Effect& effect) { return effect.kind == Effect::Kind::Fire; })) {
                     effects.push_back({ Effect::Kind::Fire });
@@ -2621,7 +2598,7 @@ namespace bridge
                         if (audio->GetSoundHandle(handle, effect.sound, 0.0F, 0x10)) {
                             handle.SetPosition(actor.GetPosition());
                             if (const auto* root = actor.Get3D()) {
-                                handle.SetObjectToFollow(root);  // the voice moves with the creature
+                                handle.SetObjectToFollow(root);
                             }
                             handle.Play();
                         } else if (static std::unordered_set<RE::TESFormID> warned; warned.insert(effect.sound->GetFormID()).second) {
@@ -2738,8 +2715,8 @@ namespace bridge
             }
             // A steered flyer in takeoff or cruise (fly states 1, 2): the rider's heading and speed replace the controller's
             // output, and in cruise the rider's climb is added (the takeoff clip climbs by itself). The landing and its
-            // descent keep their own motion. 11-11: a ridden dragon in a fight left its takeoff on the controller's output,
-            // 10 -> 1250 -> 16800 u/s in three seconds, and the cells streaming past crashed the game.
+            // descent keep their own motion. Left on the controller's output, a ridden dragon in a fight goes
+            // 10 -> 1250 -> 16800 u/s in three seconds, and the cells streaming past crash the game.
             std::optional<flight::Steer> steer;
             const auto flyState = static_cast<std::uint32_t>(actor->flyState);
             if (flyState == 1 || flyState == 2) {
@@ -2754,7 +2731,7 @@ namespace bridge
             }
             if (steer) {
                 out.movementSpeed = steer->speed;
-                out.movementRotation = {};  // relative to its facing: straight ahead (11-11: a world heading flew it crabwise)
+                out.movementRotation = {};  // relative to its facing: straight ahead (a world heading flies it crabwise)
                 out.rotationSpeed = { 0, 0, flight::SteerTurnRate(steer->heading, actor->GetHeading()) };
             }
             static REL::Relocation<void (*)(RE::AIProcess*, float)> setDesiredSpeed{ ids::SetDesiredSpeed };
@@ -2880,8 +2857,6 @@ namespace bridge
             });
         }
 
-        // ---- ActorMediator::DoAction ----
-
         bool RiderArmed(RE::Actor& mount)
         {
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -2915,7 +2890,7 @@ namespace bridge
             const auto log = [&](const char* result, std::optional<Role> role) {
                 // Death, knockdown, getup and attacks always log (KillImpl's ActionDeathWait answer decides who ragdolls the
                 // body; attacks are what combat is judged by). The rest log 5 times per actor, action and result, then every 50th:
-                // per-frame retries (ActionSprintStart) used up the old 400-line budget in the first minute.
+                // per-frame retries (ActionSprintStart) would use up the budget in the first minute.
                 const bool always = role && (*role == Role::Death || *role == Role::Knockdown || *role == Role::GetUp ||
                     ((*role == Role::Attack || *role == Role::PowerAttack || *role == Role::AttackRanged) && profile->clips->Has(*role)));
                 int seen{};
@@ -2955,12 +2930,12 @@ namespace bridge
                 log(action == hoverStop ? "hover stopped" : "landed, flight landing clip keeps playing", std::nullopt);
                 return true;
             }
-            // Actions a graph accepts without playing anything of its own (Fallout4.esm AACT ids; see docs/GRAPH_CONTRACT.md).
+            // Actions a graph accepts without playing anything of its own (Fallout4.esm AACT ids).
             constexpr std::uint32_t sprintStart = 0x03B4A7, sprintStop = 0x013219, rightRelease = 0x013454, leftRelease = 0x013451,
                                     rightInterrupt = 0x013456;
             if (action == sprintStart && !profile->clips->Has(Role::Sprint)) {
                 // Without a sprint clip, refuse it like a creature graph without sprint (vanilla behemoths never sprint).
-                // Accepted, IsSprinting gave the movement type's sprint speed (troll 300 -> 600 u/s) and the run clip at 2.2x.
+                // Accepted, IsSprinting gives the movement type's sprint speed (troll 300 -> 600 u/s) and the run clip at 2.2x.
                 bool first{};
                 {
                     const std::lock_guard lock(queryMutex);
@@ -3006,7 +2981,7 @@ namespace bridge
             auto role = anim::RoleForEvent(event);
             if (!role || !profile->clips->Has(*role)) {
                 role = anim::RoleForAction(action);
-                // G7: what HasAction answered for (CombatBehaviorContextBlock sends START_BLOCK as ActionLeftAttack).
+                // What HasAction answered for (CombatBehaviorContextBlock sends START_BLOCK as ActionLeftAttack).
                 if (const auto combat = anim::CanExecuteRole(action); combat && profile->clips->Has(*combat)) {
                     role = combat;
                 }
@@ -3034,16 +3009,16 @@ namespace bridge
             }
             if (*role == Role::SpecialIdle && (actor->IsInCombat() || actor->GetDesiredSpeed() > 1)) {
                 // ActionIdle (013002) means "be idle" (the IDLE tree answers CyclicFreeze / CyclicCrossBlend). A special idle here
-                // made the actor busy, its end event PickNewIdle asked for the next ActionIdle, and combat AI never got
-                // IsAttackReady; while moving its in-place legs slid. Accepted with the base idle/locomotion instead.
+                // makes the actor busy, its end event PickNewIdle asks for the next ActionIdle, and combat AI never gets
+                // IsAttackReady; while moving its in-place legs slide. Accepted with the base idle/locomotion instead.
                 before(data);
                 after(data, true);
                 log("accepted, no special idle (in combat or moving)", role);
                 return true;
             }
             if (*role == Role::Reload) {
-                // Combat re-sends ActionReload every frame until the magazine fills; restarting the clip each time kept its end
-                // (reloadComplete) from ever coming: 5-round rifles ran dry and their super mutants fought unarmed (11-19).
+                // Combat re-sends ActionReload every frame until the magazine fills; restarting the clip each time keeps its end
+                // (reloadComplete) from ever coming: 5-round rifles run dry and their super mutants fight unarmed.
                 const std::shared_lock lock(graphMutex);
                 if (const auto found = graphStates.find(actor->GetFormID()); found != graphStates.end() && found->second.action == Role::Reload) {
                     before(data);
@@ -3078,7 +3053,7 @@ namespace bridge
                 }
                 const auto pending = requests.find(actor->GetFormID());
                 if (pending != requests.end() && !pending->second.stop && *role == Role::SpecialIdle) {
-                    enqueued = false;  // an idle never displaces a queued attack (that lost the attack's attackStop)
+                    enqueued = false;  // an idle never displaces a queued attack (the attack would lose its attackStop)
                 } else {
                     if (pending != requests.end() && !pending->second.stop) {
                         request.dropped = std::move(pending->second.dropped);
@@ -3103,8 +3078,6 @@ namespace bridge
             return true;
         }
 
-        // ---- AIProcess::DoKnockExplosion ----
-
         // Knock explosions reach here through the task queue (AIProcess::KnockExplosion); for an actor without a graph ragdoll the engine only pushes the char
         // controller, so a bridged actor gets the bridge knockdown (dynamic body + the same explosion impulse) instead.
         void KnockExplosion(RE::AIProcess* process, RE::Actor* actor, const RE::NiPoint3* source, float magnitude)
@@ -3125,13 +3098,11 @@ namespace bridge
             requests[actor->GetFormID()] = std::move(knockdown);
         }
 
-        // ---- TESIdleManager::HasAction (G7) ----
-
         using HasActionFn = bool (*)(void*, RE::TESObjectREFR*, RE::BGSAction*);
         HasActionFn originalHasAction{};
 
         // CombatAnimation::CanExecute asks whether the actor's IDLE tree has the action; a graphless race has no IDLE root, so block,
-        // dodge and the flip throw were never chosen. A bridged actor answers from its clips; DoAction then plays the role.
+        // dodge and the flip throw are never chosen. A bridged actor answers from its clips; DoAction then plays the role.
         bool HasAction(void* manager, RE::TESObjectREFR* ref, RE::BGSAction* action)
         {
             if (originalHasAction(manager, ref, action)) {
@@ -3154,8 +3125,6 @@ namespace bridge
             }
             return true;
         }
-
-        // ---- combat attack data: CombatBehaviorContextMelee::CalculateAnimationData ----
 
         // Layouts from the 1.10.155 PDB; the 1.10.163 and 1.11.240 bodies use the same offsets (see GameIDs.h).
         struct CombatAttackData
@@ -3189,13 +3158,12 @@ namespace bridge
             float maxDistance;    // 3C < 0: StartAttack / StartChargeAttack return null
         };
 
-        // ---- weapon removal: BipedAnim::RemovePart(BIPOBJECT*, bool) ----
-
         // RemovePart takes a held weapon's parent for the weapon's own attach node (WeaponUtils::GetWeaponBoneName: FO4's WEAPON
-        // holds nothing else) and detaches every child of it. Under a bone that sweeps the bone: a converted super mutant's gun
-        // took Bip01 R Hand's fingers and its Weapon node on every draw (2026-11-19: freed skin bones stretched the mesh, the new
-        // gun hung from the detached Weapon node, and a later attach crashed on it). Off any other node the weapon leaves alone
-        // first; RemovePart then queues only its own detach (a parentless clone takes its simple path).
+        // holds nothing else) and detaches every child of it. Under a bone that sweeps the bone itself. A converted super
+        // mutant's gun takes Bip01 R Hand's fingers and its Weapon node on every draw: freed skin bones stretch the mesh, the
+        // new gun hangs from the detached Weapon node, and a later attach crashes on it. So when the weapon hangs from any
+        // other node, it is detached from that node first, and RemovePart then queues only its own detach (a parentless clone
+        // takes its simple path).
         using RemovePartFn = void (*)(RE::BipedAnim*, RE::BIPOBJECT*, bool);
         RemovePartFn originalRemovePart{};
 
@@ -3219,11 +3187,9 @@ namespace bridge
             originalRemovePart(biped, object, queue);
         }
 
-        // ---- combat gun gate: Actor::CanRangedAttack(index) ----
-
         // Combat runs one Gun tree per race equip slot; each asks CanRangedAttack(its index), whose IsAttackReady half is one answer
-        // for the whole actor. The bridge answers it false through every action clip, so the gatling's 3.3 s AttackSpin held the
-        // sentry bot's launcher off (10-28: 25 gatling shots, 1 missile). Once the playing ranged clip has fired, another gun may
+        // for the whole actor. The bridge answers it false through every action clip, so the gatling's 3.3 s AttackSpin holds the
+        // sentry bot's launcher off (25 gatling shots, 1 missile). Once the playing ranged clip has fired, another gun may
         // start; its DoAction replaces the clip. The engine's own state checks still apply.
         using CanRangedAttackFn = bool (*)(RE::Actor*, std::uint32_t);
         CanRangedAttackFn originalCanRangedAttack{};
@@ -3269,8 +3235,8 @@ namespace bridge
         // Combat aim (CombatProjectileAimController::CalculateFireLocation) and AIProcess::UpdateGunState place the muzzle from
         // EquippedWeaponData's per-stance fire location data, which the behaviour graph fills. Graphless, it is empty, the offset
         // is zero and the muzzle sits at the actor's feet. A missile (collision radius 16 >= fLargeProjectileSize) is checked
-        // with a sphere cast from there that hits the ground at once, so CheckProjectileAim passed only when that hit was within
-        // the explosion radius of the target: the sentry bot fired rockets only at 80-260 u (10-28). The bridge answers with
+        // with a sphere cast from there that hits the ground at once, so CheckProjectileAim passes only when that hit was within
+        // the explosion radius of the target: the sentry bot fires rockets only at 80-260 u. The bridge answers with
         // the fire node's offset in actor space (heading only, as ApplyActorRotation undoes it).
         using GetFireLocationOffsetFn = bool (*)(RE::Actor*, std::uint32_t, const void*, const void*, RE::NiPoint3*);
         GetFireLocationOffsetFn originalGetFireLocationOffset{};
@@ -3309,7 +3275,7 @@ namespace bridge
 
         // The engine's own loop over the attacks (OG/AE CalculateAnimationData), fed from the bridge's clips instead of graph clip
         // data. Without it every attack keeps time 0 and fMaxAttackDistance < 0, so CombatBehaviorAttack, charge attacks and attacks
-        // while moving never start; only the reach-gated special attack (ActionRightSyncAttack) did.
+        // while moving never start; only the reach-gated special attack (ActionRightSyncAttack) does.
         void FillAttackData(RE::Actor& actor, const Profile& profile, MeleeContext& context)
         {
             static const auto* continuousTime = RE::GameSettingCollection::GetSingleton()->GetSetting("fCombatContinuousAttackTime");
@@ -3385,8 +3351,6 @@ namespace bridge
                 FillAttackData(*actor, *profile, *context);
             }
         }
-
-        // ---- graph-variable emulation on Actor's IAnimationGraphManagerHolder vtable ----
 
         enum Variable : std::uint32_t
         {
@@ -3605,7 +3569,7 @@ namespace bridge
                 spdlog::error("AnimationBridge: F4SE task interface is unavailable");
                 return false;
             }
-            // The bridge's AE ids were verified on 1.11.240 only (B21_AnimationBridge refused to load on any other runtime).
+            // The bridge's AE ids were verified on 1.11.240 only.
             if (const auto runtime = REX::FModule::GetExecutingModule().GetFileVersion();
                 runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_11_240) {
                 spdlog::warn("AnimationBridge: runtime {} unsupported (1.10.163 and 1.11.240 only); nothing is hooked", runtime.string());
@@ -3661,11 +3625,9 @@ namespace bridge
             return true;
         }
 
-        // ---- published API (include/fusionframework/AnimationBridgeAPI.h); may be called on actor-update threads ----
-
         namespace api
         {
-            // As DoAction: a replaced pending action still sends its end event. Caller holds playbackMutex.
+            // Published API, may be called on actor-update threads. As DoAction: a replaced pending action still sends its end event. Caller holds playbackMutex.
             void Queue(std::uint32_t id, Request request)
             {
                 if (const auto pending = requests.find(id); pending != requests.end() && !pending->second.stop) {
@@ -3713,7 +3675,7 @@ namespace bridge
                 for (const auto role : { Role::Shout, Role::Cast }) {
                     if (const auto clip = profile->clips->ForEvent(role, event); clip && profile->clips->Info(*clip).role == role) {
                         if (action == Role::Takeoff) {
-                            // As a graph in its takeoff state would: a breath that cut the takeoff stopped the climb ~500 u up (11-15).
+                            // As a graph in its takeoff state would: a breath that cuts the takeoff stops the climb ~500 u up.
                             spdlog::info("AnimationBridge: {:08X}: API event '{}' refused: taking off", id, event);
                             return false;
                         }

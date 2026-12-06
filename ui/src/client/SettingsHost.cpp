@@ -23,7 +23,6 @@ namespace fusionui::client {
     namespace {
 #include "client/SettingsLogos.inc"
 
-        // Section logos; device-level, so every settings host shares them.
         const Texture* CategoryLogo(ID3D11Device* device, std::string_view category) {
             static std::optional<Texture> fusion, bacup, b21;
             static bool loaded{};
@@ -52,7 +51,6 @@ namespace fusionui::client {
                         .empty();
         }
 
-        // Results grouped by mod, mods in the order of their best hit.
         void DrawSearchResults(const std::vector<FUSIONUI_SettingsPanel>& panels) {
             namespace theme = modern::theme;
             namespace w = modern::w;
@@ -105,7 +103,6 @@ namespace fusionui::client {
         return title + version;
     }
 
-    // Drawn after the page, in a child of its own, so it sits above the page's children on the right of its title line.
     void SettingsHost::DrawResetAll() {
         namespace w = modern::w;
         namespace sk = modern::w::skin;
@@ -153,12 +150,10 @@ namespace fusionui::client {
         bool close{};
         const bool armed = closeArmed_;
         if (!ImGui::IsKeyDown(ImGuiKey_Escape) && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceRight)) closeArmed_ = true;
-        // Panels' own text in the family's face at that face's em, as the skin sets its words (1 for FO4, FO76 and Modern).
+        // Panels' own text in the family's face at that face's em, as the skin sets its words (1 for FO4, the fo76 style and Modern).
         const auto family = theme::CurrentAppearance().family;
         ImGui::PushFont(theme::CurrentFonts().body,
                         theme::Px(theme::BodySize) * core::styles::FontEm(family, false) / core::styles::FontEm(theme::Family::Fallout4, false));
-        // The game families draw the settings skin (F4FS's menu): FO4 skin 0, FO76 skin 1, Skyrim, Starfield and FO3 / FNV
-        // their game's look (sk::Begin). Modern keeps its own chrome.
         const bool skinned = theme::CurrentAppearance().family != theme::Family::Modern;
         if (skinned) {
             sk::Begin(fo76::theme::MenuInk());
@@ -247,8 +242,6 @@ namespace fusionui::client {
                 return found != favorites_.end() ? found->second
                                                  : favorites_.emplace(key, theme::SavedWindowFlag("FUSIONUI_Settings", key)).first->second;
             };
-            // A mod is a page row. The open mod's caret (left, where a group's sits) folds its own pages under it; the
-            // star (right) shows while it is a favourite or the row is hovered.
             const auto drawModernPanel = [&](const auto& panel) {
                 ImGui::PushID(static_cast<int>(panel.id));
                 const auto panelLabel = localization::Text(panel.label ? panel.label : "");
@@ -284,7 +277,6 @@ namespace fusionui::client {
                 const auto panelLabel = localization::Text(panel.label ? panel.label : "");
                 const bool favorite = isFavorite(panel);
                 const bool selected = panel.selected != 0;
-                // The band marks the open page: the mod's own row only while none of its pages shows under it.
                 const bool banded = selected && !(navigationExpanded_ && modPages_);
                 ImGui::SetNextItemAllowOverlap();
                 if (w::NavigationItem("##mod", panelLabel.c_str(), nullptr, banded)) OpenSettings(panel.id);
@@ -326,7 +318,6 @@ namespace fusionui::client {
                 }
                 ImGui::PopID();
             };
-            // A collapsed group still lists the mods the header search finds.
             std::vector<FUSIONUI_ClientId> searchHits;
             if (settingsSearch[0])
                 for (const auto& hit : SearchSettings(settingsSearch)) searchHits.push_back(hit.id);
@@ -408,7 +399,7 @@ namespace fusionui::client {
                 client.Draw(frame);
                 panelFilters_ = searchRead;
                 panelProbed_ = true;
-                // A page that begins and ends its own skin (F4FS) leaves it ended and with its palette: the host's
+                // A page that begins and ends its own skin (F4FS) leaves it ended and with its palette. The host's
                 // chrome after the page draws in the host's skin again.
                 if (skinned) sk::Begin(fo76::theme::MenuInk());
                 if (reset_) DrawResetAll();

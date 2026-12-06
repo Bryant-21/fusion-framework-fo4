@@ -1,6 +1,6 @@
 #pragma once
-// Compatibility name from before the style split: kit:: = the shared core (fusionui/Common.h) plus the
-// fo76 look (fusionui/fo76/Style.h). New menus include one style header instead.
+// kit:: = the shared core (fusionui/Common.h) plus the fo76 look (fusionui/fo76/Style.h). New menus include one
+// style header.
 #include "fusionui/Common.h"
 #include "fusionui/fo76/Style.h"
 

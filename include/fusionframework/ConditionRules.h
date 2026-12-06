@@ -62,7 +62,7 @@ inline bool CanEquip(float health)
     return Health(health) > 0.0F;
 }
 
-// The engine's own power armor wear (health lost on a limb hit) becomes `loss * multiplier + offset`; a positive
+// The engine's own power armor wear (health lost on a limb hit) becomes `loss * multiplier + offset`. A positive
 // result (wear, not repair) is then scaled by `wearScale`.
 struct PowerArmorLoss {
     float multiplier{1.0F};

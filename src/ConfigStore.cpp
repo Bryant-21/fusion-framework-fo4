@@ -3,30 +3,57 @@
 
 #include <Windows.h>
 
-#include <fstream>
-#include <sstream>
 #include <system_error>
 #include <unordered_map>
 
+// Win32 handles, never CRT streams: every /MD DLL in the game shares ucrtbase's 512-stream table, and once any
+// plugin fills it every fopen/fstream fails and no setting is saved.
 namespace fusionframework::config {
 namespace {
 // Consumer DLLs construct Store with their own copy of its layout, so the stamp of each cached file lives here.
 std::mutex stampMutex;
 std::unordered_map<const Store*, std::filesystem::file_time_type> stamps;
+
+std::string Describe(DWORD code)
+{
+    return std::to_string(code) + ": " + std::system_category().message(static_cast<int>(code));
+}
+
+// nullopt when the file is missing, and also with `unreadable` set when it is there but could not be read.
+std::optional<std::string> Read(const std::filesystem::path& path, bool& unreadable)
+{
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        const auto code = GetLastError();
+        if (code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND) return std::nullopt;
+        unreadable = true;
+        spdlog::error("config: could not open {} (error {})", path.string(), Describe(code));
+        return std::nullopt;
+    }
+    std::string text;
+    LARGE_INTEGER size{};
+    DWORD read = 0;
+    bool ok = GetFileSizeEx(file, &size) && size.QuadPart < MAXDWORD;
+    if (ok) {
+        text.resize(static_cast<std::size_t>(size.QuadPart));
+        ok = ::ReadFile(file, text.data(), static_cast<DWORD>(text.size()), &read, nullptr) && read == text.size();
+    }
+    const auto code = GetLastError();
+    CloseHandle(file);
+    if (!ok) {
+        unreadable = true;
+        spdlog::error("config: could not read {} (error {})", path.string(), Describe(code));
+        return std::nullopt;
+    }
+    return text;
+}
 }
 
 std::optional<std::string> ReadFile(const std::filesystem::path& path)
 {
-    try {
-        if (!std::filesystem::exists(path)) return std::nullopt;
-        std::ifstream in(path, std::ios::binary);
-        std::ostringstream buf;
-        buf << in.rdbuf();
-        return buf.str();
-    } catch (const std::exception& e) {
-        spdlog::error("config: failed to read {} ({}); using defaults", path.string(), e.what());
-        return std::nullopt;
-    }
+    bool unreadable = false;
+    return Read(path, unreadable);
 }
 
 // Other threads parse the file at any moment, so it is replaced in one step rather than rewritten.
@@ -36,17 +63,23 @@ bool WriteFile(const std::filesystem::path& path, std::string_view text)
     std::filesystem::create_directories(path.parent_path(), error);
     auto temp = path;
     temp += L".tmp";
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        out.write(text.data(), static_cast<std::streamsize>(text.size()));
-        if (!out) {
-            spdlog::error("config: could not write {}", temp.string());
-            return false;
-        }
+    const HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        spdlog::error("config: could not create {} (error {})", temp.string(), Describe(GetLastError()));
+        return false;
+    }
+    DWORD written = 0;
+    const bool ok = ::WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr) && written == text.size();
+    const auto code = GetLastError();
+    CloseHandle(file);
+    if (!ok) {
+        spdlog::error("config: could not write {} (error {})", temp.string(), Describe(code));
+        DeleteFileW(temp.c_str());
+        return false;
     }
     if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        spdlog::error("config: could not replace {} (error {})", path.string(), GetLastError());
-        std::filesystem::remove(temp, error);
+        spdlog::error("config: could not replace {} (error {})", path.string(), Describe(GetLastError()));
+        DeleteFileW(temp.c_str());
         return false;
     }
     return true;
@@ -118,8 +151,16 @@ bool Store::Update(const std::function<void(Document&)>& edit)
 {
     EnsureCurrent();
     std::lock_guard lock(fileMutex_);
+    bool unreadable = false;
+    const auto text = Read(path_, unreadable);
+    // A scanner holding the file can fail the read and let go before the rename; saving the shipped defaults plus
+    // this edit then would reset every other setting.
+    if (unreadable) {
+        spdlog::error("config: not saving over {}; it could not be read", path_.string());
+        return false;
+    }
     std::string error;
-    auto doc = Document::TryParse(ReadFile(path_).value_or(std::string{ shipped_ }), &error, path_.filename().string());
+    auto doc = Document::TryParse(text.value_or(std::string{ shipped_ }), &error, path_.filename().string());
     if (!error.empty()) {
         spdlog::error("config: not saving over {}; fix the TOML error first\n{}", path_.string(), error);
         return false;

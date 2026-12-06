@@ -1,5 +1,7 @@
 #include "styles/fo76/Inventory.h"
 #include "fusionui/Icons.h"
+#include "fusionui/modern/Theme.h"
+#include "styles/Controls.h"
 #include "core/IconRuns.h"
 #include "core/InventoryRows.h"
 
@@ -10,8 +12,6 @@
 #include <string>
 #include <vector>
 
-// Numbers are FO76 stage units read from FO76's own movies (securetrade.swf, examinemenu.swf,
-// newpipboy_invpage.swf, newpipboymenu.swf); see tmp/native-ui-audit/menus/findings.md.
 namespace fusionui::fo76 {
     using fo4::Align;
     using fo4::Canvas;
@@ -34,7 +34,7 @@ namespace fusionui::fo76 {
                    static_cast<ImU32>(std::clamp(alpha, 0.0F, 1.0F) * 255.0F + 0.5F) << IM_COL32_A_SHIFT;
         }
 
-        // The Pip-Boy colour (0: the HUD colour); the Fallout 76 scheme draws FO76's own.
+        // 0 = the HUD colour; the Fallout 76 scheme uses its own default.
         ImU32 PipBoyTint(ImU32 tint) {
             if (theme::Scheme() == theme::ColorScheme::Fo76) return theme::kFo76DefaultHud;
             return tint ? tint : fo4::Fg();
@@ -44,7 +44,7 @@ namespace fusionui::fo76 {
             if (!key.empty()) icons::Draw(Canvas(), key, Stage(cx, cy), Px(size), tint);
         }
 
-        // Stars left to right from `x`, centred on `cy`; returns the x after the last one.
+        // Returns the x after the last star.
         float Stars(int count, float x, float cy, float size, float pitch, ImU32 tint, bool shadow) {
             for (int i = 0; i < count; ++i) {
                 const float cx = x + size / 2 + static_cast<float>(i) * pitch;
@@ -68,7 +68,6 @@ namespace fusionui::fo76 {
             return out;
         }
 
-        // Eases a per-widget value toward `target` (the sliding tab selector and carousel).
         float Slide(ImGuiID id, float target) {
             auto* storage = ImGui::GetStateStorage();
             float* value = storage->GetFloatRef(id, target);
@@ -78,7 +77,6 @@ namespace fusionui::fo76 {
             return *value;
         }
 
-        // Keyboard / pad / wheel / mouse handling of a list, shared by the trade panels and the Pip-Boy list.
         struct ListBox {
             float x0, x1, top, pitch, rowH;
             int rows;
@@ -110,8 +108,7 @@ namespace fusionui::fo76 {
             return result;
         }
 
-        // ---- trade rows (PlayerListEntry / OfferListEntry) ---------------------------------------------
-        // ItemList_mc sits 12.6 in and at y 299.6; a row's plate is 443 x 35.4 from (2.6, -8.5), 13 rows with
+        // The list sits 12.6 in and at y 299.6; a row's plate is 443 x 35.4 from (2.6, -8.5), 13 rows with
         // 6.5 between them. Text 24 at 19.7; price 24 bold right at 423.6, currency icon 420.5..442.9.
         constexpr float kListDx = 12.6F, kListY = 299.6F, kTradeRowH = 35.4F, kTradePitch = 41.9F;
         constexpr int kTradeRows = 13;
@@ -119,7 +116,6 @@ namespace fusionui::fo76 {
 
         float PanelX(Side side) { return side == Side::Player ? 131.2F : 1314.7F; }
 
-        // Tales' optional list header strip takes the first row slot.
         bool HasHeader(const Panel& panel) { return !panel.headings.empty() || panel.search || !panel.pager.empty(); }
 
         ListBox TradeListBox(Side side, bool header = false) {
@@ -128,11 +124,11 @@ namespace fusionui::fo76 {
             return {x + 2.6F, x + 445.9F, top, kTradePitch, kTradeRowH, kTradeRows - (header ? 1 : 0)};
         }
 
-        // Tales' columns: three cells right-aligned at the row's end (left of a barter price).
+        // Three cells right-aligned at the row's end, left of a barter price.
         constexpr float kCellW = 52.0F;
         float CellsRight(float listX, bool prices) { return listX + (prices ? 350.0F : 438.0F); }
 
-        // FO76's list text shrinks to fit ("Shrink To Fit") before it is cut with "...".
+        // The list text shrinks to fit before it is cut with "...".
         struct Fitted {
             std::string text;
             float size;
@@ -155,8 +151,8 @@ namespace fusionui::fo76 {
         void TradeRow(float listX, float top, const Item& item, bool selected, bool prices, float width = 445.9F, float cellW = kCellW) {
             const float y0 = top, cy = top + kTradeRowH / 2;
             if (selected) SelectionPlate(listX + 2.6F, y0, listX + width, y0 + kTradeRowH);
-            // PlayerListEntry: an item above the player's level stays COLOR_TEXT_UNAVAILABLE even when selected.
-            const ImU32 ink = item.disabled ? theme::Unavailable : selected ? kBlack : theme::Hud(theme::Ink);
+            // An item above the player's level stays in the unavailable colour even when selected.
+            const ImU32 ink = item.disabled ? theme::Unavailable : selected ? theme::DarkOnGold : theme::Hud(theme::Ink);
             const auto text = [&](float x, float size, std::string_view s, bool bold, Align align = Align::Left) {
                 const float y = y0 + 2.5F + (24.0F - size) * 0.55F;
                 if (selected) Text(x, y, size, s, ink, bold, -0.1F, align);
@@ -171,7 +167,6 @@ namespace fusionui::fo76 {
             if (lead == "item.equipped") Rect(listX + 8.7F, cy - 4.0F, listX + 16.6F, cy + 4.0F, ink);
             else icon(lead, listX + 12.6F, 16.0F, ink);
 
-            // The right end: a barter price, then Tales' cells; the name gets what is left.
             float right = listX + width - 7.9F;
             float meterRight = listX + width - 27.9F;
             if (prices && item.value >= 0) {
@@ -214,18 +209,16 @@ namespace fusionui::fo76 {
                 text(x, 24.0F, label.suffix, false);
                 x += TextWidth(24.0F, label.suffix, false, -0.1F);
             }
-            // PipBoyInvListEntry: icons start TEXT_PADDING (15) after the text, ICON_OFFSET (10) apart.
+            // Icons start 15 after the text, 10 apart.
             x += 15.0F;
             for (const auto key : trailing) {
                 icon(key, x + 7.0F, 14.0F, ink);
                 x += 14.0F + 10.0F;
             }
-            // ConditionBar_mc sits CONDITION_SPACING (6) left of the price. shortcut: the row symbol is in FO76's
-            // shared library, so without a price the bar right-aligns to the price column.
+            // The condition bar sits 6 left of the price. shortcut: without a price the bar right-aligns to the price column.
             if (item.rowMeter >= 0.0F) ConditionMeter(meterRight - 6.0F - 160.0F, cy - 12.0F, item.rowMeter);
         }
 
-        // Tales' header strip: the search field on the left, then "Columns n/m >", then the headings over the cells.
         void TradeHeader(Side side, const Panel& panel, bool prices, ListResult& result) {
             const float listX = PanelX(side) + kListDx, y0 = kListY - 8.5F, cy = y0 + kTradeRowH / 2;
             const ImU32 ink = theme::Hud(theme::Ink);
@@ -238,7 +231,7 @@ namespace fusionui::fo76 {
                     const bool hover = input && Hovered(right - kCellW, y0, right, y0 + kTradeRowH);
                     const auto label = Fit(panel.headings[c], 18.0F, kCellW - (sorted ? 16.0F : 4.0F), true);
                     const ImU32 color = hover || sorted ? theme::Hud(theme::Gold) : ink;
-                    // Tracked like the tab bar: untracked, the T's bar runs into the W of "WT" at this size.
+                    // Tracked like the tab bar so the T's bar clears the W of "WT" at this size.
                     constexpr float kTrack = 0.7F;
                     ShadowText(right, cy - label.size * 0.6F, label.size, label.text, color, true, kTrack, Align::Right);
                     if (sorted) {
@@ -257,7 +250,6 @@ namespace fusionui::fo76 {
                 searchRight -= w + 6.0F;
             }
             if (!panel.search) return;
-            // A black field framed in the text colour, as Tales' Flash search box.
             const float x0 = listX + 4.0F, x1 = std::max(x0 + 60.0F, searchRight), fy0 = y0 + 3.0F, fy1 = y0 + kTradeRowH - 3.0F;
             Rect(x0, fy0, x1, fy1, IM_COL32(0, 0, 0, 200));
             Canvas()->AddRect(Stage(x0, fy0), Stage(x1, fy1), ink, 0.0F, 0, std::max(1.0F, Px(1.5F)));
@@ -285,7 +277,7 @@ namespace fusionui::fo76 {
         }
 
         void TradeFooter(Side side, const Panel& panel) {
-            // PlayerWeight_tf / PlayerCurrency_tf: 21 bold, letter spacing 0.2, with their icons.
+            // Weight and currency: 21 bold, letter spacing 0.2, with their icons.
             const float x0 = PanelX(side);
             if (!panel.weight.empty()) {
                 ShadowIcon("item.weight", x0 + 24.2F, 881.9F, 15.6F, theme::Hud(theme::Ink));
@@ -299,7 +291,6 @@ namespace fusionui::fo76 {
                 ShadowText(x0 + kPanelW / 2, 871.0F, 18.0F, panel.footnote, theme::Hud(theme::Ink), true, 0.2F, Align::Center);
         }
 
-        // ---- item card (ItemCardContainer_mc / ItemCard) ----------------------------------------------
         // Rows 277 x 33.4 with no gap at 20 % #070707 inside a 289-wide box; a 37.7 header strip with
         // "ITEM STATS" (24 bold gold). Label 24 at 6.1 in, value right 7.3 from the edge, comparison 35 out.
         constexpr float kCardW = 289.0F, kRowW = 277.0F, kCardRowH = 33.4F, kCardHeader = 37.7F, kCardPad = 10.0F;
@@ -310,7 +301,7 @@ namespace fusionui::fo76 {
             [[nodiscard]] float RowTop(int i) const { return firstRow + static_cast<float>(i) * kCardRowH; }
         };
 
-        // Greedy word wrap at `width` for fo4::Text at `size`.
+        // `width` in stage units, measured by fo4::Text at `size`.
         std::vector<std::string> Wrap(std::string_view text, float size, float width) {
             std::vector<std::string> lines;
             std::string line;
@@ -333,10 +324,8 @@ namespace fusionui::fo76 {
             const float top = bottom - kCardPad - static_cast<float>(rows) * kCardRowH - kCardHeader - 1.0F - extra;
             Window(centerX - kCardW / 2, top, centerX + kCardW / 2, bottom);
             Rect(centerX - kCardW / 2 + 1.9F, top + 1.0F, centerX + kCardW / 2 - 1.9F, top + 1.0F + kCardHeader, theme::CardHeader);
-            const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
-            ShadowText(centerX, top + 1.0F + 6.0F, 24.0F, "ITEM STATS", theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
+            ShadowText(centerX, top + 1.0F + 6.0F, 24.0F, "ITEM STATS", theme::Hud(theme::Gold), true, -0.4F, Align::Center);
             const CardBox box{centerX - kRowW / 2, centerX + kRowW / 2, top + 1.0F + kCardHeader + extra};
-            // Each row its own band with a thin gap to the next (ItemCard_StandardEntry backers, as FO76 shows them).
             for (int i = 0; i < rows; ++i) Rect(box.left, box.RowTop(i), box.right, box.RowTop(i) + kCardRowH - 2.0F, theme::CardRow);
             return box;
         }
@@ -348,25 +337,31 @@ namespace fusionui::fo76 {
                 ShadowIcon(row.labelIcon, labelX + 9.0F, cy, 18.0F, theme::Hud(theme::Ink));
                 labelX += 22.0F;
             }
-            ShadowText(labelX, textY, kCardText, row.label, theme::Hud(theme::Ink));
-            const float valueRight = box.right - 7.3F;
+            // The change is 50 wide and right-aligned, takes the value's place, and the
+            // value steps left of it. It grows wider when the change needs it ("+139" overruns 50 in FO4's fonts).
+            const float deltaWidth = row.delta.text.empty() ? 0.0F : std::max(50.0F, TextWidth(kCardText, row.delta.text) + 8.0F);
+            if (!row.delta.text.empty()) ShadowText(box.right - 7.3F, textY, kCardText, row.delta.text, row.delta.Ink(), false, 0.0F, Align::Right);
+            const float valueRight = box.right - 7.3F - deltaWidth;
             ShadowText(valueRight, textY, kCardText, row.value, theme::Hud(theme::Ink), false, 0.0F, Align::Right);
             const float iconX = valueRight - TextWidth(kCardText, row.value) - 14.0F;
             if (!row.valueIcon.empty()) ShadowIcon(row.valueIcon, iconX, cy, 22.0F, theme::Hud(theme::Ink));
-            // Inside the row, left of the value: outside the card they ran under the workbench's centre panel.
+            // Inside the row, left of the value, clear of the workbench's centre panel.
             const float marksRight = row.valueIcon.empty() ? iconX + 6.0F : iconX - 17.0F;
             if (row.compare != 0)
                 ShadowText(marksRight, textY, kCardText, inv::CompareMarks(row.compare), row.compare > 0 ? theme::Hud(theme::Ink) : theme::Unavailable,
                            false, 0.0F, Align::Right);
+            // The label shrinks to fit so a long ammo name clears its value.
+            const float labelRight = row.compare != 0 ? marksRight - TextWidth(kCardText, inv::CompareMarks(row.compare)) : marksRight;
+            const auto label = Fit(row.label, kCardText, labelRight - 8.0F - labelX, false);
+            ShadowText(labelX, textY + (kCardText - label.size) / 2, label.size, label.text, theme::Hud(theme::Ink));
         }
 
-        // ---- inspect --------------------------------------------------------------------------------
         void ModsPanel(std::span<const Effect> mods) {
-            // CenterShadedBG_mc "inspect": a shaded panel 1323.7..1613.9 x 519.7..930.2, "CURRENT MODS" 24 bold
-            // gold at 524.7 with no plate, then CurrentModListEntry rows (277 x 33.4, text 24) from 564.6.
+            // Inspect: a shaded panel 1323.7..1613.9 x 519.7..930.2, "CURRENT MODS" 24 bold
+            // gold at 524.7 with no plate, then mod rows (277 x 33.4, text 24) from 564.6.
             Window(1323.7F, 519.7F, 1613.9F, 930.2F);
-            const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
-            ShadowText(1468.8F, 526.7F, 24.0F, "CURRENT MODS", theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
+            Rect(1323.7F + 1.9F, 519.7F + 1.0F, 1613.9F - 1.9F, 519.7F + 1.0F + kCardHeader, theme::CardHeader);
+            ShadowText(1468.8F, 526.7F, 24.0F, "CURRENT MODS", theme::Hud(theme::Gold), true, -0.4F, Align::Center);
             constexpr float kLeft = 1331.1F, kTop = 564.6F, kPitch = 35.0F;
             for (std::size_t i = 0; i < mods.size(); ++i) {
                 const float top = kTop + static_cast<float>(i) * kPitch;
@@ -378,12 +373,11 @@ namespace fusionui::fo76 {
             }
         }
 
-        // ItemName_tf 36 bold gold (spacing -0.4) at 36.8; LegendaryItemDescription_tf 24 #FFFFCB centred from 79.
+        // Item name 36 bold gold (spacing -0.4) at 36.8; the legendary description 24 #FFFFCB centred from 79.
         void TitleBlock(std::string_view name, int stars, bool unique, std::span<const Effect> effects) {
             constexpr float kTitle = 36.0F;
             const float titleW = TextWidth(kTitle, name, true, -0.4F);
-            const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
-            ShadowText(960.0F, 38.8F, kTitle, name, theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
+            ShadowText(960.0F, 38.8F, kTitle, name, theme::Hud(theme::Gold), true, -0.4F, Align::Center);
             if (!name.empty()) {
                 const float end = Stars(stars, 960.0F + titleW / 2 + 14.0F, 38.8F + 22.0F, 22.0F, 26.0F, theme::Hud(theme::Gold), true);
                 if (unique) ShadowIcon("item.unique", (stars > 0 ? end : 960.0F + titleW / 2) + 22.0F, 38.8F + 22.0F, 28.0F, theme::Hud(theme::Gold));
@@ -394,30 +388,28 @@ namespace fusionui::fo76 {
                 const float starsEnd = w + (e.stars > 0 ? 8.0F + sw : 0.0F);
                 const float left = 960.0F - (starsEnd + (e.icon.empty() ? 0.0F : 28.0F)) / 2;
                 const ImU32 ink = e.inactive ? theme::Unavailable : theme::Hud(theme::Ink);
-                ShadowText(left, y, 24.0F, e.text, ink, false, 0.0F, Align::Left, halo);
+                ShadowText(left, y, 24.0F, e.text, ink);
                 Stars(e.stars, left + w + 8.0F, y + 15.0F, 14.0F, 16.0F, ink, true);
                 if (!e.icon.empty()) ShadowIcon(e.icon, left + starsEnd + 18.0F, y + 15.0F, 22.0F, ink);
                 y += 29.0F;
             }
         }
 
-        // CenterShadedBG_mc "craftMod": the centre panel (shape 411) 640.5..1282.4 x 519.7..930.1 round InventoryList_mc,
-        // CraftingHeirarchy_tf (24 bold gold, upper case) at 657.9, 527.4 and KnownModsInfo_tf over it at 483.6; the right
-        // panel (shape 406) 1323.7..1613.9 with ModSlotBase_mc's SlotsLabel_tf, as the inspect screen's CURRENT MODS.
+        // Craft mod: the centre panel 640.5..1282.4 x 519.7..930.1 round the item list, the header (24 bold gold,
+        // upper case) at 657.9, 527.4 and the unlocked-mods line over it at 483.6; the right panel 1323.7..1613.9 with its
+        // slots label, as the inspect screen's CURRENT MODS.
         void WorkbenchScreen(const fusionui::screens::WorkbenchLayout& layout) {
-            const DropShadow halo{theme::DarkOnGold, 45.0F, 2.0F, 1.0F, 1.0F};
             TitleBlock(layout.title, layout.stars, false, layout.lines);
             if (!layout.unlocked.empty())
-                ShadowText(961.5F, 483.6F, 24.0F, layout.unlocked, theme::Hud(theme::Ink), false, 0.0F, Align::Center, halo);
+                ShadowText(961.5F, 483.6F, 24.0F, layout.unlocked, theme::Hud(theme::Ink), false, 0.0F, Align::Center);
             Window(640.5F, 519.7F, 1282.4F, 930.1F);
-            // Shape 411's header band: #111414 at 95 % over the body's 85 %, the 67 % layer that makes up the difference.
+            // The header band: #111414 at 95 % over the body's 85 %, the 67 % layer that makes up the difference.
             Rect(640.5F, 519.7F, 1282.4F, 519.7F + 40.25F, IM_COL32(0x11, 0x14, 0x14, 170));
-            ShadowText(657.9F, 527.4F, 24.0F, Upper(layout.header), theme::Hud(theme::Gold), true, -0.4F, Align::Left, halo);
-            // The right panel is built like the ITEM STATS card: its header strip and a band per row, filled to the bottom.
+            ShadowText(657.9F, 527.4F, 24.0F, Upper(layout.header), theme::Hud(theme::Gold), true, -0.4F, Align::Left);
             constexpr float kRightTop = 519.7F, kRightBottom = 930.2F, kRightMid = 1468.8F;
             Window(kRightMid - kCardW / 2, kRightTop, kRightMid + kCardW / 2, kRightBottom);
             Rect(kRightMid - kCardW / 2 + 1.9F, kRightTop + 1.0F, kRightMid + kCardW / 2 - 1.9F, kRightTop + 1.0F + kCardHeader, theme::CardHeader);
-            ShadowText(kRightMid, kRightTop + 7.0F, 24.0F, Upper(layout.rightHeader), theme::Hud(theme::Gold), true, -0.4F, Align::Center, halo);
+            ShadowText(kRightMid, kRightTop + 7.0F, 24.0F, Upper(layout.rightHeader), theme::Hud(theme::Gold), true, -0.4F, Align::Center);
             const CardBox box{kRightMid - kRowW / 2, kRightMid + kRowW / 2, kRightTop + 1.0F + kCardHeader};
             const int bands = static_cast<int>((kRightBottom - kCardPad - box.firstRow) / kCardRowH);
             for (int i = 0; i < bands; ++i) Rect(box.left, box.RowTop(i), box.right, box.RowTop(i) + kCardRowH - 2.0F, theme::CardRow);
@@ -425,16 +417,35 @@ namespace fusionui::fo76 {
                 const auto& row = layout.rightRows[static_cast<std::size_t>(i)];
                 TradeRow(layout.rightX, box.RowTop(i) + (kCardRowH - 2.0F - kTradeRowH) / 2, row.item, row.selected, false, layout.rightWidth);
             }
-            CornerPlate(layout.corner, kInspectCorner);
+            CornerPlate(layout.corner, kTradeCorner);
         }
 
-        // ---- Pip-Boy page ---------------------------------------------------------------------------
+        // Mod effects: one row of entries centred in
+        // 307.9..1613.9 with its text top at 950.6. The value and stat texts are 24; the stat sits 5 past the value and
+        // an entry is 25 wider than its two texts (a text-only one 10). Shrunk to fit when wider than the row.
+        void ModEffectsBar(std::span<const fusionui::screens::ModEffect> effects) {
+            constexpr float kSize = 24.0F, kLeft = 307.9F, kRight = 1613.9F, kTop = 950.6F;
+            float total = 0.0F;
+            for (const auto& e : effects)
+                total += e.value.text.empty() ? TextWidth(kSize, e.label) + 10.0F : TextWidth(kSize, e.value.text) + TextWidth(kSize, e.label) + 25.0F;
+            if (total <= 0.0F) return;
+            const float scale = std::min(1.0F, (kRight - kLeft) / total), size = kSize * scale;
+            float x = (kLeft + kRight - total * scale) / 2;
+            for (const auto& e : effects) {
+                if (!e.value.text.empty()) {
+                    ShadowText(x, kTop, size, e.value.text, e.value.Ink());
+                    x += TextWidth(size, e.value.text) + 5.0F * scale;
+                }
+                ShadowText(x, kTop, size, e.label, theme::Hud(theme::Ink));
+                x += TextWidth(size, e.label) + (e.value.text.empty() ? 10.0F : 20.0F) * scale;
+            }
+        }
+
         constexpr float kPipListX = 42.5F, kPipListY = 163.8F, kPipRowH = 40.4F, kPipPitch = 45.4F;
         constexpr int kPipRows = 9;
 
         void PipRow(const Item& item, float top, bool selected, ImU32 tint, float x = kPipListX) {
-            // PipBoyInvListEntry: plate -2.4..487.4 x 40.4; frames unselected / unselectedCantEquip /
-            // selectedCantEquip / selected; text 28 at 24.2; equip square 11 x 11 at 8.6.
+            // Plate -2.4..487.4 x 40.4; text 28 at 24.2; equip square 11 x 11 at 8.6.
             const float cy = top + kPipRowH / 2;
             if (selected) Rect(x - 2.4F, top, x + 487.4F, top + kPipRowH, Tint(tint, item.disabled ? 0.5F : 1.0F));
             const ImU32 ink = selected ? kBlack : Tint(tint, item.disabled ? 0.5F : 1.0F);
@@ -467,10 +478,10 @@ namespace fusionui::fo76 {
             Canvas()->AddTriangleFilled(p[0], p[1], p[2], color);
         }
 
-        // ItemCardScrollable: ItemCard_StandardEntry rows 242 x 33.4 (#333, opaque, tinted) right edge at 795,
-        // growing up from 595.4; label 28 regular, value 28 bold; no heading, no picture.
-        // NewPaperDoll (sprite 477) at (676.4, 255) scale 0.98: every paperdoll.* icon shares one square frame
-        // (centre (-0.65, -1.75), side 230.1 in the doll's units); PaperDollResistEntry icons and 18 pt values.
+        // Item card: stat rows 242 x 33.4 (#333, opaque, tinted) right edge at 795,
+        // growing up from 595.4; label 28 regular, value 28 bold; it has no heading or picture.
+        // Paper doll at (676.4, 255) scale 0.98: every paperdoll.* icon shares one square frame
+        // (centre (-0.65, -1.75), side 230.1 in the doll's units); resist icons and 18 pt values.
         void DrawPaperDoll(const PaperDoll& doll, ImU32 tint) {
             constexpr float kScale = 0.98F, kCx = 676.4F - 0.65F * kScale, kCy = 255.0F - 1.75F * kScale, kSide = 230.1F * kScale;
             const ImU32 ink = Tint(tint, 1.0F);
@@ -507,7 +518,7 @@ namespace fusionui::fo76 {
             for (const auto& s : item.stats) rows.push_back({s.label, s.value, s.valueIcon, s.compare, 0});
             if (item.weight >= 0.0F) rows.push_back({"Weight", inv::FormatNumber(item.weight), {}, 0, 0});
             if (item.value >= 0) rows.push_back({"Value", std::to_string(item.value), item.currency, 0, 0});
-            // The scroll mask: 300 tall, or ItemCardScrollableMini's 200 under the paper doll.
+            // The scroll mask: 300 tall, or 200 under the paper doll.
             const int shown = std::min<int>(static_cast<int>(rows.size()), mini ? 5 : 8);
             const ImU32 ink = Tint(tint, 1.0F);
             for (int i = 0; i < shown; ++i) {
@@ -535,7 +546,6 @@ namespace fusionui::fo76 {
             }
             if (static_cast<int>(rows.size()) > shown) ScrollArrow(556.5F, 602.4F, false, ink);
             if (mini) return;
-            // Effects: the description entry over the card.
             float y = kBottom - static_cast<float>(shown) * kPitch - 8.0F - static_cast<float>(item.effects.size()) * 26.0F;
             for (const auto& e : item.effects) {
                 const ImU32 lineInk = e.inactive ? Tint(ink, 0.5F) : ink;
@@ -555,7 +565,7 @@ namespace fusionui::fo76 {
         ShadowText(x0 + 10.7F, 233.8F, 34.0F, Upper(panel.title), theme::Hud(theme::Gold), true, 0.2F);
         const bool header = HasHeader(panel);
         const auto box = TradeListBox(side, header);
-        // Every row slot sits on its own faint band, empty ones too (PlayerListEntry's backer, as FO76 draws them).
+        // Every row slot, empty ones too, sits on its own faint band.
         for (int i = header ? -1 : 0; i < box.rows; ++i) {
             const float top = box.top + static_cast<float>(i) * box.pitch;
             Rect(box.x0, top, box.x1, top + box.rowH, theme::CardRow);
@@ -569,8 +579,7 @@ namespace fusionui::fo76 {
             const float top = box.top + static_cast<float>(i - model.First()) * box.pitch;
             TradeRow(x0 + kListDx, top, items[static_cast<std::size_t>(i)], i == model.Selected(), prices);
         }
-        // shortcut: the list's ScrollUp / ScrollDown come from FO76's shared BSScrollingList library, not
-        // securetrade.swf, so they sit centred in the gaps above the first and below the last row plate.
+        // shortcut: the scroll arrows sit centred in the gaps above the first and below the last row plate.
         const float mid = x0 + kListDx + 221.5F - 7.0F;
         if (model.First() > 0) ScrollArrow(mid, 275.0F, true, theme::Hud(theme::Ink));
         if (model.Last() < static_cast<int>(items.size())) ScrollArrow(mid, 836.0F, false, theme::Hud(theme::Ink));
@@ -580,13 +589,13 @@ namespace fusionui::fo76 {
 
     int TabBar(std::span<const std::string> tabs, int selected, std::span<const bool> enabled, std::string_view leftKey, std::string_view rightKey,
                const screens::TabKeys& keys) {
-        // CategoryBar_mc: backer 59.2..1857.7 x 61.3..115.8 (#111114, 75 %), labels 18.75 bold #FFFFCB (empty
+        // Tab bar: backer 59.2..1857.7 x 61.3..115.8 (#111114, 75 %), labels 18.75 bold #FFFFCB (empty
         // tabs #566167), a gold selector with a glow (strength 0.5) that slides to the selected tab, bumper
         // hints at 96 and 1799.5.
         constexpr float kTop = 61.3F, kBottom = 115.8F, kSize = 18.75F, kLabelY = 77.0F;
-        // Tracking keeps Roboto Condensed Bold caps apart at small sizes (E against L smeared at 1440p), as FO76's are.
+        // Tracking keeps Roboto Condensed Bold caps apart at small sizes (E against L smeared at 1440p).
         constexpr float kTrack = 0.7F;
-        Rect(59.2F, kTop, 1857.7F, kBottom, theme::TabBack);
+        Rect(59.2F, kTop, 1857.7F, kBottom, modern::theme::Backdrop(theme::TabBack));
         const int count = static_cast<int>(tabs.size());
         const auto on = [&](int i) { return enabled.empty() || (static_cast<std::size_t>(i) < enabled.size() && enabled[static_cast<std::size_t>(i)]); };
         const float pitch = std::min(200.0F, 1520.0F / static_cast<float>(std::max(count, 1)));
@@ -602,7 +611,7 @@ namespace fusionui::fo76 {
             const auto label = Upper(tabs[static_cast<std::size_t>(i)]);
             const float cx = centre(i), half = TextWidth(kSize, label, true, kTrack) / 2 + 20.0F;
             const bool hover = on(i) && Hovered(cx - half, kTop, cx + half, kBottom);
-            if (i == selected) Text(cx, kLabelY, kSize, label, kBlack, true, kTrack, Align::Center);
+            if (i == selected) Text(cx, kLabelY, kSize, label, theme::DarkOnGold, true, kTrack, Align::Center);
             else ShadowText(cx, kLabelY, kSize, label, !on(i) ? theme::Unavailable : hover ? theme::Hud(theme::Gold) : theme::Hud(theme::Ink), true, kTrack, Align::Center);
             if (hover && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) chosen = i;
         }
@@ -635,7 +644,7 @@ namespace fusionui::fo76 {
         const bool legendary = item.legendaryStars > 0, condition = item.condition >= 0.0F;
         const bool weight = item.weight >= 0.0F, value = item.value >= 0;
         const int rows = (legendary ? 1 : 0) + (condition ? 1 : 0) + static_cast<int>(item.stats.size()) + (weight ? 1 : 0) + (value ? 1 : 0);
-        // ItemCard_DescriptionEntry: Label_tf word-wrapped, its background textHeight + 5 tall, above the rows.
+        // Description: word-wrapped, its background textHeight + 5 tall, above the rows.
         constexpr float kLine = kCardText * 1.15F;
         const auto lines = item.description.empty() ? std::vector<std::string>{} : Wrap(item.description, kCardText, kRowW - 12.2F);
         const float extra = lines.empty() ? 0.0F : static_cast<float>(lines.size()) * kLine + 5.0F;
@@ -659,13 +668,13 @@ namespace fusionui::fo76 {
             ConditionMeter(box.left + 108.2F, top + 4.2F, item.condition);
         }
         for (const auto& stat : item.stats) StatLine(box, box.RowTop(r++), stat);
-        if (weight) StatLine(box, box.RowTop(r++), {"Weight", inv::FormatNumber(item.weight)});
-        if (value) StatLine(box, box.RowTop(r++), {"Value", std::to_string(item.value), {}, item.currency});
+        if (weight) StatLine(box, box.RowTop(r++), {"Weight", inv::FormatNumber(item.weight), {}, {}, 0, item.weightDelta});
+        if (value) StatLine(box, box.RowTop(r++), {"Value", std::to_string(item.value), {}, item.currency, 0, item.valueDelta});
         return box.firstRow - extra - kCardHeader - 2.0F;
     }
 
     void EffectLines(std::span<const Effect> effects, float centerX, float bottom) {
-        // Description_tf: 22 bold #FFFFCB, centred, letter spacing 0.2.
+        // 22 bold #FFFFCB, centred, letter spacing 0.2.
         constexpr float kSize = 22.0F, kPitch = 28.0F;
         float y = bottom - static_cast<float>(effects.size()) * kPitch;
         constexpr float kIcon = 20.0F, kIconGap = 6.0F;
@@ -707,7 +716,7 @@ namespace fusionui::fo76 {
             const auto& item = items[static_cast<std::size_t>(selected)];
             const float top = fusionui::fo76::ItemCard(item, 960.4F, 909.6F);
             fusionui::fo76::EffectLines(item.effects, 957.1F, top - 12.0F);
-            // The host's 3D model has one fixed place and size under the tab bar (FO76: about 182..446), like the
+            // The host's 3D model has one fixed place and size under the tab bar, like the
             // legendary notification's: a tall card draws over it rather than moving or shrinking it.
             constexpr float size = 330.0F;
             const auto at = fo4::Stage(960.4F, 150.0F + size / 2);
@@ -715,7 +724,7 @@ namespace fusionui::fo76 {
             result.preview = screens::PreviewSlot{at.x / display.x, at.y / display.y, std::min(1.0F, fo4::Px(size) / display.y)};
         }
         CornerPlate(v.corner, kTradeCorner);
-        result.hint = fo76::HintBar(v.hints, 1011.5F);
+        if (v.interactive) result.hint = styles::controls::ScreenHints(v.hints, theme::Hud(theme::Ink));
         if (!v.status.empty()) ShadowText(960, 925, 26, v.status, theme::Hud(theme::Ink), false, 0, Align::Center);
         if (!v.interactive) { result.tab = result.hint = -1; }
         input.enabled = wasEnabled;
@@ -723,18 +732,18 @@ namespace fusionui::fo76 {
     }
 
     int InspectCard(const Item& item, std::span<const Hint> hints) {
-        // The title and effect lines; the card (#181C1D box) centred on 457 down to 929.8; CURRENT MODS panel on the right.
+        // Card (#181C1D box) centred on 457 down to 929.8; CURRENT MODS panel on the right.
         TitleBlock(item.name, item.legendaryStars, item.unique, item.effects);
         fusionui::fo76::ItemCard(item, 457.2F, 929.8F, CardLook::Inspect);
         if (!item.mods.empty()) ModsPanel(item.mods);
-        CornerPlate("Inspect", kInspectCorner);
-        return fo76::HintBar(hints, 994.4F);
+        CornerPlate("Inspect", kTradeCorner);
+        return styles::controls::ScreenHints(hints, theme::Hud(theme::Ink));
     }
 
     ModalResult PipBoyQuantity(std::string_view header, inv::Quantity& q, const Nav& nav, ImU32 tint) {
-        // newpipboy_invpage symbol 17 in page units: black box 315.7..561.2 x 247.9..455.9 with a 2 px frame
-        // (317.15..559.15 x 249..455) whose top edge is two bracket lines around Header_tf (38 bold, centred on
-        // 437.6 from 217.5); Count_tf 60 bold from 270; slider frame 347.6..529.6 x 351..370, #333 fill from
+        // Page units: black box 315.7..561.2 x 247.9..455.9 with a 2 px frame
+        // (317.15..559.15 x 249..455) whose top edge is two bracket lines around the header (38 bold, centred on
+        // 437.6 from 217.5); the count 60 bold from 270; slider frame 347.6..529.6 x 351..370, #333 fill from
         // 348.7, a 5 x 32 marker at the value, arrows 338.15..347.65 and 529.3..538.8.
         const ImU32 ink = Tint(PipBoyTint(tint), 1.0F);
         auto* list = Canvas();
@@ -772,8 +781,11 @@ namespace fusionui::fo76 {
             delta += 1 + static_cast<int>(std::lround(std::clamp(fx, 0.0F, 1.0F) * static_cast<float>(q.maximum - 1))) - q.value;
         }
         if (delta != 0) result.changed = q.Adjust(delta);
-        if (nav.accept) result.choice = 0;
-        else if (nav.cancel) result.choice = 1;
+        const QuantityModal labels;
+        const std::array<fo4::Hint, 2> hints{{{FUSIONUI_PAD_A, "E", labels.accept}, {FUSIONUI_PAD_B, "TAB", labels.cancel}}};
+        const int clicked = fo76::HintBar(hints, 580.0F, 285.0F, ink, 0.6F);
+        if (nav.accept || clicked == 0) result.choice = 0;
+        else if (nav.cancel || clicked == 1) result.choice = 1;
         return result;
     }
 
@@ -786,8 +798,8 @@ namespace fusionui::fo76 {
         const ImU32 ink = Tint(tint, 1.0F);
         auto* list = Canvas();
 
-        // Page header (PageHeader_mc): STAT / INV / DATA / RADIO 36 bold on a rule at 63 with end ticks; the
-        // page's brackets (Selector_Left / Right) slide to the selected title.
+        // Page header: STAT / INV / DATA / RADIO 36 bold on a rule at 63 with end ticks; selector
+        // brackets slide to the selected title.
         constexpr std::array<const char*, 4> kPages{"STAT", "INV", "DATA", "RADIO"};
         constexpr std::array<float, 4> kPageX{192.5F, 344.2F, 497.0F, 666.7F};
         const int page = std::clamp(v.page, 0, 3);
@@ -807,8 +819,7 @@ namespace fusionui::fo76 {
             common::PadGlyph(list, Stage(800.8F, 40.0F), Px(14.0F), FUSIONUI_PAD_RT, ink);
         }
 
-        // Sub-tab carousel (TabHeader_mc): 34 regular, the selected tab under the page title, neighbours at
-        // 55 % and 28 %, sliding when the tab changes.
+        // Tab header: 34 regular, neighbours at 55 % and 28 %.
         const int count = static_cast<int>(v.tabs.size());
         result.tab = -1;
         if (count > 0) {
@@ -816,7 +827,7 @@ namespace fusionui::fo76 {
             if (ImGui::IsKeyPressed(ImGuiKey_C, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) result.tab = (v.tab + 1) % count;
             const float slide = Slide(ImGui::GetID("##pip-carousel"), static_cast<float>(v.tab));
             const float cx = kPageX[static_cast<std::size_t>(page)];
-            // FO76 places neighbours 133.3 and 254.3 out; longer labels push them out so they never overlap.
+            // Neighbours sit 133.3 and 254.3 out; longer labels push them out so they never overlap.
             const auto width = [&](int i) { return TextWidth(34.0F, Upper(v.tabs[static_cast<std::size_t>(((i % count) + count) % count)])); };
             const auto offsets = [&](int dir) {
                 const float w0 = width(v.tab), w1 = width(v.tab + dir), w2 = width(v.tab + 2 * dir);
@@ -829,7 +840,6 @@ namespace fusionui::fo76 {
             for (int i = 0; i < count; ++i) {
                 const int slot = inv::CarouselSlot(i, v.tab, count);
                 if (slot == 3) continue;
-                // Fractional position while sliding: the slot shifted by how far the carousel still has to go.
                 const float pos = static_cast<float>(slot) + (static_cast<float>(v.tab) - slide);
                 const float a = std::abs(pos);
                 if (a > 2.5F) continue;
@@ -847,8 +857,8 @@ namespace fusionui::fo76 {
             list->PopClipRect();
         }
 
-        // Component view: ComponentList_mc (an InvList at 37.5) and ComponentOwnersList_mc at 508, 350 wide,
-        // centred 28 pt names, no selection.
+        // Component view: the component list (at 37.5) and the owners list at 508, 350 wide,
+        // centred 28 pt names and no selection.
         auto& model = *v.list;
         if (v.componentView) {
             const ListBox box{kPipListX - 7.4F, kPipListX + 482.4F, kPipListY, kPipPitch, kPipRowH, kPipRows};
@@ -864,7 +874,7 @@ namespace fusionui::fo76 {
                      false, 0.0F, Align::Center);
             if (static_cast<int>(v.owners.size()) > owners) ScrollArrow(837.5F, 567.2F, false, ink);
         } else {
-            // Item list (InvList): 9 rows, 45.4 apart, from (42.5, 163.8); scroll arrows when it overflows.
+            // Item list: 9 rows, 45.4 apart, from (42.5, 163.8); scroll arrows when it overflows.
             const ListBox box{kPipListX - 2.4F, kPipListX + 487.4F, kPipListY, kPipPitch, kPipRowH, kPipRows};
             result.list = ListInput(box, static_cast<int>(v.items.size()), model, true, nav);
             for (int i = model.First(); i < model.Last(); ++i)
@@ -879,7 +889,7 @@ namespace fusionui::fo76 {
             }
         }
 
-        // Bottom bar (BottomBar_Info "InvPage_*"): three #333 boxes at 629.8; weight and caps 28 bold with
+        // Bottom bar: three #333 boxes at 629.8; weight and caps 28 bold with
         // their icons, the DMG / DR widget at the right end.
         const ImU32 boxFill = Tint(tint, 0.2F);
         Rect(37.1F, 629.6F, 234.7F, 674.8F, boxFill);
@@ -897,15 +907,14 @@ namespace fusionui::fo76 {
             Icon(v.damageIcon, 815.0F, 652.5F, 30.0F, ink);
             Text(792.0F, 636.0F, 28.0F, v.damage, ink, true, 0.0F, Align::Right);
         }
-        // FO76 puts the bar at (438, 575); it is centred under the list here so a full hint set clears the card.
-        result.hint = fo76::HintBar(v.hints, 580.0F, 285.0F, ink, 0.6F);
-        if (!v.interactive) result.tab = result.hint = -1;
+        // The bar is centred under the list so a full hint set clears the card.
+        if (v.interactive) result.hint = fo76::HintBar(v.hints, 580.0F, 285.0F, ink, 0.6F);
+        else result.tab = result.hint = -1;
         input.enabled = wasEnabled;
         return result;
     }
 
     void WorkbenchItems(const fusionui::screens::WorkbenchList& list) {
-        // FO76's crafting list rows (FO76 has no subtitle line), centred in each stock row.
         constexpr float kCellWidth = 44.0F;
         if (list.layout) WorkbenchScreen(*list.layout);
         if (!list.title.empty() || !list.headings.empty()) {
@@ -918,7 +927,6 @@ namespace fusionui::fo76 {
                 ShadowText(right, y, label.size, label.text, ink, true, 0.7F, Align::Right);
             }
         }
-        // FO76's bench panel bands every row slot down to the panel's bottom, as the right panel and ITEM STATS do.
         if (list.layout && !list.rows.empty()) {
             const auto& first = list.rows.front();
             const float pitch = list.rows.size() > 1 ? list.rows[1].top - first.top : first.height;
@@ -927,9 +935,8 @@ namespace fusionui::fo76 {
         }
         for (const auto& row : list.rows)
             TradeRow(list.x, row.top + (row.height - kTradeRowH) / 2, row.item, row.selected, false, list.width, kCellWidth);
-        // FO76's list arrow: a small gold triangle hanging off the panel's edge, outside it. Without the bench screen the
-        // edges are the rows' own.
         if (!list.rows.empty()) {
+            // A small gold triangle hanging off the panel's edge, outside it; without the bench screen the edges are the rows' own.
             const float mid = list.layout ? 961.5F : list.x + list.width / 2;
             const float top = list.layout ? 519.7F : list.rows.front().top - 2.0F;
             const float bottom = list.layout ? 930.1F : list.rows.back().top + list.rows.back().height + 2.0F;
@@ -939,5 +946,6 @@ namespace fusionui::fo76 {
             if (list.moreAbove) arrow(top, top - 8.0F);
             if (list.moreBelow) arrow(bottom, bottom + 8.0F);
         }
+        ModEffectsBar(list.modEffects);
     }
 }

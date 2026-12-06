@@ -20,7 +20,6 @@ namespace {
 const FUSIONHUD_Api* hud{};
 std::string keyCap;  // UI thread
 
-// The selected inventory row when a rule takes it.
 const RE::TESForm* Selected()
 {
     FUSIONHUD_PipboySelection row{};
@@ -58,7 +57,6 @@ void PipboyHintPressed(void*, const char*)
     PressPipboyOffhand();
 }
 
-// Fusion HUD's favorites wheel: its Left Hand button on any item a rule takes, and on the one the hand holds.
 void FavoritesSlot(void*, const FUSIONHUD_FavoritesSubject* subject, FUSIONHUD_FavoritesSlot* out)
 {
     const auto* item = static_cast<const RE::TESForm*>(subject->object);
@@ -67,7 +65,6 @@ void FavoritesSlot(void*, const FUSIONHUD_FavoritesSubject* subject, FUSIONHUD_F
     out->set |= FUSIONHUD_FAVORITES_LEFT_HAND;
 }
 
-// Left Hand on the held item empties the hand; on another it becomes the offhand item and goes in the hand (Designate).
 void FavoritesAction(void*, const FUSIONHUD_FavoritesSubject* subject, const char* action)
 {
     const auto* item = static_cast<const RE::TESForm*>(subject->object);

@@ -40,8 +40,8 @@ std::vector<Callback> perFrame;
 std::vector<Callback> everyRestore;
 std::vector<Callback> afterMagic;
 thread_local RE::Actor* updatingMagic{};
-// UpdateMagic runs on parallel actor-update jobs and consumers keep unlocked per-actor globals. Recursive: a callback
-// can make the engine restore the same actor again on this thread.
+// UpdateMagic runs on parallel actor-update jobs, and consumers keep unlocked per-actor globals. Recursive, because a
+// callback can make the engine restore the same actor again on this thread.
 std::recursive_mutex perFrameLock;
 
 void Add(std::vector<Callback>& list, Callback callback)
@@ -49,7 +49,7 @@ void Add(std::vector<Callback>& list, Callback callback)
     if (callback && std::ranges::find(list, callback) == list.end()) list.push_back(callback);
 }
 
-// RestoreHealth runs from several callers; only the one inside UpdateMagic is the per-frame tick.
+// RestoreHealth runs from several callers. Only the one inside UpdateMagic is the per-frame tick.
 void RestoreHealth(RE::Actor* actor, float seconds)
 {
     originalRestore(actor, seconds);
@@ -136,7 +136,6 @@ namespace internal {
 void SetStaggerAround(StaggerAround around) { staggerAround.store(around, std::memory_order_release); }
 }
 
-// Each hook goes in the first time a callback needs it, so FusionFramework's modules can install one after another.
 bool Install()
 {
     std::vector<hooks::Hook> list;

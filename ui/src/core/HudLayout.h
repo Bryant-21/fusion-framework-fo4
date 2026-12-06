@@ -1,6 +1,4 @@
 #pragma once
-// The player's HUD layout: per style family, an offset (stage units), scale and visibility for each HUD component.
-// Pure data, maths and TOML; fusionui/fo4/Hud.h applies it at Anchor and fusionhud/HudLayoutEditor.h edits it.
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -21,7 +19,8 @@ namespace fusionui::core::hudlayout {
         Compass, Quests, Notifications, Hold, Loot, Revive, Messages, Location, Subtitles, VaultBoy,
         Fatigue, Flashlight, PowerArmorWarning, Tutorial, Magicka, Dialogue, HintBar,
         // In-world markers by FO4 marker type: shown or hidden only, never moved (they ride their world point).
-        WorldQuest, WorldPlayerSet, WorldLocation, WorldCompanion, WorldPowerArmor, WorldEnemy, WorldRecon, Count
+        WorldQuest, WorldPlayerSet, WorldLocation, WorldCompanion, WorldPowerArmor, WorldEnemy, WorldRecon,
+        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Count
     };
     inline constexpr std::size_t kCount = static_cast<std::size_t>(Id::Count);
 
@@ -32,14 +31,18 @@ namespace fusionui::core::hudlayout {
         Id id;
         std::string_view key, label;
         Group group;
-        bool minimal;  // shown by the Minimal preset
+        bool minimal;
+        Id from = Id::None;  // split out of this piece: a layout saved before the split gives it the group's transform
     };
     // Editor order; keys are the TOML table names and never change.
     inline constexpr std::array<Info, kCount - 1> kComponents{{
         {Id::Health, "health", "Health", Group::Status, true},
+        {Id::Radiation, "radiation", "Radiation", Group::Status, false, Id::Health},
         {Id::Ap, "ap", "Action points", Group::Status, true},
         {Id::Magicka, "magicka", "Magicka", Group::Status, false},
-        {Id::Needs, "needs", "Weapon, needs & effects", Group::Status, false},
+        {Id::Weapon, "weapon", "Weapon & ammo", Group::Status, false, Id::Needs},
+        {Id::Needs, "needs", "Needs", Group::Status, false},
+        {Id::Effects, "effects", "Effects", Group::Status, false, Id::Needs},
         {Id::FusionCore, "fusion_core", "Fusion core", Group::Status, false},
         {Id::Experience, "experience", "Experience", Group::Status, false},
         {Id::Location, "location", "Location name", Group::Status, false},
@@ -53,8 +56,11 @@ namespace fusionui::core::hudlayout {
         {Id::Encounter, "encounter", "Encounter boss", Group::Combat, false},
         {Id::Compass, "compass", "Compass", Group::Quests, true},
         {Id::Quests, "quests", "Quest tracker", Group::Quests, false},
-        {Id::Notifications, "notifications", "Notifications", Group::Notifications, false},
-        {Id::Messages, "messages", "Messages & objectives", Group::Notifications, false},
+        {Id::Notifications, "notifications", "Quest banners & notices", Group::Notifications, false},
+        {Id::Currency, "currency", "Currency popups", Group::Notifications, false, Id::Notifications},
+        {Id::Challenges, "challenges", "Challenges", Group::Notifications, false, Id::Notifications},
+        {Id::Messages, "messages", "Messages", Group::Notifications, false},
+        {Id::Objectives, "objectives", "Objectives", Group::Notifications, false, Id::Messages},
         {Id::Subtitles, "subtitles", "Subtitles", Group::Notifications, false},
         {Id::VaultBoy, "vault_boy", "Vault Boy movie", Group::Notifications, false},
         {Id::PowerArmorWarning, "power_armor_warning", "Power armor warning", Group::Notifications, false},
@@ -75,11 +81,9 @@ namespace fusionui::core::hudlayout {
     const Info& InfoOf(Id id);
     std::optional<Id> FromKey(std::string_view key);
 
-    // Fo76Minimal is FusionHUD's Fallout 76 Minimal: the Fallout 76 style's pieces under their own layout and fits.
     enum class Family : std::uint8_t { Fo76, Fo4, Pipboy3000, Skyrim, Starfield, Fo76Minimal };
     inline constexpr std::size_t kFamilyCount = 6;
     std::string_view FamilyKey(Family family);
-    // Every style draws every piece natively, so each one moves in all of them.
     inline bool Editable(Family, Id id) { return id != Id::None; }
     // Dialogue options stay pickable by key and mouse whatever the layout says, so a hidden box would take invisible
     // clicks and leave the player choosing blind: it moves and scales only.
@@ -108,23 +112,23 @@ namespace fusionui::core::hudlayout {
         float Y(float py) const { return pivotY + (py - pivotY) * scale + y; }
         bool operator==(const Fit&) const = default;
     };
-    // Fallout 76 Minimal draws FO76's pieces smaller. Pieces that sit together share one fit, so each cluster shrinks
-    // as a whole toward its screen edge and nothing in it can come to overlap: the bottom-left vitals and bottom-right
-    // weapon block, the bottom-centre meters and compass, the top-centre enemy block, and what sits round the crosshair
-    // (notices, prompts, quick loot). The crosshair and world-projected pieces keep their size.
+    // Fallout 76 Minimal draws its pieces smaller. Pieces that sit together share one fit, so each cluster shrinks
+    // as a whole toward its screen edge and its pieces cannot overlap. The clusters are the bottom-left vitals and
+    // bottom-right weapon block, the bottom-centre meters and compass, the top-centre enemy block, and what sits round
+    // the crosshair (notices, prompts, quick loot). The crosshair and world-projected pieces keep their size.
     inline Fit StyleFit(Family family, Id id) {
         if (family != Family::Fo76Minimal) return {};
         constexpr Fit kStatus{0.7F, 1040}, kBottom{0.75F, 1060}, kTop{0.75F, 0}, kTopSide{0.8F, 0}, kCentre{0.8F, 540};
         switch (id) {
-        case Id::Health: case Id::Ap: case Id::Magicka: case Id::Needs: case Id::FusionCore: case Id::Location:
-        case Id::Team: case Id::Flashlight:
+        case Id::Health: case Id::Radiation: case Id::Ap: case Id::Magicka: case Id::Needs: case Id::Weapon: case Id::Effects: case Id::FusionCore:
+        case Id::Location: case Id::Team: case Id::Flashlight:
             return kStatus;
-        case Id::Fatigue: return {kStatus.scale, kStatus.pivotY, -20, 0};  // clear of the weapon icon now on its row
+        case Id::Fatigue: return {kStatus.scale, kStatus.pivotY, -20, 0};  // clear of the weapon icon on its row
         case Id::Compass: case Id::Crit: case Id::Encounter: case Id::Experience: case Id::Subtitles: case Id::PowerArmorWarning:
             return kBottom;
         case Id::Enemy: case Id::Stealth: return kTop;
-        case Id::Quests: case Id::Messages: case Id::Tutorial: return kTopSide;
-        case Id::Notifications: case Id::VaultBoy: case Id::Hold: case Id::Revive: return kCentre;
+        case Id::Quests: case Id::Messages: case Id::Objectives: case Id::Tutorial: return kTopSide;
+        case Id::Notifications: case Id::Currency: case Id::Challenges: case Id::VaultBoy: case Id::Hold: case Id::Revive: return kCentre;
         case Id::Loot: return {0.9F, 540};  // list rows and the hover card's components stay readable at 1080p
         default: return {};
         }
@@ -138,18 +142,17 @@ namespace fusionui::core::hudlayout {
     };
     Rect Union(Rect a, Rect b);
 
-    // Stage point p lands at origin + scale * p. `edgeX` is the anchored edge's origin, `base` the stage scale;
-    // the component scales about `pivot` (stage units) and moves by its offset.
     struct Placement {
         float x, y, scale;
     };
+    // Stage point p lands at origin + scale * p; `edgeX` is the anchored edge's origin, `base` the stage scale, the
+    // pivot in stage units.
     Placement Place(float edgeX, float edgeY, float base, const Transform& t, float pivotX, float pivotY);
     // Scale pivot of a component's unscaled box: its anchored side (edge -1 left, 0 centre, 1 right) and the side
     // nearer the screen edge it hugs vertically, so content growing away from that edge keeps the pivot still.
     std::array<float, 2> Pivot(Rect box, int edge, float stageHeight);
 
-    // Snapping: the correction that brings the nearest of a span's edges or centre onto a target line or grid
-    // line, if one is within `threshold`; `guide` receives the line it snapped to.
+    // Snaps to a target line or grid line within `threshold`; `guide` receives the line it snapped to.
     float SnapAxis(float lo, float hi, std::span<const float> targets, float grid, float threshold, float* guide = nullptr);
     // Shift-drag keeps only the larger axis of the total drag.
     std::array<float, 2> LockAxis(float dx, float dy);

@@ -11,10 +11,10 @@
 
 namespace fusionframework::clipswap {
 // Game thread, kGameDataReady or later, the graph alive. From each clip's next activation (never mid-clip) the graph
-// plays its twins; the subgraphs it has now are looked up at once, ones it loads later on their first clip. A twin whose
-// original has an annotation named in `required` (its event name: "SoundPlay" for "SoundPlay.X") and which lacks it is
-// skipped, logged once. An empty suffix ends it; call that before the graph goes. False when the service is off
-// (unsupported runtime).
+// plays its twins. The subgraphs it has now are looked up at once, and ones it loads later on their first clip. A twin
+// is skipped, and logged once, when its original has an annotation named in `required` (its event name: "SoundPlay"
+// for "SoundPlay.X") and the twin lacks it. An empty suffix ends the swap; call that before the graph goes. False when
+// the service is off (unsupported runtime).
 bool Set(const void* graph, std::string_view suffix, std::span<const std::string> required = {});
 // The graph's twins ready to play: the original clips' stems, lower case.
 std::vector<std::string> Twins(const void* graph);

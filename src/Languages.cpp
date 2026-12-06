@@ -50,7 +50,6 @@ std::vector<std::string> Tables()
     return tables;
 }
 
-// Codes with a FusionFramework_<code>.txt, English first.
 std::vector<std::string> Available()
 {
     std::vector<std::string> codes{"en"};

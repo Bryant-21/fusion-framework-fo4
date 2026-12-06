@@ -34,8 +34,7 @@ constexpr std::string_view kContainerMenu = "ContainerMenu";
 constexpr std::string_view kExamineMenu   = "ExamineMenu";
 constexpr std::string_view kWorkshopMenu  = "WorkshopMenu";
 
-// One entry per distinguishable stack: the base object plus the encoded extra
-// data that makes two stacks of the same object different items.
+// A stack: the base object plus the encoded extra data that makes same-object stacks different items.
 struct StackKey {
     std::uint32_t          base = 0;
     std::vector<std::byte> extra;
@@ -57,20 +56,13 @@ struct StackKey {
 
 using StackMap = std::map<StackKey, std::int64_t>;
 
-// Weight of one unit of each stack, instance data included, so a weapon's mods
-// and a Lightweight legendary count the way the engine weighs them.
+// Per-unit weight, instance data included, so weapon mods and a Lightweight legendary weigh as the engine weighs them.
 using WeightMap = std::map<StackKey, double>;
 
-// One storage network. Each is completely independent of the others -- its own
-// inventory, its own members, its own bookkeeping -- so ammo dropped in a stash
-// box stays in the stash network and never appears in an ammo box.
-//
-// `home_id` is the persistent reference whose inventory *is* the network's shared
-// state. There is no side file: a load can never bring a network out of step
-// with the save it came from.
+// One storage network, independent of the others. `home_id` is the persistent reference whose inventory is the shared
+// state, so a load can never bring a network out of step with its save.
 struct Pool {
     const char* name = "";
-    // An item the filter refuses is never taken into the network's inventory.
     bool (*accepts)(const RE::TESForm*) = nullptr;
     std::string (*reject_message)() = nullptr;
     std::string (*full_message)() = nullptr;
@@ -79,7 +71,6 @@ struct Pool {
 
     std::uint32_t home_id = 0;
 
-    // Membership. Empty lists mean the network simply has no members.
     std::vector<const RE::BGSKeyword*>    keywords;
     std::vector<const RE::TESObjectCONT*> built;
     std::vector<const RE::TESObjectCONT*> anywhere;
@@ -104,17 +95,15 @@ public:
     // Grows only at kGameDataReady, before any save loads, so queued tasks may hold an index.
     std::vector<Pool> pools;
 
-    // The member the crosshair was last resting on, so entering a container is
-    // reconciled once rather than on every poll while the player keeps looking.
+    // The member the crosshair last rested on: entering a container reconciles once, not on every poll.
     std::uint32_t hovered_id = 0;
 
     int  syncing_depth = 0;
     bool seeded        = false;
 };
 
-// Re-entrant suppression for the plugin's own AddObjectToContainer / RemoveItem
-// calls. The container sink returns early while it is held, so a mirror push is
-// never mistaken for a player transfer.
+// Re-entrant: the container sink returns early while it is held, so the plugin's own AddObjectToContainer / RemoveItem
+// calls are not mistaken for player transfers.
 class SyncGuard {
 public:
     SyncGuard() noexcept { ++Context::get().syncing_depth; }
@@ -130,8 +119,6 @@ public:
     SyncGuard(const SyncGuard&)            = delete;
     SyncGuard& operator=(const SyncGuard&) = delete;
 };
-
-// --- membership -------------------------------------------------------------
 
 bool passes_filter(std::uint32_t base_id, const Pool& pool)
 {
@@ -152,14 +139,10 @@ void show_message(std::string (*message)())
     }
 }
 
-// The network a container base belongs to, or nullptr if it is not storage at
-// all. A container belongs to exactly one network: the lists are disjoint, and
-// the first match wins if they ever stop being.
-//
-// Built-only containers and keywords describe storage skins, and many of those
-// are also ordinary world containers (garage cabinets, file cabinets, safes), so
-// they only count for a box the player built. A placed world reference joins
-// only through the anywhere and workshop lists.
+// A container belongs to exactly one network (first match wins).
+// Built-only containers and keywords are storage skins that are also ordinary world containers (garage cabinets,
+// file cabinets, safes), so they count only for a box the player built; a placed world reference joins only through
+// the anywhere and workshop lists.
 bool contains(const std::vector<const RE::TESObjectCONT*>& list, const RE::TESObjectCONT* cont)
 {
     return std::ranges::find(list, cont) != list.end();
@@ -191,9 +174,7 @@ Pool* pool_for_ref(const RE::TESObjectREFR* ref)
     if (!ref) {
         return nullptr;
     }
-    // A home reference is a member of its own network -- that is where the
-    // shared inventory lives -- and is matched by id rather than base, since a
-    // catalog may name any reference as a home.
+    // A home reference is matched by id, not base: a catalog may name any reference as a home.
     for (auto& pool : Context::get().pools) {
         if (pool.home_id && ref->GetFormID() == pool.home_id) {
             return &pool;
@@ -203,9 +184,7 @@ Pool* pool_for_ref(const RE::TESObjectREFR* ref)
     return pool_for_base(ref->GetObjectReference(), ref->IsCreated());
 }
 
-// The network a registered member is in, found by membership rather than by
-// base, so a container dropped from a list still cleans up out of the network it
-// was actually in.
+// Found by membership, not base, so a container dropped from a list still cleans up out of the network it was in.
 Pool* pool_of_member(std::uint32_t form_id)
 {
     for (auto& pool : Context::get().pools) {
@@ -221,17 +200,13 @@ bool is_member(const RE::TESObjectREFR* ref)
     return pool_for_ref(ref) != nullptr;
 }
 
-// Members are tracked as FormIDs and resolved afresh every time. A cached
-// TESObjectREFR* can outlive its reference; GetFormID() still reads back sanely
-// off the freed slot while inventoryList points at reused memory, which faults
-// at BGSInventoryList::rwLock (offset 0x78).
+// Members are tracked as FormIDs and resolved fresh: a cached TESObjectREFR* can outlive its reference, and
+// inventoryList then points at reused memory and faults at BGSInventoryList::rwLock (offset 0x78).
 RE::TESObjectREFR* resolve_member(std::uint32_t form_id)
 {
     auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(form_id);
     return is_member(ref) ? ref : nullptr;
 }
-
-// --- snapshots and diffs ----------------------------------------------------
 
 StackMap snapshot(RE::TESObjectREFR* ref, WeightMap* weights = nullptr)
 {
@@ -250,8 +225,7 @@ StackMap snapshot(RE::TESObjectREFR* ref, WeightMap* weights = nullptr)
             auto* base  = item.object;
             auto* bound = base ? base->As<RE::TESBoundObject>() : nullptr;
             const auto count = stack.GetCount();
-            // Stacks the engine has decremented to zero stay in the chain. Left
-            // in, they read as inventory and get replayed into every mirror.
+            // Stacks the engine decremented to zero stay in the chain; left in, they replay into every mirror.
             if (!bound || count == 0) {
                 return true;
             }
@@ -286,15 +260,9 @@ StackMap diff(const StackMap& to, const StackMap& from)
     return out;
 }
 
-// How much of `live` the shared state already accounts for, stack by stack.
-//
-// Used to seed last_known for a container the plugin is adopting. Seeding it
-// empty makes the following pull read the container's whole inventory as a fresh
-// deposit, which is correct only when none of it came from the mirror. After a
-// load nothing is in last_known, so a box still holding last session's mirror
-// would be adopted a second time and double the shared state. Seeding the
-// overlap instead leaves exactly the part the shared state cannot explain -- the
-// player's actual deposit -- for the pull to adopt.
+// How much of `live` the shared state already accounts for. Seeds last_known when adopting a container. After a load, a
+// box still holding last session's mirror would be adopted twice and double the shared state. Seeding the overlap
+// leaves only the player's actual deposit.
 StackMap mirror_overlap(const StackMap& live, const StackMap& shared)
 {
     StackMap out;
@@ -342,11 +310,8 @@ std::vector<std::pair<StackKey, std::int64_t>> entries_for_base(const StackMap& 
     return out;
 }
 
-// Subtracts a withdrawal from the shared state, preferring the exact stack but
-// falling back to any variant of the same base object. Extra-data encoding can
-// drift by a byte across a push and re-read; a count that stays right while the
-// wrong variant's metadata is dropped is recoverable, a count that never comes
-// down duplicates the item into every other container.
+// Falls back to any variant of the same base object: extra-data encoding can drift by a byte across a push and
+// re-read, and a count that never comes down duplicates the item into every other container.
 void remove_from_shared(StackMap& shared, const StackKey& key, std::int64_t count)
 {
     if (auto it = shared.find(key); it != shared.end()) {
@@ -387,18 +352,10 @@ void pull_into_shared(StackMap& shared, const StackMap& delta)
     }
 }
 
-// Drops operations that only reshuffle which variant of a base object a member
-// holds without changing how many it holds -- but only where the shared state
-// has not moved for that object since this member was last mirrored.
-//
-// A stack that goes out through apply() and is read back can encode to slightly
-// different bytes than it went in as, and that shows up as "remove one Combat
-// Rifle, add one Combat Rifle". Emitting it would churn the same item in and out
-// forever. A player genuinely swapping one Combat Rifle for another produces the
-// identical shape, and dropping that one leaves two members holding different
-// physical items while the shared state counts one -- the next withdrawal then
-// deletes the other. `mirrored` separates them: re-encoding cannot have changed
-// the shared state, a swap must have.
+// Drops operations that only swap which variant of a base object a member holds, where the shared state has not moved
+// for it since the member was last mirrored. A stack pushed through apply() and read back can encode to different
+// bytes and look like remove-one/add-one forever. `mirrored` tells that from a real swap: re-encoding cannot change
+// the shared state, but a swap must. Dropping a real swap leaves members holding different items while shared counts one.
 void absorb_rekeys(StackMap& ops, const StackMap& shared, const StackMap& mirrored)
 {
     struct Tally {
@@ -423,8 +380,6 @@ void absorb_rekeys(StackMap& ops, const StackMap& shared, const StackMap& mirror
         return entries_for_base(shared, base) == entries_for_base(mirrored, base);
     });
 }
-
-// --- container mutation -----------------------------------------------------
 
 void add_stack(RE::TESObjectREFR*            ref,
                RE::TESBoundObject*           bound,
@@ -491,10 +446,8 @@ void apply_ops(RE::TESObjectREFR* ref, const StackMap& ops, const StackMap& live
             continue;
         }
 
-        // RemoveItem addresses a base object, not one stack of it. When the
-        // container holds several extra-data variants a partial removal deletes
-        // whichever the engine reaches first, so that object is torn down and
-        // replayed from the network's inventory instead of edited in place.
+        // RemoveItem addresses a base object, not one stack: with several extra-data variants a partial removal deletes
+        // whichever the engine reaches first, so the object is torn down and replayed from the network's inventory.
         if (entry.removals > 0 && variant_count(live, base) > 1) {
             remove_count(ref, bound, base_total(live, base));
             for (const auto& [key, count] : entries_for_base(share, base)) {
@@ -510,15 +463,9 @@ void apply_ops(RE::TESObjectREFR* ref, const StackMap& ops, const StackMap& live
     }
 }
 
-// --- reconcile --------------------------------------------------------------
-
-// What a restricted network will not accept is handed straight back to the
-// player rather than adopted or destroyed. Returns true if anything moved, in
-// which case the caller must re-read the container.
-//
-// Done here rather than by a filter script on each container because the ammo
-// box alone ships as ten seasonal skins, and its recipe builds a leveled list
-// rather than any one of them -- there is no single record to attach a script to.
+// Hands back what a restricted network refuses instead of adopting or destroying it; true if anything moved (the
+// caller must re-read the container). Not a filter script per container: the ammo box ships as ten seasonal skins and
+// its recipe builds a leveled list, so no single record exists to attach one to.
 bool bounce_rejected(const Pool& pool, RE::TESObjectREFR* ref, const StackMap& delta)
 {
     auto* player = RE::PlayerCharacter::GetSingleton();
@@ -576,9 +523,8 @@ double network_weight(const Pool& pool, RE::TESObjectREFR* member, WeightMap& we
     return weigh(pool.shared, weights);
 }
 
-// Hands back the part of a deposit that would carry the network past its
-// weight limit, the same way bounce_rejected hands back what a network refuses.
-// Returns true if anything moved, in which case the caller must re-read the container.
+// Hands back the part of a deposit past the weight limit, as bounce_rejected does; true if anything moved (the caller
+// must re-read the container).
 bool bounce_over_limit(const Pool& pool, RE::TESObjectREFR* ref, const StackMap& delta)
 {
     if (std::ranges::none_of(delta, [](const auto& entry) { return entry.second > 0; })) {
@@ -634,9 +580,8 @@ void pull_member(Pool& pool, RE::TESObjectREFR* ref, std::uint32_t form_id)
 
     auto it = pool.last_known.find(form_id);
     if (it == pool.last_known.end()) {
-        // First sighting this session: mirror into it, never read out of it. A
-        // container that reset while unloaded would otherwise report its whole
-        // mirrored inventory as a withdrawal and empty the network.
+        // First sighting this session: mirror into it, never read out of it. A container that reset while unloaded would
+        // report its whole mirrored inventory as a withdrawal.
         pool.last_known.emplace(form_id, std::move(live));
         return;
     }
@@ -670,11 +615,8 @@ void push_member(Pool& pool, RE::TESObjectREFR* ref, std::uint32_t form_id)
     auto live = snapshot(ref);
     auto ops  = diff(pool.shared, live);
 
-    // Never remove something the network merely refuses to hold. Such an item is
-    // absent from the shared inventory, so the diff wants it gone -- but acting
-    // on that destroys it. Only contents that predate the network reach here, as
-    // anything deposited since is bounced back to the player by pull_member;
-    // leaving them means an old box keeps whatever was already inside it.
+    // Never remove what the network merely refuses to hold. It is absent from the shared inventory, so the diff wants it
+    // gone, but removing it destroys it. Only pre-network contents reach here. pull_member bounces later deposits.
     if (pool.accepts) {
         std::erase_if(ops, [&](const auto& entry) {
             return entry.second < 0 && !passes_filter(entry.first.base, pool);
@@ -700,9 +642,8 @@ void push_member(Pool& pool, RE::TESObjectREFR* ref, std::uint32_t form_id)
         apply_ops(ref, ops, live, pool.shared);
     }
 
-    // Re-read instead of assuming the push landed. If the engine refused part of
-    // it, recording the intended state would make the next pull see the shortfall
-    // as a fresh deposit and multiply the item across every member.
+    // Re-read rather than assume the push landed: if the engine refused part of it, the next pull would see the
+    // shortfall as a deposit and multiply the item.
     pool.last_known[form_id] = snapshot(ref);
     pool.mirrored[form_id]   = pool.shared;
 }
@@ -729,10 +670,8 @@ void run_reconcile(Pool& pool, std::uint32_t trigger_form_id)
         }
     }
 
-    // Pull before pushing, always and from every member. A push is the shared
-    // state minus what the member already holds, so an unobserved change -- a
-    // bench eating components straight out of the workshop -- has to reach the
-    // shared state first or the push would hand the components back.
+    // Pull before pushing, from every member: a push is shared minus what the member holds, so an unobserved change
+    // (a bench eating workshop components) must reach shared first.
     std::vector<std::uint32_t> resolved;
     resolved.reserve(order.size());
     for (const auto form_id : order) {
@@ -768,9 +707,8 @@ void queue_reconcile(std::uint32_t trigger_form_id)
 
     auto* tasks = F4SE::GetTaskInterface();
     if (!tasks) {
-        // Deliberately not run inline: a withdrawal's event arrives before the
-        // engine commits the removal, so a snapshot taken now would read the
-        // item back in and re-share what the player just took.
+        // Not inline: a withdrawal's event arrives before the engine commits the removal, so a snapshot now would
+        // re-share what the player took.
         spdlog::warn("networks: no task interface; skipping reconcile");
         return;
     }
@@ -795,25 +733,13 @@ void register_member(std::uint32_t form_id, bool absorb_existing_contents)
     }
 
     if (absorb_existing_contents && !pool->last_known.contains(form_id)) {
-        // Reached through a transfer the player just made into a container the
-        // plugin has not mirrored yet. The first pull has to adopt what is
-        // inside, because seeding from the live contents would leave the deposit
-        // unaccounted for in the shared state and the following push would
-        // delete it.
-        //
-        // But it must adopt only the part the shared state cannot already
-        // explain. Seeding empty adopts everything, and after a load -- where
-        // last_known starts empty for every container -- a box still holding
-        // last session's mirror was adopted a second time, doubling the network
-        // and then pushing the doubled set to every member. That is the
-        // duplicate-on-load. The overlap with shared is what the mirror already
-        // accounts for; what is left over is the genuine deposit.
+        // Reached through a transfer into a container not mirrored yet: the first pull must adopt the deposit, but only the
+        // part the shared state cannot already explain (after a load a box holding last session's mirror was adopted
+        // twice, doubling the network).
         const auto live    = ref ? snapshot(ref) : StackMap{};
         auto       overlap = mirror_overlap(live, pool->shared);
 
-        // On a restricted network, seed the rejects as already-accounted-for so
-        // the first pull sees no deposit for them. They are not adopted, and
-        // pull_member's bounce is what actually gets them out of the container.
+        // On a restricted network the rejects are seeded as accounted for; pull_member's bounce removes them.
         if (pool->accepts) {
             for (const auto& [key, count] : live) {
                 if (!passes_filter(key.base, *pool)) {
@@ -822,8 +748,7 @@ void register_member(std::uint32_t form_id, bool absorb_existing_contents)
             }
         }
 
-        // Logged because this is the seam the duplicate-on-load came through:
-        // adopting more than the container's new stacks is the thing to catch.
+        // Logged to catch adopting more than the container's new stacks.
         spdlog::info("networks[{}]: adopting {:08X} - {} live stack(s), {} already mirrored, "
                      "{} to adopt",
                      pool->name, form_id, live.size(), overlap.size(),
@@ -850,18 +775,10 @@ void forget_member(std::uint32_t form_id)
     pool->mirrored.erase(form_id);
 }
 
-// --- hover ------------------------------------------------------------------
-
-// ContainerMenu fills itself from the container's own inventory the instant it
-// opens, so a reconcile that starts at the open event is already a frame behind
-// what the player is looking at. Sampling the crosshair gets ahead of that: a
-// member reconciles while it is still just being looked at, and is correct by
-// the time it is activated.
-//
-// The pick never calls bhkPickData::GetHitFraction(). That reads a fraction off a
-// collector-owned result that neither pickFailed nor HasHit() speaks for, and it
-// faults on a null dereference. Only the NiAVObject that Pick() returns is used here, the same
-// subset FusionTools' aim inspector relies on.
+// ContainerMenu fills from the container's inventory the instant it opens, so reconciling at the open event is a frame
+// late. Sampling the crosshair reconciles a member while it is only being looked at.
+// The pick never calls bhkPickData::GetHitFraction(): it reads a collector-owned result that neither pickFailed nor
+// HasHit() covers and faults on null. Only the NiAVObject Pick() returns is used, as in FusionTools' aim inspector.
 constexpr auto  kHoverInterval{ std::chrono::milliseconds{ 250 } };
 constexpr float kHoverRayLength{ 1000.0F };
 
@@ -917,8 +834,6 @@ void start_hover_watch()
     static std::once_flag ticking;
     std::call_once(ticking, [] { fusionframework::task::Every(kHoverInterval, []() -> bool { return Context::get().seeded; }, poll_hover); });
 }
-
-// --- sinks ------------------------------------------------------------------
 
 class ContainerSink final : public RE::BSTEventSink<RE::TESContainerChangedEvent> {
 public:
@@ -1013,20 +928,14 @@ public:
                 return RE::BSEventNotifyControl::kContinue;
             }
             register_member(ref->GetFormID(), false);
-            // Inline, not queued: the menu reads the container's inventory as it
-            // opens, so a reconcile deferred to the task queue lands a frame after
-            // the player is already looking at stale contents. Nothing is mid-
-            // commit at an open the way it is during a withdrawal, which is what
-            // queue_reconcile's deferral exists for. This is what B21_TheBank
-            // does at the same point (activate_bank_container_for_menu).
+            // Inline, not queued: the menu reads the container's inventory as it opens, and nothing is mid-commit at an open
+            // the way it is during a withdrawal (why queue_reconcile defers).
             run_reconcile(*pool, ref->GetFormID());
             return RE::BSEventNotifyControl::kContinue;
         }
 
-        // Crafting and construction take components out of the workshop without
-        // any container the player opened; the close of the menu that spent them
-        // is the reliable point to notice. Only workbench sources are spent that
-        // way -- they are what every bench reads.
+        // Crafting and construction spend workshop components without an opened container; the menu close is the reliable
+        // point to notice. Only workbench sources are spent that way.
         for (const auto& pool : Context::get().pools) {
             if (pool.workbench_source) {
                 queue_reconcile(pool.home_id);
@@ -1139,10 +1048,7 @@ void OnGameLoaded()
             continue;
         }
 
-        // A home reference is persistent, so its inventory is whatever the save
-        // says it is. That makes it the shared state's home: no side file, and a
-        // load can never bring the mirror back out of step with the save it came
-        // from.
+        // A home reference is persistent: its inventory is whatever the save says, so no side file is needed.
         pool.members.push_back(pool.home_id);
         pool.shared                 = snapshot(home);
         pool.last_known[pool.home_id] = pool.shared;

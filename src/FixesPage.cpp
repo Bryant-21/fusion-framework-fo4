@@ -45,7 +45,7 @@ void Toggle(bool value, const char* key, const std::string& label, const std::st
     w::Tooltip(Text("Restart the game for this to work.").c_str());
 }
 
-// A FusionUI.toml [Gamepad] key as a combo of (value, label); an unknown value shows as the first option, the default.
+// An unknown value shows as the first option, the default.
 void GamepadChoice(const char* id, const char* key, const std::string& tip,
                    std::initializer_list<std::pair<const char*, std::string>> options)
 {
@@ -218,6 +218,10 @@ public:
         w::Tooltip(Text("Menus change their look to match your Pip-Boy.").c_str());
         w::Heading(Text("Color scheme"));
         StyleChoice("##scheme", choice.colorScheme, gs::kColorSchemes);
+        w::Heading(Text("Colorblind"));
+        if (auto colorblind = fusionui::colorblind::Saved(); StyleChoice("##colorblind", colorblind, gs::kColorblindModes))
+            fusionui::colorblind::Save(colorblind);
+        w::Tooltip(Text("Enemies, friends, quests and map locations in colors every color vision tells apart, in the HUD and the map. Your HUD color and color scheme stay.").c_str());
         w::Heading(Text("Highlight color"));
         bool automatic = gs::ParseHighlight(choice.highlight) == 0;
         const bool highlightClicked = w::Switch(Text("Automatic (a darker shade of the HUD color)").c_str(), automatic);

@@ -26,7 +26,6 @@ constexpr Mode EffectiveMode(std::optional<Mode> configured, std::uint8_t suppor
     return configured && (supported & Bit(*configured)) ? *configured : fallback;
 }
 
-// The first system the character belongs to, else the first fallback system (belongs is null), else none.
 struct Candidate {
     bool fallback;
     bool belongs;

@@ -11,8 +11,8 @@
 #include <vector>
 
 namespace fusionui::screens::hud {
-    // Daily Ops report (dailyopshud.swf DailyOpsModalManager): a full-screen modal, not part of the HUD.
-    // Initiate, Paladin, Elder: rank shields `dailyops.rank.*` (FO76 tints them #2B7FC0).
+    // Daily Ops report: a full-screen modal, not part of the HUD.
+    // Initiate, Paladin, Elder: rank shields `dailyops.rank.*` (tinted #2B7FC0).
     inline constexpr std::string_view kDailyOpsRankIcons[] = {"dailyops.rank.initiate", "dailyops.rank.paladin", "dailyops.rank.elder"};
     struct DailyOpsRank {
         std::string title;  // "PALADIN"
@@ -39,10 +39,10 @@ namespace fusionui::screens::hud {
         std::string viewRewards = "VIEW REWARDS", exit = "EXIT";
         float age = 0.0F;  // since this page opened
     };
-    // A rank entry's pose (DORankEntry, sprite 56). A just-earned rank shows locked until it activates: its
-    // lock plays "unlock" once the ranks are in (report frame 65), then 1.5 s + 0.8 s per earlier unearned
-    // rank later the lock fades and the entry plays "activate" (icon, title and time grow from their locked
-    // scales with a bounce and a #1E92CB glow), then loops "on" (the glow breathes over 120 frames).
+    // A rank entry's pose. A just-earned rank shows locked until it activates. Its lock plays "unlock" once the
+    // ranks are in (kDailyOpsRanksIn). Then, 1.5 s + 0.8 s per earlier unearned rank later,
+    // the lock fades and the entry plays "activate" (icon, title and time grow from their locked scales with a
+    // bounce and a #1E92CB glow). After that it loops "on" (the glow breathes over 120 frames).
     // Scales are relative to the earned layout; `lock` is the lock body's scale over its locked 0.25.
     struct DailyOpsRankPose {
         float icon = 1.0F, title = 1.0F, time = 1.0F;  // locked: 0.716, 0.596, 0.85
@@ -86,7 +86,7 @@ namespace fusionui::screens::hud {
         }
         pose = {at(kIcon, 1), at(kTitle, 1), at(kTime, 1), 0, 0, IM_COL32(30, 146, 203, 255), 0, 1, 1, 0};
         if (state == DailyOpsRank::State::Locked) return pose;
-        // LockIcon_mc: "unlock" grows the body 0.25 -> 0.387 (frame 29) -> 0.375 and lifts it up-left 16, holds,
+        // The lock: "unlock" grows the body 0.25 -> 0.387 -> 0.375 and lifts it up-left 16, holds,
         // then "fadeOut" over 10 frames at activation.
         const float unlock = reportFrame - kDailyOpsRanksIn + 2.0F;
         const float activate = reportFrame - (kDailyOpsRanksIn + 45.0F + 24.0F * static_cast<float>(unearnedBefore)) + 2.0F;

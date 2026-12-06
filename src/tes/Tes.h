@@ -1,5 +1,5 @@
 #pragma once
-// Shared Elder Scrolls runtime (resources, progression, weapon/shield selection), moved from B21_TES. Each part
+// Shared Elder Scrolls runtime (resources, progression, weapon/shield selection). Each part
 // installs its hooks only once something needs it: a consumer registered rules or resource pools, or a loaded
 // plugin carries converted shield keywords.
 

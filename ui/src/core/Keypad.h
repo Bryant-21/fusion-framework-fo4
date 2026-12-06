@@ -1,6 +1,5 @@
 #pragma once
-// Engine-free rules of the keypad (FO76 keypadmenu's 4 x 3 key grid: KeypadInfoData row / column), shared by
-// the fo76 widget, Tales and the tests. Keys run 1 2 3 / 4 5 6 / 7 8 9 / DEL 0 ENTER.
+// A 4 x 3 key grid; keys run 1 2 3 / 4 5 6 / 7 8 9 / DEL 0 ENTER.
 #include <algorithm>
 #include <array>
 #include <string>
@@ -15,7 +14,7 @@ namespace fusionui::core::keypad {
 
     struct Outcome {
         enum class Kind { None, Submit, Cancel } kind = Kind::None;
-        std::string code;  // the entered digits on Submit
+        std::string code;
     };
 
     struct Model {
@@ -63,7 +62,6 @@ namespace fusionui::core::keypad {
             return {};
         }
 
-        // "1 2 _ _": the entered digits, then an underscore per digit still to enter.
         std::string Readout() const {
             std::string out;
             for (int i = 0; i < digits; ++i) {

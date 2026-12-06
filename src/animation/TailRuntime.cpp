@@ -141,7 +141,6 @@ namespace bridge::beasttail
                 { native.translate[0], native.translate[1], native.translate[2] }, native.scale };
         }
 
-        // A skin bone's name: its node's, or for a flattened-tree bone (no node) the tree entry its world pointer is in.
         const char* BoneName(const SkinInstance& skin, std::uint32_t index, const RE::BSFlattenedBoneTree* flat)
         {
             if (const auto* node = skin.bones.data[index]) {
@@ -169,8 +168,6 @@ namespace bridge::beasttail
             }) != lower.end();
         }
 
-        // `report` collects, for the log, every TailBone* node in the 3D and every skinned shape that mentions a tail, with
-        // why it was not taken.
         std::unique_ptr<Live> Discover(RE::NiAVObject* root, std::string& report)
         {
             const RE::BSFlattenedBoneTree* flat{};

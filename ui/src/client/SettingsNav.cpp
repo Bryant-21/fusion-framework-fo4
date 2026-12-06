@@ -45,7 +45,6 @@ namespace fusionui::client::settingsnav {
             ImGui::SetNavCursorVisibleAfterMove();
         }
 
-        // A child with controls of its own; one without (a scroll-only card) stays a single item, entered with A.
         bool IsPageChild(const ImGuiWindow* child, const State& s) {
             return child->Active && (child->Flags & ImGuiWindowFlags_ChildWindow) && !(child->ChildFlags & ImGuiChildFlags_NavFlattened) &&
                    child->DC.NavLayersActiveMask && child != s.body && Inside(child, s.body);

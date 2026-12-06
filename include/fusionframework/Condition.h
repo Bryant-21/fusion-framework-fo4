@@ -61,11 +61,12 @@ struct Rules {
     // Condition the worn armor loses when `incoming` (may be empty) hits the limb it protects. Game thread.
     float (*armorLoss)(const EquipmentSelection& armor, const RE::BGSObjectInstanceT<RE::TESObjectWEAP>& incoming){};
     // How the engine's own power armor wear on the piece is scaled. Called before the engine locks the inventory, so
-    // it may read other stacks and roll dice. Null: the engine's wear as is.
+    // it may read other stacks and roll dice. Null keeps the engine's wear unchanged.
     PowerArmorLoss (*powerArmorLoss)(const EquipmentSelection& piece){};
-    // Starting condition (0..2) of an NPC's weapon stack that has none yet. nullopt: try again when the actor next loads.
+    // Starting condition (0..2) of an NPC's weapon stack that has none yet. nullopt means try again when the actor next
+    // loads.
     std::optional<float> (*startingCondition)(RE::Actor& actor, const EquipmentSelection& weapon){};
-    // The health the engine's weapon damage and armor rating formulas see for an item at `health`. Null: the item's
+    // The health the engine's weapon damage and armor rating formulas see for an item at `health`. Null uses the item's
     // own, which is vanilla scaling.
     float (*combatHealth)(float health){};
 };

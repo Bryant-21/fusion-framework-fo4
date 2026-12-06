@@ -1,5 +1,5 @@
 #pragma once
-// Drawing helpers shared by the fo76 HUD sources (stage units, FO76 1920 x 1080).
+// Drawing helpers shared by the fo76 HUD sources (stage units, 1920 x 1080).
 #include "fusionui/Common.h"
 #include "fusionui/Icons.h"
 #include "fusionui/fo4/Hud.h"
@@ -40,7 +40,7 @@ namespace fusionui::fo76::hud::draw {
         return out;
     }
 
-    // Groups FO76 moves as a whole (the power-armor layout) draw their usual numbers under a shift.
+    // Groups the layout moves as a whole (the power-armor layout) draw their usual numbers under a shift.
     // Thread-local, kept in FusionFramework.dll so every module drawing a group sees the same shift.
     ImVec2& GroupShift();
     struct Shifted {
@@ -48,8 +48,8 @@ namespace fusionui::fo76::hud::draw {
         ~Shifted() { GroupShift() = {}; }
     };
 
-    // The Flash filters an element carries: `outer` on the clip, `inner` on its text field (FO76 nests a
-    // black kShadow clip round a kHalo text field). Meters, cards, the compass band and dividers carry none.
+    // The filters an element carries: `outer` on the element, `inner` on its text (a black kShadow round a
+    // kHalo text). Meters, cards, the compass band and dividers have none.
     struct Fx {
         const DropShadow* outer = nullptr;
         const DropShadow* inner = nullptr;
@@ -75,7 +75,7 @@ namespace fusionui::fo76::hud::draw {
         draw(0.0F, 0.0F, color);
     }
 
-    // Text placed by its cap top and cap height, as FO76's layout is measured.
+    // Text placed by its cap top.
     inline void Caps(float x, float capTop, float capHeight, std::string_view text, ImU32 color, bool bold = false,
                      Align align = Align::Left, float spacing = 0.0F, Fx fx = {}) {
         const float size = capHeight / kCapEm;
@@ -86,7 +86,7 @@ namespace fusionui::fo76::hud::draw {
     inline float CapsWidth(float capHeight, std::string_view text, bool bold = false, float spacing = 0.0F) {
         return fo4::TextWidth(capHeight / kCapEm, text, bold, spacing);
     }
-    // Caps under one of the SWF's own DropShadow filters (Filters.h).
+    // Caps under one of the DropShadow filters (Filters.h).
     inline void FilteredCaps(const DropShadow& shadow, float x, float capTop, float capHeight, std::string_view text, ImU32 color,
                              float alpha, bool bold = false, Align align = Align::Left) {
         const float px = fo4::Px(1.0F);
@@ -96,7 +96,7 @@ namespace fusionui::fo76::hud::draw {
         Caps(x, capTop, capHeight, text, Fade(color, alpha), bold, align);
     }
 
-    // Inclusive pixel boxes, as measured.
+    // Inclusive pixel boxes.
     inline void Box(float x0, float y0, float x1, float y1, ImU32 color) {
         fo4::Canvas()->AddRectFilled(fo4::Stage(x0 + GroupShift().x, y0 + GroupShift().y),
                                      fo4::Stage(x1 + 1 + GroupShift().x, y1 + 1 + GroupShift().y), color);
@@ -109,7 +109,7 @@ namespace fusionui::fo76::hud::draw {
         Box(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill);
     }
 
-    // Icons take the HUD tint; full-colour pack art (currencies) ignores it. Shadow taps tint the icon's
+    // Icons take the HUD tint, but full-colour pack art (currencies) ignores it. Shadow taps tint the icon's
     // shape, so a full-colour icon wants icons::Draw's own hard shadow instead.
     // `angle` turns the art clockwise (radians), `mirror` flips it left to right.
     inline void Icon(std::string_view key, float cx, float cy, float size, ImU32 tint, float alpha, Fx fx = {}, float angle = 0.0F,
@@ -129,12 +129,12 @@ namespace fusionui::fo76::hud::draw {
         return ch(IM_COL32_R_SHIFT) | ch(IM_COL32_G_SHIFT) | ch(IM_COL32_B_SHIFT) | ch(IM_COL32_A_SHIFT);
     }
 
-    // A meter fill with FO76's 1-unit darker rim (top (212,158,60) on the cream fill, (206,66,52) on red).
+    // A meter fill with a 1-unit darker rim (top (212,158,60) on the cream fill, (206,66,52) on red).
     inline void Fill(float x0, float y0, float x1, float y1, ImU32 color, float alpha, bool rim = true) {
         if (x1 < x0) return;
         Box(x0, y0, x1, y1, Fade(color, alpha));
         if (!rim) return;
-        // The rim is the fill darkened in its own hue (211,208,157 on 255,255,194, measured in game); an amber pull
+        // The rim is the fill darkened in its own hue (211,208,157 on 255,255,194); an amber pull
         // turns light HUD colours red.
         const auto edge = Fade(Mix(color, IM_COL32(0, 0, 0, (color >> IM_COL32_A_SHIFT) & 0xFF), 0.17F), alpha);
         Box(x0, y0, x1, y0, edge);
@@ -143,16 +143,15 @@ namespace fusionui::fo76::hud::draw {
         Box(x1, y0 + 1, x1, y1 - 1, edge);
     }
 
-    // Fill inset from the frame per meter (FO76 varies it), the rim, and the frame's own opacity.
     struct Inset {
         float side = 3, top = 3, bottom = 3;
         bool rim = true;
-        float frame = 1.0F;    // track and outline opacity
+        float frame = 1.0F;  // track and outline opacity
         float outline = 1.0F;  // outline opacity on top of `frame`
     };
-    // FO76 meter: 1-unit black outline round a #181c1d 45% track, then the fill. `fromRight` empties from the left.
-    // `trail` (> fill) is recent damage: EnemyHealthOptionalBar (Optional_mc) behind the fill, 78.7% of its height
-    // and at half brightness (ColorTransform 0.5, 0.5, 0.5).
+    // Meter: 1-unit black outline round a #181c1d 45% track, then the fill. `fromRight` empties from the left.
+    // `trail` (> fill) is recent damage, behind the fill, 78.7% of its height
+    // and at half brightness.
     inline void Meter(float x0, float y0, float x1, float y1, float fill, ImU32 color, float alpha, bool fromRight = false,
                       Inset inset = {}, float trail = -1.0F) {
         Panel(x0, y0, x1, y1, Fade(kTrack, alpha * inset.frame), Fade(IM_COL32(0, 0, 0, 255), alpha * inset.frame * inset.outline));
@@ -171,7 +170,6 @@ namespace fusionui::fo76::hud::draw {
         else Fill(inner0, top, inner0 + width, bottom, color, alpha, inset.rim);
     }
 
-    // Longest prefix of `text` (plus "...") that fits `width` at `capHeight`.
     inline std::string Ellipsize(std::string_view text, float capHeight, float width, bool bold = false) {
         if (CapsWidth(capHeight, text, bold) <= width) return std::string(text);
         std::string out(text);

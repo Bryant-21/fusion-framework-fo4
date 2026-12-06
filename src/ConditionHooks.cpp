@@ -23,7 +23,6 @@ std::mutex installMutex;
 detail::Ordered<EquipBlocker> blockers;
 detail::Ordered<ArmorRatingModifier> ratingModifiers;
 
-// --- Actor::EquipObject ---------------------------------------------------------------------------------------------
 using EquipActor = void (*)(RE::Actor*, const RE::BGSObjectInstance&, RE::ObjectEquipParams&);
 EquipActor originalEquip{};
 
@@ -72,7 +71,6 @@ bool InstallEquipGuard()
     return true;
 }
 
-// --- weapon damage and armor rating ---------------------------------------------------------------------------------
 using WeaponDamage = float (*)(const RE::TESForm*, const RE::TESObjectWEAP::InstanceData*, const RE::TESAmmo*, float, float);
 using ArmorBonus = float (*)(float, const RE::TESObjectARMO*, const RE::TBO_InstanceData*);
 WeaponDamage weaponDamage{};
@@ -112,7 +110,6 @@ bool InstallCombatHooks()
     return true;
 }
 
-// --- power armor ----------------------------------------------------------------------------------------------------
 using DamageLimb = void (*)(RE::Actor&, const RE::HitData&, RE::BGSBodyPart&);
 using WriteHealth = void (*)(RE::BGSInventoryItem::SetHealthFunctor*, RE::TESBoundObject&, RE::BGSInventoryItem::Stack&);
 DamageLimb damageLimb{};

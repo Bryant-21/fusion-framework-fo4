@@ -29,7 +29,6 @@ namespace fusionui::perf {
         std::atomic<const FUSIONUI_HostApi*> hostApi{};
         const FUSIONUI_HostApi* Api() { return hostApi.load(std::memory_order_acquire); }
 
-        // Metrics constructed in this module; each resolves to a host handle once a host exists.
         struct Local {
             std::string id, label, group;
             std::uint32_t unit{}, flags{};
@@ -171,7 +170,6 @@ namespace fusionui::perf {
             return row && row->hasValue ? FormatValue(row->current, row->unit) : "n/a";
         }
 
-        // `values` gives the caption's statistics, `series` the trace.
         void Graph(const char* id, const std::vector<float>& values, const std::vector<float>& series, const char* caption,
                    float height) {
             if (values.empty() || series.empty()) {

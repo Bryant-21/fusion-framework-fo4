@@ -1,5 +1,4 @@
 #pragma once
-// Run-cut item silhouettes (hud::IconRun, as Tales' rendered item icons are cut) fitted into an icon box.
 #include "fusionui/screens/IconRun.h"
 
 #include <imgui.h>
@@ -13,11 +12,10 @@
 
 namespace fusionui::core::iconruns {
     struct Fit {
-        int x0 = 0, y0 = 0;          // the drawn pixels' top-left on the run grid
+        int x0 = 0, y0 = 0;  // the drawn pixels' top-left on the run grid
         float unit = 0, left = 0, top = 0;
     };
 
-    // Fits the drawn pixels (not the whole grid) into a `box` square centred on (cx, cy), keeping their aspect.
     inline std::optional<Fit> FitRuns(std::span<const screens::hud::IconRun> runs, float cx, float cy, float box) {
         int x0 = std::numeric_limits<int>::max(), y0 = x0, x1 = std::numeric_limits<int>::min(), y1 = x1;
         for (const auto& r : runs) {
@@ -76,7 +74,6 @@ namespace fusionui::core::iconruns {
         return out;
     }
 
-    // Pixels of equal alpha along a row go out as one rectangle; each pixel's coverage scales tint's alpha.
     inline void DrawCoverage(ImDrawList* list, const Coverage& cover, ImU32 tint) {
         const float alpha = static_cast<float>((tint >> IM_COL32_A_SHIFT) & 0xFF);
         for (int y = 0; y < cover.height; ++y) {
@@ -94,7 +91,6 @@ namespace fusionui::core::iconruns {
         }
     }
 
-    // `to` maps the style's own coordinates to screen points (fo4::Stage, hudDraw::At) by a scale and an offset.
     template <class ToScreen>
     void DrawRuns(ImDrawList* list, std::span<const screens::hud::IconRun> runs, float cx, float cy, float box, ImU32 tint, ToScreen to) {
         const auto fit = FitRuns(runs, cx, cy, box);
@@ -104,7 +100,6 @@ namespace fusionui::core::iconruns {
         DrawCoverage(list, Rasterize(runs, fit->x0, fit->y0, origin.x + sx * fit->left, origin.y + sy * fit->top, sx * fit->unit, sy * fit->unit), tint);
     }
 
-    // The whole `grid`-cell square spans `size` centred on (cx, cy) (a HUD weapon silhouette keeps its place in the grid).
     template <class ToScreen>
     void DrawGrid(ImDrawList* list, std::span<const screens::hud::IconRun> runs, int grid, float cx, float cy, float size, ImU32 tint, ToScreen to) {
         if (grid <= 0) return;
