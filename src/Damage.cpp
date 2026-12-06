@@ -4,9 +4,15 @@
 
 #include "GameIDs.h"
 #include "Ordered.h"
+#include "fixes/PatchRuntime.h"
+#include <REL/Trampoline.h>
+
+#include <atomic>
+#include <cmath>
 
 namespace fusionframework::damage {
 namespace {
+using HealthFn = void (*)(RE::Actor*, RE::HitData*);
 using CriticalFn = float (*)(RE::HitData*);
 
 // Each damage type's value is multiplied by CollectDamage's own damage mult, which lives on its stack.
@@ -27,6 +33,51 @@ std::mutex installMutex;
 CriticalFn originalCritical{};
 DamageTypeFn originalDamageType{};
 ResistancesFn originalResistances{};
+HealthFn originalHealth{};
+REL::Trampoline healthTrampoline{ "FusionFramework_HealthDamage" };
+detail::Ordered<HealthModifier> healthModifiers;
+std::atomic<bool> tracePlayerHealth{false};
+
+void HealthHook(RE::Actor* target, RE::HitData* hit)
+{
+    using enum RE::HitData::Flag;
+    if (target && hit && std::isfinite(hit->healthDamage) && hit->healthDamage > 0.0F &&
+        hit->flags.none(kPredictDamage, kPredictBaseDamage)) {
+        const auto aggressor = hit->aggressor.get();
+        std::uint32_t limb;
+        // Preserve the field observed on the OG task path by IIF. The shared
+        // CommonLib declaration names the slot differently.
+        std::memcpy(&limb, reinterpret_cast<const std::byte*>(hit) + 0xD0, sizeof(limb));
+        HealthHit context{
+            *target, aggressor.get(),
+            hit->weapon.object ? hit->weapon.object->As<RE::TESObjectWEAP>() : nullptr,
+            hit->weapon.instanceData.get(), hit->ammo, static_cast<std::uint32_t>(hit->flags.get()),
+            limb, hit->healthDamage
+        };
+        healthModifiers.ForEach([&](HealthModifier modifier) {
+            const auto result = modifier(context);
+            if (std::isfinite(result) && result >= 0.0F) context.amount = result;
+        });
+        const float input = hit->healthDamage;
+        hit->healthDamage = context.amount;
+        if (context.amount != input && tracePlayerHealth.load(std::memory_order_relaxed) && target->IsPlayerRef()) {
+            static std::atomic<unsigned> samples{0};
+            const auto sample = samples.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (sample <= 64) {
+                const auto* values = RE::ActorValue::GetSingleton();
+                if (values && values->health) {
+                    const float before = target->GetActorValue(*values->health);
+                    originalHealth(target, hit);
+                    const float after = target->GetActorValue(*values->health);
+                    spdlog::info("health damage: sample={} limb={} input={} submitted={} hp_before={} hp_after={} hp_loss={}",
+                        sample, context.limb, input, context.amount, before, after, before - after);
+                    return;
+                }
+            }
+        }
+    }
+    originalHealth(target, hit);
+}
 
 // The callers read healthDamage right after DetermineCriticalDamage, which computes the crit from it.
 float CriticalHook(RE::HitData* hit)
@@ -83,6 +134,36 @@ bool InstallOnce(REL::VariantID id, Function replacement, Function& original, co
     spdlog::info("{}: detour installed", name);
     return true;
 }
+}
+
+void EnablePlayerHealthTrace() noexcept
+{
+    tracePlayerHealth.store(true, std::memory_order_relaxed);
+}
+
+bool AddHealthModifier(std::int32_t order, HealthModifier modifier)
+{
+    if (!modifier) return false;
+    const std::scoped_lock lock(installMutex);
+    if (!originalHealth) {
+        constexpr auto feature = "health damage";
+        if (REX::FModule::GetExecutingModule().GetFileVersion() != REL::Version(1, 10, 163, 0)) {
+            spdlog::warn("{} unchanged: only OG 1.10.163 is verified", feature);
+            return false;
+        }
+        constexpr std::array<std::uint8_t, 13> expected{
+            0xE8, 0xCA, 0x08, 0x0A, 0x00, 0x48, 0x85, 0xFF, 0x74, 0x36, 0x48, 0x8B, 0xCF
+        };
+        const auto base = reinterpret_cast<std::uintptr_t>(::GetModuleHandleW(nullptr));
+        const auto site = base + 0xD60D61;
+        if (!base || !fusionfixes::VerifySite(feature, site, expected)) return false;
+        healthTrampoline.create(16);
+        originalHealth = reinterpret_cast<HealthFn>(base + 0xE01630);
+        healthTrampoline.write_call<5>(site, &HealthHook);
+        spdlog::info("{}: OG task call installed", feature);
+    }
+    healthModifiers.Add(order, modifier);
+    return true;
 }
 
 bool AddHitModifier(std::int32_t order, HitModifier modifier)
