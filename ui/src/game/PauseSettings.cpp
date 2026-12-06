@@ -337,7 +337,7 @@ void AddEntry(Entry entry)
 namespace fusionui::game::PauseSettings {
 void Install()
 {
-    pause::AddEntry({.id = std::string(pause::kSettingsId), .label = "FUSION SETTINGS", .shown = [] { return !SettingsPanels().empty(); },
+    pause::AddEntry({.id = std::string(pause::kSettingsId), .label = fusionui::localization::Text("Fusion settings"), .shown = [] { return !SettingsPanels().empty(); },
         .activate = [] {
             // Settings bring their own cursor and pause; a pause menu left open under them would keep its own
             // cursor and input as well. The title menu stays open under them (its input is stopped) to come back to.

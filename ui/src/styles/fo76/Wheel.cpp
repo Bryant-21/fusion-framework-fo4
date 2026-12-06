@@ -5,6 +5,7 @@
 #include "core/InventoryRows.h"
 #include "fusionui/fo76/Theme.h"
 #include "styles/fo76/HudDraw.h"
+#include "kit/Localization.h"
 
 #include <algorithm>
 #include <cmath>
@@ -184,30 +185,36 @@ namespace fusionui::fo76::wheel {
         void Tab(const Model& m, float alpha) {
             auto* list = fo4::Canvas();
             const int first = list->VtxBuffer.Size;
-            CornerPlate(m.tab);
+            const auto tab = m.tab == "FAVORITES" ? localization::Text("Favorites") : localization::Text(m.tab);
+            CornerPlate(tab);
             for (int i = first; i < list->VtxBuffer.Size; ++i) list->VtxBuffer[i].col = Alpha(list->VtxBuffer[i].col, alpha);
         }
 
-        std::vector<fo4::Hint> HintRow(const Model& m, const cw::Facts& facts) {
+        std::vector<fo4::Hint> HintRow(const Model& m, const cw::Facts& facts, std::vector<std::string>& labels) {
             const bool pad = common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD;
             const int s = m.state.selected;
             const bool repairable = s >= 0 && s < cw::kSlots && m.slots[static_cast<std::size_t>(s)].condition >= 0.0F;
             std::vector<fo4::Hint> row;
+            labels.reserve(16);
+            const auto add = [&](std::uint32_t button, const char* key, std::string_view label) {
+                labels.push_back(localization::Text(label));
+                row.push_back({button, key, labels.back().c_str()});
+            };
             for (const auto hint : cw::Hints(m.state, facts, pad, repairable, static_cast<int>(m.wheels.size()))) {
                 switch (hint) {
-                case cw::Hint::Tent: row.push_back({FUSIONUI_PAD_Y, "T", "Survival Tent"}); break;
-                case cw::Hint::Scroll: row.push_back({common::kNoPad, "Mousewheel", "Scroll"}); break;
-                case cw::Hint::Select: row.push_back({static_cast<std::uint32_t>(m.state.listOpen ? FUSIONUI_PAD_A : FUSIONUI_PAD_RS), "Space", "Select"}); break;
-                case cw::Hint::Use: row.push_back({FUSIONUI_PAD_A, "Space", "Use"}); break;
-                case cw::Hint::Change: row.push_back({static_cast<std::uint32_t>(m.wheels.size() > 1 ? FUSIONUI_PAD_X : FUSIONUI_PAD_RB), "C", "Change"}); break;
-                case cw::Hint::Inspect: row.push_back({FUSIONUI_PAD_RS, "X", "Inspect"}); break;
-                case cw::Hint::InspectRepair: row.push_back({FUSIONUI_PAD_RS, "X", "Inspect/Repair"}); break;
-                case cw::Hint::Back: row.push_back({FUSIONUI_PAD_B, "Tab", "Back"}); break;
-                case cw::Hint::Wheel: row.push_back({FUSIONUI_PAD_LB, "Mousewheel", "Wheel"}); break;
-                case cw::Hint::Rename: row.push_back({common::kNoPad, "R", m.renaming ? "Done" : "Rename"}); break;
-                case cw::Hint::Category: row.push_back({FUSIONUI_PAD_LB, "Left/Right", "Category"}); break;
-                case cw::Hint::Sort: row.push_back({FUSIONUI_PAD_X, "F1", "Sort"}); break;
-                case cw::Hint::LeftHand: row.push_back({FUSIONUI_PAD_LS, "G", "Left Hand"}); break;
+                case cw::Hint::Tent: add(FUSIONUI_PAD_Y, "T", "Survival Tent"); break;
+                case cw::Hint::Scroll: add(common::kNoPad, "Mousewheel", "Scroll"); break;
+                case cw::Hint::Select: add(static_cast<std::uint32_t>(m.state.listOpen ? FUSIONUI_PAD_A : FUSIONUI_PAD_RS), "Space", "Select"); break;
+                case cw::Hint::Use: add(FUSIONUI_PAD_A, "Space", "Use"); break;
+                case cw::Hint::Change: add(static_cast<std::uint32_t>(m.wheels.size() > 1 ? FUSIONUI_PAD_X : FUSIONUI_PAD_RB), "C", "Change"); break;
+                case cw::Hint::Inspect: add(FUSIONUI_PAD_RS, "X", "Inspect"); break;
+                case cw::Hint::InspectRepair: add(FUSIONUI_PAD_RS, "X", "Inspect/Repair"); break;
+                case cw::Hint::Back: add(FUSIONUI_PAD_B, "Tab", "Back"); break;
+                case cw::Hint::Wheel: add(FUSIONUI_PAD_LB, "Mousewheel", "Wheel"); break;
+                case cw::Hint::Rename: add(common::kNoPad, "R", m.renaming ? "Done" : "Rename"); break;
+                case cw::Hint::Category: add(FUSIONUI_PAD_LB, "Left/Right", "Category"); break;
+                case cw::Hint::Sort: add(FUSIONUI_PAD_X, "F1", "Sort"); break;
+                case cw::Hint::LeftHand: add(FUSIONUI_PAD_LS, "G", "Left Hand"); break;
                 }
             }
             return row;
@@ -225,15 +232,15 @@ namespace fusionui::fo76::wheel {
             list.Select(m.state.listIndex);
             // The owner types the search; the field only shows it.
             std::string search = m.state.search;
-            fusionui::screens::Panel panel{.title = m.listTitle};
-            panel.pager = std::format("Sort: {}", cw::SortLabel(m.state.sort));
+            fusionui::screens::Panel panel{.title = localization::Text(m.listTitle)};
+            panel.pager = std::format("{}: {}", localization::Text("Sort"), localization::Text(cw::SortLabel(m.state.sort)));
             panel.search = &search;
-            panel.searchHint = "Search";
+            panel.searchHint = localization::Text("Search");
             std::vector<std::string> tabs;
-            for (int i = 0; i < cw::kCategories; ++i) tabs.emplace_back(cw::CategoryLabel(static_cast<cw::Category>(i)));
+            for (int i = 0; i < cw::kCategories; ++i) tabs.emplace_back(localization::Text(cw::CategoryLabel(static_cast<cw::Category>(i))));
             fusionui::fo76::TabBar(tabs, static_cast<int>(m.state.category), {}, "Left)", "Right)");
             fusionui::fo76::InventoryPanel(Side::Other, panel, items, list, true, Nav{});
-            if (items.empty()) ShadowText(1345.0F, 330.0F, 25.0F, m.noItems, theme::Hud(theme::Ink));
+            if (items.empty()) ShadowText(1345.0F, 330.0F, 25.0F, localization::Text(m.noItems), theme::Hud(theme::Ink));
         }
 
         // `pivot` in screen pixels.
@@ -328,7 +335,8 @@ namespace fusionui::fo76::wheel {
         Ring(m, p, layers * RingAlpha(m.state.openAge));
         WheelTabs(m, p, layers * RingAlpha(m.state.openAge));
         const auto facts = fusionui::fo76::wheel::FactsOf(m);
-        const auto hints = HintRow(m, facts);
+        std::vector<std::string> hintLabels;
+        const auto hints = HintRow(m, facts, hintLabels);
         styles::controls::ScreenHints(hints, Alpha(p.ink, alpha), false);
         if (m.state.listOpen) QuickInventory(m);
         fo4::hud::Anchor(fo4::hud::Edge::Left);
