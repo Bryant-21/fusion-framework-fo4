@@ -3,7 +3,7 @@
 #include "fusionui/Common.h"
 #include "fusionui/GameStyle.h"
 #include "core/StyleFonts.h"
-#include "kit/Localization.h"
+#include "kit/CjkFontFiles.h"
 #include "kit/TextFonts.h"
 #include "fusionui/fo76/Style.h"
 
@@ -50,7 +50,7 @@ namespace fusionui::modern::theme {
             merge.push_back({common::WindowsFont(L"seguisym.ttf")});
             if (!iconDir.empty()) {
                 merge.push_back({iconDir / (bold ? "Roboto-Bold.ttf" : "Roboto-Regular.ttf")});
-                for (const auto& cjk : localization::CjkFonts(bold)) merge.push_back({iconDir / cjk});
+                for (const auto& cjk : localization::CjkFontFiles(bold)) merge.push_back({iconDir / cjk});
             }
             return merge;
         }

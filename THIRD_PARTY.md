@@ -14,6 +14,7 @@
 | `ui/assets/fonts/Railway.otf` | Railway 1.000, Copyright (c) 2012 Greg Fleming, with Reserved Font Name Railway (digitised by Justin Howes, 1994) | SIL Open Font License 1.1 | `ui/assets/fonts/Railway-OFL.txt` |
 | `ui/assets/fonts/Cabin-Bold.ttf` | Cabin 3.001 Bold, Copyright 2018 The Cabin Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/Cabin-OFL.txt` |
 | `ui/assets/fonts/FusionUI-CJK-{SC,TC,JP}.ttf`, `FusionUI-CJK-{SC,TC,JP}-Bold.ttf` | Noto Sans SC, TC and JP, Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'; subsetted and renamed for the Fusion UI CJK fallbacks | SIL Open Font License 1.1 | `ui/assets/fonts/NotoSansSC-OFL.txt` (the same license text for all three) |
+| `ui/assets/fonts/FusionUI-CJK-KR.otf`, `FusionUI-CJK-KR-Bold.otf` | Noto Sans KR Regular and Bold, Copyright 2014-2021 Adobe; unmodified upstream OpenType (CFF) font files | SIL Open Font License 1.1 | `ui/assets/fonts/NotoSansKR-OFL.txt` |
 | `ui/assets/fonts/Font_Awesome_7_Free-Solid-900.otf`, `Font_Awesome_7_Brands-Regular-400.otf`; icon names in `assets/branding/Generator/fonts/FontAwesome-icons.txt` | Font Awesome Free 7, Fonticons, Inc. | Fonts: SIL OFL 1.1; icons: CC BY 4.0 | `ui/assets/fonts/FontAwesome-LICENSE.txt` |
 | `assets/branding/Generator/fonts/Audiowide-Regular.ttf` | Audiowide Regular, Brian J. Bonislawsky / Astigmatic | SIL Open Font License 1.1 | `Audiowide-OFL.txt` beside the font |
 | `ui/assets/pads/xbox/*.png` | Button Icons and Controls by Zacksly (CC BY 3.0 \| [zacksly.itch.io](https://zacksly.itch.io)), modified: "Buttons Full Solid" white 256 px art, cropped to its ink and renamed; drawn tinted | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `ui/assets/pads/xbox/LICENSE.txt` |
@@ -67,3 +68,8 @@ xmake downloads these from xmake-repo; their licenses apply to the built binarie
 
 fusionui does not include CommonLibF4 or spdlog; the plugin that uses fusionui provides them (both MIT).
 F4SE and Fallout 4 are not part of this project.
+
+Fusion UI CJK KR uses the original Noto Sans KR Regular and Bold from
+[notofonts/noto-cjk, revision 165c01b46ea533872e002e0785ff17e44f6d97d8](https://github.com/notofonts/noto-cjk/tree/165c01b46ea533872e002e0785ff17e44f6d97d8/Sans/SubsetOTF/KR).
+The local filenames are changed; the font binaries and internal font names are unchanged.
+The OFL license is copied from the same revision.

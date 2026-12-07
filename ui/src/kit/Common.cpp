@@ -1,7 +1,7 @@
 #include "fusionui/Common.h"
 #include "fusionui/GameStyle.h"
 #include "core/StyleFonts.h"
-#include "kit/Localization.h"
+#include "kit/CjkFontFiles.h"
 #include "kit/TextFonts.h"
 #include "fusionui/Paths.h"
 #include "kit/Settings.h"
@@ -176,7 +176,7 @@ namespace fusionui::common {
         const auto symbols = [&](bool bold) {
             std::vector<FontMerge> merge{FontMerge{WindowsFont(L"seguisym.ttf")},
                                          FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}}};
-            for (const auto& cjk : localization::CjkFonts(bold)) merge.push_back({fontDir / cjk});
+            for (const auto& cjk : localization::CjkFontFiles(bold)) merge.push_back({fontDir / cjk});
             return merge;
         };
         const auto symbolsRegular = symbols(false), symbolsBold = symbols(true);
