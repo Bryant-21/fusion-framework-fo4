@@ -83,7 +83,7 @@ bEnabled = true
 bEnabled = true
 
 # Dense land: full-resolution ground for converted worlds that ship a Data/Terrain/<Worldspace>.btd4 file, drawn by the
-# game's own land shader. Fusion Shaders' dense land, when on, replaces it. Uses more memory and load time.
+# game's own land shader. Fusion Shaders' dense terrain, when on, draws it instead, by its own settings. Uses more memory and load time.
 [DenseLand]
 # bEnabled: Draw those worlds' land at full resolution; off, nothing is hooked. Requires restart.
 bEnabled = true

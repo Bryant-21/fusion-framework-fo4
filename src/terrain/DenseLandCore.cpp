@@ -153,7 +153,7 @@ namespace fusionframework::denseland {
         return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(a_y)) << 32) | static_cast<std::uint32_t>(a_x);
     }
 
-    std::unique_ptr<Btd4File> Btd4File::Open(const std::filesystem::path& a_path, std::string& a_error)
+    std::unique_ptr<Btd4File> Btd4File::Open(const std::filesystem::path& a_path, std::string& a_error, bool a_allowExternalMaterials)
     {
         auto file = std::unique_ptr<Btd4File>(new Btd4File());
         file->file_.open(a_path, std::ios::binary);
@@ -196,10 +196,14 @@ namespace fusionframework::denseland {
             a_error = "bad cell bounds";
             return nullptr;
         }
-        // The material bank is for renderers with their own land shader. A file without one carries no texture or grass data.
         std::uint32_t bankLength = 0;
-        if (!reader.Value(bankLength) || bankLength == 0 || bankLength > kMaxBankBytes || !file->file_.seekg(bankLength, std::ios::cur)) {
+        if (!reader.Value(bankLength) || bankLength > kMaxBankBytes || (bankLength == 0 && !a_allowExternalMaterials)) {
             a_error = "no material bank";
+            return nullptr;
+        }
+        file->rawMaterialBank_.resize(bankLength);
+        if (bankLength != 0 && !file->file_.read(reinterpret_cast<char*>(file->rawMaterialBank_.data()), bankLength)) {
+            a_error = "truncated material bank";
             return nullptr;
         }
         file->index_.reserve(cellCount);
@@ -217,6 +221,15 @@ namespace fusionframework::denseland {
                     return nullptr;
                 }
             }
+            if (bankLength == 0) {
+                for (const auto channel : { 1, 2, 3, 5, 6 }) {
+                    if (entry.channels[channel].length != 0) {
+                        a_error = "external terrain contains legacy material or grass channels";
+                        return nullptr;
+                    }
+                }
+            }
+            if (entry.channels[5].length == 0) file->hasRawTerrain_ = false;
             if (entry.channels[0].length == 0 || !file->index_.emplace(CellKey(x, y), entry).second) {
                 a_error = "missing heights or duplicate cell";
                 return nullptr;
@@ -268,7 +281,7 @@ namespace fusionframework::denseland {
         return true;
     }
 
-    std::shared_ptr<const CellData> Btd4File::Read(std::int32_t a_x, std::int32_t a_y, std::string& a_error) const
+    std::shared_ptr<const CellData> Btd4File::Read(std::int32_t a_x, std::int32_t a_y, std::string& a_error, TextureData a_textures) const
     {
         const auto found = index_.find(CellKey(a_x, a_y));
         if (found == index_.end()) {
@@ -289,7 +302,7 @@ namespace fusionframework::denseland {
         for (std::size_t i = 0; i < kCellVertexCount; ++i)
             cell->heights[i] = static_cast<std::uint16_t>(raw[i * 2] | (raw[i * 2 + 1] << 8));
 
-        if (channels[1].length != 0) {
+        if (a_textures == TextureData::kLayers && channels[1].length != 0) {
             if (!Inflate(channels[1], kAlphaBytes, raw, a_error) || raw.size() != kAlphaBytes || raw[0] != 4 * kOverlaysPerQuad) {
                 a_error = "ALPH invalid";
                 return nullptr;
@@ -301,6 +314,14 @@ namespace fusionframework::denseland {
             }
             cell->layers.resize(4 * kLayersPerQuad);
             for (std::size_t i = 0; i < cell->layers.size(); ++i) cell->layers[i] = { raw[1 + i * 6], ReadU32(raw.data() + 2 + i * 6) };
+        }
+        if (a_textures == TextureData::kRaw && !UsesExternalMaterials()) {
+            if (!Inflate(channels[5], 4 * kRawPatchBytes, raw, a_error) || raw.size() != 4 * kRawPatchBytes) {
+                a_error = "RAWT invalid";
+                return nullptr;
+            }
+            cell->rawTerrain.resize(raw.size());
+            std::memcpy(cell->rawTerrain.data(), raw.data(), raw.size());
         }
         if (channels[4].length != 0) {
             if (!Inflate(channels[4], kColorBytes, raw, a_error) || raw.size() != kColorBytes) {
@@ -536,7 +557,7 @@ namespace fusionframework::denseland {
         return vertices;
     }
 
-    std::vector<std::uint16_t> BuildQuadrantIndices()
+    std::vector<std::uint16_t> BuildQuadrantIndices(bool a_fixedDiagonal)
     {
         std::vector<std::uint16_t> indices;
         indices.reserve(kQuadTriangleCount * 3);
@@ -547,7 +568,7 @@ namespace fusionframework::denseland {
                 const auto ul = static_cast<std::uint16_t>(ll + kQuadVerts);
                 const auto ur = static_cast<std::uint16_t>(ul + 1);
                 // Same emission order as the engine's 17x17 generator.
-                if (((row ^ column) & 1) == 0)
+                if (a_fixedDiagonal || ((row ^ column) & 1) == 0)
                     indices.insert(indices.end(), { ur, ul, ll, ll, lr, ur });
                 else
                     indices.insert(indices.end(), { ul, ll, lr, lr, ur, ul });
@@ -570,7 +591,7 @@ namespace fusionframework::denseland {
         return indices;
     }
 
-    Bounds ComputeBounds(const std::vector<LandVertex>& a_vertices)
+    Bounds ComputeBounds(std::span<const LandVertex> a_vertices)
     {
         std::array<float, 3> low{ std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max() };
         std::array<float, 3> high{ std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest() };
@@ -851,7 +872,8 @@ namespace fusionframework::denseland {
         const float groupY = static_cast<float>(a_frame.cellY - GrassGroupOrigin(a_frame.cellY)) * 4096.0f;
         std::int32_t seed = a_run.seedAfter;
         std::size_t kept = 0;
-        for (const auto point : a_points) {
+        for (std::size_t index = 0; index < a_points.size(); ++index) {
+            const auto point = a_points[index];
             const auto local = GrassPointLocal(a_run, point);
             const float qx = HalfRound(local[0]);
             const float qy = HalfRound(local[1]);
@@ -859,6 +881,8 @@ namespace fusionframework::denseland {
             const float z = test.z + a_frame.baseHeight;
             if (!SourceWaterKeeps(a_grass, z, a_frame.waterHeight) || !SourceSlopeKeeps(a_grass, test.normal[2])) continue;
             const auto draw = DrawGrassInstance(seed, heightRange);
+            // Thinned after the draw, so the points that stay keep their full-density rotation and scale.
+            if (!KeepGrassPoint(a_frame.cellX, a_frame.cellY, a_run.firstPoint + static_cast<std::uint32_t>(index), a_run.grass, a_frame.density)) continue;
             // The instance position is quantized again relative to the 12x12-cell group; z
             // follows the ground under that quantized position.
             const float x = HalfRound(groupX + qx);
@@ -869,6 +893,19 @@ namespace fusionframework::denseland {
             ++kept;
         }
         return kept;
+    }
+
+    bool KeepGrassPoint(std::int32_t a_cellX, std::int32_t a_cellY, std::uint32_t a_point, std::uint8_t a_grass, float a_density) noexcept
+    {
+        if (!(a_density < 1.0f)) return true;
+        if (!(a_density > 0.0f)) return false;
+        const auto mix = [](std::uint64_t a_value) {  // splitmix64 finalizer
+            a_value = (a_value ^ (a_value >> 30)) * 0xBF58476D1CE4E5B9ull;
+            a_value = (a_value ^ (a_value >> 27)) * 0x94D049BB133111EBull;
+            return a_value ^ (a_value >> 31);
+        };
+        const auto hash = mix(mix(CellKey(a_cellX, a_cellY)) ^ ((static_cast<std::uint64_t>(a_point) << 8) | a_grass));
+        return static_cast<float>(hash >> 40) * (1.0f / 16777216.0f) < a_density;
     }
 
     std::uint32_t InstanceRoom(std::uint32_t a_current, std::uint32_t a_halfsPerInstance) noexcept

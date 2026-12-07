@@ -37,6 +37,11 @@ namespace fusionframework::denseland {
     inline constexpr std::size_t kOverlaysPerQuad = 7;
     // What the stock landscape material binds: a base and three overlays.
     inline constexpr std::size_t kDrawnLayers = 4;
+    // RAWT: a quadrant's texture patch for a renderer with its own land shader.
+    inline constexpr std::size_t kRawPatchBytes = 9788;
+
+    // What a cell's texture data is read for: the game's shader (ALPH/LAYR) or a drawer (RAWT).
+    enum class TextureData { kLayers, kRaw };
 
     struct FormRef {
         std::uint8_t plugin = kEmptyPlugin;
@@ -109,6 +114,7 @@ namespace fusionframework::denseland {
         std::vector<std::uint8_t> colors;    // kCellVertexCount * 3, or empty
         std::vector<std::uint8_t> alphas;    // [quad][overlay][65*65] coverage, or empty
         std::vector<FormRef> layers;         // [quad][kLayersPerQuad] LTEX, or empty; never empty when alphas is not
+        std::vector<std::byte> rawTerrain;   // [quad][kRawPatchBytes], or empty
         // The cell's complete grass (empty = the source places none).
         GrassPoints grassPoints;
     };
@@ -117,10 +123,15 @@ namespace fusionframework::denseland {
     // and inflates one cell, so a multi-GB Appalachia sidecar costs a few MB of RAM.
     class Btd4File {
     public:
-        static std::unique_ptr<Btd4File> Open(const std::filesystem::path& a_path, std::string& a_error);
+        // A file without a material bank needs a drawer that brings its own materials: a_allowExternalMaterials.
+        static std::unique_ptr<Btd4File> Open(const std::filesystem::path& a_path, std::string& a_error, bool a_allowExternalMaterials = false);
 
         [[nodiscard]] const std::string& WorldspaceEditorId() const noexcept { return worldspace_; }
         [[nodiscard]] const std::vector<std::string>& PluginNames() const noexcept { return plugins_; }
+        [[nodiscard]] std::span<const std::byte> RawMaterialBank() const noexcept { return rawMaterialBank_; }
+        [[nodiscard]] bool UsesExternalMaterials() const noexcept { return rawMaterialBank_.empty(); }
+        // Every cell has RAWT.
+        [[nodiscard]] bool HasRawTerrain() const noexcept { return hasRawTerrain_; }
         [[nodiscard]] float HeightMin() const noexcept { return heightMin_; }
         [[nodiscard]] float HeightScale() const noexcept { return heightScale_; }
         [[nodiscard]] std::size_t CellCount() const noexcept { return index_.size(); }
@@ -128,7 +139,7 @@ namespace fusionframework::denseland {
         [[nodiscard]] float WorldHeight(std::uint16_t a_raw) const noexcept { return heightMin_ + static_cast<float>(a_raw) * heightScale_; }
 
         // Thread-safe; nullptr (with a_error set) for an absent or corrupt cell.
-        [[nodiscard]] std::shared_ptr<const CellData> Read(std::int32_t a_x, std::int32_t a_y, std::string& a_error) const;
+        [[nodiscard]] std::shared_ptr<const CellData> Read(std::int32_t a_x, std::int32_t a_y, std::string& a_error, TextureData a_textures = TextureData::kLayers) const;
 
     private:
         struct Channel {
@@ -146,6 +157,8 @@ namespace fusionframework::denseland {
         std::uint64_t fileSize_ = 0;
         std::string worldspace_;
         std::vector<std::string> plugins_;
+        std::vector<std::byte> rawMaterialBank_;
+        bool hasRawTerrain_ = true;
         float heightMin_ = 0.0f;
         float heightScale_ = 1.0f;
         std::unordered_map<std::uint64_t, Entry> index_;
@@ -233,13 +246,13 @@ namespace fusionframework::denseland {
 
     // Index list matching the engine's checkerboard winding, extended to 65x65, plus
     // double-sided skirts.
-    [[nodiscard]] std::vector<std::uint16_t> BuildQuadrantIndices();
+    [[nodiscard]] std::vector<std::uint16_t> BuildQuadrantIndices(bool a_fixedDiagonal = false);
 
     struct Bounds {
         std::array<float, 3> center{};
         float radius = 0.0f;
     };
-    [[nodiscard]] Bounds ComputeBounds(const std::vector<LandVertex>& a_vertices);
+    [[nodiscard]] Bounds ComputeBounds(std::span<const LandVertex> a_vertices);
 
     // --- Source grass points (GRSP) -> FO4 grass instances -----------------------------------
 
@@ -296,7 +309,12 @@ namespace fusionframework::denseland {
         float baseHeight = 0.0f;                    // world z = apron + baseHeight
         float waterHeight = 0.0f;
         float colour = kGrassInstanceColour;
+        float density = 1.0f;  // fraction of points kept
     };
+
+    // Whether a point survives thinning: a stable hash of (cell, point index in the cell's GRSP, grass index) below
+    // a_density. 1 keeps every point; a lower density keeps a subset of every higher one's.
+    [[nodiscard]] bool KeepGrassPoint(std::int32_t a_cellX, std::int32_t a_cellY, std::uint32_t a_point, std::uint8_t a_grass, float a_density) noexcept;
 
     // Engine's 12x12-cell grass group origin (truncating division, as AddCellGrass does).
     [[nodiscard]] std::int32_t GrassGroupOrigin(std::int32_t a_cell) noexcept;

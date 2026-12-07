@@ -220,18 +220,21 @@ namespace fusionui::fo76::markers {
                 core.insert(core.end(), {inner[right - 1], inner[right]});
                 Fill(core, light);
             }
-            void HeadRings(const Head& head, ImU32 light, ImU32 dark) const {
+            void HeadRings(const Head& head, ImU32 light, ImU32 dark, ImU32 hollow) const {
                 const auto quad = [&](float h) { return Quad(0, head.cy, h, head.diamond); };
                 Ring(quad(head.lit), quad(head.hole), light);
+                if (hollow) return Lit(quad(head.hole), hollow, hollow);
                 Ring(quad(head.hole), quad(head.centre), dark);
                 Lit(quad(head.centre), light, light);
             }
         };
     }
 
-    // `at` in pixels, `unit` pixels per art unit (Bounds gives the art's size).
-    inline void Draw(ImDrawList* list, Shape shape, ImVec2 at, float unit, const Inks& inks, float alpha = 1.0F) {
+    // `at` in pixels, `unit` pixels per art unit (Bounds gives the art's size). `hollow`: a pin's or door's head, and the door, are dark
+    // inside their outlines.
+    inline void Draw(ImDrawList* list, Shape shape, ImVec2 at, float unit, const Inks& inks, float alpha = 1.0F, bool hollow = false) {
         const detail::Pen pen{list, at, unit, alpha};
+        const ImU32 inside = hollow ? inks.dark : 0;
         switch (shape) {
         case Shape::QuestSquare: return pen.Rings(0, 0, 8.6F, false, inks.gold, inks.centre, detail::RingLine(inks));
         case Shape::QuestDiamond: return pen.Rings(0, 0, 9.4F, true, inks.gold, inks.centre, detail::RingLine(inks));
@@ -257,7 +260,7 @@ namespace fusionui::fo76::markers {
             const auto inner = detail::Inset(outline, edges);
             pen.Band(outline, inner, detail::PinLine(inks));
             pen.StemLight(inner, 0, outline.size() - 1, head, inks.light);
-            pen.HeadRings(head, inks.light, detail::PinLine(inks));
+            pen.HeadRings(head, inks.light, detail::PinLine(inks), inside);
             return;
         }
         case Shape::DoorSquare:
@@ -275,10 +278,11 @@ namespace fusionui::fo76::markers {
             const auto inner = detail::Inset(outline, e);
             pen.Band(outline, inner, inks.gold);
             constexpr detail::Rectangle hole{-8.7F, -26.15F, 8.7F, -2.05F};
+            if (hollow) pen.Rect(hole[0], hole[1], hole[2], hole[3], inks.dark);
             pen.Between({-w + e, top + e, w - e, bottom - e}, hole, inks.light);
             pen.Between(hole, detail::Grown(hole, -e), inks.gold);
             pen.StemLight(inner, 2, right, head, inks.light);
-            pen.HeadRings(head, inks.light, detail::PinLine(inks));
+            pen.HeadRings(head, inks.light, detail::PinLine(inks), inside);
             pen.Edged({-6.5F, -23.65F, 6.5F, -17.3F}, {-4.425F, -21.55F, 4.425F, -19.4F}, e, inks.light, inks.gold);
             pen.Ellipse(5.225F, -12.45F, 1.5F + e, 1.5F + e, inks.gold, 1.5F / (1.5F + e));
             pen.Ellipse(5.225F, -12.45F, 1.5F, 1.5F, inks.light);

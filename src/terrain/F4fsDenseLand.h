@@ -5,7 +5,7 @@
 #include <string_view>
 
 namespace fusionframework::denseland {
-// Whether a loaded Fusion Shaders draws dense land itself, from its F4FS.toml (nullopt = no file). Without a readable file
+// Whether a loaded Fusion Shaders that registered no drawer draws dense land itself, from its F4FS.toml (nullopt = no file). Without a readable file
 // it is either on its first start, whose presets turn dense land on, or a build older than the TOML: assume it does.
 inline bool F4fsDrawsDenseLand(std::optional<std::string_view> toml)
 {

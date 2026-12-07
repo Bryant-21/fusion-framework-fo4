@@ -210,6 +210,12 @@ function fusionframework_use_config()
     add_packages("toml11")
 end
 
+function fusionframework_use_denseland_core()
+    add_includedirs(path.join(fusionframework_root, "src/terrain"))
+    add_files(path.join(fusionframework_root, "src/terrain/DenseLandCore.cpp"))
+    add_packages("libdeflate")
+end
+
 function fusionframework_use_pure()
     add_includedirs(path.join(fusionframework_root, "include"))
     add_files(path.join(fusionframework_root, "src/Config.cpp"), path.join(fusionframework_root, "src/archives/Archives.cpp"),
