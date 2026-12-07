@@ -1,4 +1,5 @@
 #include "kit/PadArt.h"
+#include "kit/SamplerRun.h"
 #include "core/PadGlyphShape.h"
 #include "fusionui/Paths.h"
 
@@ -126,9 +127,9 @@ namespace fusionui::common::padart {
         const float padW = static_cast<float>(glyph::PaddedExtent(texture.width)), padH = static_cast<float>(glyph::PaddedExtent(texture.height));
         const ImVec2 uv0{glyph::PadOffset(texture.width) / padW, glyph::PadOffset(texture.height) / padH};
         const ImVec2 uv1{uv0.x + texture.width / padW, uv0.y + texture.height / padH};
-        list->AddCallback(&BindMipSampler, nullptr);
+        kit::BeginSampler(list, &BindMipSampler);
         list->AddImage(texture.Id(), min, max, uv0, uv1, tint);
-        list->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+        kit::EndSampler(list, &BindMipSampler);
         return true;
     }
 

@@ -86,6 +86,8 @@ namespace fusionui {
             if (r->failed || !frame) return;
             try {
                 r->runtime->Render(*frame);
+                if (const auto& claim = r->runtime->PointerClaim(); claim && !r->options.modal && FUSIONUI_HOST_HAS(host, claimPointer))
+                    host->claimPointer(r->id, claim->first.x, claim->first.y, claim->second.x, claim->second.y);
             } catch (const std::exception& e) {
                 r->failed = true;
                 spdlog::error("FusionUI client '{}' disabled after exception: {}", r->name, e.what());

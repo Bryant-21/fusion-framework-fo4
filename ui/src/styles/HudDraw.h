@@ -18,11 +18,10 @@ namespace fusionui::styles::hudDraw {
 
     // Tales shares its 1080-line canvas with overlays; these measurements remain in FO4's 720-line units.
     inline float Scale() { return kit::CurrentStage().h / 720.0F; }
-    // Text shadow per style. Starfield's movies use a hard 1-unit (of 1920) black copy at 45 degrees; the rest keep the outline.
-    // Soft is the menus' blurred drop shadow (kMenuShadow), so full-screen menus over the live world read over bright
-    // scenes. The fo76 style takes its crisp fo76::kTextShadow instead. fo4::BeginMenu sets Soft (None in Fallout 4).
-    // None means the caller draws the shadow itself (Shadowed).
-    enum class TextShadow { Outline, Drop, Soft, None };
+    // Style is the theme's one text shadow (ShadowTaps), the same on the HUD and in menus. None draws text bare: Fallout 4's
+    // menus, or a caller that draws the shadow itself (Shadowed).
+    enum class TextShadow { Style, None };
+    // Skyrim's, in 720-line units.
     inline constexpr fo76::DropShadow kMenuShadow{IM_COL32(0, 0, 0, 255), 45.0F, 2.0F, 4.0F, 2.5F};
     // FO3 / FNV (and Classic HUD Remastered) draw a tight, soft dark halo a little down and right under every ink: text,
     // art and rules alike. Four taps `spread` around `offset` stack to ~0.68 under the stroke and fade at its edge.
@@ -94,35 +93,30 @@ namespace fusionui::styles::hudDraw {
         const float capMiddle = h ? (h->Y0 + h->Y1) / 2 : pixels / 2;
         return top + height / 2 - capMiddle / Px(1);
     }
-    // Calls `paint(dx, dy, ink)` for the current text shadow's layers, then `paint(0, 0, color)`: anything drawn through it
-    // (a HUD silhouette beside its label) carries the same shadow as the style's text.
+    // Calls `paint(dx, dy, ink)` for each layer of the theme's shadow under ink of `alpha`.
+    template <class Paint>
+    void ShadowTaps(float alpha, Paint&& paint) {
+        if (CurrentTextShadow() == TextShadow::None) return;
+        const auto family = modern::theme::CurrentAppearance().family;
+        if (ClassicFamily()) {
+            ClassicShadowTaps([&](float dx, float dy) { paint(dx, dy, Fade(kit::Black, alpha * kClassicShadow.alpha)); });
+        } else if (family == modern::theme::Family::Fallout4 || family == modern::theme::Family::Starfield) {
+            paint(1 / 1.5F, 1 / 1.5F, Fade(kit::Black, alpha));
+        } else {
+            const bool soft = family == modern::theme::Family::Skyrim;
+            const float unit = kit::CurrentStage().h / (soft ? 720.0F : 1080.0F) / Px(1);
+            fo76::ShadowLayers(soft ? kMenuShadow : fo76::kShadow, alpha, [&](ImVec2 offset, ImU32 ink) { paint(offset.x * unit, offset.y * unit, ink); });
+        }
+    }
+    // ShadowTaps, then `paint(0, 0, color)`: anything drawn through it (a HUD silhouette beside its label) carries the same
+    // shadow as the theme's text.
     template <class Paint>
     void TextShadowed(ImU32 color, Paint&& paint) {
-        const auto family = modern::theme::CurrentAppearance().family;
-        const float inkAlpha = static_cast<float>(color >> IM_COL32_A_SHIFT) / 255;
         // Black or near-black ink (a highlighted row on its plate, Starfield's #2B2B2B on grey) gets no black shadow,
         // which only smeared the letters bold.
         const auto channel = [&](int shift) { return (color >> shift & 0xFF) < 0x40; };
         const bool blackInk = channel(IM_COL32_R_SHIFT) && channel(IM_COL32_G_SHIFT) && channel(IM_COL32_B_SHIFT);
-        if (blackInk || CurrentTextShadow() == TextShadow::None) {
-        } else if (CurrentTextShadow() == TextShadow::Outline && ClassicFamily()) {
-            ClassicShadowTaps([&](float dx, float dy) { paint(dx, dy, ClassicHalo(color)); });
-        } else if (CurrentTextShadow() == TextShadow::Soft) {
-            auto shadow = kMenuShadow;
-            if (family == modern::theme::Family::Fallout76) {
-                // The fo76 style gives text its own crisp shadow, in 1080-line units so it looks the same on any stage.
-                shadow = fo76::kTextShadow;
-                shadow.distance *= kit::CurrentStage().h / 1080.0F;
-            }
-            fo76::ShadowLayers(shadow, inkAlpha, [&](ImVec2 offset, ImU32 ink) { paint(offset.x / Px(1), offset.y / Px(1), ink); });
-        } else if (CurrentTextShadow() == TextShadow::Drop || family == modern::theme::Family::Fallout4) {
-            // FO4's HUD text carries a soft drop shadow; the four-way outline read as a blocky FNV face there.
-            paint(1 / 1.5F, 1 / 1.5F, Fade(kit::Black, inkAlpha));
-        } else {
-            const auto outline = Fade(kit::Black, inkAlpha * 0.85F);
-            for (const auto [dx, dy] : {std::pair{-0.75F, 0.0F}, {0.75F, 0.0F}, {0.0F, -0.75F}, {0.0F, 0.75F}})
-                paint(dx, dy, outline);
-        }
+        if (!blackInk) ShadowTaps(static_cast<float>(color >> IM_COL32_A_SHIFT) / 255, paint);
         paint(0, 0, color);
     }
     inline void Text(float x, float y, float size, std::string_view text, ImU32 color,

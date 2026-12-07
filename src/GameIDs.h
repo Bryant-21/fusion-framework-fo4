@@ -31,6 +31,15 @@ namespace Explosion {
     // at +0x447), AE 0xE2B7A0 (the same StartSounds-then-ShakeCamera block, call at +0x837). From fusion-papyrus and LotW.
     inline constexpr REL::VariantID CheckInit3D{ 1166533, 2236681 };
 }
+namespace Origins {
+    // Actor::SetFactionRank(TESFaction*, int8) / RemoveFaction(TESFaction*): OG fan PDB names; AE by the Papyrus natives
+    // and BGSRefAlias callers (1.11.240 0xC8EE80 / 0xC8FB70, same bodies).
+    inline constexpr REL::VariantID SetFactionRank{ 1545897, 2230101 };
+    inline constexpr REL::VariantID RemoveFaction{ 862355, 2230115 };
+    // bool Actor::AddSpell / RemoveSpell(SpellItem*): OG fan PDB names; AE 1.11.240 0xCDDA50 / 0xCDDC10, same bodies and callers.
+    inline constexpr REL::VariantID AddSpell{ 1433810, 2231252 };
+    inline constexpr REL::VariantID RemoveSpell{ 1500183, 2231253 };
+}
 namespace PerkSystem {
     // GameScript mem_Actor_HasPerk (Papyrus Actor.HasPerk native).
     inline constexpr REL::VariantID PapyrusActorHasPerk{ 581736, 2251564 };
@@ -74,6 +83,16 @@ namespace PrecombineIndex {
 namespace InteriorCell {
     // TESObjectCELL::CalcRefCenterPoint's calcMinMaxFunc lambda (1.10.155 PDB); docs/fixes/interior-coordinate-limit.md.
     inline constexpr REL::VariantID CalcRefCenterMinMax{ 1486690, 2200549 };
+}
+namespace DenseLand {
+    // 1.10.155 PDB names (redb exact_match on 1.10.163): OG 0x1D0D8C0 / 0x3A2F70 / 0x191E10 / 0x192910 / 0x1CC3430. AE
+    // 1.11.240: CreateIndexBuffer 0x181A7C0 (called by CreateGeometry), GetGrassParameters 0x4B9700, CreateGrass 0x33C900
+    // and LoadGrassType 0x33D510 (all called by AddCellGrass, as on OG), AddInstances 0x17D6BC0 (redb match).
+    inline constexpr REL::VariantID CreateIndexBuffer{ 1071944, 2276871 };
+    inline constexpr REL::VariantID GetGrassParameters{ 1348019, 2200055 };
+    inline constexpr REL::VariantID CreateGrass{ 583964, 2193864 };
+    inline constexpr REL::VariantID LoadGrassType{ 273529, 2193866 };
+    inline constexpr REL::VariantID AddInstances{ 572756, 2275764 };
 }
 namespace GrassRace {
     // BGSGrassManager / TES (1.10.155 PDB names; OG 0x18FF20 / 0x1915B0 / 0xF5D60, AE 1.11.240 0x33A690 / 0x33BFE0 /

@@ -22,4 +22,7 @@ namespace fusionui::game::GameState {
     void SetSaveLoading(bool loading);
     // LoadingMenu, FaderMenu and a save load in progress; safe on the render thread.
     core::hud::LoadState Load();
+    // Around one frame's client draws (render thread): fo4::hud::Visible reads the menus once between them.
+    void BeginDraw();
+    void EndDraw();
 }

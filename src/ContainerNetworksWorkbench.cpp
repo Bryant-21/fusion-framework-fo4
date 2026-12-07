@@ -50,6 +50,8 @@ void BuildSharedContainer(RE::WorkbenchMenuBase* menu)
     const struct Reset { ~Reset() { buildingShared = false; } } reset;
     original(menu);
     if (!menu || !menu->sharedContainerRef) return;
+    for (const auto& source : menu->sharedContainers)
+        if (source && NetworkOf(source.get())) NoteBenchSource(source->GetFormID());
     for (const auto network : WorkbenchSources()) {
         auto* home = Home(network);
         if (!home) continue;

@@ -17,6 +17,6 @@ namespace fusionui::fo76::death {
         }
         // The button hint shows only outside the Countdown frame.
         const fo4::Hint hint{FUSIONUI_PAD_A, "Space", m.hint.c_str()};
-        styles::controls::ScreenHints({&hint, 1}, theme::Hud(m.ink));
+        styles::controls::ScreenHints({&hint, 1}, theme::Hud(m.ink), false);
     }
 }

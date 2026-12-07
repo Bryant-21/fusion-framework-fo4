@@ -114,7 +114,7 @@ namespace bridge::beasttail
         // rest-pose error from a spring error). Read each time a chain is found.
         bool RestPoseOnly()
         {
-            return fusionframework::FrameworkToml().Load().GetBool("AnimationBridge", "bTailRestPoseOnly", false);
+            return fusionframework::FrameworkToml().LoadShared()->GetBool("AnimationBridge", "bTailRestPoseOnly", false);
         }
 
         bool ScanDue(const Entry& entry, const RE::NiAVObject* root, float now)
@@ -162,10 +162,10 @@ namespace bridge::beasttail
 
         bool MentionsTail(const char* name)
         {
-            const std::string lower = name ? name : "";
-            return std::search(lower.begin(), lower.end(), "tail", "tail" + 4, [](char a, char b) {
+            const std::string_view text = name ? name : "";
+            return std::search(text.begin(), text.end(), "tail", "tail" + 4, [](char a, char b) {
                 return std::tolower(static_cast<unsigned char>(a)) == b;
-            }) != lower.end();
+            }) != text.end();
         }
 
         std::unique_ptr<Live> Discover(RE::NiAVObject* root, std::string& report)
@@ -183,17 +183,22 @@ namespace bridge::beasttail
             std::unique_ptr<Live> live;
             RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* shape) {
                 const auto* skin = reinterpret_cast<const SkinInstance*>(shape->skinInstance.get());
+                const std::uint32_t listed = skin ? std::min<std::uint32_t>(skin->bones.size, 128) : 0;
+                const auto listedName = [&](std::uint32_t i) { return i < skin->boneWorlds.size ? BoneName(*skin, i, flat) : ""; };
                 bool tailBones = false;
-                std::string bones;
-                for (std::uint32_t i = 0; skin && i < skin->bones.size && i < 128; ++i) {
-                    const char* name = i < skin->boneWorlds.size ? BoneName(*skin, i, flat) : "";
-                    tailBones |= TailName(name);
-                    const auto* node = skin->bones.data[i];
-                    bones += std::format(" {}({})", *name ? name : "?", node ? (node->parent ? "node" : "detached") : "flat");
+                for (std::uint32_t i = 0; i < listed; ++i) {
+                    tailBones |= TailName(listedName(i));
                 }
                 const bool interesting = tailBones || MentionsTail(shape->name.c_str());
                 const auto reject = [&](std::string_view why) {
                     if (interesting) {
+                        // Listed only for a tail-like shape: every skinned shape of every loaded actor is rescanned every few seconds.
+                        std::string bones;
+                        for (std::uint32_t i = 0; i < listed; ++i) {
+                            const char* name = listedName(i);
+                            const auto* node = skin->bones.data[i];
+                            bones += std::format(" {}({})", *name ? name : "?", node ? (node->parent ? "node" : "detached") : "flat");
+                        }
                         report += std::format(" shape '{}' bones [{} ] rejected: {};", shape->name.c_str(), bones, why);
                     }
                     return RE::BSVisitControl::kContinue;
@@ -209,11 +214,11 @@ namespace bridge::beasttail
                 tailIndex.fill(-1);
                 int pelvis = -1;
                 for (std::uint32_t i = 0; i < skin->bones.size; ++i) {
-                    const std::string name = BoneName(*skin, i, flat);
-                    if (_stricmp(name.c_str(), "Pelvis_skin") == 0) {
+                    const char* name = BoneName(*skin, i, flat);
+                    if (_stricmp(name, "Pelvis_skin") == 0) {
                         pelvis = static_cast<int>(i);
-                    } else if (name.size() == 10 && _strnicmp(name.c_str(), "TailBone", 8) == 0 && skin->bones.data[i] && skin->bones.data[i]->parent) {
-                        const int number = std::atoi(name.c_str() + 8);
+                    } else if (std::strlen(name) == 10 && _strnicmp(name, "TailBone", 8) == 0 && skin->bones.data[i] && skin->bones.data[i]->parent) {
+                        const int number = std::atoi(name + 8);
                         if (number >= 1 && number <= static_cast<int>(maxBones)) {
                             tailIndex[number - 1] = static_cast<int>(i);
                         }

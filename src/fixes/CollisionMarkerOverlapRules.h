@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace fusionfixes::markeroverlap {
 struct Vec3 {
@@ -107,5 +108,20 @@ inline Standing FromBounds(const Vec3& a_position, const Vec3& a_boundMin, const
     if (height < 1.0F || radius < 1.0F)
         return { a_position, 128.0F, 32.0F };
     return { a_position, height, radius };
+}
+
+// The floor actors `a_resolve` still finds loaded, in list order. The rest leave the list, so once every actor that stood
+// on a marker has unloaded, refs that load stop checking for them.
+template <class Id, class Resolve>
+auto LoadedFloorActors(std::vector<Id>& a_ids, Resolve&& a_resolve)
+{
+    std::vector<decltype(a_resolve(Id{}))> loaded;
+    std::erase_if(a_ids, [&](Id a_id) {
+        const auto actor = a_resolve(a_id);
+        if (actor)
+            loaded.push_back(actor);
+        return !actor;
+    });
+    return loaded;
 }
 }

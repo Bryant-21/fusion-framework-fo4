@@ -170,7 +170,7 @@ namespace fusionui::fo76 {
         fo4::Text(look.textX + 2.0F, look.textY + 1.4F + (26.0F - size) / 2.0F, size, text, theme::DarkOnGold, true);
     }
 
-    int HintBar(std::span<const fo4::Hint> hints, float y, float centerX, ImU32 baseInk, float scale, bool boldLabels) {
+    int HintBar(std::span<const fo4::Hint> hints, float y, float centerX, ImU32 baseInk, float scale, bool boldLabels, bool interactive) {
         // The strip starts 5 below the bar's origin; buttons sit 20
         // apart. The strip is padded by one value (12 px at 1080p) on all four sides.
         const float kOffset = 5.0F * scale, kPad = 12.0F * scale, kSpacing = 20.0F * scale;
@@ -201,7 +201,7 @@ namespace fusionui::fo76 {
         const float margin = (y > 0.85F * stage.h ? kPlateClearance : 40.0F) * stage.h / 1080.0F;
         const float room = 2.0F * (std::min(centerX, stage.w - centerX) - margin);
         if (const float wide = total + 2 * kPad; room > 0.0F && wide > room + 1.0F)
-            return HintBar(hints, y, centerX, baseInk, scale * room / wide, boldLabels);
+            return HintBar(hints, y, centerX, baseInk, scale * room / wide, boldLabels, interactive);
         const float left = centerX - total / 2, top = y + kOffset;
         Rect(left - kPad, top, left + total + kPad, top + kHeight, IM_COL32(0, 0, 0, 102));
 
@@ -209,9 +209,10 @@ namespace fusionui::fo76 {
         float x = left;
         for (std::size_t i = 0; i < hints.size(); ++i) {
             const bool enabled = hints[i].enabled;
-            const bool hover = enabled && ImGui::IsMouseHoveringRect(Stage(x, top), Stage(x + widths[i], top + kHeight));
+            const bool hover = enabled && interactive && ImGui::IsMouseHoveringRect(Stage(x, top), Stage(x + widths[i], top + kHeight));
             if (hover) {
                 Rect(x - 2.0F * scale, top, x + widths[i] + 2.0F * scale, top + kHeight, theme::Hud(theme::Gold));
+                common::ClaimPointer(Stage(x, top), Stage(x + widths[i], top + kHeight));
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) clicked = static_cast<int>(i);
             }
             const ImU32 ink = hover ? theme::DarkOnGold : WithAlpha(baseInk, enabled ? 1.0F : 0.5F);

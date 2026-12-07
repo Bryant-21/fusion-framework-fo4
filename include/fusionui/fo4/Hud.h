@@ -57,6 +57,8 @@ namespace fusionui::fo4::hud {
         void Use(const core::hudlayout::Layout* layout, float hiddenAlpha = 0.0F);
         // A part's screen box drawn this frame in this context (empty when it was not drawn).
         core::hudlayout::Rect Box(LayoutId id);
+        // The same box at the part's default place and size, in stage units: where the style puts it before the layout.
+        core::hudlayout::Rect DefaultBox(LayoutId id);
     }
 
     // Text with a thin black outline, readable over any scene.

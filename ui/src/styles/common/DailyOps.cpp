@@ -21,7 +21,7 @@ namespace fusionui::styles::menus {
     int DrawDailyOps(const DailyOpsReport& report, const Palette& palette, float alpha) {
         Anchor(Edge::Center);
         // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
-        const ShadowScope menuShadow(modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout4 ? TextShadow::None : TextShadow::Soft);
+        const ShadowScope menuShadow(modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout4 ? TextShadow::None : TextShadow::Style);
         const auto ink = Fade(palette.hud, alpha);
         TitledPanel(210, 78, 860, 570, "DAILY OPS", ink);
         if (!report.rewardsPage) {

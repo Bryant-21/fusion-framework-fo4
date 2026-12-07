@@ -82,6 +82,16 @@ bEnabled = true
 # (catalogs in Data/F4SE/Plugins/FusionFramework/LoadScreens/); off, every screen can show everywhere. Requires restart.
 bEnabled = true
 
+# Dense land: full-resolution ground for converted worlds that ship a Data/Terrain/<Worldspace>.btd4 file, drawn by the
+# game's own land shader. Fusion Shaders' dense land, when on, replaces it. Uses more memory and load time.
+[DenseLand]
+# bEnabled: Draw those worlds' land at full resolution; off, nothing is hooked. Requires restart.
+bEnabled = true
+# bTextures: Blend the ground textures and colours at full resolution too. Requires restart.
+bTextures = true
+# bGrass: Place the file's own grass instead of the ground textures' grass. Requires restart.
+bGrass = true
+
 [ModelSwaps]
 # bEnabled: Skin mods replace the meshes of the weapon or armor they are attached to (catalogs in
 # Data/F4SE/Plugins/FusionFramework/ModelSwaps/); off, skinned items keep their base meshes. Requires restart.
@@ -93,6 +103,11 @@ bEnabled = true
 bEnabled = true
 # bStagger: Skyrim's stagger formula for cataloged bow and crossbow hits. Requires restart.
 bStagger = true
+
+[Origins]
+# bRacialAbilities: The converted race the player picked also gives its abilities, such as a Nord's frost resistance.
+# Acts at once; off takes them away.
+bRacialAbilities = false
 
 [HandCasting]
 # bEnabled: Spells, staffs and enchantments of converted Elder Scrolls games cast from the hands (left-hand spells, item

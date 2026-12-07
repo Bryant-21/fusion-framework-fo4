@@ -119,22 +119,36 @@ namespace fusionui::core::hudlayout {
         at_ = states_.size() - 1;
     }
 
+    Transform Migrated(Family family, Id id, Transform t, std::int64_t version) {
+        if (version >= kLayoutVersion || (t.x == 0 && t.y == 0)) return t;
+        for (const auto& moved : kMoved) {
+            if (moved.family != family || moved.id != id) continue;
+            t.x -= moved.dx;
+            t.y -= moved.dy;
+        }
+        return t;
+    }
+
     Layout Read(const cfg::Document& document, Family family, std::string_view preset) {
         Layout layout;
+        const auto version = document.GetInt(Table(family, preset), "version", 1);
         for (const auto& info : kComponents) {
             auto table = Table(family, preset, info.key);
-            if (info.from != Id::None && !document.Table(table)) table = Table(family, preset, InfoOf(info.from).key);
-            auto& t = layout[info.id];
+            for (auto from = info.from; from != Id::None && !document.Table(table); from = InfoOf(from).from)
+                table = Table(family, preset, InfoOf(from).key);
+            Transform t;
             const auto finite = [](double v, float fallback) { return std::isfinite(v) ? static_cast<float>(v) : fallback; };
             t.x = finite(document.GetFloat(table, "x", 0), 0);
             t.y = finite(document.GetFloat(table, "y", 0), 0);
             t.scale = std::clamp(finite(document.GetFloat(table, "scale", 1), 1), kMinScale, kMaxScale);
             t.visible = document.GetBool(table, "visible", true);
+            layout[info.id] = Migrated(family, info.id, t, version);
         }
         return layout;
     }
 
     void Write(cfg::Document& document, Family family, const Layout& layout, std::string_view preset) {
+        SetCommented(document, Table(family, preset), "version", kLayoutVersion, "Layout format; Fusion HUD updates it");
         for (const auto& info : kComponents) {
             if (!Editable(family, info.id)) continue;
             const auto table = Table(family, preset, info.key);

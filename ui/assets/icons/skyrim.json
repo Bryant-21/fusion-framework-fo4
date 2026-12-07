@@ -1,234 +1,366 @@
 {
  "cell": 128,
- "height": 7680,
+ "height": 7968,
  "icons": {
   "skyrim.compass.enemy": {
    "mask": true,
    "shape": [
     0.00463,
-    0.001042,
+    0.001004,
     0.078704,
-    0.017708
+    0.017068
    ],
    "tintable": false
   },
   "skyrim.compass.quest": {
+   "content": [
+    0.273438,
+    0.09375,
+    0.726562,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.001042,
+    0.001004,
     0.162037,
-    0.017708
+    0.017068
    ],
    "tintable": false
   },
   "skyrim.compass.quest.back": {
+   "content": [
+    0.210938,
+    0.0,
+    0.789062,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.434375,
+    0.418675,
     0.078704,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.compass.quest_active": {
+   "content": [
+    0.273438,
+    0.09375,
+    0.726562,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.001042,
+    0.001004,
     0.24537,
-    0.017708
+    0.017068
    ],
    "tintable": false
   },
   "skyrim.compass.quest_active.back": {
+   "content": [
+    0.210938,
+    0.0,
+    0.789062,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.434375,
+    0.418675,
     0.162037,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.compass.quest_arrow": {
+   "content": [
+    0.289062,
+    0.03125,
+    0.695312,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.001042,
+    0.001004,
     0.328704,
-    0.017708
+    0.017068
    ],
    "tintable": false
   },
   "skyrim.compass.quest_arrow.back": {
+   "content": [
+    0.21875,
+    0.0,
+    0.773438,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.434375,
+    0.418675,
     0.24537,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.compass.quest_stem": {
+   "content": [
+    0.304688,
+    0.078125,
+    0.703125,
+    0.992188
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.001042,
+    0.001004,
     0.412037,
-    0.017708
+    0.017068
    ],
    "tintable": false
   },
   "skyrim.compass.quest_stem.back": {
+   "content": [
+    0.25,
+    0.0,
+    0.75,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.434375,
+    0.418675,
     0.328704,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.crosshair.automatic": {
+   "content": [
+    0.268229,
+    0.268229,
+    0.731771,
+    0.731771
+   ],
    "mask": true,
    "shape": [
     0.013889,
-    0.890625,
+    0.858434,
     0.236111,
-    0.940625
+    0.906627
    ],
    "tintable": false
   },
   "skyrim.crosshair.bow": {
+   "content": [
+    0.322917,
+    0.473958,
+    0.677083,
+    0.6875
+   ],
    "mask": true,
    "shape": [
     0.263889,
-    0.890625,
+    0.858434,
     0.486111,
-    0.940625
+    0.906627
    ],
    "tintable": false
   },
   "skyrim.crosshair.favor": {
+   "content": [
+    0.195312,
+    0.184896,
+    0.815104,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.013889,
-    0.778125,
+    0.75,
     0.236111,
-    0.828125
+    0.798193
    ],
    "tintable": false
   },
   "skyrim.crosshair.heavy": {
+   "content": [
+    0.28125,
+    0.28125,
+    0.71875,
+    0.71875
+   ],
    "mask": true,
    "shape": [
     0.513889,
-    0.890625,
+    0.858434,
     0.736111,
-    0.940625
+    0.906627
    ],
    "tintable": false
   },
   "skyrim.crosshair.laser": {
+   "content": [
+    0.153646,
+    0.453125,
+    0.846354,
+    0.546875
+   ],
    "mask": true,
    "shape": [
     0.763889,
-    0.890625,
+    0.858434,
     0.986111,
-    0.940625
+    0.906627
    ],
    "tintable": false
   },
   "skyrim.crosshair.launcher": {
+   "content": [
+    0.231771,
+    0.463542,
+    0.768229,
+    0.802083
+   ],
    "mask": true,
    "shape": [
     0.013889,
-    0.946875,
+    0.912651,
     0.236111,
-    0.996875
+    0.960843
    ],
    "tintable": false
   },
   "skyrim.crosshair.rifle": {
+   "content": [
+    0.169271,
+    0.169271,
+    0.830729,
+    0.830729
+   ],
    "mask": true,
    "shape": [
     0.263889,
-    0.946875,
+    0.912651,
     0.486111,
-    0.996875
+    0.960843
    ],
    "tintable": false
   },
   "skyrim.crosshair.shotgun": {
+   "content": [
+    0.229167,
+    0.229167,
+    0.770833,
+    0.770833
+   ],
    "mask": true,
    "shape": [
     0.513889,
-    0.946875,
+    0.912651,
     0.736111,
-    0.996875
+    0.960843
    ],
    "tintable": false
   },
   "skyrim.crosshair.sneak_detected": {
+   "content": [
+    0.359375,
+    0.359375,
+    0.645833,
+    0.645833
+   ],
    "mask": true,
    "shape": [
     0.263889,
-    0.778125,
+    0.75,
     0.486111,
-    0.828125
+    0.798193
    ],
    "tintable": false
   },
   "skyrim.crosshair.sneak_hidden": {
+   "content": [
+    0.473958,
+    0.473958,
+    0.528646,
+    0.528646
+   ],
    "mask": true,
    "shape": [
     0.513889,
-    0.778125,
+    0.75,
     0.736111,
-    0.828125
+    0.798193
    ],
    "tintable": false
   },
   "skyrim.crosshair.sniper": {
+   "content": [
+    0.325521,
+    0.325521,
+    0.674479,
+    0.674479
+   ],
    "mask": true,
    "shape": [
     0.763889,
-    0.946875,
+    0.912651,
     0.986111,
-    0.996875
+    0.960843
    ],
    "tintable": false
   },
   "skyrim.crosshair.standard": {
+   "content": [
+    0.195312,
+    0.1875,
+    0.817708,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.763889,
-    0.778125,
+    0.75,
     0.986111,
-    0.828125
+    0.798193
    ],
    "tintable": false
   },
   "skyrim.crosshair.target": {
+   "content": [
+    0.195312,
+    0.1875,
+    0.817708,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.013889,
-    0.834375,
+    0.804217,
     0.236111,
-    0.884375
+    0.85241
    ],
    "tintable": false
   },
   "skyrim.cursor": {
+   "content": [
+    0.054688,
+    0.054688,
+    1.0,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.001042,
+    0.001004,
     0.912037,
-    0.017708
+    0.017068
    ],
    "tintable": false
   },
@@ -236,109 +368,169 @@
    "mask": true,
    "shape": [
     0.921296,
-    0.001042,
+    0.001004,
     0.99537,
-    0.017708
+    0.017068
    ],
    "tintable": false
   },
   "skyrim.hud.arrow_down": {
+   "content": [
+    0.179688,
+    0.0,
+    0.820312,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.019792,
+    0.019076,
     0.078704,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.hud.compass_knot": {
+   "content": [
+    0.0,
+    0.164062,
+    0.898438,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.413542,
+    0.398594,
     0.078704,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
   "skyrim.hud.name_knot": {
+   "content": [
+    0.070312,
+    0.15625,
+    1.0,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.413542,
+    0.398594,
     0.24537,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
   "skyrim.hud.name_knot.back": {
+   "content": [
+    0.0,
+    0.046875,
+    1.0,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.413542,
+    0.398594,
     0.328704,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
   "skyrim.hud.sneak_eye_closed": {
+   "content": [
+    0.039062,
+    0.445312,
+    0.953125,
+    0.554688
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.413542,
+    0.398594,
     0.412037,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
   "skyrim.hud.sneak_eye_closed.back": {
+   "content": [
+    0.007812,
+    0.421875,
+    0.984375,
+    0.585938
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.413542,
+    0.398594,
     0.49537,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
   "skyrim.hud.sneak_eye_half": {
+   "content": [
+    0.039062,
+    0.375,
+    0.960938,
+    0.632812
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.413542,
+    0.398594,
     0.578704,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
   "skyrim.hud.sneak_eye_half.back": {
+   "content": [
+    0.007812,
+    0.335938,
+    0.984375,
+    0.664062
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.413542,
+    0.398594,
     0.662037,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
   "skyrim.hud.sneak_eye_open": {
+   "content": [
+    0.039062,
+    0.289062,
+    0.960938,
+    0.710938
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.413542,
+    0.398594,
     0.74537,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
   "skyrim.hud.sneak_eye_open.back": {
+   "content": [
+    0.015625,
+    0.257812,
+    0.992188,
+    0.742188
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.413542,
+    0.398594,
     0.828704,
-    0.430208
+    0.414659
    ],
    "tintable": false
   },
@@ -346,9 +538,9 @@
    "mask": true,
    "shape": [
     0.087963,
-    0.019792,
+    0.019076,
     0.162037,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
@@ -356,19 +548,25 @@
    "mask": true,
    "shape": [
     0.171296,
-    0.019792,
+    0.019076,
     0.24537,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.hud.stealth_eye": {
+   "content": [
+    0.0,
+    0.242188,
+    1.0,
+    0.757812
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.019792,
+    0.019076,
     0.328704,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
@@ -376,219 +574,345 @@
    "mask": true,
    "shape": [
     0.337963,
-    0.019792,
+    0.019076,
     0.412037,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.map.anchor": {
+   "content": [
+    0.1875,
+    0.039062,
+    0.8125,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.019792,
+    0.019076,
     0.49537,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.map.anchor.back": {
+   "content": [
+    0.125,
+    0.0,
+    0.875,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.434375,
+    0.418675,
     0.412037,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.map.antlers": {
+   "content": [
+    0.007812,
+    0.101562,
+    0.992188,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.019792,
+    0.019076,
     0.578704,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.map.antlers.back": {
+   "content": [
+    0.0,
+    0.0625,
+    1.0,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.434375,
+    0.418675,
     0.49537,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.map.arch_door": {
+   "content": [
+    0.203125,
+    0.03125,
+    0.796875,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.019792,
+    0.019076,
     0.662037,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.map.arch_door.back": {
+   "content": [
+    0.15625,
+    0.0,
+    0.84375,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.434375,
+    0.418675,
     0.578704,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.map.banner_tower": {
+   "content": [
+    0.265625,
+    0.015625,
+    0.734375,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.019792,
+    0.019076,
     0.74537,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.map.banner_tower.back": {
+   "content": [
+    0.21875,
+    0.0,
+    0.773438,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.434375,
+    0.418675,
     0.662037,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.map.bear_paw": {
+   "content": [
+    0.101562,
+    0.023438,
+    0.898438,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.019792,
+    0.019076,
     0.828704,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.map.bear_paw.back": {
+   "content": [
+    0.054688,
+    0.0,
+    0.9375,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.434375,
+    0.418675,
     0.74537,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.map.castle": {
+   "content": [
+    0.1875,
+    0.023438,
+    0.820312,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.019792,
+    0.019076,
     0.912037,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.map.castle.back": {
+   "content": [
+    0.140625,
+    0.0,
+    0.859375,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.434375,
+    0.418675,
     0.828704,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.map.cave": {
+   "content": [
+    0.03125,
+    0.132812,
+    0.96875,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.019792,
+    0.019076,
     0.99537,
-    0.036458
+    0.035141
    ],
    "tintable": false
   },
   "skyrim.map.cave.back": {
+   "content": [
+    0.0,
+    0.046875,
+    1.0,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.434375,
+    0.418675,
     0.912037,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.map.cave_maw": {
+   "content": [
+    0.015625,
+    0.109375,
+    0.984375,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.038542,
+    0.037149,
     0.078704,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.cave_maw.back": {
+   "content": [
+    0.0,
+    0.0625,
+    1.0,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.434375,
+    0.418675,
     0.99537,
-    0.451042
+    0.434739
    ],
    "tintable": false
   },
   "skyrim.map.city_spires": {
+   "content": [
+    0.179688,
+    0.03125,
+    0.828125,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.038542,
+    0.037149,
     0.162037,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.city_spires.back": {
+   "content": [
+    0.148438,
+    0.0,
+    0.851562,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.453125,
+    0.436747,
     0.078704,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.coffin": {
+   "content": [
+    0.28125,
+    0.03125,
+    0.703125,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.038542,
+    0.037149,
     0.24537,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.coffin.back": {
+   "content": [
+    0.226562,
+    0.0,
+    0.765625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.453125,
+    0.436747,
     0.162037,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.dome_camp": {
+   "content": [
+    0.015625,
+    0.125,
+    0.984375,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.038542,
+    0.037149,
     0.328704,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
@@ -596,319 +920,505 @@
    "mask": true,
    "shape": [
     0.171296,
-    0.453125,
+    0.436747,
     0.24537,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.dragon": {
+   "content": [
+    0.21875,
+    0.054688,
+    0.789062,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.038542,
+    0.037149,
     0.412037,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.dragon.back": {
+   "content": [
+    0.125,
+    0.0,
+    0.875,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.453125,
+    0.436747,
     0.328704,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.dragonborn": {
+   "content": [
+    0.257812,
+    0.023438,
+    0.75,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.038542,
+    0.037149,
     0.49537,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.dragonborn.back": {
+   "content": [
+    0.203125,
+    0.0,
+    0.796875,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.453125,
+    0.436747,
     0.412037,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.fir_tree": {
+   "content": [
+    0.257812,
+    0.015625,
+    0.734375,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.038542,
+    0.037149,
     0.578704,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.fir_tree.back": {
+   "content": [
+    0.203125,
+    0.0,
+    0.789062,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.453125,
+    0.436747,
     0.49537,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.forge": {
+   "content": [
+    0.085938,
+    0.015625,
+    0.90625,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.038542,
+    0.037149,
     0.662037,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.forge.back": {
+   "content": [
+    0.039062,
+    0.0,
+    0.953125,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.453125,
+    0.436747,
     0.578704,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.helm_hall": {
+   "content": [
+    0.015625,
+    0.117188,
+    0.984375,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.038542,
+    0.037149,
     0.74537,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.helm_hall.back": {
+   "content": [
+    0.0,
+    0.078125,
+    1.0,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.453125,
+    0.436747,
     0.662037,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.hide_tent": {
+   "content": [
+    0.164062,
+    0.039062,
+    0.84375,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.038542,
+    0.037149,
     0.828704,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.hide_tent.back": {
+   "content": [
+    0.101562,
+    0.0,
+    0.898438,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.453125,
+    0.436747,
     0.74537,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.hold_bear": {
+   "content": [
+    0.148438,
+    0.0,
+    0.851562,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.038542,
+    0.037149,
     0.912037,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.hold_bear.back": {
+   "content": [
+    0.125,
+    0.0,
+    0.875,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.453125,
+    0.436747,
     0.828704,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.hold_crown": {
+   "content": [
+    0.125,
+    0.015625,
+    0.867188,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.038542,
+    0.037149,
     0.99537,
-    0.055208
+    0.053213
    ],
    "tintable": false
   },
   "skyrim.map.hold_crown.back": {
+   "content": [
+    0.078125,
+    0.0,
+    0.914062,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.453125,
+    0.436747,
     0.912037,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.hold_horse": {
+   "content": [
+    0.1875,
+    0.007812,
+    0.804688,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.057292,
+    0.055221,
     0.078704,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.hold_horse.back": {
+   "content": [
+    0.148438,
+    0.0,
+    0.84375,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.453125,
+    0.436747,
     0.99537,
-    0.469792
+    0.452811
    ],
    "tintable": false
   },
   "skyrim.map.hold_ram": {
+   "content": [
+    0.007812,
+    0.101562,
+    0.992188,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.057292,
+    0.055221,
     0.162037,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.hold_ram.back": {
+   "content": [
+    0.0,
+    0.070312,
+    1.0,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.471875,
+    0.454819,
     0.078704,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.hold_wolf": {
+   "content": [
+    0.140625,
+    0.0,
+    0.84375,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.057292,
+    0.055221,
     0.24537,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.hold_wolf.back": {
+   "content": [
+    0.109375,
+    0.0,
+    0.875,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.471875,
+    0.454819,
     0.162037,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.horseshoe": {
+   "content": [
+    0.132812,
+    0.023438,
+    0.875,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.057292,
+    0.055221,
     0.328704,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.horseshoe.back": {
+   "content": [
+    0.085938,
+    0.0,
+    0.914062,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.471875,
+    0.454819,
     0.24537,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.house": {
+   "content": [
+    0.125,
+    0.023438,
+    0.84375,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.057292,
+    0.055221,
     0.412037,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.house.back": {
+   "content": [
+    0.070312,
+    0.0,
+    0.929688,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.471875,
+    0.454819,
     0.328704,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.keep": {
+   "content": [
+    0.125,
+    0.015625,
+    0.882812,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.057292,
+    0.055221,
     0.49537,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.keep.back": {
+   "content": [
+    0.085938,
+    0.0,
+    0.914062,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.471875,
+    0.454819,
     0.412037,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.keyhole": {
+   "content": [
+    0.25,
+    0.023438,
+    0.75,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.057292,
+    0.055221,
     0.578704,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.keyhole.back": {
+   "content": [
+    0.195312,
+    0.0,
+    0.804688,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.471875,
+    0.454819,
     0.49537,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.knot_arrow_a": {
+   "content": [
+    0.078125,
+    0.070312,
+    0.945312,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.057292,
+    0.055221,
     0.662037,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
@@ -916,19 +1426,25 @@
    "mask": true,
    "shape": [
     0.50463,
-    0.471875,
+    0.454819,
     0.578704,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.knot_arrow_b": {
+   "content": [
+    0.054688,
+    0.109375,
+    0.921875,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.057292,
+    0.055221,
     0.74537,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
@@ -936,59 +1452,89 @@
    "mask": true,
    "shape": [
     0.587963,
-    0.471875,
+    0.454819,
     0.662037,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.lighthouse": {
+   "content": [
+    0.21875,
+    0.015625,
+    0.773438,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.057292,
+    0.055221,
     0.828704,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.lighthouse.back": {
+   "content": [
+    0.171875,
+    0.0,
+    0.820312,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.471875,
+    0.454819,
     0.74537,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.longship": {
+   "content": [
+    0.125,
+    0.023438,
+    0.882812,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.057292,
+    0.055221,
     0.912037,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
   "skyrim.map.longship.back": {
+   "content": [
+    0.070312,
+    0.0,
+    0.929688,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.471875,
+    0.454819,
     0.828704,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.mine_cart": {
+   "content": [
+    0.03125,
+    0.054688,
+    0.945312,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.057292,
+    0.055221,
     0.99537,
-    0.073958
+    0.071285
    ],
    "tintable": false
   },
@@ -996,19 +1542,25 @@
    "mask": true,
    "shape": [
     0.837963,
-    0.471875,
+    0.454819,
     0.912037,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.mountain_tent": {
+   "content": [
+    0.054688,
+    0.023438,
+    0.9375,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.076042,
+    0.073293,
     0.078704,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
@@ -1016,19 +1568,25 @@
    "mask": true,
    "shape": [
     0.921296,
-    0.471875,
+    0.454819,
     0.99537,
-    0.488542
+    0.470884
    ],
    "tintable": false
   },
   "skyrim.map.mountains": {
+   "content": [
+    0.0625,
+    0.054688,
+    0.9375,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.076042,
+    0.073293,
     0.162037,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
@@ -1036,39 +1594,57 @@
    "mask": true,
    "shape": [
     0.00463,
-    0.490625,
+    0.472892,
     0.078704,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.mushroom": {
+   "content": [
+    0.007812,
+    0.085938,
+    0.992188,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.076042,
+    0.073293,
     0.24537,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
   "skyrim.map.mushroom.back": {
+   "content": [
+    0.0,
+    0.054688,
+    1.0,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.490625,
+    0.472892,
     0.162037,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.palace": {
+   "content": [
+    0.007812,
+    0.023438,
+    0.992188,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.076042,
+    0.073293,
     0.328704,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
@@ -1076,19 +1652,25 @@
    "mask": true,
    "shape": [
     0.171296,
-    0.490625,
+    0.472892,
     0.24537,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.pavilion": {
+   "content": [
+    0.0625,
+    0.015625,
+    0.945312,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.076042,
+    0.073293,
     0.412037,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
@@ -1096,39 +1678,57 @@
    "mask": true,
    "shape": [
     0.25463,
-    0.490625,
+    0.472892,
     0.328704,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.pennant_shield": {
+   "content": [
+    0.28125,
+    0.023438,
+    0.734375,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.076042,
+    0.073293,
     0.49537,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
   "skyrim.map.pennant_shield.back": {
+   "content": [
+    0.234375,
+    0.0,
+    0.765625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.490625,
+    0.472892,
     0.412037,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.pickaxes": {
+   "content": [
+    0.015625,
+    0.023438,
+    0.96875,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.076042,
+    0.073293,
     0.578704,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
@@ -1136,59 +1736,89 @@
    "mask": true,
    "shape": [
     0.421296,
-    0.490625,
+    0.472892,
     0.49537,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.rock_pillar": {
+   "content": [
+    0.117188,
+    0.0,
+    0.882812,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.076042,
+    0.073293,
     0.662037,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
   "skyrim.map.rock_pillar.back": {
+   "content": [
+    0.085938,
+    0.0,
+    0.914062,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.490625,
+    0.472892,
     0.578704,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.rune_shield": {
+   "content": [
+    0.148438,
+    0.015625,
+    0.859375,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.076042,
+    0.073293,
     0.74537,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
   "skyrim.map.rune_shield.back": {
+   "content": [
+    0.101562,
+    0.0,
+    0.898438,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.490625,
+    0.472892,
     0.662037,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.shack": {
+   "content": [
+    0.023438,
+    0.03125,
+    0.953125,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.076042,
+    0.073293,
     0.828704,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
@@ -1196,69 +1826,105 @@
    "mask": true,
    "shape": [
     0.671296,
-    0.490625,
+    0.472892,
     0.74537,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.stag": {
+   "content": [
+    0.195312,
+    0.007812,
+    0.804688,
+    0.992188
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.076042,
+    0.073293,
     0.912037,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
   "skyrim.map.stag.back": {
+   "content": [
+    0.15625,
+    0.0,
+    0.84375,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.490625,
+    0.472892,
     0.828704,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.star_shield": {
+   "content": [
+    0.15625,
+    0.023438,
+    0.851562,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.076042,
+    0.073293,
     0.99537,
-    0.092708
+    0.089357
    ],
    "tintable": false
   },
   "skyrim.map.star_shield.back": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.490625,
+    0.472892,
     0.912037,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
   "skyrim.map.stone_hand": {
+   "content": [
+    0.21875,
+    0.023438,
+    0.796875,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.094792,
+    0.091365,
     0.078704,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
   "skyrim.map.stone_hand.back": {
+   "content": [
+    0.148438,
+    0.0,
+    0.851562,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.490625,
+    0.472892,
     0.99537,
-    0.507292
+    0.488956
    ],
    "tintable": false
   },
@@ -1266,9 +1932,9 @@
    "mask": true,
    "shape": [
     0.087963,
-    0.094792,
+    0.091365,
     0.162037,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
@@ -1276,99 +1942,153 @@
    "mask": true,
    "shape": [
     0.00463,
-    0.509375,
+    0.490964,
     0.078704,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.teepee": {
+   "content": [
+    0.195312,
+    0.023438,
+    0.8125,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.094792,
+    0.091365,
     0.24537,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
   "skyrim.map.teepee.back": {
+   "content": [
+    0.117188,
+    0.0,
+    0.882812,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.509375,
+    0.490964,
     0.162037,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.tower": {
+   "content": [
+    0.203125,
+    0.023438,
+    0.796875,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.094792,
+    0.091365,
     0.328704,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
   "skyrim.map.tower.back": {
+   "content": [
+    0.15625,
+    0.0,
+    0.84375,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.509375,
+    0.490964,
     0.24537,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.tower_house": {
+   "content": [
+    0.117188,
+    0.007812,
+    0.890625,
+    0.992188
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.094792,
+    0.091365,
     0.412037,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
   "skyrim.map.tower_house.back": {
+   "content": [
+    0.078125,
+    0.0,
+    0.921875,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.509375,
+    0.490964,
     0.328704,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.trident": {
+   "content": [
+    0.164062,
+    0.015625,
+    0.84375,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.094792,
+    0.091365,
     0.49537,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
   "skyrim.map.trident.back": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.509375,
+    0.490964,
     0.412037,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.triskele": {
+   "content": [
+    0.054688,
+    0.015625,
+    0.953125,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.094792,
+    0.091365,
     0.578704,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
@@ -1376,19 +2096,25 @@
    "mask": true,
    "shape": [
     0.421296,
-    0.509375,
+    0.490964,
     0.49537,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.tusks": {
+   "content": [
+    0.015625,
+    0.03125,
+    0.984375,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.094792,
+    0.091365,
     0.662037,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
@@ -1396,19 +2122,25 @@
    "mask": true,
    "shape": [
     0.50463,
-    0.509375,
+    0.490964,
     0.578704,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.waterwheel": {
+   "content": [
+    0.015625,
+    0.007812,
+    0.976562,
+    0.992188
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.094792,
+    0.091365,
     0.74537,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
@@ -1416,3039 +2148,5081 @@
    "mask": true,
    "shape": [
     0.587963,
-    0.509375,
+    0.490964,
     0.662037,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.wheat": {
+   "content": [
+    0.140625,
+    0.007812,
+    0.867188,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.094792,
+    0.091365,
     0.828704,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
   "skyrim.map.wheat.back": {
+   "content": [
+    0.101562,
+    0.0,
+    0.898438,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.509375,
+    0.490964,
     0.74537,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.map.windmill": {
+   "content": [
+    0.15625,
+    0.046875,
+    0.851562,
+    0.984375
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.094792,
+    0.091365,
     0.912037,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
   "skyrim.map.windmill.back": {
+   "content": [
+    0.09375,
+    0.0,
+    0.914062,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.509375,
+    0.490964,
     0.828704,
-    0.526042
+    0.507028
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.door.main": {
+   "content": [
+    0.25,
+    0.070312,
+    0.75,
+    0.929688
+   ],
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.964859,
+    0.078704,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.door.main.back": {
+   "content": [
+    0.1875,
+    0.0,
+    0.8125,
+    0.992188
+   ],
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.964859,
+    0.162037,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.door.side": {
+   "content": [
+    0.25,
+    0.070312,
+    0.75,
+    0.929688
+   ],
+   "mask": true,
+   "shape": [
+    0.171296,
+    0.964859,
+    0.24537,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.door.side.back": {
+   "content": [
+    0.1875,
+    0.0,
+    0.8125,
+    0.992188
+   ],
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.964859,
+    0.328704,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.main": {
+   "content": [
+    0.304688,
+    0.171875,
+    0.695312,
+    0.898438
+   ],
+   "mask": true,
+   "shape": [
+    0.337963,
+    0.964859,
+    0.412037,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.main.back": {
+   "content": [
+    0.210938,
+    0.023438,
+    0.789062,
+    0.921875
+   ],
+   "mask": true,
+   "shape": [
+    0.421296,
+    0.964859,
+    0.49537,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.person": {
+   "content": [
+    0.085938,
+    0.125,
+    0.914062,
+    0.929688
+   ],
+   "mask": true,
+   "shape": [
+    0.50463,
+    0.964859,
+    0.578704,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.person.back": {
+   "content": [
+    0.023438,
+    0.054688,
+    0.976562,
+    1.0
+   ],
+   "mask": true,
+   "shape": [
+    0.587963,
+    0.964859,
+    0.662037,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.pet": {
+   "content": [
+    0.140625,
+    0.085938,
+    0.859375,
+    0.914062
+   ],
+   "mask": true,
+   "shape": [
+    0.671296,
+    0.964859,
+    0.74537,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.pet.back": {
+   "content": [
+    0.070312,
+    0.0,
+    0.929688,
+    0.992188
+   ],
+   "mask": true,
+   "shape": [
+    0.75463,
+    0.964859,
+    0.828704,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.shared": {
+   "content": [
+    0.109375,
+    0.125,
+    0.890625,
+    0.867188
+   ],
+   "mask": true,
+   "shape": [
+    0.837963,
+    0.964859,
+    0.912037,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.shared.back": {
+   "content": [
+    0.070312,
+    0.101562,
+    0.929688,
+    0.929688
+   ],
+   "mask": true,
+   "shape": [
+    0.921296,
+    0.964859,
+    0.99537,
+    0.980924
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.side": {
+   "content": [
+    0.304688,
+    0.171875,
+    0.695312,
+    0.898438
+   ],
+   "mask": true,
+   "shape": [
+    0.00463,
+    0.982932,
+    0.078704,
+    0.998996
+   ],
+   "tintable": false
+  },
+  "skyrim.mark.side.back": {
+   "content": [
+    0.210938,
+    0.023438,
+    0.789062,
+    0.921875
+   ],
+   "mask": true,
+   "shape": [
+    0.087963,
+    0.982932,
+    0.162037,
+    0.998996
    ],
    "tintable": false
   },
   "skyrim.quest.diamond": {
+   "content": [
+    0.148438,
+    0.0,
+    0.851562,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.094792,
+    0.091365,
     0.99537,
-    0.111458
+    0.10743
    ],
    "tintable": false
   },
   "skyrim.quest.diamond_filled": {
+   "content": [
+    0.148438,
+    0.0,
+    0.851562,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.113542,
+    0.109438,
     0.078704,
-    0.130208
+    0.125502
    ],
    "tintable": false
   },
   "skyrim.quest.failed": {
+   "content": [
+    0.054688,
+    0.0,
+    0.945312,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.113542,
+    0.109438,
     0.162037,
-    0.130208
+    0.125502
    ],
    "tintable": false
   },
   "skyrim.tales.acid": {
+   "content": [
+    0.179688,
+    0.148438,
+    0.820312,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.151042,
+    0.145582,
     0.078704,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.acid.back": {
+   "content": [
+    0.132812,
+    0.101562,
+    0.867188,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.530208,
+    0.511044,
     0.078704,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.ammo": {
+   "content": [
+    0.171875,
+    0.085938,
+    0.828125,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.151042,
+    0.145582,
     0.162037,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.ammo.back": {
+   "content": [
+    0.101562,
+    0.0,
+    0.898438,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.530208,
+    0.511044,
     0.162037,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.area": {
+   "content": [
+    0.140625,
+    0.125,
+    0.859375,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.151042,
+    0.145582,
     0.24537,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.area.back": {
+   "content": [
+    0.085938,
+    0.0625,
+    0.914062,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.530208,
+    0.511044,
     0.24537,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.arm_left": {
+   "content": [
+    0.140625,
+    0.15625,
+    0.515625,
+    0.84375
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.151042,
+    0.145582,
     0.328704,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.arm_left.back": {
+   "content": [
+    0.09375,
+    0.101562,
+    0.5625,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.530208,
+    0.511044,
     0.328704,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.arm_right": {
+   "content": [
+    0.484375,
+    0.15625,
+    0.859375,
+    0.84375
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.151042,
+    0.145582,
     0.412037,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.arm_right.back": {
+   "content": [
+    0.4375,
+    0.101562,
+    0.90625,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.530208,
+    0.511044,
     0.412037,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.arrow": {
+   "content": [
+    0.164062,
+    0.117188,
+    0.835938,
+    0.773438
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.151042,
+    0.145582,
     0.49537,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.arrow.back": {
+   "content": [
+    0.125,
+    0.023438,
+    0.875,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.530208,
+    0.511044,
     0.49537,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.atom": {
+   "content": [
+    0.164062,
+    0.203125,
+    0.835938,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.151042,
+    0.145582,
     0.578704,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.atom.back": {
+   "content": [
+    0.125,
+    0.15625,
+    0.875,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.530208,
+    0.511044,
     0.578704,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.badge": {
+   "content": [
+    0.179688,
+    0.125,
+    0.8125,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.151042,
+    0.145582,
     0.662037,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.badge.back": {
+   "content": [
+    0.125,
+    0.046875,
+    0.867188,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.530208,
+    0.511044,
     0.662037,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.ban": {
+   "content": [
+    0.171875,
+    0.171875,
+    0.828125,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.151042,
+    0.145582,
     0.74537,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.ban.back": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.530208,
+    0.511044,
     0.74537,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.battery": {
+   "content": [
+    0.179688,
+    0.148438,
+    0.820312,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.151042,
+    0.145582,
     0.828704,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.battery.back": {
+   "content": [
+    0.132812,
+    0.109375,
+    0.867188,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.530208,
+    0.511044,
     0.828704,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.blast": {
+   "content": [
+    0.117188,
+    0.132812,
+    0.882812,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.151042,
+    0.145582,
     0.912037,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.blast.back": {
+   "content": [
+    0.109375,
+    0.125,
+    0.890625,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.530208,
+    0.511044,
     0.912037,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.blueprint": {
+   "content": [
+    0.164062,
+    0.148438,
+    0.75,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.151042,
+    0.145582,
     0.99537,
-    0.167708
+    0.161647
    ],
    "tintable": false
   },
   "skyrim.tales.blueprint.back": {
+   "content": [
+    0.125,
+    0.101562,
+    0.789062,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.530208,
+    0.511044,
     0.99537,
-    0.546875
+    0.527108
    ],
    "tintable": false
   },
   "skyrim.tales.body": {
+   "content": [
+    0.15625,
+    0.132812,
+    0.796875,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.169792,
+    0.163655,
     0.078704,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.body.back": {
+   "content": [
+    0.09375,
+    0.085938,
+    0.851562,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.548958,
+    0.529116,
     0.078704,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.bolt": {
+   "content": [
+    0.195312,
+    0.132812,
+    0.820312,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.169792,
+    0.163655,
     0.162037,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.bolt.back": {
+   "content": [
+    0.109375,
+    0.085938,
+    0.914062,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.548958,
+    0.529116,
     0.162037,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.book": {
+   "content": [
+    0.179688,
+    0.148438,
+    0.835938,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.169792,
+    0.163655,
     0.24537,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.book.back": {
+   "content": [
+    0.132812,
+    0.101562,
+    0.882812,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.548958,
+    0.529116,
     0.24537,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.boot": {
+   "content": [
+    0.164062,
+    0.148438,
+    0.828125,
+    0.84375
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.169792,
+    0.163655,
     0.328704,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.boot.back": {
+   "content": [
+    0.117188,
+    0.101562,
+    0.875,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.548958,
+    0.529116,
     0.328704,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.bottle": {
+   "content": [
+    0.1875,
+    0.085938,
+    0.8125,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.169792,
+    0.163655,
     0.412037,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.bottle.back": {
+   "content": [
+    0.148438,
+    0.046875,
+    0.851562,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.548958,
+    0.529116,
     0.412037,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.bucket": {
+   "content": [
+    0.203125,
+    0.09375,
+    0.796875,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.169792,
+    0.163655,
     0.49537,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.bucket.back": {
+   "content": [
+    0.15625,
+    0.054688,
+    0.84375,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.548958,
+    0.529116,
     0.49537,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.calendar": {
+   "content": [
+    0.164062,
+    0.164062,
+    0.835938,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.169792,
+    0.163655,
     0.578704,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.calendar.back": {
+   "content": [
+    0.117188,
+    0.164062,
+    0.882812,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.548958,
+    0.529116,
     0.578704,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.cap": {
+   "content": [
+    0.117188,
+    0.125,
+    0.882812,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.169792,
+    0.163655,
     0.662037,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.cap.back": {
+   "content": [
+    0.070312,
+    0.078125,
+    0.929688,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.548958,
+    0.529116,
     0.662037,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.car": {
+   "content": [
+    0.117188,
+    0.21875,
+    0.882812,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.169792,
+    0.163655,
     0.74537,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.car.back": {
+   "content": [
+    0.078125,
+    0.179688,
+    0.921875,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.548958,
+    0.529116,
     0.74537,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.cards": {
+   "content": [
+    0.164062,
+    0.195312,
+    0.84375,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.169792,
+    0.163655,
     0.828704,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.cards.back": {
+   "content": [
+    0.117188,
+    0.148438,
+    0.890625,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.548958,
+    0.529116,
     0.828704,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.case": {
+   "content": [
+    0.148438,
+    0.15625,
+    0.851562,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.169792,
+    0.163655,
     0.912037,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.case.back": {
+   "content": [
+    0.101562,
+    0.117188,
+    0.898438,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.548958,
+    0.529116,
     0.912037,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.charge": {
+   "content": [
+    0.273438,
+    0.117188,
+    0.726562,
+    0.84375
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.169792,
+    0.163655,
     0.99537,
-    0.186458
+    0.179719
    ],
    "tintable": false
   },
   "skyrim.tales.charge.back": {
+   "content": [
+    0.195312,
+    0.039062,
+    0.804688,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.548958,
+    0.529116,
     0.99537,
-    0.565625
+    0.545181
    ],
    "tintable": false
   },
   "skyrim.tales.check": {
+   "content": [
+    0.15625,
+    0.21875,
+    0.859375,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.188542,
+    0.181727,
     0.078704,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.check.back": {
+   "content": [
+    0.125,
+    0.195312,
+    0.890625,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.567708,
+    0.547189,
     0.078704,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.coin": {
+   "content": [
+    0.164062,
+    0.164062,
+    0.835938,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.188542,
+    0.181727,
     0.162037,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.coin.back": {
+   "content": [
+    0.117188,
+    0.117188,
+    0.882812,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.567708,
+    0.547189,
     0.162037,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.crate": {
+   "content": [
+    0.164062,
+    0.132812,
+    0.835938,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.188542,
+    0.181727,
     0.24537,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.crate.back": {
+   "content": [
+    0.117188,
+    0.085938,
+    0.882812,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.567708,
+    0.547189,
     0.24537,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.crown": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.188542,
+    0.181727,
     0.328704,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.crown.back": {
+   "content": [
+    0.109375,
+    0.070312,
+    0.890625,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.567708,
+    0.547189,
     0.328704,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.dart": {
+   "content": [
+    0.125,
+    0.132812,
+    0.882812,
+    0.796875
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.188542,
+    0.181727,
     0.412037,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.dart.back": {
+   "content": [
+    0.101562,
+    0.085938,
+    0.953125,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.567708,
+    0.547189,
     0.412037,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.dice": {
+   "content": [
+    0.195312,
+    0.195312,
+    0.804688,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.188542,
+    0.181727,
     0.49537,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.dice.back": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.567708,
+    0.547189,
     0.49537,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.disease": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.188542,
+    0.181727,
     0.578704,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.disease.back": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.567708,
+    0.547189,
     0.578704,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.dna": {
+   "content": [
+    0.25,
+    0.117188,
+    0.75,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.188542,
+    0.181727,
     0.662037,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.dna.back": {
+   "content": [
+    0.210938,
+    0.078125,
+    0.789062,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.567708,
+    0.547189,
     0.662037,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.dodge": {
+   "content": [
+    0.179688,
+    0.125,
+    0.757812,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.188542,
+    0.181727,
     0.74537,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.dodge.back": {
+   "content": [
+    0.125,
+    0.09375,
+    0.8125,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.567708,
+    0.547189,
     0.74537,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.door": {
+   "content": [
+    0.234375,
+    0.164062,
+    0.765625,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.188542,
+    0.181727,
     0.828704,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.door.back": {
+   "content": [
+    0.195312,
+    0.117188,
+    0.804688,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.567708,
+    0.547189,
     0.828704,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.dots": {
+   "content": [
+    0.234375,
+    0.132812,
+    0.765625,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.188542,
+    0.181727,
     0.912037,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.dots.back": {
+   "content": [
+    0.1875,
+    0.085938,
+    0.8125,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.567708,
+    0.547189,
     0.912037,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.downed": {
+   "content": [
+    0.265625,
+    0.148438,
+    0.734375,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.188542,
+    0.181727,
     0.99537,
-    0.205208
+    0.197791
    ],
    "tintable": false
   },
   "skyrim.tales.downed.back": {
+   "content": [
+    0.21875,
+    0.101562,
+    0.78125,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.567708,
+    0.547189,
     0.99537,
-    0.584375
+    0.563253
    ],
    "tintable": false
   },
   "skyrim.tales.face_ally": {
+   "content": [
+    0.132812,
+    0.085938,
+    0.867188,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.207292,
+    0.199799,
     0.078704,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.face_ally.back": {
+   "content": [
+    0.085938,
+    0.046875,
+    0.914062,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.586458,
+    0.565261,
     0.078704,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.face_cautious": {
+   "content": [
+    0.132812,
+    0.085938,
+    0.867188,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.207292,
+    0.199799,
     0.162037,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.face_cautious.back": {
+   "content": [
+    0.085938,
+    0.046875,
+    0.914062,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.586458,
+    0.565261,
     0.162037,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.face_cooperative": {
+   "content": [
+    0.132812,
+    0.085938,
+    0.867188,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.207292,
+    0.199799,
     0.24537,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.face_cooperative.back": {
+   "content": [
+    0.085938,
+    0.046875,
+    0.914062,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.586458,
+    0.565261,
     0.24537,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.face_friendly": {
+   "content": [
+    0.132812,
+    0.085938,
+    0.867188,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.207292,
+    0.199799,
     0.328704,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.face_friendly.back": {
+   "content": [
+    0.085938,
+    0.046875,
+    0.914062,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.586458,
+    0.565261,
     0.328704,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.face_hostile": {
+   "content": [
+    0.132812,
+    0.085938,
+    0.867188,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.207292,
+    0.199799,
     0.412037,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.face_hostile.back": {
+   "content": [
+    0.085938,
+    0.046875,
+    0.914062,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.586458,
+    0.565261,
     0.412037,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.face_neighborly": {
+   "content": [
+    0.132812,
+    0.085938,
+    0.867188,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.207292,
+    0.199799,
     0.49537,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.face_neighborly.back": {
+   "content": [
+    0.085938,
+    0.046875,
+    0.914062,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.586458,
+    0.565261,
     0.49537,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.face_neutral": {
+   "content": [
+    0.132812,
+    0.085938,
+    0.867188,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.207292,
+    0.199799,
     0.578704,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.face_neutral.back": {
+   "content": [
+    0.085938,
+    0.046875,
+    0.914062,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.586458,
+    0.565261,
     0.578704,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.film": {
+   "content": [
+    0.148438,
+    0.195312,
+    0.851562,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.207292,
+    0.199799,
     0.662037,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.film.back": {
+   "content": [
+    0.101562,
+    0.148438,
+    0.898438,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.586458,
+    0.565261,
     0.662037,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.filters": {
+   "content": [
+    0.210938,
+    0.21875,
+    0.789062,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.207292,
+    0.199799,
     0.74537,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.filters.back": {
+   "content": [
+    0.210938,
+    0.21875,
+    0.789062,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.586458,
+    0.565261,
     0.74537,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.fist": {
+   "content": [
+    0.164062,
+    0.1875,
+    0.804688,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.207292,
+    0.199799,
     0.828704,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.fist.back": {
+   "content": [
+    0.117188,
+    0.132812,
+    0.851562,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.586458,
+    0.565261,
     0.828704,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.flame": {
+   "content": [
+    0.203125,
+    0.101562,
+    0.84375,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.207292,
+    0.199799,
     0.912037,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.flame.back": {
+   "content": [
+    0.164062,
+    0.007812,
+    0.882812,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.586458,
+    0.565261,
     0.912037,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.floor": {
+   "content": [
+    0.164062,
+    0.21875,
+    0.835938,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.207292,
+    0.199799,
     0.99537,
-    0.223958
+    0.215863
    ],
    "tintable": false
   },
   "skyrim.tales.floor.back": {
+   "content": [
+    0.117188,
+    0.179688,
+    0.882812,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.586458,
+    0.565261,
     0.99537,
-    0.603125
+    0.581325
    ],
    "tintable": false
   },
   "skyrim.tales.food": {
+   "content": [
+    0.117188,
+    0.109375,
+    0.914062,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.226042,
+    0.217871,
     0.078704,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.food.back": {
+   "content": [
+    0.070312,
+    0.0625,
+    0.960938,
+    0.945312
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.605208,
+    0.583333,
     0.078704,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.four": {
+   "content": [
+    0.179688,
+    0.148438,
+    0.765625,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.226042,
+    0.217871,
     0.162037,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.four.back": {
+   "content": [
+    0.09375,
+    0.117188,
+    0.765625,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.605208,
+    0.583333,
     0.162037,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.frame": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.226042,
+    0.217871,
     0.24537,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.frame.back": {
+   "content": [
+    0.09375,
+    0.09375,
+    0.90625,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.605208,
+    0.583333,
     0.24537,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.gasmask": {
+   "content": [
+    0.1875,
+    0.164062,
+    0.8125,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.226042,
+    0.217871,
     0.328704,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.gasmask.back": {
+   "content": [
+    0.140625,
+    0.117188,
+    0.859375,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.605208,
+    0.583333,
     0.328704,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.gauge": {
+   "content": [
+    0.148438,
+    0.179688,
+    0.851562,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.226042,
+    0.217871,
     0.412037,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.gauge.back": {
+   "content": [
+    0.109375,
+    0.140625,
+    0.890625,
+    0.84375
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.605208,
+    0.583333,
     0.412037,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.gear": {
+   "content": [
+    0.109375,
+    0.117188,
+    0.890625,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.226042,
+    0.217871,
     0.49537,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.gear.back": {
+   "content": [
+    0.054688,
+    0.078125,
+    0.945312,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.605208,
+    0.583333,
     0.49537,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.gears": {
+   "content": [
+    0.148438,
+    0.179688,
+    0.851562,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.226042,
+    0.217871,
     0.578704,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.gears.back": {
+   "content": [
+    0.101562,
+    0.132812,
+    0.898438,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.605208,
+    0.583333,
     0.578704,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.glass": {
+   "content": [
+    0.195312,
+    0.164062,
+    0.804688,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.226042,
+    0.217871,
     0.662037,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.glass.back": {
+   "content": [
+    0.132812,
+    0.117188,
+    0.867188,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.605208,
+    0.583333,
     0.662037,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.goggles": {
+   "content": [
+    0.132812,
+    0.296875,
+    0.867188,
+    0.679688
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.226042,
+    0.217871,
     0.74537,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.goggles.back": {
+   "content": [
+    0.085938,
+    0.257812,
+    0.914062,
+    0.71875
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.605208,
+    0.583333,
     0.74537,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.gold": {
+   "content": [
+    0.101562,
+    0.226562,
+    0.890625,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.226042,
+    0.217871,
     0.828704,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.gold.back": {
+   "content": [
+    0.046875,
+    0.1875,
+    0.953125,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.605208,
+    0.583333,
     0.828704,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.grenade": {
+   "content": [
+    0.195312,
+    0.132812,
+    0.804688,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.226042,
+    0.217871,
     0.912037,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.grenade.back": {
+   "content": [
+    0.15625,
+    0.09375,
+    0.84375,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.605208,
+    0.583333,
     0.912037,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.hammer": {
+   "content": [
+    0.210938,
+    0.085938,
+    0.789062,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.226042,
+    0.217871,
     0.99537,
-    0.242708
+    0.233936
    ],
    "tintable": false
   },
   "skyrim.tales.hammer.back": {
+   "content": [
+    0.164062,
+    0.007812,
+    0.835938,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.605208,
+    0.583333,
     0.99537,
-    0.621875
+    0.599398
    ],
    "tintable": false
   },
   "skyrim.tales.hammer_up": {
+   "content": [
+    0.117188,
+    0.085938,
+    0.890625,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.244792,
+    0.235944,
     0.078704,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.hammer_up.back": {
+   "content": [
+    0.078125,
+    0.007812,
+    0.921875,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.623958,
+    0.601406,
     0.078704,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.heart": {
+   "content": [
+    0.140625,
+    0.1875,
+    0.859375,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.244792,
+    0.235944,
     0.162037,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.heart.back": {
+   "content": [
+    0.09375,
+    0.140625,
+    0.90625,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.623958,
+    0.601406,
     0.162037,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.helmet": {
+   "content": [
+    0.117188,
+    0.164062,
+    0.882812,
+    0.789062
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.244792,
+    0.235944,
     0.24537,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.helmet.back": {
+   "content": [
+    0.078125,
+    0.132812,
+    0.921875,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.623958,
+    0.601406,
     0.24537,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.history": {
+   "content": [
+    0.148438,
+    0.203125,
+    0.820312,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.244792,
+    0.235944,
     0.328704,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.history.back": {
+   "content": [
+    0.109375,
+    0.164062,
+    0.859375,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.623958,
+    0.601406,
     0.328704,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.horse": {
+   "content": [
+    0.179688,
+    0.09375,
+    0.789062,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.244792,
+    0.235944,
     0.412037,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.horse.back": {
+   "content": [
+    0.132812,
+    0.0625,
+    0.859375,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.623958,
+    0.601406,
     0.412037,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.house": {
+   "content": [
+    0.164062,
+    0.15625,
+    0.835938,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.244792,
+    0.235944,
     0.49537,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.house.back": {
+   "content": [
+    0.140625,
+    0.101562,
+    0.859375,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.623958,
+    0.601406,
     0.49537,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.ingot": {
+   "content": [
+    0.132812,
+    0.296875,
+    0.859375,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.244792,
+    0.235944,
     0.578704,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.ingot.back": {
+   "content": [
+    0.085938,
+    0.257812,
+    0.914062,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.623958,
+    0.601406,
     0.578704,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.lamp": {
+   "content": [
+    0.203125,
+    0.164062,
+    0.796875,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.244792,
+    0.235944,
     0.662037,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.lamp.back": {
+   "content": [
+    0.140625,
+    0.117188,
+    0.859375,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.623958,
+    0.601406,
     0.662037,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.layers": {
+   "content": [
+    0.101562,
+    0.132812,
+    0.898438,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.244792,
+    0.235944,
     0.74537,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.layers.back": {
+   "content": [
+    0.007812,
+    0.085938,
+    0.992188,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.623958,
+    0.601406,
     0.74537,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.leaf": {
+   "content": [
+    0.195312,
+    0.164062,
+    0.820312,
+    0.789062
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.244792,
+    0.235944,
     0.828704,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.leaf.back": {
+   "content": [
+    0.148438,
+    0.117188,
+    0.859375,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.623958,
+    0.601406,
     0.828704,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.leg_left": {
+   "content": [
+    0.210938,
+    0.164062,
+    0.539062,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.244792,
+    0.235944,
     0.912037,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.leg_left.back": {
+   "content": [
+    0.15625,
+    0.117188,
+    0.578125,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.623958,
+    0.601406,
     0.912037,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.leg_right": {
+   "content": [
+    0.460938,
+    0.164062,
+    0.789062,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.244792,
+    0.235944,
     0.99537,
-    0.261458
+    0.252008
    ],
    "tintable": false
   },
   "skyrim.tales.leg_right.back": {
+   "content": [
+    0.421875,
+    0.117188,
+    0.84375,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.623958,
+    0.601406,
     0.99537,
-    0.640625
+    0.61747
    ],
    "tintable": false
   },
   "skyrim.tales.lens": {
+   "content": [
+    0.164062,
+    0.164062,
+    0.835938,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.263542,
+    0.254016,
     0.078704,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.lens.back": {
+   "content": [
+    0.125,
+    0.125,
+    0.875,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.642708,
+    0.619478,
     0.078704,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.levelup": {
+   "content": [
+    0.15625,
+    0.140625,
+    0.84375,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.263542,
+    0.254016,
     0.162037,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.levelup.back": {
+   "content": [
+    0.125,
+    0.078125,
+    0.875,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.642708,
+    0.619478,
     0.162037,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.lifesaver": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.263542,
+    0.254016,
     0.24537,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.lifesaver.back": {
+   "content": [
+    0.09375,
+    0.09375,
+    0.90625,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.642708,
+    0.619478,
     0.24537,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.link": {
+   "content": [
+    0.117188,
+    0.21875,
+    0.882812,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.263542,
+    0.254016,
     0.328704,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.link.back": {
+   "content": [
+    0.078125,
+    0.179688,
+    0.921875,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.642708,
+    0.619478,
     0.328704,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.loot": {
+   "content": [
+    0.164062,
+    0.164062,
+    0.828125,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.263542,
+    0.254016,
     0.412037,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.loot.back": {
+   "content": [
+    0.125,
+    0.117188,
+    0.875,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.642708,
+    0.619478,
     0.412037,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.lose": {
+   "content": [
+    0.21875,
+    0.21875,
+    0.78125,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.263542,
+    0.254016,
     0.49537,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.lose.back": {
+   "content": [
+    0.1875,
+    0.1875,
+    0.8125,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.642708,
+    0.619478,
     0.49537,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.mic": {
+   "content": [
+    0.257812,
+    0.148438,
+    0.742188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.263542,
+    0.254016,
     0.578704,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.mic.back": {
+   "content": [
+    0.21875,
+    0.101562,
+    0.78125,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.642708,
+    0.619478,
     0.578704,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.mine": {
+   "content": [
+    0.140625,
+    0.195312,
+    0.859375,
+    0.765625
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.263542,
+    0.254016,
     0.662037,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.mine.back": {
+   "content": [
+    0.117188,
+    0.1875,
+    0.882812,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.642708,
+    0.619478,
     0.662037,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.minus": {
+   "content": [
+    0.179688,
+    0.375,
+    0.820312,
+    0.625
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.263542,
+    0.254016,
     0.74537,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.minus.back": {
+   "content": [
+    0.132812,
+    0.335938,
+    0.867188,
+    0.664062
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.642708,
+    0.619478,
     0.74537,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.moon": {
+   "content": [
+    0.164062,
+    0.140625,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.509375,
+    0.490964,
     0.912037,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.tales.moon.back": {
+   "content": [
+    0.117188,
+    0.101562,
+    0.890625,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.642708,
+    0.619478,
     0.828704,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.move": {
+   "content": [
+    0.109375,
+    0.109375,
+    0.890625,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.263542,
+    0.254016,
     0.828704,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.move.back": {
+   "content": [
+    0.054688,
+    0.054688,
+    0.945312,
+    0.945312
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.642708,
+    0.619478,
     0.912037,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.muted": {
+   "content": [
+    0.140625,
+    0.148438,
+    0.859375,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.263542,
+    0.254016,
     0.912037,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.muted.back": {
+   "content": [
+    0.117188,
+    0.101562,
+    0.882812,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.642708,
+    0.619478,
     0.99537,
-    0.659375
+    0.635542
    ],
    "tintable": false
   },
   "skyrim.tales.note": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.263542,
+    0.254016,
     0.99537,
-    0.280208
+    0.27008
    ],
    "tintable": false
   },
   "skyrim.tales.note.back": {
+   "content": [
+    0.101562,
+    0.101562,
+    0.898438,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.661458,
+    0.63755,
     0.078704,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.ops": {
+   "content": [
+    0.179688,
+    0.148438,
+    0.820312,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.282292,
+    0.272088,
     0.078704,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.ops.back": {
+   "content": [
+    0.132812,
+    0.09375,
+    0.867188,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.661458,
+    0.63755,
     0.162037,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.pa": {
+   "content": [
+    0.21875,
+    0.164062,
+    0.78125,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.282292,
+    0.272088,
     0.162037,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.pa.back": {
+   "content": [
+    0.171875,
+    0.117188,
+    0.828125,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.661458,
+    0.63755,
     0.24537,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.pack": {
+   "content": [
+    0.210938,
+    0.164062,
+    0.789062,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.282292,
+    0.272088,
     0.24537,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.pack.back": {
+   "content": [
+    0.164062,
+    0.117188,
+    0.835938,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.661458,
+    0.63755,
     0.328704,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.people": {
+   "content": [
+    0.101562,
+    0.164062,
+    0.90625,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.282292,
+    0.272088,
     0.328704,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.people.back": {
+   "content": [
+    0.046875,
+    0.117188,
+    0.960938,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.661458,
+    0.63755,
     0.412037,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.person": {
+   "content": [
+    0.203125,
+    0.148438,
+    0.796875,
+    0.789062
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.282292,
+    0.272088,
     0.412037,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.person.back": {
+   "content": [
+    0.148438,
+    0.101562,
+    0.851562,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.661458,
+    0.63755,
     0.49537,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.pet": {
+   "content": [
+    0.117188,
+    0.132812,
+    0.898438,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.282292,
+    0.272088,
     0.49537,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.pet.back": {
+   "content": [
+    0.070312,
+    0.085938,
+    0.945312,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.661458,
+    0.63755,
     0.578704,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.picture": {
+   "content": [
+    0.164062,
+    0.195312,
+    0.835938,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.282292,
+    0.272088,
     0.578704,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.picture.back": {
+   "content": [
+    0.117188,
+    0.148438,
+    0.882812,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.661458,
+    0.63755,
     0.662037,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.pill": {
+   "content": [
+    0.296875,
+    0.101562,
+    0.703125,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.282292,
+    0.272088,
     0.662037,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.pill.back": {
+   "content": [
+    0.257812,
+    0.0625,
+    0.742188,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.661458,
+    0.63755,
     0.74537,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.pin": {
+   "content": [
+    0.210938,
+    0.132812,
+    0.789062,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.282292,
+    0.272088,
     0.74537,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.pin.back": {
+   "content": [
+    0.171875,
+    0.085938,
+    0.828125,
+    0.945312
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.661458,
+    0.63755,
     0.828704,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.pistol": {
+   "content": [
+    0.09375,
+    0.085938,
+    0.90625,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.282292,
+    0.272088,
     0.828704,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.pistol.back": {
+   "content": [
+    0.039062,
+    0.0,
+    0.960938,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.661458,
+    0.63755,
     0.912037,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.play": {
+   "content": [
+    0.265625,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.282292,
+    0.272088,
     0.912037,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.play.back": {
+   "content": [
+    0.226562,
+    0.078125,
+    0.929688,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.661458,
+    0.63755,
     0.99537,
-    0.678125
+    0.653614
    ],
    "tintable": false
   },
   "skyrim.tales.plus": {
+   "content": [
+    0.179688,
+    0.179688,
+    0.820312,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.282292,
+    0.272088,
     0.99537,
-    0.298958
+    0.288153
    ],
    "tintable": false
   },
   "skyrim.tales.plus.back": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.680208,
+    0.655622,
     0.078704,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.quest": {
+   "content": [
+    0.15625,
+    0.125,
+    0.84375,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.301042,
+    0.290161,
     0.078704,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.quest.back": {
+   "content": [
+    0.101562,
+    0.0625,
+    0.898438,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.680208,
+    0.655622,
     0.162037,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.radiation": {
+   "content": [
+    0.125,
+    0.148438,
+    0.875,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.301042,
+    0.290161,
     0.162037,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.radiation.back": {
+   "content": [
+    0.078125,
+    0.09375,
+    0.921875,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.680208,
+    0.655622,
     0.24537,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.rank1": {
+   "content": [
+    0.164062,
+    0.132812,
+    0.835938,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.301042,
+    0.290161,
     0.24537,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.rank1.back": {
+   "content": [
+    0.117188,
+    0.085938,
+    0.882812,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.680208,
+    0.655622,
     0.328704,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.rank2": {
+   "content": [
+    0.164062,
+    0.132812,
+    0.835938,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.301042,
+    0.290161,
     0.328704,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.rank2.back": {
+   "content": [
+    0.117188,
+    0.085938,
+    0.882812,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.680208,
+    0.655622,
     0.412037,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.rank3": {
+   "content": [
+    0.164062,
+    0.132812,
+    0.835938,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.301042,
+    0.290161,
     0.412037,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.rank3.back": {
+   "content": [
+    0.117188,
+    0.085938,
+    0.882812,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.680208,
+    0.655622,
     0.49537,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.reflect": {
+   "content": [
+    0.140625,
+    0.15625,
+    0.84375,
+    0.796875
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.301042,
+    0.290161,
     0.49537,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.reflect.back": {
+   "content": [
+    0.117188,
+    0.132812,
+    0.867188,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.680208,
+    0.655622,
     0.578704,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.replace": {
+   "content": [
+    0.171875,
+    0.125,
+    0.828125,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.301042,
+    0.290161,
     0.578704,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.replace.back": {
+   "content": [
+    0.132812,
+    0.078125,
+    0.867188,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.680208,
+    0.655622,
     0.662037,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.revive": {
+   "content": [
+    0.164062,
+    0.164062,
+    0.835938,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.301042,
+    0.290161,
     0.662037,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.revive.back": {
+   "content": [
+    0.117188,
+    0.117188,
+    0.882812,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.680208,
+    0.655622,
     0.74537,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.rifle": {
+   "content": [
+    0.101562,
+    0.085938,
+    0.929688,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.301042,
+    0.290161,
     0.74537,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.rifle.back": {
+   "content": [
+    0.0625,
+    0.054688,
+    1.0,
+    0.945312
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.680208,
+    0.655622,
     0.828704,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.rocket": {
+   "content": [
+    0.3125,
+    0.117188,
+    0.851562,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.301042,
+    0.290161,
     0.828704,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.rocket.back": {
+   "content": [
+    0.296875,
+    0.0625,
+    0.898438,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.680208,
+    0.655622,
     0.912037,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.roller": {
+   "content": [
+    0.195312,
+    0.179688,
+    0.835938,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.301042,
+    0.290161,
     0.912037,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.roller.back": {
+   "content": [
+    0.148438,
+    0.132812,
+    0.875,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.680208,
+    0.655622,
     0.99537,
-    0.696875
+    0.671687
    ],
    "tintable": false
   },
   "skyrim.tales.roof": {
+   "content": [
+    0.125,
+    0.210938,
+    0.882812,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.301042,
+    0.290161,
     0.99537,
-    0.317708
+    0.306225
    ],
    "tintable": false
   },
   "skyrim.tales.roof.back": {
+   "content": [
+    0.039062,
+    0.164062,
+    0.96875,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.698958,
+    0.673695,
     0.078704,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.roulette": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.319792,
+    0.308233,
     0.078704,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.roulette.back": {
+   "content": [
+    0.109375,
+    0.109375,
+    0.890625,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.698958,
+    0.673695,
     0.162037,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.search": {
+   "content": [
+    0.148438,
+    0.15625,
+    0.84375,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.319792,
+    0.308233,
     0.162037,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.search.back": {
+   "content": [
+    0.109375,
+    0.117188,
+    0.867188,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.698958,
+    0.673695,
     0.24537,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.set": {
+   "content": [
+    0.21875,
+    0.25,
+    0.78125,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.319792,
+    0.308233,
     0.24537,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.set.back": {
+   "content": [
+    0.179688,
+    0.210938,
+    0.820312,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.698958,
+    0.673695,
     0.328704,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.set_active": {
+   "content": [
+    0.1875,
+    0.1875,
+    0.8125,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.319792,
+    0.308233,
     0.328704,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.set_active.back": {
+   "content": [
+    0.140625,
+    0.140625,
+    0.859375,
+    0.890625
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.698958,
+    0.673695,
     0.412037,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.shield": {
+   "content": [
+    0.195312,
+    0.132812,
+    0.804688,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.319792,
+    0.308233,
     0.412037,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.shield.back": {
+   "content": [
+    0.148438,
+    0.085938,
+    0.851562,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.698958,
+    0.673695,
     0.49537,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.shirt": {
+   "content": [
+    0.09375,
+    0.171875,
+    0.90625,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.319792,
+    0.308233,
     0.49537,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.shirt.back": {
+   "content": [
+    0.046875,
+    0.117188,
+    0.953125,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.698958,
+    0.673695,
     0.578704,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.skull": {
+   "content": [
+    0.195312,
+    0.148438,
+    0.804688,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.319792,
+    0.308233,
     0.578704,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.skull.back": {
+   "content": [
+    0.15625,
+    0.101562,
+    0.84375,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.698958,
+    0.673695,
     0.662037,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.skull_elite": {
+   "content": [
+    0.195312,
+    0.101562,
+    0.804688,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.319792,
+    0.308233,
     0.662037,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.skull_elite.back": {
+   "content": [
+    0.15625,
+    0.070312,
+    0.84375,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.698958,
+    0.673695,
     0.74537,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.skull_up": {
+   "content": [
+    0.085938,
+    0.148438,
+    0.804688,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.319792,
+    0.308233,
     0.74537,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.skull_up.back": {
+   "content": [
+    0.039062,
+    0.101562,
+    0.84375,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.698958,
+    0.673695,
     0.828704,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.sleep": {
+   "content": [
+    0.070312,
+    0.203125,
+    0.914062,
+    0.789062
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.319792,
+    0.308233,
     0.828704,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.sleep.back": {
+   "content": [
+    0.0,
+    0.164062,
+    1.0,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.698958,
+    0.673695,
     0.912037,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.slots3": {
+   "content": [
+    0.148438,
+    0.21875,
+    0.851562,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.319792,
+    0.308233,
     0.912037,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.slots3.back": {
+   "content": [
+    0.101562,
+    0.179688,
+    0.898438,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.698958,
+    0.673695,
     0.99537,
-    0.715625
+    0.689759
    ],
    "tintable": false
   },
   "skyrim.tales.slots5": {
+   "content": [
+    0.117188,
+    0.21875,
+    0.882812,
+    0.78125
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.319792,
+    0.308233,
     0.99537,
-    0.336458
+    0.324297
    ],
    "tintable": false
   },
   "skyrim.tales.slots5.back": {
+   "content": [
+    0.078125,
+    0.179688,
+    0.921875,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.717708,
+    0.691767,
     0.078704,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.sofa": {
+   "content": [
+    0.164062,
+    0.210938,
+    0.835938,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.338542,
+    0.326305,
     0.078704,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.sofa.back": {
+   "content": [
+    0.117188,
+    0.164062,
+    0.882812,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.717708,
+    0.691767,
     0.162037,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.speaker": {
+   "content": [
+    0.164062,
+    0.171875,
+    0.890625,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.338542,
+    0.326305,
     0.162037,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.speaker.back": {
+   "content": [
+    0.117188,
+    0.078125,
+    0.929688,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.717708,
+    0.691767,
     0.24537,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.stairs": {
+   "content": [
+    0.164062,
+    0.164062,
+    0.835938,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.338542,
+    0.326305,
     0.24537,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.stairs.back": {
+   "content": [
+    0.117188,
+    0.117188,
+    0.882812,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.717708,
+    0.691767,
     0.328704,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.stamp": {
+   "content": [
+    0.132812,
+    0.164062,
+    0.867188,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.338542,
+    0.326305,
     0.328704,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.stamp.back": {
+   "content": [
+    0.132812,
+    0.117188,
+    0.867188,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.717708,
+    0.691767,
     0.412037,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.star": {
+   "content": [
+    0.140625,
+    0.140625,
+    0.859375,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.338542,
+    0.326305,
     0.412037,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.star.back": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.717708,
+    0.691767,
     0.49537,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.star_empty": {
+   "content": [
+    0.140625,
+    0.140625,
+    0.859375,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.338542,
+    0.326305,
     0.49537,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.star_empty.back": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.717708,
+    0.691767,
     0.578704,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.stealth": {
+   "content": [
+    0.109375,
+    0.140625,
+    0.890625,
+    0.859375
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.338542,
+    0.326305,
     0.578704,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.stealth.back": {
+   "content": [
+    0.054688,
+    0.117188,
+    0.945312,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.717708,
+    0.691767,
     0.662037,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.sun": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.509375,
+    0.490964,
     0.99537,
-    0.526042
+    0.507028
    ],
    "tintable": false
   },
   "skyrim.tales.sun.back": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.717708,
+    0.691767,
     0.74537,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.sword": {
+   "content": [
+    0.203125,
+    0.085938,
+    0.796875,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.338542,
+    0.326305,
     0.662037,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.sword.back": {
+   "content": [
+    0.140625,
+    0.0,
+    0.859375,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.717708,
+    0.691767,
     0.828704,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.syringe": {
+   "content": [
+    0.21875,
+    0.210938,
+    0.78125,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.338542,
+    0.326305,
     0.74537,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.syringe.back": {
+   "content": [
+    0.179688,
+    0.164062,
+    0.820312,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.717708,
+    0.691767,
     0.912037,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.tadpole": {
+   "content": [
+    0.140625,
+    0.148438,
+    0.851562,
+    0.796875
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.338542,
+    0.326305,
     0.828704,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.tadpole.back": {
+   "content": [
+    0.09375,
+    0.101562,
+    0.890625,
+    0.84375
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.717708,
+    0.691767,
     0.99537,
-    0.734375
+    0.707831
    ],
    "tintable": false
   },
   "skyrim.tales.target": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.338542,
+    0.326305,
     0.912037,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.target.back": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.736458,
+    0.709839,
     0.078704,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.target_boss": {
+   "content": [
+    0.148438,
+    0.148438,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.338542,
+    0.326305,
     0.99537,
-    0.355208
+    0.342369
    ],
    "tintable": false
   },
   "skyrim.tales.target_boss.back": {
+   "content": [
+    0.132812,
+    0.117188,
+    0.867188,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.736458,
+    0.709839,
     0.162037,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.target_elite": {
+   "content": [
+    0.148438,
+    0.070312,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.357292,
+    0.344378,
     0.078704,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.target_elite.back": {
+   "content": [
+    0.148438,
+    0.015625,
+    0.851562,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.736458,
+    0.709839,
     0.24537,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.tea": {
+   "content": [
+    0.195312,
+    0.125,
+    0.859375,
+    0.828125
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.357292,
+    0.344378,
     0.162037,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.tea.back": {
+   "content": [
+    0.148438,
+    0.09375,
+    0.90625,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.736458,
+    0.709839,
     0.328704,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.terminal": {
+   "content": [
+    0.148438,
+    0.164062,
+    0.851562,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.357292,
+    0.344378,
     0.24537,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.terminal.back": {
+   "content": [
+    0.101562,
+    0.117188,
+    0.898438,
+    0.914062
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.736458,
+    0.709839,
     0.412037,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.ticket": {
+   "content": [
+    0.148438,
+    0.234375,
+    0.851562,
+    0.765625
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.357292,
+    0.344378,
     0.328704,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.ticket.back": {
+   "content": [
+    0.101562,
+    0.195312,
+    0.898438,
+    0.804688
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.736458,
+    0.709839,
     0.49537,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.torso": {
+   "content": [
+    0.203125,
+    0.1875,
+    0.796875,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.357292,
+    0.344378,
     0.412037,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.torso.back": {
+   "content": [
+    0.15625,
+    0.125,
+    0.84375,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.736458,
+    0.709839,
     0.578704,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.trash": {
+   "content": [
+    0.203125,
+    0.132812,
+    0.796875,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.357292,
+    0.344378,
     0.49537,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.trash.back": {
+   "content": [
+    0.164062,
+    0.085938,
+    0.835938,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.736458,
+    0.709839,
     0.662037,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.vaultsuit": {
+   "content": [
+    0.179688,
+    0.148438,
+    0.820312,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.357292,
+    0.344378,
     0.578704,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.vaultsuit.back": {
+   "content": [
+    0.132812,
+    0.101562,
+    0.867188,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.736458,
+    0.709839,
     0.74537,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.wall": {
+   "content": [
+    0.179688,
+    0.179688,
+    0.820312,
+    0.820312
+   ],
    "mask": true,
    "shape": [
     0.587963,
-    0.357292,
+    0.344378,
     0.662037,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.wall.back": {
+   "content": [
+    0.132812,
+    0.132812,
+    0.867188,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.736458,
+    0.709839,
     0.828704,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.water": {
+   "content": [
+    0.203125,
+    0.140625,
+    0.796875,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.671296,
-    0.357292,
+    0.344378,
     0.74537,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.water.back": {
+   "content": [
+    0.15625,
+    0.125,
+    0.84375,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.736458,
+    0.709839,
     0.912037,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.week": {
+   "content": [
+    0.164062,
+    0.164062,
+    0.835938,
+    0.851562
+   ],
    "mask": true,
    "shape": [
     0.75463,
-    0.357292,
+    0.344378,
     0.828704,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.week.back": {
+   "content": [
+    0.117188,
+    0.164062,
+    0.882812,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.736458,
+    0.709839,
     0.99537,
-    0.753125
+    0.725904
    ],
    "tintable": false
   },
   "skyrim.tales.weight": {
+   "content": [
+    0.140625,
+    0.109375,
+    0.859375,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.837963,
-    0.357292,
+    0.344378,
     0.912037,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.weight.back": {
+   "content": [
+    0.085938,
+    0.070312,
+    0.914062,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.755208,
+    0.727912,
     0.078704,
-    0.771875
+    0.743976
    ],
    "tintable": false
   },
   "skyrim.tales.world": {
+   "content": [
+    0.140625,
+    0.132812,
+    0.859375,
+    0.867188
+   ],
    "mask": true,
    "shape": [
     0.921296,
-    0.357292,
+    0.344378,
     0.99537,
-    0.373958
+    0.360442
    ],
    "tintable": false
   },
   "skyrim.tales.world.back": {
+   "content": [
+    0.101562,
+    0.078125,
+    0.898438,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.755208,
+    0.727912,
     0.162037,
-    0.771875
+    0.743976
    ],
    "tintable": false
   },
   "skyrim.tales.wrench": {
+   "content": [
+    0.226562,
+    0.132812,
+    0.914062,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.00463,
-    0.376042,
+    0.36245,
     0.078704,
-    0.392708
+    0.378514
    ],
    "tintable": false
   },
   "skyrim.tales.wrench.back": {
+   "content": [
+    0.164062,
+    0.09375,
+    0.960938,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.171296,
-    0.755208,
+    0.727912,
     0.24537,
-    0.771875
+    0.743976
    ],
    "tintable": false
   },
   "skyrim.tales.xp": {
+   "content": [
+    0.125,
+    0.25,
+    0.851562,
+    0.734375
+   ],
    "mask": true,
    "shape": [
     0.087963,
-    0.376042,
+    0.36245,
     0.162037,
-    0.392708
+    0.378514
    ],
    "tintable": false
   },
   "skyrim.tales.xp.back": {
+   "content": [
+    0.085938,
+    0.210938,
+    0.898438,
+    0.757812
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.755208,
+    0.727912,
     0.328704,
-    0.771875
+    0.743976
    ],
    "tintable": false
   },
@@ -4456,49 +7230,73 @@
    "mask": true,
    "shape": [
     0.171296,
-    0.113542,
+    0.109438,
     0.24537,
-    0.130208
+    0.125502
    ],
    "tintable": false
   },
   "skyrim.ui.arrow_down": {
+   "content": [
+    0.101562,
+    0.0,
+    0.898438,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.25463,
-    0.113542,
+    0.109438,
     0.328704,
-    0.130208
+    0.125502
    ],
    "tintable": false
   },
   "skyrim.ui.arrow_up": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.337963,
-    0.113542,
+    0.109438,
     0.412037,
-    0.130208
+    0.125502
    ],
    "tintable": false
   },
   "skyrim.ui.arrow_up2": {
+   "content": [
+    0.226562,
+    0.0,
+    0.765625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.421296,
-    0.113542,
+    0.109438,
     0.49537,
-    0.130208
+    0.125502
    ],
    "tintable": false
   },
   "skyrim.ui.hex_select": {
+   "content": [
+    0.046875,
+    0.0,
+    0.953125,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.50463,
-    0.113542,
+    0.109438,
     0.578704,
-    0.130208
+    0.125502
    ],
    "tintable": false
   },
@@ -4506,9 +7304,9 @@
    "mask": true,
    "shape": [
     0.587963,
-    0.113542,
+    0.109438,
     0.662037,
-    0.130208
+    0.125502
    ],
    "tintable": false
   }

@@ -45,6 +45,12 @@ namespace fusionui::fo76 {
             if (!key.empty()) icons::Draw(Canvas(), key, Stage(cx, cy), Px(size), tint);
         }
 
+        // Item::radBadge centred on (cx, cy), on a dark disc so it reads over the icon it overlaps.
+        void RadMark(float cx, float cy, float size, ImU32 color) {
+            Canvas()->AddCircleFilled(Stage(cx, cy), Px(size * 0.62F), IM_COL32(0, 0, 0, 170));
+            Icon("damage.radiation", cx, cy, size, color);
+        }
+
         // Returns the x after the last star.
         float Stars(int count, float x, float cy, float size, float pitch, ImU32 tint, bool shadow) {
             for (int i = 0; i < count; ++i) {
@@ -119,10 +125,15 @@ namespace fusionui::fo76 {
 
         bool HasHeader(const Panel& panel) { return !panel.headings.empty() || panel.search || !panel.pager.empty(); }
 
-        ListBox TradeListBox(Side side, bool header = false) {
+        // A larger item icon grows the rows; fewer of them fit the panel.
+        float TradeRowHeight(float iconScale) { return std::max(kTradeRowH, 28.0F * iconScale + 7.4F); }
+
+        ListBox TradeListBox(Side side, bool header = false, float iconScale = 1.0F) {
             const float x = PanelX(side) + kListDx;
             const float top = kListY - 8.5F + (header ? kTradePitch : 0.0F);
-            return {x + 2.6F, x + 445.9F, top, kTradePitch, kTradeRowH, kTradeRows - (header ? 1 : 0)};
+            const float rowH = TradeRowHeight(iconScale), pitch = rowH + kTradePitch - kTradeRowH;
+            const float span = static_cast<float>(kTradeRows - 1) * kTradePitch + kTradeRowH - (header ? kTradePitch : 0.0F);
+            return {x + 2.6F, x + 445.9F, top, pitch, rowH, std::max(1, static_cast<int>((span - rowH) / pitch + 0.01F) + 1)};
         }
 
         // Three cells right-aligned at the row's end, left of a barter price.
@@ -149,9 +160,13 @@ namespace fusionui::fo76 {
             return {text + "...", fitted};
         }
 
-        void TradeRow(float listX, float top, const Item& item, bool selected, bool prices, float width = 445.9F, float cellW = kCellW) {
-            const float y0 = top, cy = top + kTradeRowH / 2;
-            if (selected) SelectionPlate(listX + 2.6F, y0, listX + width, y0 + kTradeRowH);
+        // `subtitle`: a dim second line under the name, in a row tall enough for both.
+        void TradeRow(float listX, float top, const Item& item, bool selected, bool prices, float width = 445.9F, float cellW = kCellW,
+                      float rowH = kTradeRowH, float iconSize = 28.0F, std::string_view subtitle = {}) {
+            constexpr float kSubtitleH = 14.0F;
+            const float y0 = subtitle.empty() ? top + (rowH - kTradeRowH) / 2 : top + std::max(0.0F, rowH - kTradeRowH - kSubtitleH) / 2 - 2.0F;
+            const float cy = subtitle.empty() ? top + rowH / 2 : y0 + kTradeRowH / 2;
+            if (selected) SelectionPlate(listX + 2.6F, top, listX + width, top + rowH);
             // An item above the player's level stays in the unavailable colour even when selected.
             const ImU32 ink = item.disabled ? theme::Unavailable : selected ? theme::DarkOnGold : theme::Hud(theme::Ink);
             const auto text = [&](float x, float size, std::string_view s, bool bold, Align align = Align::Left) {
@@ -188,17 +203,31 @@ namespace fusionui::fo76 {
 
             const auto label = inv::MakeRowLabel(item.name, item.count, item.legendaryStars);
             float x = listX + 19.7F;
-            if (!item.iconRuns.empty() || !item.iconKey.empty()) {
-                constexpr float kItemIcon = 28.0F;
+            const bool itemIcon = !item.iconRuns.empty() || !item.iconKey.empty();
+            if (itemIcon) {
                 const ImU32 tint = item.iconTint != 0 && !selected ? item.iconTint : ink;
-                if (!item.iconRuns.empty()) core::iconruns::DrawRuns(Canvas(), item.iconRuns, x + kItemIcon / 2, cy, kItemIcon, tint, Stage);
-                else icon(item.iconKey, x + kItemIcon / 2, kItemIcon, tint);
-                x += kItemIcon + 6.0F;
+                if (!item.iconRuns.empty()) core::iconruns::DrawRuns(Canvas(), item.iconRuns, x + iconSize / 2, cy, iconSize, tint, Stage);
+                else icon(item.iconKey, x + iconSize / 2, iconSize, tint);
+                if (item.radBadge) {
+                    const float mark = std::max(12.0F, iconSize * 0.5F);
+                    RadMark(x + iconSize - mark / 2, cy + iconSize / 2 - mark / 2, mark, item.radBadge);
+                }
+                x += iconSize + 6.0F;
             }
+            // Without an icon the radiation mark follows the name.
+            const float nameMark = item.radBadge && !itemIcon ? 22.0F : 0.0F;
+            const float keyWidth = item.favorite && !item.favoriteKey.empty() ? TextWidth(18.0F, item.favoriteKey, false, -0.1F) + 2.0F : 0.0F;
             const auto trailing = inv::TrailingIcons(flags);
             const float tail = (label.stars > 0 ? 5.0F + StarsWidth(label.stars, 13.0F, 15.0F) : 0.0F) + (item.unique ? 20.0F : 0.0F) +
-                               TextWidth(24.0F, label.suffix, false, -0.1F) + 15.0F + 24.0F * static_cast<float>(trailing.size());
+                               TextWidth(24.0F, label.suffix, false, -0.1F) + 15.0F + 24.0F * static_cast<float>(trailing.size()) + nameMark +
+                               keyWidth;
             const auto name = Fit(label.name, 24.0F, std::max(24.0F, right - x - tail), false);
+            if (!subtitle.empty()) {
+                const auto line = Fit(subtitle, 17.0F, std::max(24.0F, right - x - 4.0F), false);
+                const ImU32 dim = Tint(ink, 1.0F, 0.75F * static_cast<float>(ink >> IM_COL32_A_SHIFT & 0xFF) / 255.0F);
+                if (selected) Text(x, y0 + kTradeRowH - 5.0F, line.size, line.text, dim, false, -0.1F);
+                else ShadowText(x, y0 + kTradeRowH - 5.0F, line.size, line.text, dim, false, -0.1F);
+            }
             text(x, name.size, name.text, false);
             x += TextWidth(name.size, name.text, false, -0.1F);
             if (label.stars > 0) x = Stars(label.stars, x + 5.0F, cy, 13.0F, 15.0F, ink, !selected);
@@ -210,11 +239,19 @@ namespace fusionui::fo76 {
                 text(x, 24.0F, label.suffix, false);
                 x += TextWidth(24.0F, label.suffix, false, -0.1F);
             }
+            if (nameMark > 0) {
+                RadMark(x + 4.0F + 7.0F, cy, 14.0F, item.radBadge);
+                x += nameMark;
+            }
             // Icons start 15 after the text, 10 apart.
             x += 15.0F;
             for (const auto key : trailing) {
                 icon(key, x + 7.0F, 14.0F, ink);
                 x += 14.0F + 10.0F;
+                if (key == "item.favorite" && keyWidth > 0) {
+                    text(x - 8.0F, 18.0F, item.favoriteKey, false);
+                    x += keyWidth;
+                }
             }
             // The condition bar sits 6 left of the price. shortcut: without a price the bar right-aligns to the price column.
             if (item.rowMeter >= 0.0F) ConditionMeter(meterRight - 6.0F - 160.0F, cy - 12.0F, item.rowMeter);
@@ -396,6 +433,21 @@ namespace fusionui::fo76 {
             }
         }
 
+        // Drawn only, the typed end in view.
+        void SearchField(float x0, float y0, float x1, float y1, const std::string& text, const std::string& hint, bool active) {
+            constexpr float kSize = 20.0F;
+            const ImU32 ink = theme::Hud(theme::Ink);
+            Rect(x0, y0, x1, y1, IM_COL32(0, 0, 0, 200));
+            Canvas()->AddRect(Stage(x0, y0), Stage(x1, y1), ink, 0.0F, 0, std::max(1.0F, Px(1.5F)));
+            auto shown = text.empty() ? hint : text;
+            while (!shown.empty() && TextWidth(kSize, shown, false, -0.1F) > x1 - x0 - 14.0F) shown.erase(0, inv::Utf8Prefix(shown, 1));
+            Text(x0 + 6.0F, (y0 + y1) / 2 - kSize * 0.6F, kSize, shown, text.empty() ? theme::Unavailable : ink, false, -0.1F);
+            if (active && std::fmod(ImGui::GetTime(), 1.0) < 0.5) {
+                const float caret = x0 + 7.0F + (text.empty() ? 0.0F : TextWidth(kSize, shown, false, -0.1F));
+                Rect(caret, y0 + 5.0F, caret + 1.5F, y1 - 5.0F, ink);
+            }
+        }
+
         // Craft mod: the centre panel 640.5..1282.4 x 519.7..930.1 round the item list, the header (24 bold gold,
         // upper case) at 657.9, 527.4 and the unlocked-mods line over it at 483.6; the right panel 1323.7..1613.9 with its
         // slots label, as the inspect screen's CURRENT MODS.
@@ -467,10 +519,19 @@ namespace fusionui::fo76 {
                 Text(tx, top + 3.0F, 28.0F, label.suffix, ink);
                 tx += TextWidth(28.0F, label.suffix);
             }
+            // These rows draw no item icon: the radiation mark follows the name.
+            if (item.radBadge) {
+                RadMark(tx + 14.0F, cy, 18.0F, item.radBadge);
+                tx += 26.0F;
+            }
             tx += 15.0F;
             for (const auto key : inv::TrailingIcons(flags)) {
                 Icon(key, tx + 10.0F, cy, 20.0F, ink);
                 tx += 20.0F + 10.0F;
+                if (key == "item.favorite" && !item.favoriteKey.empty()) {
+                    Text(tx - 8.0F, top + 8.0F, 22.0F, item.favoriteKey, ink);
+                    tx += TextWidth(22.0F, item.favoriteKey) + 2.0F;
+                }
             }
         }
 
@@ -565,9 +626,11 @@ namespace fusionui::fo76 {
         Window(x0, kPanelTop, x0 + kPanelW, kPanelBottom);
         ShadowText(x0 + 10.7F, 233.8F, 34.0F, Upper(panel.title), theme::Hud(theme::Gold), true, 0.2F);
         const bool header = HasHeader(panel);
-        const auto box = TradeListBox(side, header);
+        const auto box = TradeListBox(side, header, panel.iconScale);
+        const float headerTop = kListY - 8.5F;
         // Every row slot, empty ones too, sits on its own faint band.
-        for (int i = header ? -1 : 0; i < box.rows; ++i) {
+        if (header) Rect(box.x0, headerTop, box.x1, headerTop + kTradeRowH, theme::CardRow);
+        for (int i = 0; i < box.rows; ++i) {
             const float top = box.top + static_cast<float>(i) * box.pitch;
             Rect(box.x0, top, box.x1, top + box.rowH, theme::CardRow);
         }
@@ -578,7 +641,16 @@ namespace fusionui::fo76 {
         result.pager = header_.pager;
         for (int i = model.First(); i < model.Last(); ++i) {
             const float top = box.top + static_cast<float>(i - model.First()) * box.pitch;
-            TradeRow(x0 + kListDx, top, items[static_cast<std::size_t>(i)], i == model.Selected(), prices);
+            TradeRow(x0 + kListDx, top, items[static_cast<std::size_t>(i)], i == model.Selected(), prices, 445.9F, kCellW, box.rowH,
+                     28.0F * panel.iconScale);
+        }
+        if (const auto columns = !panel.headings.empty() ? panel.headings.size() : items.empty() ? 0 : items.front().cells.size();
+            panel.columnDividers && columns > 0) {
+            const float bottom = box.top + static_cast<float>(box.rows - 1) * box.pitch + box.rowH;
+            for (std::size_t c = 1; c <= columns; ++c) {
+                const float x = CellsRight(x0 + kListDx, prices) - static_cast<float>(c) * kCellW;
+                Rect(x, header ? headerTop : box.top, x + 1.0F, bottom, Tint(theme::Hud(theme::Ink), 1.0F, 0.25F));
+            }
         }
         // shortcut: the scroll arrows sit centred in the gaps above the first and below the last row plate.
         const float mid = x0 + kListDx + 221.5F - 7.0F;
@@ -918,15 +990,26 @@ namespace fusionui::fo76 {
     void WorkbenchItems(const fusionui::screens::WorkbenchList& list) {
         constexpr float kCellWidth = 44.0F;
         if (list.layout) WorkbenchScreen(*list.layout);
-        if (!list.title.empty() || !list.headings.empty()) {
-            const ImU32 ink = theme::Hud(theme::Ink);
+        const ImU32 ink = theme::Hud(theme::Ink);
+        if (!list.title.empty() || !list.headings.empty() || list.search) {
             const float y = list.headingTop;
-            ShadowText(list.x + 19.7F, y, 18.0F, list.title, ink, true, 0.7F);
+            // With the bench screen this line is its header band: the title follows the header.
+            float left = list.layout ? 657.9F + TextWidth(24.0F, Upper(list.layout->header), true, -0.4F) + 14.0F : list.x + 19.7F;
+            if (!list.title.empty()) {
+                ShadowText(left, y, 18.0F, list.title, ink, true, 0.7F);
+                left += TextWidth(18.0F, list.title, true, 0.7F) + 12.0F;
+            }
             float right = list.x + list.width - 7.9F;
             for (std::size_t c = list.headings.size(); c-- > 0; right -= kCellWidth) {
                 const auto label = Fit(list.headings[c], 18.0F, kCellWidth - 4.0F, true);
                 ShadowText(right, y, label.size, label.text, ink, true, 0.7F, Align::Right);
             }
+            if (list.search) SearchField(left, y - 10.0F, std::max(left + 90.0F, right - 6.0F), y + 20.0F, *list.search, list.searchHint, list.searchActive);
+            if (list.columnDividers && !list.rows.empty())
+                for (std::size_t c = 1; c <= list.headings.size(); ++c) {
+                    const float x = list.x + list.width - 7.9F - static_cast<float>(c) * kCellWidth;
+                    Rect(x, y, x + 1.0F, list.rows.back().top + list.rows.back().height, Tint(ink, 1.0F, 0.25F));
+                }
         }
         if (list.layout && !list.rows.empty()) {
             const auto& first = list.rows.front();
@@ -934,8 +1017,26 @@ namespace fusionui::fo76 {
             for (float top = first.top; pitch > 0 && top + first.height <= 930.1F - kCardPad / 2; top += pitch)
                 Rect(list.x, top, list.x + list.width, top + first.height - 2.0F, theme::CardRow);
         }
-        for (const auto& row : list.rows)
-            TradeRow(list.x, row.top + (row.height - kTradeRowH) / 2, row.item, row.selected, false, list.width, kCellWidth);
+        // The stock rows keep their height: the icon stops at the plate.
+        for (const auto& row : list.rows) {
+            const float icon = std::min(28.0F * list.iconScale, kTradeRowH - 2.0F);
+            if (!row.subtitle.empty() && row.height >= kTradeRowH + 12.0F)
+                TradeRow(list.x, row.top, row.item, row.selected, false, list.width, kCellWidth, row.height - 2.0F, icon, row.subtitle);
+            else TradeRow(list.x, row.top + (row.height - kTradeRowH) / 2, row.item, row.selected, false, list.width, kCellWidth, kTradeRowH, icon);
+        }
+        if (!list.notice.empty())
+            ShadowText(list.x + 19.7F, list.layout ? fusionui::screens::kWorkbenchCentreRows.y0 + 6.0F : list.headingTop + 30.0F, 24.0F, list.notice, ink,
+                       false, -0.1F);
+        for (const auto& card : list.perkCards) {
+            const auto& r = card.requirementBox;
+            const auto& n = card.nameBox;
+            const auto& l = card.lockBox;
+            const auto requirement = Fit(card.requirement, std::min(20.0F, r.y1 - r.y0), r.x1 - r.x0, true);
+            ShadowText(r.x0, r.y0, requirement.size, requirement.text, ink, true, 0.0F);
+            const auto name = Fit(card.name, std::min(20.0F, n.y1 - n.y0), n.x1 - n.x0, true);
+            ShadowText((n.x0 + n.x1) / 2, n.y0, name.size, name.text, ink, true, 0.0F, Align::Center);
+            if (card.locked) ShadowIcon("item.locked", (l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2, std::min(l.x1 - l.x0, l.y1 - l.y0), ink);
+        }
         if (!list.rows.empty()) {
             // A small gold triangle hanging off the panel's edge, outside it; without the bench screen the edges are the rows' own.
             const float mid = list.layout ? 961.5F : list.x + list.width / 2;

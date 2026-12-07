@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <span>
 #include <unordered_map>
 
@@ -69,6 +70,10 @@ namespace fusionui::common {
     // runtime sets it each frame. The cursor, the on-screen keyboard and the fo4 style use it.
     ImU32 HudColor();
     void SetHudColor(ImU32 color);
+    // A clickable (a hint button) is under the cursor, in display pixels. An overlay gets mouse buttons only for a
+    // press inside the rect it claimed last frame; modals get every press anyway. The client runtime takes it each frame.
+    void ClaimPointer(ImVec2 min, ImVec2 max);
+    std::optional<std::pair<ImVec2, ImVec2>> TakePointerClaim();
 
     bool ItemNavFocused();
     // For a focused (not active) slider-like item: D-pad / left stick left-right move `value` by

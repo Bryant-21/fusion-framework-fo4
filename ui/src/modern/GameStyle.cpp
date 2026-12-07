@@ -17,7 +17,8 @@ namespace fusionui::gamestyle {
             const auto now = std::chrono::steady_clock::now();
             if (now < nextRead) return;
             nextRead = now + std::chrono::seconds(1);
-            const auto doc = settings::Shared().Load();
+            const auto shared = settings::Shared().LoadShared();
+            const auto& doc = *shared;
             const std::string section{kSection};
             const Choice defaults;
             stored = doc.Has(section, "sStyle");

@@ -37,6 +37,9 @@ namespace fusionui::game {
         std::uint32_t ApiAvailable() noexcept { return Host::Get().Available() ? 1u : 0u; }
         std::uint32_t ApiActiveDevice() noexcept { return Host::Get().ActiveDevice(); }
         void ApiSetCursor(float x, float y) noexcept { Host::Get().SetCursor(x, y); }
+        void ApiClaimPointer(FUSIONUI_ClientId id, float x0, float y0, float x1, float y1) noexcept {
+            Host::Get().ClaimPointer(id, x0, y0, x1, y1);
+        }
         void ApiSetPausesGame(FUSIONUI_ClientId id, std::uint32_t pausesGame) noexcept {
             Host::Get().SetPausesGame(id, pausesGame != 0);
         }
@@ -107,6 +110,7 @@ namespace fusionui::game {
             t.settingsJump = &ApiSettingsJump;
             t.settingsTakeJump = &ApiSettingsTakeJump;
             t.openOver = &ApiOpenOver;
+            t.claimPointer = &ApiClaimPointer;
             return t;
         }();
         return &table;
@@ -294,6 +298,7 @@ namespace fusionui::game {
             overlay = client && client->desc.kind == FUSIONUI_KIND_OVERLAY;
             const bool wasFocused = id != 0 && focus_.Focused() == id;
             focus_.Close(id);
+            std::erase_if(claims_, [id](const core::PointerClaim& claim) { return claim.client == id; });
             wantsGameState_ = HoldsGameState();
             anyOpen_ = !focus_.RenderOrder().empty();
             if (wasFocused) {
@@ -365,6 +370,34 @@ namespace fusionui::game {
         PixelsToCursor(x, y, width, height, rawX, rawY);
         cursor->cursorPosX = static_cast<std::int32_t>(rawX);
         cursor->cursorPosY = static_cast<std::int32_t>(rawY);
+    }
+
+    void Host::ClaimPointer(FUSIONUI_ClientId id, float x0, float y0, float x1, float y1) {
+        std::scoped_lock guard(mutex_);
+        claims_.push_back({id, x0, y0, x1, y1});
+    }
+
+    bool Host::ClaimClick() {
+        const auto* cursor = RE::MenuCursor::GetSingleton();
+        std::scoped_lock guard(mutex_);
+        clickHeld_ = false;
+        // Only CursorMenu (and the holotape) register the cursor; without one the press is a shot or a swing, wherever
+        // the stale cursor position sits over a HUD hint.
+        if (!cursor || cursor->registeredCursors == 0 || lastWidth_ <= 0 || lastHeight_ <= 0) return false;
+        float x{}, y{};
+        CursorToPixels(static_cast<float>(cursor->cursorPosX), static_cast<float>(cursor->cursorPosY), lastWidth_, lastHeight_, x, y);
+        const auto target = core::ClaimAt(claims_, x, y);
+        if (!target) return false;
+        if (target != clickTarget_) clickEvents_.clear();
+        clickTarget_ = target;
+        clickHeld_ = true;
+        clickEvents_.push_back({FUSIONUI_EV_MOUSE_BUTTON, 0, 1, 0.0F, 0.0F});
+        return true;
+    }
+
+    void Host::ReleaseClick() {
+        std::scoped_lock guard(mutex_);
+        if (std::exchange(clickHeld_, false)) clickEvents_.push_back({FUSIONUI_EV_MOUSE_BUTTON, 0, 0, 0.0F, 0.0F});
     }
 
     // Main thread only (Open/Close are marshaled there). Never called under mutex_: the engine calls
@@ -439,6 +472,8 @@ namespace fusionui::game {
                              float deltaSeconds, std::uint32_t frameFlags) {
         std::vector<FUSIONUI_Event> events;
         std::vector<FUSIONUI_ClientDesc> covered, targets;
+        std::vector<FUSIONUI_Event> clicks;
+        std::size_t clickTarget = SIZE_MAX;
         std::uint32_t activeDevice{};
         // The modal pass is not gated by loads: a load closes the focused modal, and a modal open across a fade still
         // holds the cursor and input, so it must stay visible. Both passes hide whatever does not opt in under the
@@ -454,8 +489,15 @@ namespace fusionui::game {
             for (const auto id : focus_.RenderOrder()) {
                 if ((id == focused || std::ranges::contains(below, id)) != modalPass) continue;
                 if (const auto* c = Find(id); c && core::hud::OverlayDraws(load, c->desc.flags) &&
-                                              core::hud::ShowsOverMenus(pauseMenu, load, c->desc.flags))
+                                              core::hud::ShowsOverMenus(pauseMenu, load, c->desc.flags)) {
+                    if (!modalPass && id == clickTarget_) clickTarget = targets.size();
                     (id == focused || !modalPass ? targets : covered).push_back(c->desc);
+                }
+            }
+            // Overlays claim again as they draw; a click waiting for one that did not draw is dropped.
+            if (!modalPass) {
+                claims_.clear();
+                clicks.swap(clickEvents_);
             }
             if (targets.empty() && covered.empty()) return;
             // Input is the focused modal's; while the pause menu hides it, it waits for the modal to show again.
@@ -474,7 +516,10 @@ namespace fusionui::game {
         const FUSIONUI_Frame coveredFrame{sizeof(FUSIONUI_Frame), frameFlags & ~FUSIONUI_FRAME_DRAW_CURSOR, width, height,
                                           deltaSeconds, -FLT_MAX, -FLT_MAX, activeDevice, 0u, device, context, nullptr, 0u, hudColor};
         for (const auto& desc : covered) desc.render(desc.user, &coveredFrame);
-        for (const auto& desc : targets) desc.render(desc.user, &frame);
+        auto clickFrame = frame;
+        clickFrame.events = clicks.data();
+        clickFrame.eventCount = static_cast<std::uint32_t>(clicks.size());
+        for (std::size_t i = 0; i < targets.size(); ++i) targets[i].render(targets[i].user, i == clickTarget ? &clickFrame : &frame);
     }
 
     void Host::DeviceLost() {

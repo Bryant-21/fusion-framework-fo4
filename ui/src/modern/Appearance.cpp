@@ -44,8 +44,8 @@ namespace fusionui::modern::theme {
         }
 
         appearance::Lookup Reader(std::string section) {
-            return [section = std::move(section)](std::string_view key) -> std::optional<std::string> {
-                return Text(settings::Shared().Load().Find(section, key));
+            return [doc = settings::Shared().LoadShared(), section = std::move(section)](std::string_view key) -> std::optional<std::string> {
+                return Text(doc->Find(section, key));
             };
         }
 
@@ -116,7 +116,7 @@ namespace fusionui::modern::theme {
     }
 
     bool SavedWindowFlag(std::string_view window, std::string_view name, bool fallback) {
-        return settings::Shared().Load().GetBool(kWindowsSection, std::string(window) + std::string(name), fallback);
+        return settings::Shared().LoadShared()->GetBool(kWindowsSection, std::string(window) + std::string(name), fallback);
     }
 
     void SaveWindowFlag(std::string_view window, std::string_view name, bool value) {
@@ -124,7 +124,7 @@ namespace fusionui::modern::theme {
     }
 
     std::string SavedWindowText(std::string_view window, std::string_view name) {
-        return settings::Shared().Load().GetString(kWindowsSection, std::string(window) + std::string(name), "");
+        return settings::Shared().LoadShared()->GetString(kWindowsSection, std::string(window) + std::string(name), "");
     }
 
     void SaveWindowText(std::string_view window, std::string_view name, std::string_view value) {
@@ -158,7 +158,7 @@ namespace fusionui::modern::theme {
 
     bool OwnFamily() {
         const auto& store = Current();
-        return store.section != kSection && settings::Shared().Load().Has(store.section, "Theme");
+        return store.section != kSection && settings::Shared().LoadShared()->Has(store.section, "Theme");
     }
 
     std::string_view FollowLabel() { return FollowsHud(Current()) ? "Follow HUD style" : "Follow Fusion style"; }

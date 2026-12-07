@@ -1,7 +1,9 @@
+#include "fusionframework/Game.h"
 #include "FrameworkToml.h"
 #include "archives/ArchiveSettings.h"
 #include "fixes/FixSettings.h"
 #include "fusionframework/AlternateStart.h"
+#include "fusionframework/Origins.h"
 
 #include "fusionui/FusionUI.h"
 #include "fusionui/GameStyle.h"
@@ -39,16 +41,18 @@ using config::Document;
 // Each switch's value when the page first drew it: the one the game launched with, since these keys are read once.
 std::map<std::string, bool> launched;
 
-void Toggle(bool value, const char* key, const std::string& label, const std::string& tip, const char* section = "Fixes",
+bool Toggle(bool value, const char* key, const std::string& label, const std::string& tip, const char* section = "Fixes",
             bool restart = true)
 {
-    if (w::Switch(label.c_str(), value)) FrameworkToml().Update([&](Document& d) { d.Set(section, key, !value); });
+    const bool changed = w::Switch(label.c_str(), value);
+    if (changed) FrameworkToml().Update([&](Document& d) { d.Set(section, key, !value); });
     w::Tooltip(tip.c_str());
-    if (!restart) return;
+    if (!restart) return changed;
     const bool pending = launched.try_emplace(std::string(section) + '.' + key, value).first->second != value;
     ImGui::SameLine(0, theme::Px(8));
     w::Badge((pending ? Text("Restart pending") : Text("Restart")).c_str(), pending ? w::Tone::Warn : w::Tone::Neutral);
     w::Tooltip(Text("Restart the game for this to work.").c_str());
+    return changed;
 }
 
 // An unknown value shows as the first option, the default.
@@ -56,7 +60,7 @@ void GamepadChoice(const char* id, const char* key, const std::string& tip,
                    std::initializer_list<std::pair<const char*, std::string>> options)
 {
     auto& store = fusionui::settings::Shared();
-    const auto value = store.Load().GetString("Gamepad", key, options.begin()->first);
+    const auto value = store.LoadShared()->GetString("Gamepad", key, options.begin()->first);
     const auto* current = options.begin();
     for (const auto& option : options)
         if (value == option.first) current = &option;
@@ -78,7 +82,8 @@ public:
         ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
         ImGui::BeginChild("frameworkFixes", { -theme::Px(24), -theme::Px(16) });
         w::Title(Text("Engine Fixes"));
-        const auto toml = FrameworkToml().Load();
+        const auto shared = FrameworkToml().LoadShared();
+        const auto& toml = *shared;
         const auto fixes = fusionfixes::ReadSettings(toml);
         w::Muted(Text("Switches marked Restart take effect on the next game launch."));
         w::Heading(Text("File streamer"));
@@ -119,7 +124,8 @@ public:
         ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
         ImGui::BeginChild("frameworkFeatures", { -theme::Px(24), -theme::Px(16) });
         w::Title(Text("Features"));
-        const auto toml = FrameworkToml().Load();
+        const auto shared = FrameworkToml().LoadShared();
+        const auto& toml = *shared;
         const auto formats = archives::ReadSettings(toml);
         w::Muted(Text("Switches marked Restart take effect on the next game launch."));
         w::Heading(Text("Gameplay"));
@@ -127,10 +133,16 @@ public:
         Toggle(toml.GetBool("BattleMusic", "bEnabled", true), "bEnabled", Text("Converted worlds' own combat music"), Text("Places from other games play their own fight music."), "BattleMusic");
         Toggle(toml.GetBool("LoadScreens", "bEnabled", true), "bEnabled", Text("Converted worlds' own loading screens"), Text("Places from other games show their own loading screens."), "LoadScreens");
         Toggle(toml.GetBool("ModelSwaps", "bEnabled", true), "bEnabled", Text("Skin mods swap weapon and armor meshes"), Text("Weapon and armor skins from mods change how your gear looks."), "ModelSwaps");
+        w::Heading(Text("Dense land"));
+        Toggle(toml.GetBool("DenseLand", "bEnabled", true), "bEnabled", Text("Detailed ground in converted worlds"), Text("Worlds that come with a terrain file get smoother, more detailed ground. Not needed with Fusion Shaders' dense terrain."), "DenseLand");
+        Toggle(toml.GetBool("DenseLand", "bTextures", true), "bTextures", Text("Detailed ground textures"), Text("Ground textures blend more finely. Needs detailed ground."), "DenseLand");
+        Toggle(toml.GetBool("DenseLand", "bGrass", true), "bGrass", Text("Original game's grass"), Text("Grass grows where the original game put it. Needs detailed ground."), "DenseLand");
         w::Heading(Text("Elder Scrolls"));
         Toggle(toml.GetBool("Bows", "bEnabled", true), "bEnabled", Text("Bows and crossbows"), Text("Bows and crossbows from Elder Scrolls mods work properly."), "Bows");
         Toggle(toml.GetBool("Bows", "bStagger", true), "bStagger", Text("Skyrim bow stagger"), Text("Arrows can knock enemies off balance, like in Skyrim."), "Bows");
         Toggle(toml.GetBool("HandCasting", "bEnabled", true), "bEnabled", Text("Hand casting"), Text("Cast spells from your hands, like in Elder Scrolls games."), "HandCasting");
+        if (Toggle(toml.GetBool("Origins", "bRacialAbilities", false), "bRacialAbilities", Text("Racial abilities"), Text("Your character's race gives its own abilities, like a Nord's resistance to frost."), "Origins", false))
+            F4SE::GetTaskInterface()->AddTask([] { origins::Refresh(); });
         w::Heading(Text("Archives"));
         Toggle(formats.starfieldArchives, "bStarfieldArchives", Text("Starfield BA2 archives"), Text("Only turn this on if a mod tells you to."), "Archives");
         Toggle(formats.skyrimArchives, "bSkyrimArchives", Text("Skyrim SE BSA archives"), Text("Only turn this on if a mod tells you to."), "Archives");
@@ -256,7 +268,8 @@ private:
         using fusionui::localization::Format;
         const std::string section{ fusionui::gamestyle::kSection };
         auto& store = fusionui::settings::Shared();
-        const auto doc = store.Load();
+        const auto shared = store.LoadShared();
+        const auto& doc = *shared;
         const auto saved = doc.GetString(section, fo::kFileKey, "");
         const auto savedScale = fo::ClampScale(doc.GetFloat(section, fo::kScaleKey, 1.0));
         w::Heading(Text("Font"));
@@ -312,7 +325,7 @@ private:
         w::Heading(Text("Fusion Settings window"));
         const auto section = fusionui::modern::appearance::Section("FUSIONUI_Settings");
         auto& store = fusionui::settings::Shared();
-        const auto own = store.Load().GetString(section, "Theme", "");
+        const auto own = store.LoadShared()->GetString(section, "Theme", "");
         const auto family = fusionui::modern::appearance::ParseFamily(own);
         const std::string shown = own.empty() ? Text("Follow HUD style") : Text(theme::FamilyLabel(family));
         ImGui::SetNextItemWidth(-1);

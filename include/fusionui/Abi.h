@@ -223,6 +223,10 @@ typedef struct FUSIONUI_HostApi {
     /* Framework 1.2. As open, but a modal opens above the focused modal, which stays drawn (without input) and is
        focused again when this one closes. */
     uint32_t (*openOver)(FUSIONUI_ClientId id);
+    /* Framework 1.5. An overlay calls it from its render with the clickable under the cursor, in display pixels.
+       Overlays get no mouse buttons otherwise: a left press inside the rect goes to this overlay's next frames as
+       FUSIONUI_EV_MOUSE_BUTTON down and up, and never reaches the game. Claims last one frame. */
+    void (*claimPointer)(FUSIONUI_ClientId id, float x0, float y0, float x1, float y1);
 } FUSIONUI_HostApi;
 
 #define FUSIONUI_HOSTAPI_MIN_SIZE ((uint32_t)(offsetof(FUSIONUI_HostApi, setCursor) + sizeof(void*)))

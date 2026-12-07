@@ -7,8 +7,6 @@
 
 namespace fusionui::fo4::hud {
     namespace {
-        constexpr float kOutline = 0.75F;  // stage units
-
         ImU32 WithAlpha(ImU32 color, float alpha) {
             const auto a = static_cast<float>((color >> IM_COL32_A_SHIFT) & 0xFF) * std::clamp(alpha, 0.0F, 1.0F);
             return (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(a + 0.5F) << IM_COL32_A_SHIFT);
@@ -23,9 +21,7 @@ namespace fusionui::fo4::hud {
 
     void OutlinedText(float x, float y, float size, std::string_view text, ImU32 color, Align align, bool bold) {
         const auto alpha = static_cast<float>((color >> IM_COL32_A_SHIFT) & 0xFF) / 255.0F;
-        const auto outline = WithAlpha(Black, alpha * 0.85F);
-        for (const auto [dx, dy] : {std::pair{-kOutline, 0.0F}, {kOutline, 0.0F}, {0.0F, -kOutline}, {0.0F, kOutline}})
-            Text(x + dx, y + dy, size, text, outline, bold, 0.0F, align);
+        Text(x + 1 / 1.5F, y + 1 / 1.5F, size, text, WithAlpha(Black, alpha), bold, 0.0F, align);
         Text(x, y, size, text, color, bold, 0.0F, align);
     }
 

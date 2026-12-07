@@ -5,6 +5,7 @@
 #include "fusionframework/Task.h"
 #include "fusionui/fo4/MenuRefs.h"
 #include "ContainerNetworks.h"
+#include "ContainerNetworkMirror.h"
 
 #include <RE/B/BGSInventoryItem.h>
 #include <RE/B/BGSInventoryList.h>
@@ -18,6 +19,7 @@
 #include <RE/T/TESWeightForm.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <map>
@@ -33,28 +35,8 @@ namespace {
 constexpr std::string_view kContainerMenu = "ContainerMenu";
 constexpr std::string_view kExamineMenu   = "ExamineMenu";
 constexpr std::string_view kWorkshopMenu  = "WorkshopMenu";
-
-// A stack: the base object plus the encoded extra data that makes same-object stacks different items.
-struct StackKey {
-    std::uint32_t          base = 0;
-    std::vector<std::byte> extra;
-
-    bool operator==(const StackKey& o) const noexcept
-    {
-        return base == o.base && extra == o.extra;
-    }
-
-    bool operator<(const StackKey& o) const noexcept
-    {
-        if (base != o.base) {
-            return base < o.base;
-        }
-        return std::lexicographical_compare(extra.begin(), extra.end(),
-                                            o.extra.begin(), o.extra.end());
-    }
-};
-
-using StackMap = std::map<StackKey, std::int64_t>;
+// The other WorkbenchMenuBase menus: they spend components as ExamineMenu does.
+constexpr std::array<std::string_view, 3> kBenchMenus{ "CookingMenu", "PowerArmorModMenu", "RobotModMenu" };
 
 // Per-unit weight, instance data included, so weapon mods and a Lightweight legendary weigh as the engine weighs them.
 using WeightMap = std::map<StackKey, double>;
@@ -76,12 +58,11 @@ struct Pool {
     std::vector<const RE::TESObjectCONT*> anywhere;
     std::vector<const RE::TESObjectCONT*> workshops;
 
-    StackMap                          shared;
-    std::map<std::uint32_t, StackMap> last_known;
-    std::map<std::uint32_t, StackMap> mirrored;
-    std::vector<std::uint32_t>        members;
+    Mirror mirror;
 
-    bool reconcile_queued = false;
+    // Members changed since the queued reconcile was scheduled; a burst of events costs one pass over them.
+    std::vector<std::uint32_t> pending;
+    bool                       reconcile_queued = false;
 };
 
 class Context {
@@ -95,8 +76,8 @@ public:
     // Grows only at kGameDataReady, before any save loads, so queued tasks may hold an index.
     std::vector<Pool> pools;
 
-    // The member the crosshair last rested on: entering a container reconciles once, not on every poll.
-    std::uint32_t hovered_id = 0;
+    // Network members the open bench read (BuildSharedContainer), reconciled when it closes.
+    std::vector<std::uint32_t> bench_sources;
 
     int  syncing_depth = 0;
     bool seeded        = false;
@@ -188,7 +169,7 @@ Pool* pool_for_ref(const RE::TESObjectREFR* ref)
 Pool* pool_of_member(std::uint32_t form_id)
 {
     for (auto& pool : Context::get().pools) {
-        if (std::find(pool.members.begin(), pool.members.end(), form_id) != pool.members.end()) {
+        if (std::find(pool.mirror.members.begin(), pool.mirror.members.end(), form_id) != pool.mirror.members.end()) {
             return &pool;
         }
     }
@@ -206,6 +187,13 @@ RE::TESObjectREFR* resolve_member(std::uint32_t form_id)
 {
     auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(form_id);
     return is_member(ref) ? ref : nullptr;
+}
+
+RE::TESObjectREFR* workshop_member(const Pool& pool, std::uint32_t form_id)
+{
+    auto* ref  = RE::TESForm::GetFormByID<RE::TESObjectREFR>(form_id);
+    auto* base = ref ? ref->GetObjectReference() : nullptr;
+    return base && contains(pool.workshops, base->As<RE::TESObjectCONT>()) ? ref : nullptr;
 }
 
 StackMap snapshot(RE::TESObjectREFR* ref, WeightMap* weights = nullptr)
@@ -245,140 +233,6 @@ StackMap snapshot(RE::TESObjectREFR* ref, WeightMap* weights = nullptr)
             return true;
         });
     return out;
-}
-
-StackMap diff(const StackMap& to, const StackMap& from)
-{
-    StackMap out;
-    for (const auto& [key, count] : to) {
-        out[key] += count;
-    }
-    for (const auto& [key, count] : from) {
-        out[key] -= count;
-    }
-    std::erase_if(out, [](const auto& entry) { return entry.second == 0; });
-    return out;
-}
-
-// How much of `live` the shared state already accounts for. Seeds last_known when adopting a container. After a load, a
-// box still holding last session's mirror would be adopted twice and double the shared state. Seeding the overlap
-// leaves only the player's actual deposit.
-StackMap mirror_overlap(const StackMap& live, const StackMap& shared)
-{
-    StackMap out;
-    for (const auto& [key, count] : live) {
-        const auto it = shared.find(key);
-        if (it == shared.end()) {
-            continue;
-        }
-        const auto accounted = std::min(count, it->second);
-        if (accounted > 0) {
-            out[key] = accounted;
-        }
-    }
-    return out;
-}
-
-std::int64_t base_total(const StackMap& map, std::uint32_t base)
-{
-    std::int64_t total = 0;
-    for (auto it = map.lower_bound(StackKey{ base, {} });
-         it != map.end() && it->first.base == base; ++it) {
-        total += it->second;
-    }
-    return total;
-}
-
-std::size_t variant_count(const StackMap& map, std::uint32_t base)
-{
-    std::size_t variants = 0;
-    for (auto it = map.lower_bound(StackKey{ base, {} });
-         it != map.end() && it->first.base == base; ++it) {
-        ++variants;
-    }
-    return variants;
-}
-
-std::vector<std::pair<StackKey, std::int64_t>> entries_for_base(const StackMap& map,
-                                                                std::uint32_t   base)
-{
-    std::vector<std::pair<StackKey, std::int64_t>> out;
-    for (auto it = map.lower_bound(StackKey{ base, {} });
-         it != map.end() && it->first.base == base; ++it) {
-        out.emplace_back(it->first, it->second);
-    }
-    return out;
-}
-
-// Falls back to any variant of the same base object: extra-data encoding can drift by a byte across a push and
-// re-read, and a count that never comes down duplicates the item into every other container.
-void remove_from_shared(StackMap& shared, const StackKey& key, std::int64_t count)
-{
-    if (auto it = shared.find(key); it != shared.end()) {
-        const auto taken = std::min(it->second, count);
-        it->second -= taken;
-        count -= taken;
-        if (it->second <= 0) {
-            shared.erase(it);
-        }
-    }
-
-    auto it = shared.lower_bound(StackKey{ key.base, {} });
-    while (count > 0 && it != shared.end() && it->first.base == key.base) {
-        const auto taken = std::min(it->second, count);
-        it->second -= taken;
-        count -= taken;
-        if (it->second <= 0) {
-            it = shared.erase(it);
-        } else {
-            ++it;
-        }
-    }
-
-    if (count > 0) {
-        spdlog::warn("networks: withdrawal of {} x {:08X} exceeded tracked count",
-                     count, key.base);
-    }
-}
-
-void pull_into_shared(StackMap& shared, const StackMap& delta)
-{
-    for (const auto& [key, count] : delta) {
-        if (count > 0) {
-            shared[key] += count;
-        } else {
-            remove_from_shared(shared, key, -count);
-        }
-    }
-}
-
-// Drops operations that only swap which variant of a base object a member holds, where the shared state has not moved
-// for it since the member was last mirrored. A stack pushed through apply() and read back can encode to different
-// bytes and look like remove-one/add-one forever. `mirrored` tells that from a real swap: re-encoding cannot change
-// the shared state, but a swap must. Dropping a real swap leaves members holding different items while shared counts one.
-void absorb_rekeys(StackMap& ops, const StackMap& shared, const StackMap& mirrored)
-{
-    struct Tally {
-        std::int64_t net       = 0;
-        bool         additions = false;
-        bool         removals  = false;
-    };
-
-    std::map<std::uint32_t, Tally> per_base;
-    for (const auto& [key, count] : ops) {
-        auto& tally = per_base[key.base];
-        tally.net += count;
-        (count > 0 ? tally.additions : tally.removals) = true;
-    }
-
-    std::erase_if(ops, [&](const auto& entry) {
-        const auto base  = entry.first.base;
-        const auto& tally = per_base[base];
-        if (tally.net != 0 || !tally.additions || !tally.removals) {
-            return false;
-        }
-        return entries_for_base(shared, base) == entries_for_base(mirrored, base);
-    });
 }
 
 void add_stack(RE::TESObjectREFR*            ref,
@@ -520,7 +374,7 @@ double network_weight(const Pool& pool, RE::TESObjectREFR* member, WeightMap& we
     if (home && home != member) {
         snapshot(home, &weights);
     }
-    return weigh(pool.shared, weights);
+    return weigh(pool.mirror.shared, weights);
 }
 
 // Hands back the part of a deposit past the weight limit, as bounce_rejected does; true if anything moved (the caller
@@ -574,124 +428,72 @@ bool bounce_over_limit(const Pool& pool, RE::TESObjectREFR* ref, const StackMap&
     return bounced;
 }
 
-void pull_member(Pool& pool, RE::TESObjectREFR* ref, std::uint32_t form_id)
-{
-    auto live = snapshot(ref);
+// The mirror rules (ContainerNetworkMirror.h) read and change real inventories through this.
+struct EngineWorld {
+    Pool& pool;
 
-    auto it = pool.last_known.find(form_id);
-    if (it == pool.last_known.end()) {
-        // First sighting this session: mirror into it, never read out of it. A container that reset while unloaded would
-        // report its whole mirrored inventory as a withdrawal.
-        pool.last_known.emplace(form_id, std::move(live));
-        return;
-    }
+    const char* Name() const { return pool.name; }
 
-    auto delta = diff(live, it->second);
-
-    if (pool.accepts && bounce_rejected(pool, ref, delta)) {
-        spdlog::info("networks[{}]: returned rejected deposit(s) from {:08X}", pool.name,
-                     form_id);
-        show_message(pool.reject_message);
-        live  = snapshot(ref);
-        delta = diff(live, it->second);
-    }
-
-    if (bounce_over_limit(pool, ref, delta)) {
-        show_message(pool.full_message);
-        live  = snapshot(ref);
-        delta = diff(live, it->second);
-    }
-
-    if (!delta.empty()) {
-        spdlog::info("networks[{}]: pulled {} change(s) from {:08X}", pool.name,
-                     delta.size(), form_id);
-        pull_into_shared(pool.shared, delta);
-    }
-    it->second = std::move(live);
-}
-
-void push_member(Pool& pool, RE::TESObjectREFR* ref, std::uint32_t form_id)
-{
-    auto live = snapshot(ref);
-    auto ops  = diff(pool.shared, live);
-
-    // Never remove what the network merely refuses to hold. It is absent from the shared inventory, so the diff wants it
-    // gone, but removing it destroys it. Only pre-network contents reach here. pull_member bounces later deposits.
-    if (pool.accepts) {
-        std::erase_if(ops, [&](const auto& entry) {
-            return entry.second < 0 && !passes_filter(entry.first.base, pool);
-        });
-    }
-
-    static const StackMap kNothingMirrored;
-    const auto  mirrored_it = pool.mirrored.find(form_id);
-    const auto& mirrored    = mirrored_it != pool.mirrored.end() ? mirrored_it->second
-                                                                : kNothingMirrored;
-    absorb_rekeys(ops, pool.shared, mirrored);
-
-    if (ops.empty()) {
-        pool.last_known[form_id] = std::move(live);
-        pool.mirrored[form_id]   = pool.shared;
-        return;
-    }
-
-    spdlog::info("networks[{}]: pushing {} change(s) into {:08X}", pool.name, ops.size(),
-                 form_id);
+    // The home is what the save keeps, and benches and build mode read a loaded workshop without opening it.
+    std::vector<std::uint32_t> KeptCurrent() const
     {
-        SyncGuard guard;
-        apply_ops(ref, ops, live, pool.shared);
+        std::vector<std::uint32_t> out{ pool.home_id };
+        for (const auto form_id : pool.mirror.members) {
+            if (auto* workshop = workshop_member(pool, form_id); workshop && workshop->Get3D()) {
+                out.push_back(form_id);
+            }
+        }
+        return out;
     }
 
-    // Re-read rather than assume the push landed: if the engine refused part of it, the next pull would see the
-    // shortfall as a deposit and multiply the item.
-    pool.last_known[form_id] = snapshot(ref);
-    pool.mirrored[form_id]   = pool.shared;
-}
+    std::optional<StackMap> Read(std::uint32_t form_id) const
+    {
+        auto* ref = resolve_member(form_id);
+        if (!ref) {
+            return std::nullopt;
+        }
+        return snapshot(ref);
+    }
 
-void run_reconcile(Pool& pool, std::uint32_t trigger_form_id)
+    bool BounceRejected(std::uint32_t form_id, const StackMap& delta) const
+    {
+        auto* ref = resolve_member(form_id);
+        if (!pool.accepts || !ref || !bounce_rejected(pool, ref, delta)) {
+            return false;
+        }
+        spdlog::info("networks[{}]: returned rejected deposit(s) from {:08X}", pool.name, form_id);
+        show_message(pool.reject_message);
+        return true;
+    }
+
+    bool BounceOverLimit(std::uint32_t form_id, const StackMap& delta) const
+    {
+        auto* ref = resolve_member(form_id);
+        if (!ref || !bounce_over_limit(pool, ref, delta)) {
+            return false;
+        }
+        show_message(pool.full_message);
+        return true;
+    }
+
+    bool Keeps(std::uint32_t base) const { return passes_filter(base, pool); }
+
+    void Apply(std::uint32_t form_id, const StackMap& ops, const StackMap& live, const StackMap& shared) const
+    {
+        if (auto* ref = resolve_member(form_id)) {
+            SyncGuard guard;
+            apply_ops(ref, ops, live, shared);
+        }
+    }
+};
+
+void run_reconcile(Pool& pool, std::span<const std::uint32_t> triggers)
 {
-    auto& ctx             = Context::get();
-    pool.reconcile_queued = false;
-    if (!ctx.seeded) {
+    if (!Context::get().seeded) {
         return;
     }
-
-    // The trigger goes first so the transfer that scheduled this pass is folded
-    // into the shared state before anything is mirrored out of it.
-    std::vector<std::uint32_t> order;
-    order.reserve(pool.members.size());
-    if (trigger_form_id && std::find(pool.members.begin(), pool.members.end(),
-                                     trigger_form_id) != pool.members.end()) {
-        order.push_back(trigger_form_id);
-    }
-    for (const auto form_id : pool.members) {
-        if (form_id != trigger_form_id) {
-            order.push_back(form_id);
-        }
-    }
-
-    // Pull before pushing, from every member: a push is shared minus what the member holds, so an unobserved change
-    // (a bench eating workshop components) must reach shared first.
-    std::vector<std::uint32_t> resolved;
-    resolved.reserve(order.size());
-    for (const auto form_id : order) {
-        auto* ref = resolve_member(form_id);
-        if (!ref) {
-            pool.last_known.erase(form_id);
-            pool.mirrored.erase(form_id);
-            continue;
-        }
-        pull_member(pool, ref, form_id);
-        resolved.push_back(form_id);
-    }
-
-    for (const auto form_id : resolved) {
-        auto* ref = resolve_member(form_id);
-        if (!ref) {
-            continue;
-        }
-        push_member(pool, ref, form_id);
-    }
+    EngineWorld world{ pool };
+    reconcile(pool.mirror, world, triggers);
 }
 
 void queue_reconcile(std::uint32_t trigger_form_id)
@@ -701,7 +503,7 @@ void queue_reconcile(std::uint32_t trigger_form_id)
         return;
     }
     auto* pool = pool_of_member(trigger_form_id);
-    if (!pool || pool->reconcile_queued) {
+    if (!pool) {
         return;
     }
 
@@ -713,10 +515,18 @@ void queue_reconcile(std::uint32_t trigger_form_id)
         return;
     }
 
+    if (std::ranges::find(pool->pending, trigger_form_id) == pool->pending.end()) {
+        pool->pending.push_back(trigger_form_id);
+    }
+    if (pool->reconcile_queued) {
+        return;
+    }
     pool->reconcile_queued = true;
     const auto index       = static_cast<std::size_t>(pool - ctx.pools.data());
-    tasks->AddTask([index, trigger_form_id]() {
-        run_reconcile(Context::get().pools[index], trigger_form_id);
+    tasks->AddTask([index]() {
+        auto& queued            = Context::get().pools[index];
+        queued.reconcile_queued = false;
+        run_reconcile(queued, std::exchange(queued.pending, {}));
     });
 }
 
@@ -728,16 +538,16 @@ void register_member(std::uint32_t form_id, bool absorb_existing_contents)
         return;
     }
 
-    if (std::find(pool->members.begin(), pool->members.end(), form_id) == pool->members.end()) {
-        pool->members.push_back(form_id);
+    if (std::find(pool->mirror.members.begin(), pool->mirror.members.end(), form_id) == pool->mirror.members.end()) {
+        pool->mirror.members.push_back(form_id);
     }
 
-    if (absorb_existing_contents && !pool->last_known.contains(form_id)) {
+    if (absorb_existing_contents && !pool->mirror.last_known.contains(form_id)) {
         // Reached through a transfer into a container not mirrored yet: the first pull must adopt the deposit, but only the
         // part the shared state cannot already explain (after a load a box holding last session's mirror was adopted
         // twice, doubling the network).
         const auto live    = ref ? snapshot(ref) : StackMap{};
-        auto       overlap = mirror_overlap(live, pool->shared);
+        auto       overlap = mirror_overlap(live, pool->mirror.shared);
 
         // On a restricted network the rejects are seeded as accounted for; pull_member's bounce removes them.
         if (pool->accepts) {
@@ -754,7 +564,7 @@ void register_member(std::uint32_t form_id, bool absorb_existing_contents)
                      pool->name, form_id, live.size(), overlap.size(),
                      live.size() - overlap.size());
 
-        pool->last_known.emplace(form_id, std::move(overlap));
+        pool->mirror.last_known.emplace(form_id, std::move(overlap));
     }
 }
 
@@ -764,15 +574,13 @@ void forget_member(std::uint32_t form_id)
     if (!pool || form_id == pool->home_id) {
         return;  // a home is persistent, and is where the network lives
     }
-    auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(form_id);
-    auto* base = ref ? ref->GetObjectReference() : nullptr;
-    if (base && contains(pool->workshops, base->As<RE::TESObjectCONT>())) {
+    if (workshop_member(*pool, form_id)) {
         // Workshops can produce resources while their worldspace is unloaded.
         return;
     }
-    std::erase(pool->members, form_id);
-    pool->last_known.erase(form_id);
-    pool->mirrored.erase(form_id);
+    std::erase(pool->mirror.members, form_id);
+    pool->mirror.last_known.erase(form_id);
+    pool->mirror.mirrored.erase(form_id);
 }
 
 // ContainerMenu fills from the container's inventory the instant it opens, so reconciling at the open event is a frame
@@ -811,21 +619,17 @@ void poll_hover()
         return;
     }
 
-    auto*               ref     = crosshair_ref();
-    const std::uint32_t form_id = is_member(ref) ? ref->GetFormID() : std::uint32_t{ 0 };
-
-    // Only the transition matters: looking away and back reconciles again, but
-    // holding the crosshair still does not.
-    if (form_id == ctx.hovered_id) {
+    auto* ref = crosshair_ref();
+    if (!is_member(ref)) {
         return;
     }
-    ctx.hovered_id = form_id;
+    const auto form_id = ref->GetFormID();
+    register_member(form_id, false);
 
-    if (form_id != 0) {
-        register_member(form_id, false);
-        if (auto* pool = pool_of_member(form_id)) {
-            run_reconcile(*pool, form_id);
-        }
+    // On every poll, not only when the crosshair arrives: the shared state can move while it rests here. A member
+    // already pushed at the current state costs nothing.
+    if (auto* pool = pool_of_member(form_id); pool && !current(pool->mirror, form_id)) {
+        run_reconcile(*pool, std::array{ form_id });
     }
 }
 
@@ -863,6 +667,13 @@ public:
         const auto form_id = member->GetFormID();
         register_member(form_id, true);
         queue_reconcile(form_id);
+
+        // A move between members: a pass reads only its triggers, so the source's withdrawal is queued too. It is not
+        // adopted: what it held was mirrored, not deposited.
+        if (member == dst && is_member(src)) {
+            register_member(src->GetFormID(), false);
+            queue_reconcile(src->GetFormID());
+        }
         return RE::BSEventNotifyControl::kContinue;
     }
 };
@@ -911,7 +722,8 @@ public:
         RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
     {
         const std::string_view name{ evt.menuName.c_str() };
-        if (name != kContainerMenu && name != kExamineMenu && name != kWorkshopMenu) {
+        if (name != kContainerMenu && name != kExamineMenu && name != kWorkshopMenu &&
+            std::ranges::find(kBenchMenus, name) == kBenchMenus.end()) {
             return RE::BSEventNotifyControl::kContinue;
         }
         if (!Context::get().seeded) {
@@ -930,15 +742,25 @@ public:
             register_member(ref->GetFormID(), false);
             // Inline, not queued: the menu reads the container's inventory as it opens, and nothing is mid-commit at an open
             // the way it is during a withdrawal (why queue_reconcile defers).
-            run_reconcile(*pool, ref->GetFormID());
+            run_reconcile(*pool, std::array{ ref->GetFormID() });
             return RE::BSEventNotifyControl::kContinue;
         }
 
         // Crafting and construction spend workshop components without an opened container; the menu close is the reliable
-        // point to notice. Only workbench sources are spent that way.
+        // point to notice. A bench spends from the containers it read and a workbench source's home, build mode from
+        // the workshops.
+        for (const auto form_id : std::exchange(Context::get().bench_sources, {})) {
+            queue_reconcile(form_id);
+        }
         for (const auto& pool : Context::get().pools) {
-            if (pool.workbench_source) {
-                queue_reconcile(pool.home_id);
+            if (!pool.workbench_source) {
+                continue;
+            }
+            queue_reconcile(pool.home_id);
+            for (const auto form_id : pool.mirror.members) {
+                if (workshop_member(pool, form_id)) {
+                    queue_reconcile(form_id);
+                }
             }
         }
         return RE::BSEventNotifyControl::kContinue;
@@ -1036,10 +858,9 @@ void OnGameLoaded()
     ctx.seeded = false;
 
     for (auto& pool : ctx.pools) {
-        pool.shared.clear();
-        pool.last_known.clear();
-        pool.mirrored.clear();
-        pool.members.clear();
+        pool.mirror = {};
+        pool.pending.clear();
+        pool.reconcile_queued = false;
 
         auto* home = RE::TESForm::GetFormByID<RE::TESObjectREFR>(pool.home_id);
         if (!home) {
@@ -1049,16 +870,37 @@ void OnGameLoaded()
         }
 
         // A home reference is persistent: its inventory is whatever the save says, so no side file is needed.
-        pool.members.push_back(pool.home_id);
-        pool.shared                 = snapshot(home);
-        pool.last_known[pool.home_id] = pool.shared;
-        pool.mirrored[pool.home_id]   = pool.shared;
+        pool.mirror.members.push_back(pool.home_id);
+        pool.mirror.shared                 = snapshot(home);
+        pool.mirror.last_known[pool.home_id] = pool.mirror.shared;
+        pool.mirror.mirrored[pool.home_id]   = pool.mirror.version;
 
         spdlog::info("networks[{}]: seeded {} stack(s) from home {:08X}", pool.name,
-                     pool.shared.size(), pool.home_id);
+                     pool.mirror.shared.size(), pool.home_id);
     }
 
+    ctx.bench_sources.clear();
     ctx.seeded = true;
+}
+
+void NoteBenchSource(std::uint32_t form_id)
+{
+    auto& sources = Context::get().bench_sources;
+    if (std::ranges::find(sources, form_id) == sources.end()) {
+        sources.push_back(form_id);
+    }
+}
+
+void OnPreSave()
+{
+    for (auto& pool : Context::get().pools) {
+        // Queued changes, and spending from the home or a loaded workshop that raised no event, can move the shared state
+        // past members that were current; then a full pass, whose pushes all follow its pulls.
+        run_reconcile(pool, pool.pending);
+        if (std::ranges::any_of(pool.mirror.members, [&](auto form_id) { return !current(pool.mirror, form_id); })) {
+            run_reconcile(pool, pool.mirror.members);
+        }
+    }
 }
 
 std::vector<std::uint32_t> WorkbenchSources()
@@ -1098,7 +940,7 @@ void Sync(std::uint32_t network, RE::TESObjectREFR* ref)
             return;
         }
         register_member(form_id, false);
-        run_reconcile(Context::get().pools[network], form_id);
+        run_reconcile(Context::get().pools[network], std::array{ form_id });
     });
 }
 

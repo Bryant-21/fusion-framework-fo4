@@ -64,7 +64,7 @@ namespace fusionui::fo76::dailyops {
             const float iconSize = 200.0F + 60.0F * (pose.icon - 0.716F) / (1.0F - 0.716F);
             Icon(kDailyOpsRankIcons[i], cx, 600.0F, iconSize, blue, 1.0F, pose.glowStrength > 0 ? Fx{&glow} : Fx{});
             if (pose.lockAlpha > 0)
-                Icon("item.locked", cx + 4 - pose.lockShift, 594.3F - pose.lockShift, 64 * pose.lock, kWhite, a * pose.lockAlpha, kGlowOnly);
+                Icon("item.locked", cx + 4 - pose.lockShift, 594.3F - pose.lockShift, 64 * pose.lock, kWhite, a * pose.lockAlpha, kDrop);
             if (r.state != DailyOpsRank::State::Locked && pose.note > 0) {
                 // "RANK ACHIEVED" / "PREVIOUSLY EARNED" over the shield, 70 px in two lines.
                 const auto lines = Wrap(r.note, 70 * kCapEm, 220, true);
@@ -126,7 +126,7 @@ namespace fusionui::fo76::dailyops {
                                               Fade(IM_COL32(0, 75, 102, 128), a));
                 Icon(kDailyOpsRankIcons[i], x + 68, top + 48, 80, IM_COL32(43, 127, 192, 255), a * 0.5F);
                 Field(x + 68, top + 88, 28, unlock.rank, Fade(IM_COL32(153, 153, 153, 255), a), true, Align::Center);
-                if (!unlock.earned) Icon("item.locked", x + 68, top + 48, 50, kWhite, a, kGlowOnly);
+                if (!unlock.earned) Icon("item.locked", x + 68, top + 48, 50, kWhite, a, kDrop);
                 Box(x + 136.9F, top + 14, x + 137.9F, top + 106, Fade(IM_COL32(166, 166, 167, 255), a));
                 float line = top + 60.0F - 13.0F * static_cast<float>(unlock.lines.size());
                 for (const auto& text : unlock.lines) {

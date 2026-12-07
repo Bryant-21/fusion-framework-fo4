@@ -19,7 +19,16 @@ struct Dll {
     const char* versionExport;  // extern "C" std::uint32_t <export>(void)
     const char* download;       // the release the player installs, named in the notice
     std::uint32_t version;      // the version this plugin was built against
+    // Optional: extern "C" std::uint32_t <layoutExport>(void) must return `layout`, the id of the C++ structs this
+    // plugin passes the DLL (a DLL without the export fails too). Same version is not enough between builds.
+    const char* layoutExport = nullptr;
+    std::uint32_t layout = 0;
 };
+
+inline bool LayoutMatches(const Dll& dll, std::uint32_t (*installedLayout)())
+{
+    return !dll.layoutExport || (installedLayout && installedLayout() == dll.layout);
+}
 
 inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Version", "Fusion Framework",
     FUSION_PACK_VERSION(FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR, FUSIONFRAMEWORK_VERSION_PATCH)};

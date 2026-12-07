@@ -1,6 +1,7 @@
 #include "fusionui/IconAtlas.h"
 #include "core/IconQuad.h"
 #include "kit/IconAtlasData.h"
+#include "kit/SamplerRun.h"
 
 #include <algorithm>
 #include <fstream>
@@ -77,9 +78,15 @@ namespace fusionui {
             const auto q = core::icons::IconQuad(position, extent, angle, mirror, {r.u0, r.v0}, {r.u1, r.v1});
             list->AddImageQuad(id, q.pos[0], q.pos[1], q.pos[2], q.pos[3], q.uv[0], q.uv[1], q.uv[2], q.uv[3], withAlpha(color));
         };
+        const auto& content = icon.content;
+        const auto covered = [&](const kit::IconRect& r) {
+            const float w = r.u1 - r.u0, h = r.v1 - r.v0;
+            return kit::IconRect{r.u0 + w * content.u0, r.v0 + h * content.v0, r.u0 + w * content.u1, r.v0 + h * content.v1};
+        };
         const float shift = std::max(1.0F, std::max(max.x - min.x, max.y - min.y) * 0.04F);
-        list->AddCallback(&common::BindMipSampler, nullptr);
-        if (icon.monochrome || icon.alphaMask || icon.luminanceMask || icon.aperture > 0 || icon.clip.u0 != 0 || icon.clip.v0 != 0 || icon.clip.u1 != 1 || icon.clip.v1 != 1)
+        kit::BeginSampler(list, &common::BindMipSampler);
+        const bool sprite = icon.monochrome || icon.alphaMask || icon.luminanceMask || icon.aperture > 0 || icon.clip.u0 != 0 || icon.clip.v0 != 0 || icon.clip.u1 != 1 || icon.clip.v1 != 1;
+        if (sprite)
             common::NativeSpriteCallback(list, {icon.clip.u0, icon.clip.v0, icon.clip.u1, icon.clip.v1}, icon.aperture, icon.monochrome, icon.alphaMask, icon.luminanceMask);
         if (!icon.layers.empty()) {
             for (const auto& layer : icon.layers) {
@@ -87,17 +94,19 @@ namespace fusionui {
                 quad(layer.shape, {0, 0}, palette.bright, layer.bounds);
             }
         } else if (icon.mask) {
-            if (shadow) quad(icon.shape, {shift, shift}, IM_COL32(0, 0, 0, 204));
-            quad(icon.shape, {0, 0}, palette.bright);
+            if (shadow) quad(covered(icon.shape), {shift, shift}, IM_COL32(0, 0, 0, 204), content);
+            quad(covered(icon.shape), {0, 0}, palette.bright, content);
         } else if (!icon.tintable) {
-            if (shadow) quad(icon.shape, {shift, shift}, IM_COL32(0, 0, 0, 204));
-            quad(icon.shape, {0, 0}, IM_COL32_WHITE);
+            if (shadow) quad(covered(icon.shape), {shift, shift}, IM_COL32(0, 0, 0, 204), content);
+            quad(covered(icon.shape), {0, 0}, IM_COL32_WHITE, content);
         } else {
-            if (shadow) quad(icon.shape, {shift, shift}, IM_COL32(0, 0, 0, 204));
+            if (shadow) quad(covered(icon.shape), {shift, shift}, IM_COL32(0, 0, 0, 204), content);
             const ImU32 tones[4]{palette.shadow, palette.dim, palette.mid, palette.bright};
-            for (int i = 0; i < 4; ++i) quad(icon.bands[i], {0, 0}, tones[i]);
+            for (int i = 0; i < 4; ++i) quad(covered(icon.bands[i]), {0, 0}, tones[i], content);
         }
-        list->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+        // A sprite also bound its own pixel shader, which the next icon must not inherit.
+        if (sprite) list->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+        else kit::EndSampler(list, &common::BindMipSampler);
         return true;
     }
 }

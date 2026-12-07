@@ -2,6 +2,7 @@
 #include <RE/Fallout.h>
 
 #include "game/RenderHooks.h"
+#include "game/GameState.h"
 #include "game/Host.h"
 #include "client/D3D11State.h"
 #include "perf/PerfHost.h"
@@ -75,9 +76,11 @@ namespace fusionui::game::RenderHooks {
                 client::D3D11State saved(context);
                 BindBackbuffer();
                 const auto w = static_cast<float>(backbufferWidth), h = static_cast<float>(backbufferHeight);
+                GameState::BeginDraw();
                 host.RenderClients(false, device, context, w, h, dt, 0);
                 // The modal draws in Present, last, with the FusionUI cursor on top of everything.
                 host.RenderClients(true, device, context, w, h, dt, FUSIONUI_FRAME_DRAW_CURSOR);
+                GameState::EndDraw();
             }
             const auto result = originalPresent(chain, sync, flags);
             if (result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET) {

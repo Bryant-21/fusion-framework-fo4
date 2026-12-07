@@ -48,20 +48,12 @@ namespace fusionui::fo76::hud::draw {
         ~Shifted() { GroupShift() = {}; }
     };
 
-    // The filters an element carries: `outer` on the element, `inner` on its text (a black kShadow round a
-    // kHalo text). Meters, cards, the compass band and dividers have none.
+    // The filters an element carries, `outer` drawn first. Meters, cards, the compass band and dividers have none.
     struct Fx {
         const DropShadow* outer = nullptr;
         const DropShadow* inner = nullptr;
     };
-    inline constexpr Fx kText{&kShadow, &kHalo};
     inline constexpr Fx kDrop{&kShadow};
-    inline constexpr Fx kHaloOnly{&kHalo};
-    inline constexpr Fx kGlowOnly{&kGlow};
-    inline constexpr Fx kGlowHalo{&kGlow, &kHalo};
-    // Nameplate / target card detail row: 1 unit at 45 degrees, blur 2.
-    inline constexpr DropShadow kDetailShadow{IM_COL32(0, 0, 0, 255), 45.0F, 1.0F, 2.0F, 1.0F};
-
     // Calls draw(dx, dy, color) in stage units under each of fx's shadows, then once with `color` on top.
     template <class F>
     void Filtered(Fx fx, ImU32 color, F&& draw) {

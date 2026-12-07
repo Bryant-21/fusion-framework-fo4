@@ -21,7 +21,7 @@ namespace fusionui::core::hudlayout {
         Fatigue, Flashlight, PowerArmorWarning, Tutorial, Magicka, Dialogue, HintBar,
         // In-world markers by FO4 marker type: shown or hidden only, never moved (they ride their world point).
         WorldQuest, WorldPlayerSet, WorldLocation, WorldCompanion, WorldPowerArmor, WorldEnemy, WorldRecon,
-        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Count
+        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Grenades, Count
     };
     inline constexpr std::size_t kCount = static_cast<std::size_t>(Id::Count);
 
@@ -33,7 +33,7 @@ namespace fusionui::core::hudlayout {
         std::string_view key, label;
         Group group;
         bool minimal;
-        Id from = Id::None;  // split out of this piece: a layout saved before the split gives it the group's transform
+        Id from = Id::None;  // split out of this piece: a layout saved before the split gives it the group's transform (or that piece's own source)
     };
     // Editor order; keys are the TOML table names and never change.
     inline constexpr std::array<Info, kCount - 1> kComponents{{
@@ -42,8 +42,9 @@ namespace fusionui::core::hudlayout {
         {Id::Ap, "ap", "Action points", Group::Status, true},
         {Id::Magicka, "magicka", "Magicka", Group::Status, false},
         {Id::Weapon, "weapon", "Weapon & ammo", Group::Status, false, Id::Needs},
-        {Id::Needs, "needs", "Needs", Group::Status, false},
-        {Id::Effects, "effects", "Effects", Group::Status, false, Id::Needs},
+        {Id::Grenades, "grenades", "Grenades", Group::Status, false, Id::Weapon},
+        {Id::Needs, "needs", "Survival needs", Group::Status, false},
+        {Id::Effects, "effects", "Active effects", Group::Status, false, Id::Needs},
         {Id::FusionCore, "fusion_core", "Fusion core", Group::Status, false},
         {Id::Experience, "experience", "Experience", Group::Status, false},
         {Id::Location, "location", "Location name", Group::Status, false},
@@ -51,25 +52,25 @@ namespace fusionui::core::hudlayout {
         {Id::Fatigue, "fatigue", "Fatigue warning", Group::Status, false},
         {Id::Flashlight, "flashlight", "Pip-Boy light", Group::Status, false},
         {Id::Crosshair, "crosshair", "Crosshair", Group::Combat, true},
-        {Id::Enemy, "enemy", "Enemy target", Group::Combat, false},
-        {Id::Stealth, "stealth", "Stealth", Group::Combat, false},
+        {Id::Enemy, "enemy", "Enemy health", Group::Combat, false},
+        {Id::Stealth, "stealth", "Stealth meter", Group::Combat, false},
         {Id::Crit, "crit", "Critical meter", Group::Combat, false},
-        {Id::Encounter, "encounter", "Encounter boss", Group::Combat, false},
+        {Id::Encounter, "encounter", "Boss health", Group::Combat, false},
         {Id::Compass, "compass", "Compass", Group::Quests, true},
         {Id::Quests, "quests", "Quest tracker", Group::Quests, false},
         {Id::Notifications, "notifications", "Quest banners & notices", Group::Notifications, false},
-        {Id::Currency, "currency", "Currency popups", Group::Notifications, false, Id::Notifications},
+        {Id::Currency, "currency", "Caps & currency", Group::Notifications, false, Id::Notifications},
         {Id::Challenges, "challenges", "Challenges", Group::Notifications, false, Id::Notifications},
         {Id::Messages, "messages", "Messages", Group::Notifications, false},
-        {Id::Objectives, "objectives", "Objectives", Group::Notifications, false, Id::Messages},
+        {Id::Objectives, "objectives", "Quest objectives", Group::Notifications, false, Id::Messages},
         {Id::Subtitles, "subtitles", "Subtitles", Group::Notifications, false},
-        {Id::VaultBoy, "vault_boy", "Vault Boy movie", Group::Notifications, false},
+        {Id::VaultBoy, "vault_boy", "Vault Boy animations", Group::Notifications, false},
         {Id::PowerArmorWarning, "power_armor_warning", "Power armor warning", Group::Notifications, false},
-        {Id::Tutorial, "tutorial", "Tutorials", Group::Notifications, false},
+        {Id::Tutorial, "tutorial", "Tutorial tips", Group::Notifications, false},
         {Id::Hold, "hold", "Hold prompt", Group::Interaction, false},
         {Id::Loot, "loot", "Quick loot & item info", Group::Interaction, false},
         {Id::Revive, "revive", "Revive prompt", Group::Interaction, false},
-        {Id::Dialogue, "dialogue", "Dialogue", Group::Interaction, true},
+        {Id::Dialogue, "dialogue", "Dialogue choices", Group::Interaction, true},
         {Id::HintBar, "hint_bar", "Button hints", Group::Interaction, true},
         {Id::WorldQuest, "world_quest", "Quest targets", Group::World, false},
         {Id::WorldPlayerSet, "world_custom", "Custom marker", Group::World, false},
@@ -121,7 +122,8 @@ namespace fusionui::core::hudlayout {
         if (family != Family::Fo76Minimal) return {};
         constexpr Fit kStatus{0.7F, 1040}, kBottom{0.75F, 1060}, kTop{0.75F, 0}, kTopSide{0.8F, 0}, kCentre{0.8F, 540};
         switch (id) {
-        case Id::Health: case Id::Radiation: case Id::Ap: case Id::Magicka: case Id::Needs: case Id::Weapon: case Id::Effects: case Id::FusionCore:
+        case Id::Health: case Id::Radiation: case Id::Ap: case Id::Magicka: case Id::Needs: case Id::Weapon: case Id::Grenades: case Id::Effects:
+        case Id::FusionCore:
         case Id::Location: case Id::Team: case Id::Flashlight:
             return kStatus;
         case Id::Fatigue: return {kStatus.scale, kStatus.pivotY, -20, 0};  // clear of the weapon icon on its row
@@ -192,7 +194,32 @@ namespace fusionui::core::hudlayout {
         std::size_t at_ = 0;
     };
 
-    // hud_layout.toml: [<family>.<component>] tables, user presets in [presets.<name>.<family>.<component>].
+    // Default places a style moved after players had saved layouts, in stage units: a layout older than kLayoutVersion
+    // keeps a part the player had moved where it was on screen; an unmoved part takes the new default.
+    struct Moved {
+        Family family;
+        Id id;
+        float dx, dy;
+    };
+    // Fallout 3 / New Vegas lifts its right column to the left one: AP's rule level with HP's, the CND bracket level with
+    // the compass's, and what stacks above AP with it (1.5 stage units to the FO3 / NV unit).
+    inline constexpr std::array<Moved, 9> kMoved{{
+        {Family::Pipboy3000, Id::Ap, 0, -30},
+        {Family::Pipboy3000, Id::Grenades, 0, -30},
+        {Family::Pipboy3000, Id::Magicka, 0, -30},
+        {Family::Pipboy3000, Id::Needs, 0, -30},
+        {Family::Pipboy3000, Id::Fatigue, 0, -30},
+        {Family::Pipboy3000, Id::Flashlight, 0, -30},
+        {Family::Pipboy3000, Id::FusionCore, 0, -30},
+        {Family::Pipboy3000, Id::Experience, 0, -30},
+        {Family::Pipboy3000, Id::Weapon, 0, -13.5F},
+    }};
+    inline constexpr int kLayoutVersion = 2;
+    // A transform read from a layout of `version` for today's default places.
+    Transform Migrated(Family family, Id id, Transform t, std::int64_t version);
+
+    // hud_layout.toml: [<family>.<component>] tables, user presets in [presets.<name>.<family>.<component>]; each family
+    // table's `version` dates its offsets (absent: 1).
     namespace cfg = fusionframework::config;
     Layout Read(const cfg::Document& document, Family family, std::string_view preset = {});
     void Write(cfg::Document& document, Family family, const Layout& layout, std::string_view preset = {});

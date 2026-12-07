@@ -21,6 +21,9 @@ namespace fusionui::kit {
         float aperture{};
         bool luminanceMask{};
         IconRect clip{0, 0, 1, 1};
+        // The part of the cell the art covers: a quad over the rest would be transparent, yet the HUD layout sizes parts by
+        // their vertices.
+        IconRect content{0, 0, 1, 1};
         struct Layer { IconRect shape, bounds; };
         std::vector<Layer> layers;
         std::array<IconRect, 4> bands{};   // shadow, dim, mid, bright

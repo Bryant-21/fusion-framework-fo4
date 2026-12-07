@@ -38,6 +38,9 @@ namespace fusionui::kit {
             if (value.contains("clip") && !Rect(value["clip"], entry.clip)) return std::nullopt;
             if (entry.clip.u0 < 0 || entry.clip.v0 < 0 || entry.clip.u1 > 1 || entry.clip.v1 > 1 ||
                 entry.clip.u1 <= entry.clip.u0 || entry.clip.v1 <= entry.clip.v0) return std::nullopt;
+            if (value.contains("content") && !Rect(value["content"], entry.content)) return std::nullopt;
+            if (entry.content.u0 < 0 || entry.content.v0 < 0 || entry.content.u1 > 1 || entry.content.v1 > 1 ||
+                entry.content.u1 <= entry.content.u0 || entry.content.v1 <= entry.content.v0) return std::nullopt;
             if (value.contains("layers")) {
                 if (!value["layers"].is_array()) return std::nullopt;
                 for (const auto& part : value["layers"]) {

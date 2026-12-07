@@ -152,10 +152,8 @@ namespace fusionui::fo76 {
         bool Fo76Inks();
     }
 
-    // The text shadow on rows, card text, headers and the footer (black, 45 degrees, distance 2, no blur) and the
-    // icon shadow (35 degrees, blur 1).
-    inline constexpr DropShadow kTextShadow{IM_COL32(0, 0, 0, 255), 45.0F, 2.0F, 0.0F, 1.0F};
-    inline constexpr DropShadow kIconShadow{IM_COL32(0, 0, 0, 255), 35.0F, 2.0F, 1.0F, 1.0F};
+    // Menus and the HUD share one shadow.
+    inline constexpr DropShadow kTextShadow = kShadow, kIconShadow = kShadow;
 
     // The y that sets fo4::Text capitals of `size` centred in [top, top + height] (Roboto Condensed: cap top 444 and cap
     // height 1456 of 2048 em units).
@@ -193,7 +191,7 @@ namespace fusionui::fo76 {
     // the clicked hint or -1.
     // `ink` and `scale` let the Pip-Boy page draw it in its own colour and units. Labels are bold and keys regular.
     int HintBar(std::span<const fo4::Hint> hints, float y, float centerX = 960.0F, ImU32 ink = theme::Hud(theme::Ink), float scale = 1.0F,
-                bool boldLabels = true);
+                bool boldLabels = true, bool interactive = true);
 
     // The condition meter at (x0, y0): 160 x 24 backing at 35 %, a gold bar inset 7 shrinking toward
     // the right end, a cream overcharge line over it above 100 %, a full cream block when broken. `condition` 0..2.

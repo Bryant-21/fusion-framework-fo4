@@ -37,6 +37,10 @@ namespace fusionui::game::InputCapture {
                     Host::Get().OnRawInput({core::RawKind::Button, Device(press->device.get()), static_cast<std::uint32_t>(press->idCode), press->value, press->heldDownSecs, 0, 0, 0}, false);
                 if (e->eventType == RE::INPUT_EVENT_TYPE::kButton) McmRuntime::OnButton(*e->As<RE::ButtonEvent>());
                 const auto* button = e->eventType == RE::INPUT_EVENT_TYPE::kButton ? e->As<RE::ButtonEvent>() : nullptr;
+                if (button && LeftMouse(*button)) {
+                    if (button->QJustPressed()) clicking_ = Host::Get().ClaimClick();
+                    if (clicking_) return true;
+                }
                 std::scoped_lock guard(heldLock_);
                 return button && held_.contains(Key(*button));
             }
@@ -53,7 +57,17 @@ namespace fusionui::game::InputCapture {
                 // (Enter would press its selected row), and the Pip-Boy under a pad would search its tabs. So the
                 // events are stopped there.
                 if (GameState::StopsHeldInput()) const_cast<RE::ButtonEvent*>(e)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
-                if (!Host::Get().WantsGameState()) return;
+                if (!Host::Get().WantsGameState()) {
+                    // A press on an overlay's hint: its repeats and release are the overlay's too, not the menu's under it.
+                    if (clicking_ && LeftMouse(*e)) {
+                        const_cast<RE::ButtonEvent*>(e)->handled = RE::InputEvent::HANDLED_RESULT::kStop;
+                        if (e->value == 0.0F) {
+                            clicking_ = false;
+                            Host::Get().ReleaseClick();
+                        }
+                    }
+                    return;
+                }
                 Host::Get().OnRawInput({core::RawKind::Button, Device(e->device.get()), static_cast<std::uint32_t>(e->idCode), e->value, e->heldDownSecs, 0, 0, 0});
             }
             void OnThumbstickEvent(const RE::ThumbstickEvent* e) override {
@@ -74,12 +88,14 @@ namespace fusionui::game::InputCapture {
             }
 
         private:
+            static bool LeftMouse(const RE::ButtonEvent& e) { return e.device.get() == RE::INPUT_DEVICE::kMouse && e.idCode == 0; }
             static std::uint64_t Key(const RE::ButtonEvent& e) {
                 return (static_cast<std::uint64_t>(e.device.underlying()) << 32) | static_cast<std::uint32_t>(e.idCode);
             }
 
             std::mutex heldLock_;
             std::set<std::uint64_t> held_;
+            bool clicking_{};
         };
         Sink sink;
     }

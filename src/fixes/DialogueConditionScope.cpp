@@ -11,14 +11,14 @@ using Evaluate = bool (*)(const RE::TESCondition*, RE::TESObjectREFR*, RE::TESOb
 using EvaluateScoped = bool (*)(const RE::TESCondition*, RE::ConditionCheckParams&);
 Evaluate original{};
 EvaluateScoped scoped{};
-std::unordered_map<const RE::TESConditionItem*, const RE::TESQuest*> owners;
+storyscope::Owners<const RE::TESConditionItem*, const RE::TESQuest*> owners;
 
 // TESTopicInfo::CheckCondition evaluates a dialogue line with its topic's quest as scope. XDI evaluates lines itself
 // through this unscoped overload, so alias conditions (GetIsAliasRef, run on an alias) see no quest and fail. XDI passes
 // a stack copy of the condition list, so the index is by head, not by TESCondition address.
 bool EvaluateWithQuest(const RE::TESCondition* conditions, RE::TESObjectREFR* subject, RE::TESObjectREFR* target)
 {
-    const auto* quest = conditions ? storyscope::MissingScope(owners, conditions->head, nullptr) : nullptr;
+    const auto* quest = conditions ? owners.MissingScope(conditions->head, nullptr) : nullptr;
     if (!quest) return original(conditions, subject, target);
     RE::ConditionCheckParams params{};
     params.actionRef = subject;
@@ -30,12 +30,17 @@ bool EvaluateWithQuest(const RE::TESCondition* conditions, RE::TESObjectREFR* su
 
 bool Install()
 {
+    // No game caller of the unscoped overload passes a dialogue line's conditions, so without XDI the hook never helps.
+    if (!::GetModuleHandleW(L"XDI.dll")) {
+        spdlog::info("dialogue condition scope: XDI.dll not loaded; not needed");
+        return true;
+    }
     auto* data = RE::TESDataHandler::GetSingleton();
     if (!data) return false;
     for (const auto* topic : data->GetFormArray<RE::TESTopic>()) {
         if (!topic || !topic->ownerQuest) continue;
         for (std::uint32_t i = 0; topic->topicInfos && i < topic->numTopicInfos; ++i) {
-            if (const auto* info = topic->topicInfos[i]) storyscope::AddOwner(owners, info->objConditions.head, topic->ownerQuest);
+            if (const auto* info = topic->topicInfos[i]) owners.Add(info->objConditions.head, topic->ownerQuest);
         }
     }
     if (owners.empty()) return true;

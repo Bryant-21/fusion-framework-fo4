@@ -4,7 +4,7 @@
 
 namespace fusionui::styles::hudDraw {
     TextShadow& CurrentTextShadow() {
-        thread_local TextShadow shadow = TextShadow::Outline;
+        thread_local TextShadow shadow = TextShadow::Style;
         return shadow;
     }
     HaloPass& CurrentHaloPass() {

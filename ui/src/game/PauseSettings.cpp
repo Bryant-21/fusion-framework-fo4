@@ -5,6 +5,7 @@
 #include "fusionui/PauseMenu.h"
 #include "fusionui/Settings.h"
 #include "fusionui/fo4/MenuRefs.h"
+#include "core/PauseRows.h"
 #include "kit/Localization.h"
 
 #include <spdlog/spdlog.h>
@@ -156,6 +157,7 @@ Scaleform::GFx::Movie* listenedMovie{};
 bool listening{};
 bool announced{};
 std::uint32_t failedFrames{};
+core::pauserows::Settled settled;
 
 class PauseClose final : public RE::BSTEventSink<RE::MenuOpenCloseEvent> {
 public:
@@ -166,16 +168,12 @@ public:
             listenedMovie = nullptr;
             announced = false;
             failedFrames = 0;
+            settled.Clear();
         }
         return RE::BSEventNotifyControl::kContinue;
     }
 };
 PauseClose pauseClose;
-
-struct Wanted {
-    std::string id, label;
-    bool shown, enabled;
-};
 
 // Returns why the rows are not in the list, or nullptr once they are. PauseMenu and MainMenu each have their own
 // vtable hooks, so no PauseMode check is needed (MainMenu.PauseMode is private, which native GetMember cannot read).
@@ -183,7 +181,7 @@ struct Wanted {
 // give Entry a title flag when a plugin needs its own title row (an ABI change: every caller rebuilds).
 const char* EnsureEntries(RE::IMenu& menu, bool title)
 {
-    std::vector<Wanted> wanted;
+    std::vector<core::pauserows::Wanted> wanted;
     {
         const std::lock_guard lock(entriesMutex);
         // Our own row is translated here, every frame: the title menu opens before kGameDataReady loads our table.
@@ -200,7 +198,13 @@ const char* EnsureEntries(RE::IMenu& menu, bool title)
     if (!main.GetMember("MainPanel_mc", &panel) || !panel.GetMember("List_mc", &list) || !list.IsObject())
         return "MainPanel_mc.List_mc not found";
     if (!list.GetMember("entryList", &rows) || !rows.IsArray()) return "entryList is not an array";
-    if (rows.GetArraySize() == 0) return "entryList is empty";
+    const auto size = rows.GetArraySize();
+    if (size == 0) return "entryList is empty";
+    const auto isOurs = [&rows](std::uint32_t index, const std::string& id) {
+        Value row;
+        return rows.GetElement(index, &row) && StringMember(row, "fusionuiEntry") == id && Ours(row);
+    };
+    if (listenedMovie == movie && listening && settled.Holds(movie, size, wanted, isOurs)) return nullptr;
 
     if (listenedMovie != movie) {
         listenedMovie = movie;
@@ -213,6 +217,7 @@ const char* EnsureEntries(RE::IMenu& menu, bool title)
     if (!listening) return "list refused the press listener";
 
     bool changed = false;
+    std::vector<std::optional<std::uint32_t>> at;
     for (const auto& want : wanted) {
         const auto count = rows.GetArraySize();
         std::optional<std::uint32_t> found;
@@ -225,6 +230,7 @@ const char* EnsureEntries(RE::IMenu& menu, bool title)
             else if (want.id == kSettingsId && Flagged(row, "FusionUISettings")) elsewhere = true;
             if (B21Row(row) || TextIs(row, "$SETTINGS")) position = i + 1;
         }
+        at.push_back(found);
         if (elsewhere && !found) continue;
         if (found && !want.shown) {
             const std::array splice{Value(*found), Value(1u)};
@@ -258,7 +264,10 @@ const char* EnsureEntries(RE::IMenu& menu, bool title)
         if (!rows.Invoke("splice", splice)) return "entryList.splice failed";
         changed = true;
     }
-    if (!changed) return nullptr;
+    if (!changed) {
+        settled.Store(movie, size, std::move(wanted), std::move(at));
+        return nullptr;
+    }
     const auto* notGrown = GrowList(*movie, list, rows.GetArraySize());
     if (!list.Invoke("InvalidateData")) return "InvalidateData failed";
     if (!announced) {
@@ -337,7 +346,7 @@ void AddEntry(Entry entry)
 namespace fusionui::game::PauseSettings {
 void Install()
 {
-    pause::AddEntry({.id = std::string(pause::kSettingsId), .label = fusionui::localization::Text("Fusion settings"), .shown = [] { return !SettingsPanels().empty(); },
+    pause::AddEntry({.id = std::string(pause::kSettingsId), .label = fusionui::localization::Text("FUSION SETTINGS"), .shown = [] { return !SettingsPanels().empty(); },
         .activate = [] {
             // Settings bring their own cursor and pause; a pause menu left open under them would keep its own
             // cursor and input as well. The title menu stays open under them (its input is stopped) to come back to.

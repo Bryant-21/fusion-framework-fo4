@@ -32,6 +32,8 @@
 #include "modelswap/ModelSwap.h"
 #include "loadscreens/LoadScreens.h"
 #include "music/BattleMusic.h"
+#include "terrain/DenseLand.h"
+#include "origins/Origins.h"
 #include "tes/Progression.h"
 #include "tes/Tes.h"
 
@@ -82,6 +84,7 @@ void AfterLoad();
 namespace {
 const bool earlyLog = fusionframework::dll_log::Start("FusionFramework");
 const auto progression = fusionframework::tes::progression::CoSave();
+const auto origins = fusionframework::origins::CoSave();
 
 void Save(const F4SE::SerializationInterface* serial)
 {
@@ -89,6 +92,7 @@ void Save(const F4SE::SerializationInterface* serial)
     fusionframework::perksystem::Save(serial);
     fusionframework::condition::Save(serial);
     progression.save(serial);
+    origins.save(serial);
 }
 
 void Revert(const F4SE::SerializationInterface*)
@@ -97,6 +101,7 @@ void Revert(const F4SE::SerializationInterface*)
     fusionframework::perksystem::Revert();
     fusionframework::condition::Revert();
     progression.revert();
+    origins.revert();
 }
 
 void Load(const F4SE::SerializationInterface* serial)
@@ -106,7 +111,8 @@ void Load(const F4SE::SerializationInterface* serial)
     while (serial->GetNextRecordInfo(type, version, length))
         if (!fusionframework::vendors::Load(serial, type, version, length) &&
             !fusionframework::perksystem::Load(serial, type, version, length) &&
-            !fusionframework::condition::Load(serial, type, version, length))
+            !fusionframework::condition::Load(serial, type, version, length) &&
+            !origins.load(serial, type, version, length))
             progression.load(serial, type, version, length);
 }
 
@@ -158,7 +164,9 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
             fusionframework::loadscreens::Install();
         if (fusionframework::FrameworkToml().Load().GetBool("ModelSwaps", "bEnabled", true))
             fusionframework::modelswap::Install();
+        fusionframework::denseland::Install();
         fusionframework::vendors::quicktrade::Install();
+        fusionframework::origins::Install();
         break;
     case F4SE::MessagingInterface::kNewGame:
         fusionframework::alternatestart::ApplySuppression();
@@ -169,12 +177,17 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::condition::InvalidateSelections();
         fusionframework::condition::Revert();
         fusionframework::condition::AfterLoad();
+        origins.revert();
+        fusionframework::origins::OnGameLoaded();
         break;
     case F4SE::MessagingInterface::kPreLoadGame:
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::BeforeLoad();
         fusionframework::condition::InvalidateSelections();
         fusionframework::condition::BeforeLoad();
+        break;
+    case F4SE::MessagingInterface::kPreSaveGame:
+        fusionframework::networks::OnPreSave();
         break;
     case F4SE::MessagingInterface::kPostLoadGame:
         if (message->data) fusionframework::pipboy::AfterLoad();
@@ -183,6 +196,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::perksystem::Refresh();
         fusionframework::condition::InvalidateSelections();
         if (message->data) fusionframework::condition::AfterLoad();
+        if (message->data) fusionframework::origins::OnGameLoaded();
         break;
     default:
         break;

@@ -85,6 +85,10 @@ std::string Check(std::string_view plugin, std::initializer_list<Dll> dlls)
         } else if (installed < dll.version) {
             problem = std::format("{} needs {} {} or newer, but {} is installed; update {}.", plugin, dll.download,
                                   Format(dll.version), Format(installed), dll.download);
+        } else if (const auto layout = dll.layoutExport ? ::GetProcAddress(module, dll.layoutExport) : nullptr;
+                   !LayoutMatches(dll, reinterpret_cast<std::uint32_t (*)()>(layout))) {
+            problem = std::format("{} and the installed {} {} are from different builds; install the {} released with {}.",
+                                  plugin, dll.download, Format(installed), dll.download, plugin);
         }
         if (problem.empty()) continue;
         spdlog::error("{}", problem);

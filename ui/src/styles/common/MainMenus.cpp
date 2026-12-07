@@ -500,7 +500,7 @@ namespace fusionui::styles::menus {
     void DrawDeath(const screens::death::Model& model, float alpha) {
         Anchor(Edge::Center);
         // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
-        const ShadowScope menuShadow(CurrentFamily() == Family::Fallout4 ? TextShadow::None : TextShadow::Soft);
+        const ShadowScope menuShadow(CurrentFamily() == Family::Fallout4 ? TextShadow::None : TextShadow::Style);
         const auto ink = Fade(fo76::theme::Hud(model.ink), alpha), title = Fade(fo76::theme::Hud(model.titleColor), alpha);
         const bool ready = model.seconds <= 0;
         const bool skyrim = CurrentFamily() == Family::Skyrim;

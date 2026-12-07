@@ -13,9 +13,15 @@ namespace fusionui::styles::controls {
     struct Rect { float x, y, width, height; };
     inline bool Hover(Rect rect) { return ImGui::IsMouseHoveringRect(At(rect.x, rect.y), At(rect.x + rect.width, rect.y + rect.height)); }
     inline bool Click(Rect rect) { return Hover(rect) && ImGui::IsMouseClicked(ImGuiMouseButton_Left); }
+    // A hint the cursor is on: highlighted, and claimed so an overlay's bar gets the click (common::ClaimPointer).
+    inline bool HoverHint(Rect rect) {
+        if (!Hover(rect)) return false;
+        common::ClaimPointer(At(rect.x, rect.y), At(rect.x + rect.width, rect.y + rect.height));
+        return true;
+    }
 
     // The measured FO4 bracketed bar, scaled onto this canvas' 720-line units; FO4 centres it, so align is ignored.
-    inline int Fo4Hints(std::span<const kit::Hint> hints, float y, float anchor, std::optional<bool> gamepad) {
+    inline int Fo4Hints(std::span<const kit::Hint> hints, float y, float anchor, std::optional<bool> gamepad, bool interactive) {
         const float s = Scale();
         kit::HintBarStyle style;
         for (float* v : {&style.height, &style.keySize, &style.keyDy, &style.labelSize, &style.labelDy, &style.keyPad, &style.keyGap,
@@ -23,6 +29,7 @@ namespace fusionui::styles::controls {
             *v *= s;
         style.centerX = anchor < 0 ? kit::CurrentStage().w / 2 : anchor * s;
         style.gamepad = gamepad;
+        style.interactive = interactive;
         return kit::HintBar(hints, y * s, style);
     }
 
@@ -64,7 +71,7 @@ namespace fusionui::styles::controls {
             const auto& hint = hints[i];
             const auto color = Fade(ink, hint.enabled ? 1.0F : 0.35F);
             const Rect box{x - 3, top - 3, widths[i] + 6, kBox + 6};
-            if (hint.enabled && interactive && Hover(box)) Box(box.x, box.y, box.width, box.height, Fade(color, 0.12F));
+            if (hint.enabled && interactive && HoverHint(box)) Box(box.x, box.y, box.width, box.height, Fade(color, 0.12F));
             const auto label = upper(hint.label ? hint.label : "");
             Text(x, top + (kBox - kLabel * em) / 2, kLabel, label, color, Align::Left, true);
             const float keyX = x + TextWidth(kLabel, label, true) + kGap, width = keyWidth(i);
@@ -83,13 +90,13 @@ namespace fusionui::styles::controls {
 
     inline int Hints(std::span<const kit::Hint> hints, float y, ImU32 ink, bool interactive = true, float anchor = -1, kit::Align align = kit::Align::Center, std::optional<bool> gamepad = std::nullopt) {
         const auto family = modern::theme::CurrentAppearance().family;
-        if (core::framebacking::UsesFo4HintBar(family)) return Fo4Hints(hints, y, anchor, gamepad);
+        if (core::framebacking::UsesFo4HintBar(family)) return Fo4Hints(hints, y, anchor, gamepad, interactive);
         if (family == modern::theme::Family::Fallout76) {
             // The fo76 style's bar, centred like FO4's (align is ignored). Its metrics are 1080-line units; the row shifts
             // up 10.1 so a row at the inspect card's 673 lands on that card's bar (994.4).
             const float s = Scale();
             const int clicked = fo76::HintBar(hints, (y - 10.1F) * s, anchor < 0 ? kit::CurrentStage().w / 2 : anchor * s,
-                                              fo76::theme::Hud(fo76::theme::Ink), s / 1.5F);
+                                              fo76::theme::Hud(fo76::theme::Ink), s / 1.5F, true, interactive);
             return interactive ? clicked : -1;
         }
         const bool pad = gamepad.value_or(common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD);
@@ -131,7 +138,7 @@ namespace fusionui::styles::controls {
             const float width = widths[i] * fit;
             const auto color = Fade(ink, hint.enabled ? 1.0F : 0.35F);
             const Rect box{x, y, width - 5 * fit, 29 * fit};
-            if (hint.enabled && interactive && Hover(box)) Box(x, y, box.width, box.height, Fade(color, 0.15F));
+            if (hint.enabled && interactive && HoverHint(box)) Box(x, y, box.width, box.height, Fade(color, 0.15F));
             const float flash = hint.flashing ? kit::HintFlash(ImGui::GetTime()) : 1;
             const auto label = std::string_view(hint.label ? hint.label : "");
             const float labelWidth = classic ? measure(labelSize * fit, label) + 8 * fit : 0;
@@ -165,7 +172,7 @@ namespace fusionui::styles::controls {
     inline int ScreenHints(std::span<const kit::Hint> hints, ImU32 ink, bool interactive = true, std::optional<bool> gamepad = std::nullopt) {
         if (modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout76) {
             const float s = kit::CurrentStage().h / 1080.0F;
-            const int clicked = fo76::HintBar(hints, kFo76ScreenHintY * s, kit::CurrentStage().w / 2, fo76::theme::Hud(fo76::theme::Ink), s);
+            const int clicked = fo76::HintBar(hints, kFo76ScreenHintY * s, kit::CurrentStage().w / 2, fo76::theme::Hud(fo76::theme::Ink), s, true, interactive);
             return interactive ? clicked : -1;
         }
         return Hints(hints, kScreenHintY, ink, interactive, -1, kit::Align::Center, gamepad);

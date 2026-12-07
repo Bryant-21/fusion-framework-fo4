@@ -193,12 +193,11 @@ namespace fusionui::fo4 {
 
     void BeginMenu(const char* id, float dim, StageSize stage) {
         BeginLayer(id, stage, ImGuiWindowFlags_NoScrollWithMouse);
-        // One text shadow per style across every menu. FO4 (London too) draws menu text bare, and the others take their menu
-        // shadow (TextShadowed draws the fo76 style's own text shadow).
+        // One text shadow per style across every menu. FO4 (London too) draws menu text bare; the others keep their one shadow.
         using styles::hudDraw::TextShadow;
         auto& shadow = styles::hudDraw::CurrentTextShadow();
         ShadowsBeforeMenus().push_back(shadow);
-        shadow = modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout4 ? TextShadow::None : TextShadow::Soft;
+        shadow = modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout4 ? TextShadow::None : TextShadow::Style;
         const auto& io = ImGui::GetIO();
         if (dim > 0.0F) Canvas()->AddRectFilled({0, 0}, io.DisplaySize, IM_COL32(0, 0, 0, static_cast<int>(dim * 255)));
     }
@@ -329,6 +328,12 @@ namespace fusionui::fo4 {
                 const auto& parts = CurrentParts();
                 const auto index = static_cast<std::size_t>(id);
                 return parts.drawnFrame[index] == ImGui::GetFrameCount() ? parts.screen[index] : hl::Rect{};
+            }
+
+            hl::Rect DefaultBox(LayoutId id) {
+                const auto& parts = CurrentParts();
+                const auto index = static_cast<std::size_t>(id);
+                return parts.drawnFrame[index] == ImGui::GetFrameCount() ? parts.local[index] : hl::Rect{};
             }
         }
 
@@ -500,9 +505,10 @@ namespace fusionui::fo4 {
             if (glyph(hints[i])) common::PadGlyph(Canvas(), Stage(x + s.keyPad + keyWidths[i] / 2, y + h / 2), Px(s.glyphRadius), hints[i].padButton, keyColor);
             else Text(x + s.keyPad, y + shift + s.keyDy, s.keySize, keys[i], keyColor);
             Text(x + s.keyPad + keyWidths[i] + s.keyGap, y + shift + s.labelDy, s.labelSize, labels[i], color, s.labelBold);
-            if (hints[i].enabled && ImGui::IsMouseHoveringRect(Stage(x, y), Stage(x + widths[i], y + h)) &&
-                ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-                clicked = static_cast<int>(i);
+            if (s.interactive && hints[i].enabled && ImGui::IsMouseHoveringRect(Stage(x, y), Stage(x + widths[i], y + h))) {
+                common::ClaimPointer(Stage(x, y), Stage(x + widths[i], y + h));
+                if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) clicked = static_cast<int>(i);
+            }
             x += widths[i] + s.spacing;
         }
         return clicked;

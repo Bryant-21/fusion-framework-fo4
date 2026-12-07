@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -79,7 +80,10 @@ public:
 
     const std::filesystem::path& Path() const { return path_; }
     std::string_view Shipped() const { return shipped_; }
+    // A copy of LoadShared()'s document, for callers that edit it.
     Document Load();
+    // The cached parse itself, shared by every reader until the file changes: no copy of the document.
+    std::shared_ptr<const Document> LoadShared();
     std::string ReadText();
     // Read-modify-write of the whole document, serialised and replaced atomically.
     bool Update(const std::function<void(Document&)>& edit);
@@ -95,7 +99,7 @@ private:
     std::once_flag ensured_;
     std::mutex fileMutex_;
     std::mutex cacheMutex_;
-    std::optional<Document> cached_;
+    std::optional<Document> cached_;  // unused: consumers compile this layout
     std::chrono::steady_clock::time_point cachedAt_;
     std::uint64_t cacheGeneration_ = 0;
 };

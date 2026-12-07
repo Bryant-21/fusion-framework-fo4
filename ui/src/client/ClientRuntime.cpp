@@ -125,6 +125,7 @@ namespace fusionui::client {
         if (settings_ && !familyControlled) modern::theme::SetAppearanceClient("FUSIONUI_Settings");
         if (settings_) settingsHost_.Draw(client_, ctx, familyControlled);
         else client_.Draw(ctx);
+        claim_ = common::TakePointerClaim();
         backCancels_ = std::exchange(backCancelsAsked, false);
         if (GImGui->PlatformImeData.WantTextInput && frame.activeDevice == FUSIONUI_DEVICE_GAMEPAD)
             DrawPadKeyboard(keyboard_, common::UiScale());

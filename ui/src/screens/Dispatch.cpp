@@ -1,4 +1,5 @@
 #include <atomic>
+#include "fusionui/screens/Layout.h"
 #include "fusionui/screens/Style.h"
 #include "screens/Fallback.h"
 #include "core/ScreenStyles.h"
@@ -238,3 +239,5 @@ namespace fusionui::screens::mainmenu {
         fusionui::fo76::mainmenu::DrawLoading(loading);
     }
 }
+
+extern "C" __declspec(dllexport) std::uint32_t FusionUI_ScreensLayout() { return fusionui::screens::kLayout; }

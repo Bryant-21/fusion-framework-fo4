@@ -10,9 +10,15 @@
 // plugin fills it every fopen/fstream fails and no setting is saved.
 namespace fusionframework::config {
 namespace {
-// Consumer DLLs construct Store with their own copy of its layout, so the stamp of each cached file lives here.
-std::mutex stampMutex;
-std::unordered_map<const Store*, std::filesystem::file_time_type> stamps;
+// Consumer DLLs construct Store with their own copy of its layout, so each store's parsed file and its stamp live here.
+// A store destroyed at the same address can leave its entry behind; only the same file at the same stamp may reuse it.
+struct Cached {
+    std::shared_ptr<const Document> doc;
+    std::filesystem::path path;
+    std::optional<std::filesystem::file_time_type> stamp;
+};
+std::mutex cachesMutex;
+std::unordered_map<const Store*, Cached> caches;
 
 std::string Describe(DWORD code)
 {
@@ -110,22 +116,28 @@ std::string Store::ReadText()
 
 Document Store::Load()
 {
+    return *LoadShared();
+}
+
+std::shared_ptr<const Document> Store::LoadShared()
+{
     const auto now = std::chrono::steady_clock::now();
     std::uint64_t generation;
     {
-        std::lock_guard lock(cacheMutex_);
-        if (cached_ && now - cachedAt_ < std::chrono::seconds(1)) return *cached_;
+        std::scoped_lock lock(cacheMutex_, cachesMutex);
+        const auto known = caches.find(this);
+        if (known != caches.end() && now - cachedAt_ < std::chrono::seconds(1)) return known->second.doc;
         generation = cacheGeneration_;
     }
     // Game threads call this every frame: past the 1 s window only a timestamp check, not a read and parse.
     std::error_code stampError;
     const auto stamp = std::filesystem::last_write_time(path_, stampError);
     if (!stampError) {
-        std::scoped_lock lock(cacheMutex_, stampMutex);
-        const auto known = stamps.find(this);
-        if (cached_ && generation == cacheGeneration_ && known != stamps.end() && known->second == stamp) {
+        std::scoped_lock lock(cacheMutex_, cachesMutex);
+        const auto known = caches.find(this);
+        if (known != caches.end() && generation == cacheGeneration_ && known->second.stamp == stamp && known->second.path == path_) {
             cachedAt_ = now;
-            return *cached_;
+            return known->second.doc;
         }
     }
     std::string error;
@@ -134,17 +146,15 @@ Document Store::Load()
         spdlog::error("config: {} is not valid TOML; using defaults\n{}", path_.string(), error);
         doc = Document::Parse(shipped_, "shipped defaults");
     }
-    std::lock_guard lock(cacheMutex_);
+    auto shared = std::make_shared<const Document>(std::move(doc));
+    std::scoped_lock lock(cacheMutex_, cachesMutex);
     // An Update() since the read means `doc` may be stale; don't cache it.
     if (generation == cacheGeneration_) {
-        cached_ = doc;
         cachedAt_ = now;
         // Stamped before the read, so a write that lands during it is read again next time.
-        const std::scoped_lock stampLock(stampMutex);
-        if (stampError) stamps.erase(this);
-        else stamps[this] = stamp;
+        caches[this] = { shared, path_, stampError ? std::nullopt : std::optional{ stamp } };
     }
-    return doc;
+    return shared;
 }
 
 bool Store::Update(const std::function<void(Document&)>& edit)
@@ -167,8 +177,8 @@ bool Store::Update(const std::function<void(Document&)>& edit)
     }
     edit(doc);
     const bool written = WriteFile(path_, doc.Serialize());
-    std::lock_guard cacheLock(cacheMutex_);
-    cached_.reset();
+    std::scoped_lock cacheLock(cacheMutex_, cachesMutex);
+    caches.erase(this);
     ++cacheGeneration_;
     return written;
 }
@@ -179,8 +189,8 @@ bool Store::Reset()
     std::lock_guard lock(fileMutex_);
     const bool written = WriteFile(path_, shipped_);
     if (written) spdlog::info("config: reset {} to its defaults", path_.string());
-    std::lock_guard cacheLock(cacheMutex_);
-    cached_.reset();
+    std::scoped_lock cacheLock(cacheMutex_, cachesMutex);
+    caches.erase(this);
     ++cacheGeneration_;
     return written;
 }

@@ -47,7 +47,7 @@ RE::TESObjectREFR* Home(std::uint32_t network);
 // The network `ref` is the home or a member of.
 std::optional<std::uint32_t> NetworkOf(const RE::TESObjectREFR* ref);
 
-// Registers `ref` with its network and reconciles `network` on the next task. For persistent containers a mod
+// Registers `ref` with its network and brings it up to date on the next task. For persistent containers a mod
 // creates at runtime.
 void Sync(std::uint32_t network, RE::TESObjectREFR* ref);
 

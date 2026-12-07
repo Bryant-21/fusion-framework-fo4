@@ -247,7 +247,7 @@ namespace fusionui::styles::menus {
         Anchor(Edge::Center);
         const auto family = modern::theme::CurrentAppearance().family;
         // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
-        const ShadowScope menuShadow(family == Family::Fallout4 ? TextShadow::None : TextShadow::Soft);
+        const ShadowScope menuShadow(family == Family::Fallout4 ? TextShadow::None : TextShadow::Style);
         const bool skyrim = family == Family::Skyrim, list = wheel::UsesList(family), starfield = family == Family::Starfield;
         const float open = skyrim ? core::menus::MenuFrame(core::menus::SkyrimFavoritesOpen, model.state.openAge) / 256.0F : 1;
         const auto ink = Fade(fo76::theme::Hud(model.palette.ink), alpha * open), accent = Fade(fo76::theme::Hud(model.palette.accent), alpha * open);
@@ -349,7 +349,7 @@ namespace fusionui::styles::menus {
         Anchor(Edge::Center);
         const auto family = modern::theme::CurrentAppearance().family;
         // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
-        const ShadowScope menuShadow(family == Family::Fallout4 ? TextShadow::None : TextShadow::Soft);
+        const ShadowScope menuShadow(family == Family::Fallout4 ? TextShadow::None : TextShadow::Style);
         const auto ink = Fade(fo76::theme::Hud(model.palette.ink), alpha), accent = Fade(fo76::theme::Hud(model.palette.accent), alpha);
         const float dim = model.state.listOpen ? 0.4F : 1;
         const auto slotInk = Fade(ink, dim), slotAccent = Fade(accent, dim);

@@ -129,7 +129,7 @@ namespace fusionfixes::markeroverlap {
         constexpr int kColumnHits = 16;  // surfaces one ray passes on its way down
         constexpr std::size_t kFloorActors = 64;
         std::mutex g_floorLock;
-        std::vector<std::uint32_t> g_floorActors;  // shortcut: never pruned, ids of unloaded actors are skipped; raise the cap if it fills
+        std::vector<std::uint32_t> g_floorActors;  // shortcut: unloaded actors leave at the next ref's load; raise the cap if it fills
         std::atomic<bool> g_anyFloorActor{ false };
 
         bool IsPrimitive(RE::TESObjectREFR& a_ref)
@@ -240,16 +240,17 @@ namespace fusionfixes::markeroverlap {
             auto* root = a_ref.Get3D();
             if (!root)
                 return;
-            std::vector<std::uint32_t> actors;
+            std::vector<RE::Actor*> actors;
             {
                 std::scoped_lock lock(g_floorLock);
-                actors = g_floorActors;
+                actors = LoadedFloorActors(g_floorActors, [](std::uint32_t a_id) {
+                    auto* actor = RE::TESForm::GetFormByID<RE::Actor>(a_id);
+                    return actor && actor->Get3D() ? actor : nullptr;
+                });
+                g_anyFloorActor = !g_floorActors.empty();
             }
             const auto placed = PlacedOf(a_ref, *root);
-            for (const auto id : actors) {
-                auto* actor = RE::TESForm::GetFormByID<RE::Actor>(id);
-                if (!actor || !actor->Get3D())
-                    continue;
+            for (auto* actor : actors) {
                 const auto feet = actor->GetPosition();
                 if (Encloses(placed, { feet.x, feet.y, feet.z + kFloorTolerance }))
                     ClaimColumn(*actor);

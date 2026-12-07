@@ -123,13 +123,15 @@ namespace fusionui::game::GameState {
 
     bool StopsHeldInput() {
         const auto* ui = RE::UI::GetSingleton();
-        return core::StopsHeldInput(atTitle, ui ? ui->menuMode : 0u, fusionui::fo4::menurefs::IsOpen(RE::BSFixedString(kPauseMenuName)));
+        static const RE::BSFixedString pauseCursorMenu(kPauseMenuName);
+        return core::StopsHeldInput(atTitle, ui ? ui->menuMode : 0u, fusionui::fo4::menurefs::IsOpen(pauseCursorMenu));
     }
     void SetSaveLoading(bool loading) { saveLoading = loading; }
 
     core::hud::LoadState Load() {
-        return {.loadingMenu = fusionui::fo4::menurefs::IsOpen(RE::LoadingMenu::MENU_NAME),
-                .faderMenu = fusionui::fo4::menurefs::IsOpen(RE::BSFixedString("FaderMenu")),
+        static const RE::BSFixedString loadingMenu(RE::LoadingMenu::MENU_NAME), faderMenu("FaderMenu");
+        return {.loadingMenu = fusionui::fo4::menurefs::IsOpen(loadingMenu),
+                .faderMenu = fusionui::fo4::menurefs::IsOpen(faderMenu),
                 .saveLoading = saveLoading,
                 .mainMenu = atTitle};
     }

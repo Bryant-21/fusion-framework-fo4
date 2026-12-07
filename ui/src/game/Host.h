@@ -2,6 +2,7 @@
 #include "fusionui/Abi.h"
 #include "core/Focus.h"
 #include "core/InputTranslate.h"
+#include "core/PointerClaim.h"
 #include "core/SettingsRegistry.h"
 
 #include <atomic>
@@ -38,6 +39,12 @@ namespace fusionui::game {
         [[nodiscard]] bool Available() const { return available_; }
         [[nodiscard]] std::uint32_t ActiveDevice();
         void SetCursor(float x, float y);
+        // Render thread, from an overlay's render: its clickable under the cursor this frame (claimPointer).
+        void ClaimPointer(FUSIONUI_ClientId id, float x0, float y0, float x1, float y1);
+        // A left press with no modal up: true when the cursor is on a clickable an overlay claimed, which then gets
+        // the press, and its release from ReleaseClick, instead of the game.
+        bool ClaimClick();
+        void ReleaseClick();
         [[nodiscard]] bool WantsGameState();
         [[nodiscard]] bool FocusedCapturesCharacters();
         // Lock-free: Present skips all D3D and ImGui work while no client is open.
@@ -70,6 +77,10 @@ namespace fusionui::game {
         bool lastPanelLoaded_{};
         core::InputTranslator translator_;
         std::vector<FUSIONUI_Event> pending_;
+        std::vector<core::PointerClaim> claims_;
+        FUSIONUI_ClientId clickTarget_{};
+        bool clickHeld_{};
+        std::vector<FUSIONUI_Event> clickEvents_;
         std::vector<Client> clients_;
         bool available_{};
         bool started_{};

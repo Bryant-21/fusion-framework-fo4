@@ -207,7 +207,8 @@ public:
         ImGui::BeginChild("frameworkPerkSystems", { -theme::Px(24), -theme::Px(16) });
         w::Title(fusionui::localization::Text("Perk Systems"));
         w::Muted(fusionui::localization::Text("Each converted game's progression for its own characters. Own: it replaces Fallout 4's perk chart (Fallout 4 perks and points are set aside and come back when you switch). Beside: both run. Fallout 4 only: Fallout 4's SPECIAL and perks; the game's own skill and perk checks read values derived from them. Applies on the next launch."));
-        const auto toml = FrameworkToml().Load();
+        const auto shared = FrameworkToml().LoadShared();
+        const auto& toml = *shared;
         for (const auto& entry : systems) {
             w::Heading(fusionui::localization::Text(entry.system.name));
             std::vector<const char*> labels;

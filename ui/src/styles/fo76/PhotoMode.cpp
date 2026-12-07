@@ -152,6 +152,6 @@ namespace fusionui::fo76 {
                                               {FUSIONUI_PAD_X, "T", view.hints[1].c_str()},
                                               {FUSIONUI_PAD_Y, "R", view.hints[2].c_str()},
                                               {FUSIONUI_PAD_B, "Tab", view.hints[3].c_str()}}};
-        styles::controls::ScreenHints(hints, Hud(theme::Ink));
+        styles::controls::ScreenHints(hints, Hud(theme::Ink), false);
     }
 }

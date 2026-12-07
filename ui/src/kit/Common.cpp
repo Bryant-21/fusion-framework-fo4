@@ -10,6 +10,7 @@
 #include "core/PadFamily.h"
 #include "core/PadGlyphShape.h"
 #include "kit/PadArt.h"
+#include "kit/SamplerRun.h"
 #include "fusionui/UiScale.h"
 
 #include <imgui_internal.h>
@@ -37,6 +38,7 @@ namespace fusionui::common {
             std::uint32_t device = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
             ImU32 hud = IM_COL32(18, 255, 21, 255);
             std::function<void(float)> rebuild;
+            std::optional<std::pair<ImVec2, ImVec2>> claim;
         };
         State& Current() { return ContextSlot<State>(); }
 
@@ -270,7 +272,7 @@ namespace fusionui::common {
             const auto now = ::GetTickCount64();
             if (now < next.load(std::memory_order_relaxed)) return;
             next = now + 2000;
-            if (const auto forced = core::PadFamilyNamed(settings::Shared().Load().GetString("Gamepad", "sPadGlyphs", "auto"))) {
+            if (const auto forced = core::PadFamilyNamed(settings::Shared().LoadShared()->GetString("Gamepad", "sPadGlyphs", "auto"))) {
                 core::CurrentPadFamily() = *forced;
                 return;
             }
@@ -297,6 +299,8 @@ namespace fusionui::common {
         Current().device = device;
         if (device == FUSIONUI_DEVICE_GAMEPAD) RefreshPadFamily();
     }
+    void ClaimPointer(ImVec2 min, ImVec2 max) { Current().claim = {min, max}; }
+    std::optional<std::pair<ImVec2, ImVec2>> TakePointerClaim() { return std::exchange(Current().claim, std::nullopt); }
     ImU32 HudColor() { return Current().hud; }
     void SetHudColor(ImU32 color) { Current().hud = color; }
 
@@ -415,7 +419,7 @@ namespace fusionui::common {
             const float left = c.x - half - glyph::PadOffset(texture->width) * texel,
                         right = c.x + half + (padW - glyph::PadOffset(texture->width) - texture->width) * texel,
                         top = c.y - art.height / 2 - glyph::PadOffset(texture->height) * texel, bottom = top + padH * texel;
-            list->AddCallback(&BindMipSampler, nullptr);
+            kit::BeginSampler(list, &BindMipSampler);
             if (half > art.width / 2) {
                 const float capL = left + padW * texel / 2, capR = right - padW * texel / 2;
                 list->AddImage(texture->Id(), {left, top}, {capL, bottom}, {0, 0}, {0.5F, 1}, tint);
@@ -431,7 +435,7 @@ namespace fusionui::common {
                 list->AddImage(light->Id(), {capL, top}, {capR, bottom}, {0.5F, 0}, {0.5F, 1}, ink);
                 list->AddImage(light->Id(), {capR, top}, {right, bottom}, {0.5F, 0}, {1, 1}, ink);
             }
-            list->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+            kit::EndSampler(list, &BindMipSampler);
             if (PlayStation() && glyph::LetteredPlayStationArt(button))
                 if (const auto label = LetteringOf(button, art); label.size > 0 && label.top <= label.bottom)
                     list->AddText(label.font, label.size, {c.x - label.width / 2, c.y - (label.top + label.bottom) / 2},

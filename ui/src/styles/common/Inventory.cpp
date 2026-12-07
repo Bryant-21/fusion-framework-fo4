@@ -9,6 +9,7 @@
 
 #include <format>
 #include <array>
+#include <cmath>
 
 namespace fusionui::styles::inventory {
     namespace {
@@ -46,16 +47,34 @@ namespace fusionui::styles::inventory {
             return offset;
         }
 
-        std::string RowName(const view::Item& item, float size, float width, bool bold) {
-            const auto suffix = item.count == 1 ? std::string{} : std::format(" ({})", item.count);
-            if (TextWidth(size, item.name + suffix, bold) <= width) return item.name + suffix;
-            std::size_t low = 0, high = rules::Utf8Length(item.name);
+        // `text` cut with an ellipsis so it and `suffix` fit `width`.
+        std::string Ellipsized(const std::string& text, float size, float width, bool bold, const std::string& suffix = {}) {
+            if (TextWidth(size, text + suffix, bold) <= width) return text + suffix;
+            std::size_t low = 0, high = rules::Utf8Length(text);
             while (low < high) {
                 const auto middle = (low + high + 1) / 2;
-                if (TextWidth(size, item.name.substr(0, rules::Utf8Prefix(item.name, middle)) + "…" + suffix, bold) <= width) low = middle;
+                if (TextWidth(size, text.substr(0, rules::Utf8Prefix(text, middle)) + "…" + suffix, bold) <= width) low = middle;
                 else high = middle - 1;
             }
-            return item.name.substr(0, rules::Utf8Prefix(item.name, low)) + "…" + suffix;
+            return text.substr(0, rules::Utf8Prefix(text, low)) + "…" + suffix;
+        }
+
+        std::string RowName(const view::Item& item, float size, float width, bool bold) {
+            return Ellipsized(item.name, size, width, bold, item.count == 1 ? std::string{} : std::format(" ({})", item.count));
+        }
+
+        // Drawn only, the typed end in view; returns its right edge.
+        float SearchField(float x, float y, float width, const std::string& text, const std::string& hint, bool active, ImU32 ink) {
+            constexpr float kHeight = 16, kSize = 12;
+            kit::Canvas()->AddRect(At(x, y), At(x + width, y + kHeight), Fade(ink, active ? 1.0F : 0.6F), 0, 0, Px(1));
+            auto shown = text.empty() ? hint : text;
+            while (!shown.empty() && TextWidth(kSize, shown, false) > width - 10) shown.erase(0, rules::Utf8Prefix(shown, 1));
+            Text(x + 4, y + (kHeight - kSize) / 2 - 1, kSize, shown, Fade(ink, text.empty() ? 0.5F : 1.0F), Align::Left, false);
+            if (active && std::fmod(ImGui::GetTime(), 1.0) < 0.5) {
+                const float caret = x + 5 + (text.empty() ? 0 : TextWidth(kSize, shown, false));
+                Line(caret, y + 3, caret, y + kHeight - 3, ink);
+            }
+            return x + width;
         }
 
         float CardWidth(float center) {
@@ -169,20 +188,28 @@ namespace fusionui::styles::inventory {
 
         // `y` is the name's top. `badges`: Starfield's wrapped name over a badge line, which needs its own tall rows.
         void ItemRow(Rect target, const view::Item& item, bool selected, ImU32 ink, bool prices, rows::Metrics metrics, float y,
-                     std::string_view subtitle = {}, float cellWidth = 52, bool badges = true) {
+                     std::string_view subtitle = {}, float cellWidth = 52, bool badges = true, float iconScale = 1, bool dividers = false) {
             auto color = selected && FamilyNow() != Family::Skyrim ? frames::OnHighlight(ink) : ink;
             if (item.disabled) color = Fade(color, 0.35F);
             float x = target.x + 12, right = target.x + target.width - 10;
+            const float cy = target.y + target.height / 2;
             const rules::RowFlags flags{item.equipped, item.favorite, item.tagged, item.quest, item.setItem, item.setActive, item.locked};
-            if (const auto lead = rules::LeadIcon(flags); !lead.empty()) { Icon(lead, x + 5, target.y + target.height / 2, 13, color); x += 20; }
-            if (!item.iconRuns.empty() || !item.iconKey.empty()) {
-                const float size = std::min(metrics.font + 2, target.height - 4);
-                ItemIcon(item.iconRuns, item.iconKey, x + size / 2, target.y + target.height / 2, size, selected ? color : IconInk(item.iconTint, color));
+            if (const auto lead = rules::LeadIcon(flags); !lead.empty()) { Icon(lead, x + 5, cy, 13, color); x += 20; }
+            const bool icon = !item.iconRuns.empty() || !item.iconKey.empty();
+            if (icon) {
+                const float size = std::min((metrics.font + 2) * iconScale, target.height - 4);
+                ItemIcon(item.iconRuns, item.iconKey, x + size / 2, cy, size, selected ? color : IconInk(item.iconTint, color));
+                if (item.radBadge) {
+                    const float mark = RadMarkSize(size);
+                    RadMark(x + size - mark / 2, cy + size / 2 - mark / 2, mark, item.radBadge);
+                }
                 x += size + 6;
             }
+            // Without an icon the radiation mark follows the name and its stars.
+            const float trailingMark = item.radBadge && !icon ? 14.0F : 0.0F;
             if (prices && item.value >= 0) {
                 Text(right, y, metrics.font - 2, std::to_string(item.value), color, Align::Right, false, 62);
-                Icon(item.currency, right - 72, target.y + target.height / 2, 13, color);
+                Icon(item.currency, right - 72, cy, 13, color);
                 right -= 88;
             }
             // shortcut: Tales' columns without their headings / search strip here (the fo76 style draws those);
@@ -191,17 +218,27 @@ namespace fusionui::styles::inventory {
             for (auto cell = item.cells.rbegin(); cell != item.cells.rend(); ++cell) {
                 Text(right, cellY, metrics.font - 2, *cell, color, Align::Right, false, cellWidth - 4);
                 right -= cellWidth;
+                if (dividers) Line(right + 1, target.y, right + 1, target.y + target.height, Fade(color, 0.3F));
             }
+            const float keySize = std::round(metrics.font * 0.7F);
             if (badges && FamilyNow() == Family::Starfield) {
                 const float available = std::max(15.0F, right - x - 4), badgeY = target.y + target.height - 9;
                 kit::Canvas()->PushClipRect(At(x, target.y + 4), At(x + available, target.y + target.height - 17), true);
                 Wrapped(x, target.y + 4, metrics.font, available, item.name, color, true, Align::Left);
                 kit::Canvas()->PopClipRect();
                 float badgeX = x + 6;
-                for (const auto key : rules::TrailingIcons(flags)) { Icon(key, badgeX, badgeY, 12, color); badgeX += 18; }
+                for (const auto key : rules::TrailingIcons(flags)) {
+                    Icon(key, badgeX, badgeY, 12, color);
+                    badgeX += 18;
+                    if (key == "item.favorite" && !item.favoriteKey.empty()) {
+                        Text(badgeX - 9, badgeY - 7, 11, item.favoriteKey, color, Align::Left, false);
+                        badgeX += TextWidth(11, item.favoriteKey) + 2;
+                    }
+                }
                 Stars(std::max(0, item.legendaryStars), badgeX, badgeY, 11, color);
                 badgeX += std::max(0, item.legendaryStars) * 13.0F;
                 if (item.unique) { Icon("item.unique", badgeX + 2, badgeY, 12, color); badgeX += 16; }
+                if (trailingMark > 0) { RadMark(badgeX + 4, badgeY, 11, item.radBadge); badgeX += trailingMark; }
                 if (item.count != 1) Text(badgeX + 8, badgeY - 7, 11, std::format("({})", item.count), color, Align::Left, false, std::max(15.0F, right - badgeX - 8));
                 if (item.rowMeter >= 0) {
                     frames::Bar(target.x + 10, target.y + target.height - 1, target.width - 20, 1, std::min(item.rowMeter, 1.0F), Fade(color, item.rowMeter > 1 ? 0.35F : 1.0F));
@@ -209,9 +246,16 @@ namespace fusionui::styles::inventory {
                 }
                 return;
             }
-            for (const auto key : rules::TrailingIcons(flags)) { Icon(key, right - 6, target.y + target.height / 2, 13, color); right -= 18; }
+            for (const auto key : rules::TrailingIcons(flags)) {
+                if (key == "item.favorite" && !item.favoriteKey.empty()) {
+                    Text(right, TextTop(target.y, target.height, keySize, false), keySize, item.favoriteKey, color, Align::Right, false);
+                    right -= TextWidth(keySize, item.favoriteKey) + 1;
+                }
+                Icon(key, right - 6, cy, 13, color);
+                right -= 18;
+            }
             const int stars = std::max(0, item.legendaryStars);
-            const float starWidth = stars * 13.0F + (item.unique ? 16.0F : 0.0F);
+            const float starWidth = stars * 13.0F + (item.unique ? 16.0F : 0.0F) + trailingMark;
             const std::string name = item.name + (item.count == 1 ? "" : std::format(" ({})", item.count));
             const float available = std::max(15.0F, right - x - starWidth - 4);
             kit::Canvas()->PushClipRect(At(x, target.y), At(x + available, target.y + target.height), true);
@@ -220,21 +264,27 @@ namespace fusionui::styles::inventory {
             Text(x, y, metrics.font, RowName(item, metrics.font, available, bold), color, Align::Left, bold);
             kit::Canvas()->PopClipRect();
             const float starsX = x + std::min(TextWidth(metrics.font, name, bold), available) + 10;
-            Stars(stars, starsX, target.y + target.height / 2, 11, color);
-            if (item.unique) Icon("item.unique", starsX + stars * 13.0F + (stars ? 2 : 0), target.y + target.height / 2, 12, color);
+            Stars(stars, starsX, cy, 11, color);
+            if (item.unique) Icon("item.unique", starsX + stars * 13.0F + (stars ? 2 : 0), cy, 12, color);
+            if (trailingMark > 0) RadMark(starsX + stars * 13.0F + (item.unique ? 16.0F : 0.0F) + 5, cy, 11, item.radBadge);
             if (!subtitle.empty()) {
                 const float size = std::round(metrics.font * 0.62F);
                 kit::Canvas()->PushClipRect(At(x, target.y), At(right, target.y + target.height), true);
-                Text(x + 2, y + metrics.font, size, subtitle, Fade(color, 0.85F), Align::Left, false);
+                Text(x + 2, y + metrics.font, size, Ellipsized(std::string(subtitle), size, right - x - 4, false), Fade(color, 0.85F), Align::Left, false);
                 kit::Canvas()->PopClipRect();
             }
             if (item.rowMeter >= 0) Condition(target.x + 10, target.y + target.height - 5, target.width - 20, item.rowMeter, color);
         }
 
         view::ListResult List(Rect box, std::span<const view::Item> items, view::ListModel& model, const view::Nav& nav,
-                              bool focused, bool interactive, bool prices, ImU32 ink, bool player = true) {
+                              bool focused, bool interactive, bool prices, ImU32 ink, bool player = true, float iconScale = 1,
+                              bool dividers = false) {
             auto metrics = rows::Rows(FamilyNow());
             if (FamilyNow() == Family::Fallout4 && player) metrics.pitch = metrics.selected = 26.1F;
+            const auto stock = metrics;
+            const float room = (metrics.font + 2) * iconScale + 4;
+            metrics.pitch = std::max(metrics.pitch, room);
+            metrics.selected = std::max(metrics.selected, room);
             model.SetVisibleRows(rows::VisibleRows(metrics, box.height));
             model.SetCount(static_cast<int>(items.size()));
             const int before = model.Selected();
@@ -261,9 +311,10 @@ namespace fusionui::styles::inventory {
                 const bool selected = row.index == model.Selected();
                 const Rect target{box.x, row.top, box.width, row.height};
                 Selection(target, selected, focused, ink, player);
-                const float y = FamilyNow() == Family::Skyrim ? row.top + (selected ? 20.65F : 5.65F)
+                const float grown = row.height - (selected ? stock.selected : stock.pitch);
+                const float y = FamilyNow() == Family::Skyrim ? row.top + (selected ? 20.65F : 5.65F) + std::max(0.0F, grown) / 2
                                                                 : TextTop(row.top, row.height, metrics.font, selected && FamilyNow() != Family::Fallout4);
-                ItemRow(target, item, selected, ink, prices, metrics, y);
+                ItemRow(target, item, selected, ink, prices, metrics, y, {}, 52, true, iconScale, dividers);
             }
             kit::Canvas()->PopClipRect();
             if (model.Count() > model.VisibleRows()) {
@@ -281,10 +332,12 @@ namespace fusionui::styles::inventory {
             const auto ink = Ink();
             // ContainerMenu turns the shaded background on for both list panels.
             if (beside) frames::Panel(beside->x - 5, beside->y - 28, beside->width + 10, beside->height + 45, ink, true);
-            if (beside) return List(*beside, items, model, nav, focused, interactive, prices, ink, side == view::Side::Player);
+            if (beside)
+                return List(*beside, items, model, nav, focused, interactive, prices, ink, side == view::Side::Player, panel.iconScale, panel.columnDividers);
             frames::Panel(place.frame.x, place.frame.y, place.frame.width, place.frame.height, ink, true);
             Text(place.list.x + 8, place.title, 22, FnvCaps(panel.title),Fade(ink, focused ? 1.0F : 0.6F), Align::Left, true, place.list.width - 16);
-            auto result = List(place.list, items, model, nav, focused, interactive, prices, ink, side == view::Side::Player);
+            auto result = List(place.list, items, model, nav, focused, interactive, prices, ink, side == view::Side::Player, panel.iconScale,
+                               panel.columnDividers);
             const float footer = place.frame.y + place.frame.height + 11;
             Text(place.list.x, footer, 14, panel.weight, ink, Align::Left, false, place.list.width / 2);
             if (!panel.currencyAmount.empty()) {
@@ -871,12 +924,20 @@ namespace fusionui::styles::inventory {
         // FallUI's workbench list: narrow numeric columns, and a name with its subtitle in one stock row.
         constexpr float kCellWidth = 30;
         auto metrics = rows::Rows(FamilyNow());
-        if (!list.title.empty() || !list.headings.empty()) {
+        if (!list.title.empty() || !list.headings.empty() || list.search) {
             const float y = list.headingTop / scale;
-            Text(x + 12, y, 12, list.title, Fade(ink, 0.7F), Align::Left, false, width / 2);
+            const float headings = static_cast<float>(list.headings.size()) * kCellWidth;
+            // The field gives the title its room.
+            const float title = list.title.empty() ? 0 : TextWidth(12, list.title, false) + 8;
+            const float field = std::clamp(width - 26 - headings - title, 60.0F, 160.0F);
+            const float titleX = list.search ? SearchField(x + 8, y - 2, field, *list.search, list.searchHint, list.searchActive, ink) + 8 : x + 12;
+            Text(titleX, y, 12, list.title, Fade(ink, 0.7F), Align::Left, false, std::max(20.0F, x + width - 16 - headings - titleX));
             float right = x + width - 10;
-            for (auto heading = list.headings.rbegin(); heading != list.headings.rend(); ++heading, right -= kCellWidth)
+            const float bottom = list.rows.empty() ? y + 14 : list.rows.front().top / scale;
+            for (auto heading = list.headings.rbegin(); heading != list.headings.rend(); ++heading, right -= kCellWidth) {
                 Text(right, y, 12, *heading, Fade(ink, 0.7F), Align::Right, false, kCellWidth - 4);
+                if (list.columnDividers) Line(right - kCellWidth + 1, y, right - kCellWidth + 1, bottom, Fade(ink, 0.3F));
+            }
         }
         for (const auto& row : list.rows) {
             const Rect target{x, row.top / scale, width, row.height / scale};
@@ -884,7 +945,15 @@ namespace fusionui::styles::inventory {
             const float lines = metrics.font * (row.subtitle.empty() ? 1.0F : 1.62F);
             Selection(target, row.selected, true, ink, true);
             ItemRow(target, row.item, row.selected, ink, false, metrics, target.y + (target.height - lines) / 2 - metrics.font * 0.1F,
-                    row.subtitle, kCellWidth, false);
+                    row.subtitle, kCellWidth, false, list.iconScale, list.columnDividers);
+        }
+        if (!list.notice.empty()) Text(x + 12, list.headingTop / scale + 22, 14, list.notice, Fade(ink, 0.8F), Align::Left, false, width - 24);
+        for (const auto& card : list.perkCards) {
+            const auto box = [&](const view::StageRect& r) { return Rect{r.x0 / scale, r.y0 / scale, (r.x1 - r.x0) / scale, (r.y1 - r.y0) / scale}; };
+            const auto requirement = box(card.requirementBox), name = box(card.nameBox), lock = box(card.lockBox);
+            Text(requirement.x, requirement.y, std::min(14.0F, requirement.height), card.requirement, ink, Align::Left, true, requirement.width);
+            Text(name.x + name.width / 2, name.y, std::min(14.0F, name.height), card.name, ink, Align::Center, true, name.width);
+            if (card.locked) Icon("item.locked", lock.x + lock.width / 2, lock.y + lock.height / 2, std::min(lock.width, lock.height), ink);
         }
         if (!list.rows.empty()) {
             const float mid = x + width / 2, top = list.rows.front().top / scale - 2;

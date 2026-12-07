@@ -81,6 +81,8 @@ namespace fusionui::screens {
         std::vector<hud::IconRun> iconRuns;  // the item's rendered icon; the list rows draw it, else iconKey
         ImU32 iconTint = 0;                  // the icon's colour on an unselected row; 0 = the row's ink
         std::vector<std::string> cells;      // trade rows: the Panel::headings columns, right-aligned at the row's end
+        std::string favoriteKey;  // the key of the item's favourites slot, beside its heart; empty draws the heart alone
+        ImU32 radBadge = 0;       // a radiation mark on the icon's lower right corner, after the name without an icon; 0 none
     };
 
     struct ListResult {
@@ -106,6 +108,8 @@ namespace fusionui::screens {
         std::string searchHint;         // shown while the field is empty
         bool focusSearch = false;       // put the keyboard into the field this frame
         std::string footnote;           // centred in the footer, e.g. "SHOWN WT 12.5"
+        float iconScale = 1.0F;         // the rows' item icons; rows grow to fit a larger one
+        bool columnDividers = false;    // faint lines between the cells' columns, through the headings
     };
     enum class Side { Player, Other };
 
@@ -177,7 +181,7 @@ namespace fusionui::screens {
     // A workbench inventory row, drawn into the box of the stock row it stands in for.
     struct WorkbenchRow {
         Item item;             // Item::cells sit under WorkbenchList::headings
-        std::string subtitle;  // small second line under the name; the fo76 style has none
+        std::string subtitle;  // small dim second line under the name, cut to fit; the fo76 style draws it in rows tall enough
         float top = 0, height = 0;
         bool selected = false;
     };
@@ -200,18 +204,34 @@ namespace fusionui::screens {
         std::vector<WorkbenchRow> rightRows;
         std::string corner;          // "Modify" / "Craft"
     };
+    // A required perk past the two cards the stock bench movie shows. The host puts its Vault Boy and backdrop in the
+    // movie at `box`; the style writes its rank, name and lock where the stock card has them.
+    struct PerkCard {
+        std::string name, requirement;  // requirement: "Req: 2"; empty without a rank
+        bool locked = false;
+        StageRect box{}, nameBox{}, requirementBox{}, lockBox{};
+    };
     // The workbench's item list, in the current stage's units, drawn over a stock list that keeps every input:
     // nothing here reacts to the mouse or keys.
     struct WorkbenchList {
         float x = 0, width = 0;
         float headingTop = 0;               // the headings' line, just above the first row
-        std::string title;                  // over the names; empty with no headings hides the line
+        std::string title;                  // over the names (the fo76 style: after the header); empty with no headings hides the line
         std::vector<std::string> headings;  // over Item::cells, right-aligned
         std::span<const WorkbenchRow> rows;
         const WorkbenchLayout* layout = nullptr;  // the bench screen round the rows; null draws the rows alone
         bool moreAbove = false, moreBelow = false;  // the list holds entries scrolled out of view
         // The highlighted mod's effects: the fo76 style's bar over the hint bar, or a line under the rows in the other styles.
         std::span<const ModEffect> modEffects;
+        float iconScale = 1.0F;       // the stock rows keep their height: a larger icon stops at it
+        bool columnDividers = false;  // as Panel::columnDividers
+        // A search field on the headings' line, drawn only: the host types into it. Null hides it; `searchActive` shows
+        // the caret.
+        const std::string* search = nullptr;
+        std::string searchHint;  // shown while the field is empty
+        bool searchActive = false;
+        std::string notice;  // one line where the first row would be, e.g. why the list is empty
+        std::span<const PerkCard> perkCards;
     };
     void WorkbenchItems(const WorkbenchList& list);
 

@@ -3,6 +3,12 @@
  "height": 6016,
  "icons": {
   "fo3.arrow.adjust_decrease": {
+   "content": [
+    0.111328,
+    0.232422,
+    0.888672,
+    0.767578
+   ],
    "mask": true,
    "shape": [
     0.00463,
@@ -13,6 +19,12 @@
    "tintable": false
   },
   "fo3.arrow.adjust_increase": {
+   "content": [
+    0.111328,
+    0.232422,
+    0.888672,
+    0.767578
+   ],
    "mask": true,
    "shape": [
     0.087963,
@@ -23,6 +35,12 @@
    "tintable": false
   },
   "fo3.arrow.down": {
+   "content": [
+    0.041016,
+    0.041016,
+    0.958984,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.171296,
@@ -33,6 +51,12 @@
    "tintable": false
   },
   "fo3.arrow.left": {
+   "content": [
+    0.03125,
+    0.072266,
+    0.96875,
+    0.927734
+   ],
    "mask": true,
    "shape": [
     0.25463,
@@ -43,6 +67,12 @@
    "tintable": false
   },
   "fo3.arrow.pointer": {
+   "content": [
+    0.001953,
+    0.232422,
+    0.998047,
+    0.767578
+   ],
    "mask": true,
    "shape": [
     0.337963,
@@ -53,6 +83,12 @@
    "tintable": false
   },
   "fo3.arrow.right": {
+   "content": [
+    0.03125,
+    0.072266,
+    0.96875,
+    0.927734
+   ],
    "mask": true,
    "shape": [
     0.421296,
@@ -63,6 +99,12 @@
    "tintable": false
   },
   "fo3.arrow.text_arrow": {
+   "content": [
+    0.060547,
+    0.162109,
+    0.84375,
+    0.857422
+   ],
    "mask": true,
    "shape": [
     0.50463,
@@ -73,6 +115,12 @@
    "tintable": false
   },
   "fo3.arrow.up": {
+   "content": [
+    0.041016,
+    0.021484,
+    0.958984,
+    0.958984
+   ],
    "mask": true,
    "shape": [
     0.587963,
@@ -83,6 +131,12 @@
    "tintable": false
   },
   "fo3.body.head": {
+   "content": [
+    0.107422,
+    0.017578,
+    0.945312,
+    0.990234
+   ],
    "mask": true,
    "shape": [
     0.671296,
@@ -93,6 +147,12 @@
    "tintable": false
   },
   "fo3.body.left_arm": {
+   "content": [
+    0.03125,
+    0.130859,
+    0.962891,
+    0.886719
+   ],
    "mask": true,
    "shape": [
     0.75463,
@@ -103,6 +163,12 @@
    "tintable": false
   },
   "fo3.body.left_arm_broken": {
+   "content": [
+    0.03125,
+    0.140625,
+    0.955078,
+    0.886719
+   ],
    "mask": true,
    "shape": [
     0.837963,
@@ -113,6 +179,12 @@
    "tintable": false
   },
   "fo3.body.left_leg": {
+   "content": [
+    0.03125,
+    0.050781,
+    0.599609,
+    0.960938
+   ],
    "mask": true,
    "shape": [
     0.921296,
@@ -123,6 +195,12 @@
    "tintable": false
   },
   "fo3.body.left_leg_broken": {
+   "content": [
+    0.048828,
+    0.050781,
+    0.599609,
+    0.958984
+   ],
    "mask": true,
    "shape": [
     0.00463,
@@ -133,6 +211,12 @@
    "tintable": false
   },
   "fo3.body.rad_icon": {
+   "content": [
+    0.171875,
+    0.101562,
+    0.828125,
+    0.927734
+   ],
    "mask": true,
    "shape": [
     0.087963,
@@ -143,6 +227,12 @@
    "tintable": false
   },
   "fo3.body.right_arm": {
+   "content": [
+    0.037109,
+    0.130859,
+    0.96875,
+    0.886719
+   ],
    "mask": true,
    "shape": [
     0.171296,
@@ -153,6 +243,12 @@
    "tintable": false
   },
   "fo3.body.right_leg": {
+   "content": [
+    0.269531,
+    0.041016,
+    0.978516,
+    0.974609
+   ],
    "mask": true,
    "shape": [
     0.25463,
@@ -163,6 +259,12 @@
    "tintable": false
   },
   "fo3.body.right_leg_broken": {
+   "content": [
+    0.269531,
+    0.041016,
+    0.978516,
+    0.974609
+   ],
    "mask": true,
    "shape": [
     0.337963,
@@ -173,6 +275,12 @@
    "tintable": false
   },
   "fo3.crosshair.filled": {
+   "content": [
+    0.207031,
+    0.306641,
+    0.792969,
+    0.671875
+   ],
    "mask": true,
    "shape": [
     0.421296,
@@ -183,6 +291,12 @@
    "tintable": false
   },
   "fo3.crosshair.legacy_filled": {
+   "content": [
+    0.251953,
+    0.300781,
+    0.748047,
+    0.699219
+   ],
    "mask": true,
    "shape": [
     0.50463,
@@ -193,6 +307,12 @@
    "tintable": false
   },
   "fo3.crosshair.legacy_outline": {
+   "content": [
+    0.251953,
+    0.300781,
+    0.748047,
+    0.699219
+   ],
    "mask": true,
    "shape": [
     0.587963,
@@ -203,6 +323,12 @@
    "tintable": false
   },
   "fo3.crosshair.legacy_thin": {
+   "content": [
+    0.267578,
+    0.306641,
+    0.732422,
+    0.693359
+   ],
    "mask": true,
    "shape": [
     0.671296,
@@ -213,6 +339,12 @@
    "tintable": false
   },
   "fo3.crosshair.scope_stock_mesh": {
+   "content": [
+    0.134766,
+    0.134766,
+    0.865234,
+    0.865234
+   ],
    "mask": true,
    "shape": [
     0.75463,
@@ -223,6 +355,12 @@
    "tintable": false
   },
   "fo3.crosshair.standard": {
+   "content": [
+    0.361328,
+    0.390625,
+    0.638672,
+    0.59375
+   ],
    "mask": true,
    "shape": [
     0.837963,
@@ -233,6 +371,12 @@
    "tintable": false
   },
   "fo3.cursor": {
+   "content": [
+    0.001953,
+    0.001953,
+    0.757812,
+    0.998047
+   ],
    "mask": true,
    "shape": [
     0.921296,
@@ -243,6 +387,12 @@
    "tintable": false
   },
   "fo3.hud.compass_pc_marker": {
+   "content": [
+    0.210938,
+    0.041016,
+    0.789062,
+    0.958984
+   ],
    "mask": true,
    "shape": [
     0.00463,
@@ -253,6 +403,12 @@
    "tintable": false
   },
   "fo3.hud.crosshair": {
+   "content": [
+    0.041016,
+    0.121094,
+    0.958984,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.087963,
@@ -263,6 +419,12 @@
    "tintable": false
   },
   "fo3.hud.crosshair_filled": {
+   "content": [
+    0.041016,
+    0.121094,
+    0.958984,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.171296,
@@ -273,6 +435,12 @@
    "tintable": false
   },
   "fo3.hud.explosive_indicator": {
+   "content": [
+    0.03125,
+    0.171875,
+    0.96875,
+    0.708984
+   ],
    "mask": true,
    "shape": [
     0.25463,
@@ -283,6 +451,12 @@
    "tintable": false
   },
   "fo3.item.alcohol": {
+   "content": [
+    0.072266,
+    0.03125,
+    0.818359,
+    0.949219
+   ],
    "mask": true,
    "shape": [
     0.337963,
@@ -293,6 +467,12 @@
    "tintable": false
   },
   "fo3.item.bigguns": {
+   "content": [
+    0.091797,
+    0.152344,
+    0.958984,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.421296,
@@ -303,6 +483,12 @@
    "tintable": false
   },
   "fo3.item.bodywear": {
+   "content": [
+    0.082031,
+    0.027344,
+    0.917969,
+    0.949219
+   ],
    "mask": true,
    "shape": [
     0.50463,
@@ -313,6 +499,12 @@
    "tintable": false
   },
   "fo3.item.books": {
+   "content": [
+    0.041016,
+    0.050781,
+    0.958984,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.587963,
@@ -323,6 +515,12 @@
    "tintable": false
   },
   "fo3.item.chems": {
+   "content": [
+    0.011719,
+    0.072266,
+    0.978516,
+    0.927734
+   ],
    "mask": true,
    "shape": [
     0.671296,
@@ -333,6 +531,12 @@
    "tintable": false
   },
   "fo3.item.energyweapons": {
+   "content": [
+    0.082031,
+    0.03125,
+    0.927734,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.75463,
@@ -343,6 +547,12 @@
    "tintable": false
   },
   "fo3.item.food": {
+   "content": [
+    0.0625,
+    0.015625,
+    0.962891,
+    0.958984
+   ],
    "mask": true,
    "shape": [
     0.837963,
@@ -353,6 +563,12 @@
    "tintable": false
   },
   "fo3.item.handwear": {
+   "content": [
+    0.0625,
+    0.111328,
+    0.958984,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.921296,
@@ -363,6 +579,12 @@
    "tintable": false
   },
   "fo3.item.headwear": {
+   "content": [
+    0.140625,
+    0.060547,
+    0.859375,
+    0.958984
+   ],
    "mask": true,
    "shape": [
     0.00463,
@@ -373,6 +595,12 @@
    "tintable": false
   },
   "fo3.item.melee": {
+   "content": [
+    0.181641,
+    0.101562,
+    0.878906,
+    0.939453
+   ],
    "mask": true,
    "shape": [
     0.087963,
@@ -383,6 +611,12 @@
    "tintable": false
   },
   "fo3.item.mine": {
+   "content": [
+    0.041016,
+    0.03125,
+    0.96875,
+    0.949219
+   ],
    "mask": true,
    "shape": [
     0.171296,
@@ -393,6 +627,12 @@
    "tintable": false
   },
   "fo3.item.repair_kit": {
+   "content": [
+    0.072266,
+    0.03125,
+    0.933594,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.25463,
@@ -403,6 +643,12 @@
    "tintable": false
   },
   "fo3.item.smallguns": {
+   "content": [
+    0.072266,
+    0.050781,
+    0.927734,
+    0.988281
+   ],
    "mask": true,
    "shape": [
     0.337963,
@@ -413,6 +659,12 @@
    "tintable": false
   },
   "fo3.item.stimpack": {
+   "content": [
+    0.072266,
+    0.072266,
+    0.962891,
+    0.994141
+   ],
    "mask": true,
    "shape": [
     0.421296,
@@ -423,6 +675,12 @@
    "tintable": false
   },
   "fo3.item.surgerykit": {
+   "content": [
+    0.03125,
+    0.041016,
+    0.96875,
+    0.949219
+   ],
    "mask": true,
    "shape": [
     0.50463,
@@ -433,6 +691,12 @@
    "tintable": false
   },
   "fo3.item.thrown": {
+   "content": [
+    0.056641,
+    0.050781,
+    0.779297,
+    0.951172
+   ],
    "mask": true,
    "shape": [
     0.587963,
@@ -443,6 +707,12 @@
    "tintable": false
   },
   "fo3.item.unarmed": {
+   "content": [
+    0.041016,
+    0.125,
+    0.949219,
+    0.998047
+   ],
    "mask": true,
    "shape": [
     0.671296,
@@ -453,6 +723,12 @@
    "tintable": false
   },
   "fo3.map.cave": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.75463,
@@ -463,6 +739,12 @@
    "tintable": false
   },
   "fo3.map.city": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.837963,
@@ -473,6 +755,12 @@
    "tintable": false
   },
   "fo3.map.door": {
+   "content": [
+    0.072266,
+    0.050781,
+    0.96875,
+    0.949219
+   ],
    "mask": true,
    "shape": [
     0.921296,
@@ -483,6 +771,12 @@
    "tintable": false
   },
   "fo3.map.encampment": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.00463,
@@ -493,6 +787,12 @@
    "tintable": false
   },
   "fo3.map.factory": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.087963,
@@ -503,6 +803,12 @@
    "tintable": false
   },
   "fo3.map.metro": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.171296,
@@ -513,6 +819,12 @@
    "tintable": false
   },
   "fo3.map.military": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.25463,
@@ -523,6 +835,12 @@
    "tintable": false
   },
   "fo3.map.monument": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.337963,
@@ -533,6 +851,12 @@
    "tintable": false
   },
   "fo3.map.natural_landmark": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.421296,
@@ -543,6 +867,12 @@
    "tintable": false
   },
   "fo3.map.office": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.50463,
@@ -553,6 +883,12 @@
    "tintable": false
   },
   "fo3.map.ruins_sewer": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.587963,
@@ -563,6 +899,12 @@
    "tintable": false
   },
   "fo3.map.ruins_town": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.671296,
@@ -573,6 +915,12 @@
    "tintable": false
   },
   "fo3.map.ruins_urban": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.75463,
@@ -583,6 +931,12 @@
    "tintable": false
   },
   "fo3.map.settlement": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.837963,
@@ -593,6 +947,12 @@
    "tintable": false
   },
   "fo3.map.undiscovered": {
+   "content": [
+    0.060547,
+    0.060547,
+    0.939453,
+    0.939453
+   ],
    "mask": true,
    "shape": [
     0.921296,
@@ -603,6 +963,12 @@
    "tintable": false
   },
   "fo3.map.vault": {
+   "content": [
+    0.021484,
+    0.021484,
+    0.978516,
+    0.978516
+   ],
    "mask": true,
    "shape": [
     0.00463,
@@ -613,6 +979,12 @@
    "tintable": false
   },
   "fo3.marker.square": {
+   "content": [
+    0.041016,
+    0.041016,
+    0.958984,
+    0.958984
+   ],
    "mask": true,
    "shape": [
     0.087963,
@@ -623,6 +995,12 @@
    "tintable": false
   },
   "fo3.marker.x": {
+   "content": [
+    0.046875,
+    0.046875,
+    0.953125,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.171296,
@@ -633,6 +1011,12 @@
    "tintable": false
   },
   "fo3.tales.acid": {
+   "content": [
+    0.101562,
+    0.0625,
+    0.898438,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.002315,
@@ -643,6 +1027,12 @@
    "tintable": false
   },
   "fo3.tales.ammo": {
+   "content": [
+    0.148438,
+    0.035156,
+    0.851562,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.043981,
@@ -653,6 +1043,12 @@
    "tintable": false
   },
   "fo3.tales.area": {
+   "content": [
+    0.089844,
+    0.070312,
+    0.910156,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.085648,
@@ -663,6 +1059,12 @@
    "tintable": false
   },
   "fo3.tales.atom": {
+   "content": [
+    0.0625,
+    0.089844,
+    0.9375,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.127315,
@@ -673,6 +1075,12 @@
    "tintable": false
   },
   "fo3.tales.badge": {
+   "content": [
+    0.121094,
+    0.042969,
+    0.875,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.168981,
@@ -683,6 +1091,12 @@
    "tintable": false
   },
   "fo3.tales.ban": {
+   "content": [
+    0.082031,
+    0.082031,
+    0.917969,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.210648,
@@ -693,6 +1107,12 @@
    "tintable": false
   },
   "fo3.tales.battery": {
+   "content": [
+    0.121094,
+    0.101562,
+    0.878906,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.252315,
@@ -703,6 +1123,12 @@
    "tintable": false
   },
   "fo3.tales.blueprint": {
+   "content": [
+    0.121094,
+    0.082031,
+    0.789062,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.293981,
@@ -713,6 +1139,12 @@
    "tintable": false
   },
   "fo3.tales.body": {
+   "content": [
+    0.070312,
+    0.042969,
+    0.9375,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.335648,
@@ -723,6 +1155,12 @@
    "tintable": false
   },
   "fo3.tales.bolt": {
+   "content": [
+    0.125,
+    0.0625,
+    0.898438,
+    0.925781
+   ],
    "mask": true,
    "shape": [
     0.377315,
@@ -733,6 +1171,12 @@
    "tintable": false
   },
   "fo3.tales.book": {
+   "content": [
+    0.101562,
+    0.0625,
+    0.898438,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.418981,
@@ -743,6 +1187,12 @@
    "tintable": false
   },
   "fo3.tales.boot": {
+   "content": [
+    0.101562,
+    0.082031,
+    0.890625,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.460648,
@@ -753,6 +1203,12 @@
    "tintable": false
   },
   "fo3.tales.bottle": {
+   "content": [
+    0.238281,
+    0.0625,
+    0.761719,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.502315,
@@ -763,6 +1219,12 @@
    "tintable": false
   },
   "fo3.tales.bucket": {
+   "content": [
+    0.128906,
+    0.136719,
+    0.871094,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.543981,
@@ -773,6 +1235,12 @@
    "tintable": false
   },
   "fo3.tales.calendar": {
+   "content": [
+    0.101562,
+    0.113281,
+    0.898438,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.585648,
@@ -783,6 +1251,12 @@
    "tintable": false
   },
   "fo3.tales.car": {
+   "content": [
+    0.046875,
+    0.175781,
+    0.953125,
+    0.886719
+   ],
    "mask": true,
    "shape": [
     0.668981,
@@ -793,6 +1267,12 @@
    "tintable": false
   },
   "fo3.tales.cards": {
+   "content": [
+    0.101562,
+    0.136719,
+    0.90625,
+    0.925781
+   ],
    "mask": true,
    "shape": [
     0.710648,
@@ -803,6 +1283,12 @@
    "tintable": false
   },
   "fo3.tales.case": {
+   "content": [
+    0.082031,
+    0.109375,
+    0.917969,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.752315,
@@ -813,6 +1299,12 @@
    "tintable": false
   },
   "fo3.tales.charge": {
+   "content": [
+    0.238281,
+    0.035156,
+    0.761719,
+    0.90625
+   ],
    "mask": true,
    "shape": [
     0.793981,
@@ -823,6 +1315,12 @@
    "tintable": false
   },
   "fo3.tales.check": {
+   "content": [
+    0.109375,
+    0.183594,
+    0.910156,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.835648,
@@ -833,6 +1331,12 @@
    "tintable": false
   },
   "fo3.tales.coin": {
+   "content": [
+    0.082031,
+    0.082031,
+    0.917969,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.877315,
@@ -843,6 +1347,12 @@
    "tintable": false
   },
   "fo3.tales.crate": {
+   "content": [
+    0.101562,
+    0.0625,
+    0.898438,
+    0.957031
+   ],
    "mask": true,
    "shape": [
     0.918981,
@@ -853,6 +1363,12 @@
    "tintable": false
   },
   "fo3.tales.crown": {
+   "content": [
+    0.0625,
+    0.070312,
+    0.9375,
+    0.824219
+   ],
    "mask": true,
    "shape": [
     0.960648,
@@ -863,6 +1379,12 @@
    "tintable": false
   },
   "fo3.tales.dart": {
+   "content": [
+    0.074219,
+    0.0625,
+    0.964844,
+    0.832031
+   ],
    "mask": true,
    "shape": [
     0.002315,
@@ -873,6 +1395,12 @@
    "tintable": false
   },
   "fo3.tales.dice": {
+   "content": [
+    0.136719,
+    0.136719,
+    0.863281,
+    0.863281
+   ],
    "mask": true,
    "shape": [
     0.043981,
@@ -883,6 +1411,12 @@
    "tintable": false
   },
   "fo3.tales.disease": {
+   "content": [
+    0.058594,
+    0.058594,
+    0.941406,
+    0.941406
+   ],
    "mask": true,
    "shape": [
     0.085648,
@@ -893,6 +1427,12 @@
    "tintable": false
   },
   "fo3.tales.dna": {
+   "content": [
+    0.210938,
+    0.0625,
+    0.789062,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.127315,
@@ -903,6 +1443,12 @@
    "tintable": false
   },
   "fo3.tales.dodge": {
+   "content": [
+    0.121094,
+    0.070312,
+    0.808594,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.168981,
@@ -913,6 +1459,12 @@
    "tintable": false
   },
   "fo3.tales.door": {
+   "content": [
+    0.191406,
+    0.101562,
+    0.808594,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.210648,
@@ -923,6 +1475,12 @@
    "tintable": false
   },
   "fo3.tales.dots": {
+   "content": [
+    0.136719,
+    0.386719,
+    0.863281,
+    0.613281
+   ],
    "mask": true,
    "shape": [
     0.252315,
@@ -933,6 +1491,12 @@
    "tintable": false
   },
   "fo3.tales.downed": {
+   "content": [
+    0.222656,
+    0.082031,
+    0.777344,
+    0.96875
+   ],
    "mask": true,
    "shape": [
     0.293981,
@@ -943,6 +1507,12 @@
    "tintable": false
   },
   "fo3.tales.face_ally": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.335648,
@@ -953,6 +1523,12 @@
    "tintable": false
   },
   "fo3.tales.face_cautious": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.377315,
@@ -963,6 +1539,12 @@
    "tintable": false
   },
   "fo3.tales.face_cooperative": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.418981,
@@ -973,6 +1555,12 @@
    "tintable": false
   },
   "fo3.tales.face_friendly": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.460648,
@@ -983,6 +1571,12 @@
    "tintable": false
   },
   "fo3.tales.face_hostile": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.502315,
@@ -993,6 +1587,12 @@
    "tintable": false
   },
   "fo3.tales.face_neighborly": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.543981,
@@ -1003,6 +1603,12 @@
    "tintable": false
   },
   "fo3.tales.face_neutral": {
+   "content": [
+    0.109375,
+    0.0,
+    0.890625,
+    1.0
+   ],
    "mask": true,
    "shape": [
     0.585648,
@@ -1013,6 +1619,12 @@
    "tintable": false
   },
   "fo3.tales.film": {
+   "content": [
+    0.082031,
+    0.136719,
+    0.917969,
+    0.863281
+   ],
    "mask": true,
    "shape": [
     0.627315,
@@ -1023,6 +1635,12 @@
    "tintable": false
   },
   "fo3.tales.filters": {
+   "content": [
+    0.171875,
+    0.1875,
+    0.828125,
+    0.8125
+   ],
    "mask": true,
    "shape": [
     0.668981,
@@ -1033,6 +1651,12 @@
    "tintable": false
   },
   "fo3.tales.flame": {
+   "content": [
+    0.101562,
+    0.082031,
+    0.898438,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.710648,
@@ -1043,6 +1667,12 @@
    "tintable": false
   },
   "fo3.tales.floor": {
+   "content": [
+    0.101562,
+    0.175781,
+    0.898438,
+    0.824219
+   ],
    "mask": true,
    "shape": [
     0.752315,
@@ -1053,6 +1683,12 @@
    "tintable": false
   },
   "fo3.tales.food": {
+   "content": [
+    0.136719,
+    0.078125,
+    0.824219,
+    0.902344
+   ],
    "mask": true,
    "shape": [
     0.793981,
@@ -1063,6 +1699,12 @@
    "tintable": false
   },
   "fo3.tales.four": {
+   "content": [
+    0.140625,
+    0.09375,
+    0.792969,
+    0.886719
+   ],
    "mask": true,
    "shape": [
     0.835648,
@@ -1073,6 +1715,12 @@
    "tintable": false
   },
   "fo3.tales.frame": {
+   "content": [
+    0.082031,
+    0.082031,
+    0.917969,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.877315,
@@ -1083,6 +1731,12 @@
    "tintable": false
   },
   "fo3.tales.gasmask": {
+   "content": [
+    0.128906,
+    0.101562,
+    0.871094,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.918981,
@@ -1093,6 +1747,12 @@
    "tintable": false
   },
   "fo3.tales.gauge": {
+   "content": [
+    0.0625,
+    0.136719,
+    0.9375,
+    0.863281
+   ],
    "mask": true,
    "shape": [
     0.960648,
@@ -1103,6 +1763,12 @@
    "tintable": false
   },
   "fo3.tales.gear": {
+   "content": [
+    0.035156,
+    0.046875,
+    0.964844,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.002315,
@@ -1113,6 +1779,12 @@
    "tintable": false
   },
   "fo3.tales.gears": {
+   "content": [
+    0.082031,
+    0.121094,
+    0.917969,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.043981,
@@ -1123,6 +1795,12 @@
    "tintable": false
   },
   "fo3.tales.gem": {
+   "content": [
+    0.09375,
+    0.121094,
+    0.90625,
+    0.941406
+   ],
    "mask": true,
    "shape": [
     0.002315,
@@ -1133,6 +1811,12 @@
    "tintable": false
   },
   "fo3.tales.goggles": {
+   "content": [
+    0.0625,
+    0.265625,
+    0.9375,
+    0.707031
+   ],
    "mask": true,
    "shape": [
     0.085648,
@@ -1143,6 +1827,12 @@
    "tintable": false
   },
   "fo3.tales.gold": {
+   "content": [
+    0.023438,
+    0.183594,
+    0.96875,
+    0.871094
+   ],
    "mask": true,
    "shape": [
     0.127315,
@@ -1153,6 +1843,12 @@
    "tintable": false
   },
   "fo3.tales.hammer": {
+   "content": [
+    0.113281,
+    0.054688,
+    0.703125,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.168981,
@@ -1163,6 +1859,12 @@
    "tintable": false
   },
   "fo3.tales.hammer_up": {
+   "content": [
+    0.113281,
+    0.054688,
+    0.933594,
+    0.929688
+   ],
    "mask": true,
    "shape": [
     0.210648,
@@ -1173,6 +1875,12 @@
    "tintable": false
   },
   "fo3.tales.heart": {
+   "content": [
+    0.0625,
+    0.0625,
+    0.9375,
+    0.949219
+   ],
    "mask": true,
    "shape": [
     0.252315,
@@ -1183,6 +1891,12 @@
    "tintable": false
   },
   "fo3.tales.history": {
+   "content": [
+    0.101562,
+    0.101562,
+    0.898438,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.293981,
@@ -1193,6 +1907,12 @@
    "tintable": false
   },
   "fo3.tales.horse": {
+   "content": [
+    0.117188,
+    0.035156,
+    0.851562,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.335648,
@@ -1203,6 +1923,12 @@
    "tintable": false
   },
   "fo3.tales.house": {
+   "content": [
+    0.0625,
+    0.089844,
+    0.9375,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.377315,
@@ -1213,6 +1939,12 @@
    "tintable": false
   },
   "fo3.tales.ingot": {
+   "content": [
+    0.0625,
+    0.265625,
+    0.929688,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.418981,
@@ -1223,6 +1955,12 @@
    "tintable": false
   },
   "fo3.tales.lamp": {
+   "content": [
+    0.140625,
+    0.101562,
+    0.859375,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.460648,
@@ -1233,6 +1971,12 @@
    "tintable": false
   },
   "fo3.tales.layers": {
+   "content": [
+    0.042969,
+    0.078125,
+    0.957031,
+    0.882812
+   ],
    "mask": true,
    "shape": [
     0.502315,
@@ -1243,6 +1987,12 @@
    "tintable": false
   },
   "fo3.tales.leaf": {
+   "content": [
+    0.101562,
+    0.101562,
+    0.898438,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.543981,
@@ -1253,6 +2003,12 @@
    "tintable": false
   },
   "fo3.tales.lens": {
+   "content": [
+    0.082031,
+    0.082031,
+    0.917969,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.585648,
@@ -1263,6 +2019,12 @@
    "tintable": false
   },
   "fo3.tales.levelup": {
+   "content": [
+    0.054688,
+    0.035156,
+    0.910156,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.627315,
@@ -1273,6 +2035,12 @@
    "tintable": false
   },
   "fo3.tales.lifesaver": {
+   "content": [
+    0.082031,
+    0.082031,
+    0.917969,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.668981,
@@ -1283,6 +2051,12 @@
    "tintable": false
   },
   "fo3.tales.link": {
+   "content": [
+    0.027344,
+    0.175781,
+    0.972656,
+    0.824219
+   ],
    "mask": true,
    "shape": [
     0.710648,
@@ -1293,6 +2067,12 @@
    "tintable": false
   },
   "fo3.tales.lock": {
+   "content": [
+    0.136719,
+    0.101562,
+    0.863281,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.752315,
@@ -1303,6 +2083,12 @@
    "tintable": false
   },
   "fo3.tales.loot": {
+   "content": [
+    0.058594,
+    0.0625,
+    0.941406,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.793981,
@@ -1313,6 +2099,12 @@
    "tintable": false
   },
   "fo3.tales.lose": {
+   "content": [
+    0.183594,
+    0.183594,
+    0.816406,
+    0.816406
+   ],
    "mask": true,
    "shape": [
     0.835648,
@@ -1323,6 +2115,12 @@
    "tintable": false
   },
   "fo3.tales.mic": {
+   "content": [
+    0.210938,
+    0.0625,
+    0.789062,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.877315,
@@ -1333,6 +2131,12 @@
    "tintable": false
   },
   "fo3.tales.minus": {
+   "content": [
+    0.121094,
+    0.359375,
+    0.878906,
+    0.640625
+   ],
    "mask": true,
    "shape": [
     0.918981,
@@ -1343,6 +2147,12 @@
    "tintable": false
   },
   "fo3.tales.moon": {
+   "content": [
+    0.117188,
+    0.039062,
+    0.972656,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.043981,
@@ -1353,6 +2163,12 @@
    "tintable": false
   },
   "fo3.tales.move": {
+   "content": [
+    0.050781,
+    0.050781,
+    0.949219,
+    0.949219
+   ],
    "mask": true,
    "shape": [
     0.960648,
@@ -1363,6 +2179,12 @@
    "tintable": false
   },
   "fo3.tales.muted": {
+   "content": [
+    0.074219,
+    0.0625,
+    0.925781,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.002315,
@@ -1373,6 +2195,12 @@
    "tintable": false
   },
   "fo3.tales.note": {
+   "content": [
+    0.101562,
+    0.183594,
+    0.898438,
+    0.816406
+   ],
    "mask": true,
    "shape": [
     0.043981,
@@ -1383,6 +2211,12 @@
    "tintable": false
   },
   "fo3.tales.ops": {
+   "content": [
+    0.121094,
+    0.078125,
+    0.878906,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.085648,
@@ -1393,6 +2227,12 @@
    "tintable": false
   },
   "fo3.tales.pa": {
+   "content": [
+    0.164062,
+    0.101562,
+    0.835938,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.127315,
@@ -1403,6 +2243,12 @@
    "tintable": false
   },
   "fo3.tales.pack": {
+   "content": [
+    0.15625,
+    0.101562,
+    0.84375,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.168981,
@@ -1413,6 +2259,12 @@
    "tintable": false
   },
   "fo3.tales.people": {
+   "content": [
+    0.023438,
+    0.101562,
+    0.984375,
+    0.863281
+   ],
    "mask": true,
    "shape": [
     0.210648,
@@ -1423,6 +2275,12 @@
    "tintable": false
   },
   "fo3.tales.person": {
+   "content": [
+    0.089844,
+    0.035156,
+    0.9375,
+    0.945312
+   ],
    "mask": true,
    "shape": [
     0.252315,
@@ -1433,6 +2291,12 @@
    "tintable": false
   },
   "fo3.tales.pet": {
+   "content": [
+    0.0625,
+    0.027344,
+    0.972656,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.293981,
@@ -1443,6 +2307,12 @@
    "tintable": false
   },
   "fo3.tales.picture": {
+   "content": [
+    0.101562,
+    0.136719,
+    0.898438,
+    0.863281
+   ],
    "mask": true,
    "shape": [
     0.335648,
@@ -1453,6 +2323,12 @@
    "tintable": false
   },
   "fo3.tales.pin": {
+   "content": [
+    0.0625,
+    0.0625,
+    0.898438,
+    0.976562
+   ],
    "mask": true,
    "shape": [
     0.377315,
@@ -1463,6 +2339,12 @@
    "tintable": false
   },
   "fo3.tales.pistol": {
+   "content": [
+    0.035156,
+    0.050781,
+    0.910156,
+    0.953125
+   ],
    "mask": true,
    "shape": [
     0.002315,
@@ -1473,6 +2355,12 @@
    "tintable": false
   },
   "fo3.tales.play": {
+   "content": [
+    0.230469,
+    0.074219,
+    0.925781,
+    0.925781
+   ],
    "mask": true,
    "shape": [
     0.418981,
@@ -1483,6 +2371,12 @@
    "tintable": false
   },
   "fo3.tales.plus": {
+   "content": [
+    0.121094,
+    0.121094,
+    0.878906,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.460648,
@@ -1493,6 +2387,12 @@
    "tintable": false
   },
   "fo3.tales.quest": {
+   "content": [
+    0.109375,
+    0.066406,
+    0.890625,
+    0.933594
+   ],
    "mask": true,
    "shape": [
     0.502315,
@@ -1503,6 +2403,12 @@
    "tintable": false
   },
   "fo3.tales.rank1": {
+   "content": [
+    0.101562,
+    0.058594,
+    0.898438,
+    0.941406
+   ],
    "mask": true,
    "shape": [
     0.543981,
@@ -1513,6 +2419,12 @@
    "tintable": false
   },
   "fo3.tales.rank2": {
+   "content": [
+    0.101562,
+    0.058594,
+    0.898438,
+    0.941406
+   ],
    "mask": true,
    "shape": [
     0.585648,
@@ -1523,6 +2435,12 @@
    "tintable": false
   },
   "fo3.tales.rank3": {
+   "content": [
+    0.101562,
+    0.058594,
+    0.898438,
+    0.941406
+   ],
    "mask": true,
    "shape": [
     0.627315,
@@ -1533,6 +2451,12 @@
    "tintable": false
   },
   "fo3.tales.reflect": {
+   "content": [
+    0.09375,
+    0.109375,
+    0.890625,
+    0.835938
+   ],
    "mask": true,
    "shape": [
     0.668981,
@@ -1543,6 +2467,12 @@
    "tintable": false
   },
   "fo3.tales.replace": {
+   "content": [
+    0.101562,
+    0.0625,
+    0.898438,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.710648,
@@ -1553,6 +2483,12 @@
    "tintable": false
   },
   "fo3.tales.revive": {
+   "content": [
+    0.101562,
+    0.101562,
+    0.898438,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.752315,
@@ -1563,6 +2499,12 @@
    "tintable": false
   },
   "fo3.tales.roller": {
+   "content": [
+    0.136719,
+    0.121094,
+    0.878906,
+    0.886719
+   ],
    "mask": true,
    "shape": [
     0.793981,
@@ -1573,6 +2515,12 @@
    "tintable": false
   },
   "fo3.tales.roof": {
+   "content": [
+    0.042969,
+    0.15625,
+    0.96875,
+    0.863281
+   ],
    "mask": true,
    "shape": [
     0.835648,
@@ -1583,6 +2531,12 @@
    "tintable": false
   },
   "fo3.tales.roulette": {
+   "content": [
+    0.082031,
+    0.082031,
+    0.917969,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.877315,
@@ -1593,6 +2547,12 @@
    "tintable": false
   },
   "fo3.tales.search": {
+   "content": [
+    0.027344,
+    0.0625,
+    0.925781,
+    0.964844
+   ],
    "mask": true,
    "shape": [
     0.918981,
@@ -1603,6 +2563,12 @@
    "tintable": false
   },
   "fo3.tales.set": {
+   "content": [
+    0.175781,
+    0.210938,
+    0.824219,
+    0.863281
+   ],
    "mask": true,
    "shape": [
     0.960648,
@@ -1613,6 +2579,12 @@
    "tintable": false
   },
   "fo3.tales.set_active": {
+   "content": [
+    0.128906,
+    0.128906,
+    0.871094,
+    0.875
+   ],
    "mask": true,
    "shape": [
     0.002315,
@@ -1623,6 +2595,12 @@
    "tintable": false
   },
   "fo3.tales.shield": {
+   "content": [
+    0.101562,
+    0.101562,
+    0.898438,
+    0.945312
+   ],
    "mask": true,
    "shape": [
     0.043981,
@@ -1633,6 +2611,12 @@
    "tintable": false
   },
   "fo3.tales.skull": {
+   "content": [
+    0.101562,
+    0.0625,
+    0.898438,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.085648,
@@ -1643,6 +2627,12 @@
    "tintable": false
   },
   "fo3.tales.skull_elite": {
+   "content": [
+    0.101562,
+    0.027344,
+    0.898438,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.127315,
@@ -1653,6 +2643,12 @@
    "tintable": false
   },
   "fo3.tales.skull_up": {
+   "content": [
+    0.0,
+    0.0625,
+    0.898438,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.168981,
@@ -1663,6 +2659,12 @@
    "tintable": false
   },
   "fo3.tales.sleep": {
+   "content": [
+    0.003906,
+    0.164062,
+    0.972656,
+    0.824219
+   ],
    "mask": true,
    "shape": [
     0.210648,
@@ -1673,6 +2675,12 @@
    "tintable": false
   },
   "fo3.tales.slots3": {
+   "content": [
+    0.082031,
+    0.175781,
+    0.917969,
+    0.824219
+   ],
    "mask": true,
    "shape": [
     0.252315,
@@ -1683,6 +2691,12 @@
    "tintable": false
   },
   "fo3.tales.slots5": {
+   "content": [
+    0.046875,
+    0.175781,
+    0.953125,
+    0.824219
+   ],
    "mask": true,
    "shape": [
     0.293981,
@@ -1693,6 +2707,12 @@
    "tintable": false
   },
   "fo3.tales.snow": {
+   "content": [
+    0.136719,
+    0.097656,
+    0.863281,
+    0.902344
+   ],
    "mask": true,
    "shape": [
     0.335648,
@@ -1703,6 +2723,12 @@
    "tintable": false
   },
   "fo3.tales.sofa": {
+   "content": [
+    0.0625,
+    0.136719,
+    0.9375,
+    0.902344
+   ],
    "mask": true,
    "shape": [
     0.377315,
@@ -1713,6 +2739,12 @@
    "tintable": false
   },
   "fo3.tales.speaker": {
+   "content": [
+    0.0625,
+    0.0625,
+    0.972656,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.418981,
@@ -1723,6 +2755,12 @@
    "tintable": false
   },
   "fo3.tales.stairs": {
+   "content": [
+    0.101562,
+    0.101562,
+    0.898438,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.460648,
@@ -1733,6 +2771,12 @@
    "tintable": false
   },
   "fo3.tales.stamp": {
+   "content": [
+    0.078125,
+    0.101562,
+    0.921875,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.502315,
@@ -1743,6 +2787,12 @@
    "tintable": false
   },
   "fo3.tales.star": {
+   "content": [
+    0.027344,
+    0.011719,
+    0.972656,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.543981,
@@ -1753,6 +2803,12 @@
    "tintable": false
   },
   "fo3.tales.star_empty": {
+   "content": [
+    0.027344,
+    0.011719,
+    0.972656,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.585648,
@@ -1763,6 +2819,12 @@
    "tintable": false
   },
   "fo3.tales.stealth": {
+   "content": [
+    0.054688,
+    0.074219,
+    0.945312,
+    0.925781
+   ],
    "mask": true,
    "shape": [
     0.627315,
@@ -1773,6 +2835,12 @@
    "tintable": false
   },
   "fo3.tales.sun": {
+   "content": [
+    0.078125,
+    0.078125,
+    0.921875,
+    0.921875
+   ],
    "mask": true,
    "shape": [
     0.085648,
@@ -1783,6 +2851,12 @@
    "tintable": false
   },
   "fo3.tales.tadpole": {
+   "content": [
+    0.0625,
+    0.0625,
+    0.972656,
+    0.863281
+   ],
    "mask": true,
    "shape": [
     0.668981,
@@ -1793,6 +2867,12 @@
    "tintable": false
   },
   "fo3.tales.target": {
+   "content": [
+    0.058594,
+    0.058594,
+    0.941406,
+    0.941406
+   ],
    "mask": true,
    "shape": [
     0.710648,
@@ -1803,6 +2883,12 @@
    "tintable": false
   },
   "fo3.tales.target_boss": {
+   "content": [
+    0.058594,
+    0.058594,
+    0.941406,
+    0.941406
+   ],
    "mask": true,
    "shape": [
     0.752315,
@@ -1813,6 +2899,12 @@
    "tintable": false
   },
   "fo3.tales.target_elite": {
+   "content": [
+    0.058594,
+    0.058594,
+    0.941406,
+    0.941406
+   ],
    "mask": true,
    "shape": [
     0.793981,
@@ -1823,6 +2915,12 @@
    "tintable": false
   },
   "fo3.tales.tea": {
+   "content": [
+    0.101562,
+    0.058594,
+    0.9375,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.835648,
@@ -1833,6 +2931,12 @@
    "tintable": false
   },
   "fo3.tales.terminal": {
+   "content": [
+    0.082031,
+    0.101562,
+    0.917969,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.877315,
@@ -1843,6 +2947,12 @@
    "tintable": false
   },
   "fo3.tales.ticket": {
+   "content": [
+    0.0625,
+    0.175781,
+    0.9375,
+    0.824219
+   ],
    "mask": true,
    "shape": [
     0.918981,
@@ -1853,6 +2963,12 @@
    "tintable": false
   },
   "fo3.tales.torso": {
+   "content": [
+    0.148438,
+    0.125,
+    0.851562,
+    0.898438
+   ],
    "mask": true,
    "shape": [
     0.960648,
@@ -1863,6 +2979,12 @@
    "tintable": false
   },
   "fo3.tales.trash": {
+   "content": [
+    0.152344,
+    0.101562,
+    0.847656,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.002315,
@@ -1873,6 +2995,12 @@
    "tintable": false
   },
   "fo3.tales.vaultsuit": {
+   "content": [
+    0.121094,
+    0.082031,
+    0.878906,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.043981,
@@ -1883,6 +3011,12 @@
    "tintable": false
   },
   "fo3.tales.wall": {
+   "content": [
+    0.121094,
+    0.121094,
+    0.878906,
+    0.878906
+   ],
    "mask": true,
    "shape": [
     0.085648,
@@ -1893,6 +3027,12 @@
    "tintable": false
   },
   "fo3.tales.water": {
+   "content": [
+    0.0625,
+    0.039062,
+    0.898438,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.127315,
@@ -1903,6 +3043,12 @@
    "tintable": false
   },
   "fo3.tales.week": {
+   "content": [
+    0.101562,
+    0.113281,
+    0.898438,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.168981,
@@ -1913,6 +3059,12 @@
    "tintable": false
   },
   "fo3.tales.weight": {
+   "content": [
+    0.054688,
+    0.101562,
+    0.945312,
+    0.9375
+   ],
    "mask": true,
    "shape": [
     0.210648,
@@ -1923,6 +3075,12 @@
    "tintable": false
   },
   "fo3.tales.world": {
+   "content": [
+    0.082031,
+    0.082031,
+    0.917969,
+    0.917969
+   ],
    "mask": true,
    "shape": [
     0.252315,
@@ -1933,6 +3091,12 @@
    "tintable": false
   },
   "fo3.tales.xp": {
+   "content": [
+    0.070312,
+    0.210938,
+    0.898438,
+    0.769531
+   ],
    "mask": true,
    "shape": [
     0.293981,
