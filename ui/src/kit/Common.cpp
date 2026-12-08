@@ -1,7 +1,7 @@
 #include "fusionui/Common.h"
 #include "fusionui/GameStyle.h"
 #include "core/StyleFonts.h"
-#include "kit/Localization.h"
+#include "kit/CjkFontFiles.h"
 #include "kit/TextFonts.h"
 #include "fusionui/Paths.h"
 #include "kit/Settings.h"
@@ -165,6 +165,19 @@ namespace fusionui::common {
         return font;
     }
 
+    ImFont* LoadMonoFont(const std::filesystem::path& file, const std::filesystem::path& letters, float lettersScale, std::span<const FontMerge> merge) {
+        auto* font = AddFont(file);
+        if (!font) return nullptr;
+        static constexpr ImWchar kSymbols[]{0x2190, 0xFFFF, 0};
+        ImFontConfig under;
+        under.MergeMode = true;
+        under.ExtraSizeScale = lettersScale;
+        under.GlyphExcludeRanges = kSymbols;
+        AddFont(letters, under);
+        MergeFonts(merge);
+        return font;
+    }
+
     const Fonts& InitBaseContext(const std::filesystem::path& fontDir) {
         auto& io = ImGui::GetIO();
         io.IniFilename = nullptr;
@@ -176,7 +189,7 @@ namespace fusionui::common {
         const auto symbols = [&](bool bold) {
             std::vector<FontMerge> merge{FontMerge{WindowsFont(L"seguisym.ttf")},
                                          FontMerge{fontDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}}};
-            for (const auto& cjk : localization::CjkFonts(bold)) merge.push_back({fontDir / cjk});
+            for (const auto& cjk : localization::CjkFontFiles(bold)) merge.push_back({fontDir / cjk});
             return merge;
         };
         const auto symbolsRegular = symbols(false), symbolsBold = symbols(true);

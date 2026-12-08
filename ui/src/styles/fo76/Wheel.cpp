@@ -1,5 +1,6 @@
 #include "styles/fo76/Wheel.h"
 #include "styles/Controls.h"
+#include "styles/common/Menus.h"
 #include "styles/fo76/Inventory.h"
 #include "core/IconRuns.h"
 #include "core/InventoryRows.h"
@@ -122,6 +123,9 @@ namespace fusionui::fo76::wheel {
         }
 
         void Ring(const Model& m, const Palette& p, float alpha) {
+            const auto mouse = ImGui::GetMousePos(), middle = fo4::Stage(kCx, kCy);
+            if (const float r = std::hypot(mouse.x - middle.x, mouse.y - middle.y); r >= fo4::Px(kWedgeIn) && r <= fo4::Px(kWedgeOut))
+                styles::menus::WheelHit().slot = cw::Sector(mouse.x - middle.x, mouse.y - middle.y);
             const bool keyboard = common::ActiveDevice() != FUSIONUI_DEVICE_GAMEPAD;
             for (int i = 0; i < cw::kSlots; ++i) {
                 const float theta = cw::SlotAngle(i);
@@ -226,8 +230,8 @@ namespace fusionui::fo76::wheel {
             items.reserve(m.rows.size());
             for (const auto& row : m.rows)
                 items.push_back({.name = row.text, .count = row.count, .equipped = row.equipped, .favorite = row.slot >= 0});
-            ListModel list;
-            list.SetVisibleRows(13);
+            auto& list = styles::menus::QuickRows(m);
+            if (!m.pointer || list.VisibleRows() == 1) list.SetVisibleRows(13);
             list.SetCount(static_cast<int>(items.size()));
             list.Select(m.state.listIndex);
             // The owner types the search; the field only shows it.
@@ -240,6 +244,7 @@ namespace fusionui::fo76::wheel {
             for (int i = 0; i < cw::kCategories; ++i) tabs.emplace_back(localization::Text(cw::CategoryLabel(static_cast<cw::Category>(i))));
             fusionui::fo76::TabBar(tabs, static_cast<int>(m.state.category), {}, "Left)", "Right)");
             fusionui::fo76::InventoryPanel(Side::Other, panel, items, list, true, Nav{});
+            styles::menus::WheelHit().row = fusionui::fo76::PanelRowAtMouse(Side::Other, panel, list);
             if (items.empty()) ShadowText(1345.0F, 330.0F, 25.0F, localization::Text(m.noItems), theme::Hud(theme::Ink));
         }
 

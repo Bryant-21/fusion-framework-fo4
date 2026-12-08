@@ -34,11 +34,14 @@ namespace fusionui::fo76 {
     using fusionui::screens::PipBoyResult;
     ListResult InventoryPanel(Side side, const Panel& panel, std::span<const Item> items, ListModel& model, bool focused,
                               const Nav& nav, bool prices = false);
+    // The row of an InventoryPanel under the mouse, -1 none.
+    int PanelRowAtMouse(Side side, const Panel& panel, const ListModel& model);
     // `leftKey` / `rightKey`: the keyboard captions at the bar's ends; `keys` step the tabs (its pads show on a pad).
     int TabBar(std::span<const std::string> tabs, int selected, std::span<const bool> enabled = {}, std::string_view leftKey = "Z)",
                std::string_view rightKey = "C)", const screens::TabKeys& keys = {});
     float ItemCard(const Item& item, float centerX, float bottom, CardLook look = CardLook::Trade);
-    void EffectLines(std::span<const Effect> effects, float centerX, float bottom);
+    // Lines longer than `maxWidth` wrap.
+    void EffectLines(std::span<const Effect> effects, float centerX, float bottom, float maxWidth = 100000.0F);
     TradeResult TradeMenu(const TradeView& view, const Nav& nav);
     int InspectCard(const Item& item, std::span<const Hint> hints);
     void WorkbenchItems(const fusionui::screens::WorkbenchList& list);

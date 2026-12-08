@@ -3,7 +3,7 @@
 #include "fusionui/Common.h"
 #include "fusionui/GameStyle.h"
 #include "core/StyleFonts.h"
-#include "kit/Localization.h"
+#include "kit/CjkFontFiles.h"
 #include "kit/TextFonts.h"
 #include "fusionui/fo76/Style.h"
 
@@ -38,20 +38,19 @@ namespace fusionui::modern::theme {
 
         // Font Awesome icons plus the arrows, stars and box glyphs the text fonts lack.
         // Font Awesome Solid and Brands share one code point space, so both merge into the text fonts.
-        // Next comes Roboto for the Cyrillic and Latin Extended letters the game-style faces lack, then CJK. `under` fills
-        // the face's gaps ahead of all of them.
+        // Roboto, for the Cyrillic and Latin Extended letters the game-style faces lack, goes ahead of them: Font Awesome maps
+        // every letter up to U+052F to a blank glyph. CJK comes last. `under` fills the face's gaps ahead of all of them.
         std::vector<common::FontMerge> Merge(const std::filesystem::path& iconDir, bool bold, const std::filesystem::path& under) {
             std::vector<common::FontMerge> merge;
             if (!under.empty()) merge.push_back({under});
             if (!iconDir.empty()) {
+                merge.push_back({iconDir / (bold ? "Roboto-Bold.ttf" : "Roboto-Regular.ttf")});
                 merge.push_back({iconDir / "Font_Awesome_7_Free-Solid-900.otf", {0.0F, 0.5F}});
                 merge.push_back({iconDir / "Font_Awesome_7_Brands-Regular-400.otf", {0.0F, 0.5F}});
             }
             merge.push_back({common::WindowsFont(L"seguisym.ttf")});
-            if (!iconDir.empty()) {
-                merge.push_back({iconDir / (bold ? "Roboto-Bold.ttf" : "Roboto-Regular.ttf")});
-                for (const auto& cjk : localization::CjkFonts(bold)) merge.push_back({iconDir / cjk});
-            }
+            if (!iconDir.empty())
+                for (const auto& cjk : localization::CjkFontFiles(bold)) merge.push_back({iconDir / cjk});
             return merge;
         }
 
@@ -61,9 +60,10 @@ namespace fusionui::modern::theme {
             return common::LoadTextFont(file, Merge(iconDir, bold, under), sizeScale);
         }
 
-        // Monospace faces keep their own shape: aligned columns and the terminal look depend on it.
-        ImFont* LoadMono(const std::filesystem::path& file, const std::filesystem::path& iconDir) {
-            return common::LoadFont(file, Merge(iconDir, false, {}));
+        // Monospace faces keep their own shape: aligned columns and the terminal look depend on it. `advance` is the face's
+        // character width over its line height (hhea); DejaVu Sans Mono's letters are scaled to the same column.
+        ImFont* LoadMono(const std::filesystem::path& file, const std::filesystem::path& iconDir, float advance) {
+            return common::LoadMonoFont(file, iconDir / "DejaVuSansMono.ttf", advance / (1233.0F / 2384), Merge(iconDir, false, {}));
         }
 
         ImVec4 Blend(ImU32 a, ImU32 b, float weight) {
@@ -361,7 +361,7 @@ namespace fusionui::modern::theme {
         auto& fonts = current.fonts;
         fonts.body = Load(dir / "Roboto-Regular.ttf", dir);
         fonts.bold = Load(dir / "Roboto-Bold.ttf", dir, true);
-        fonts.mono = LoadMono(dir / "Inconsolata-Medium.ttf", dir);
+        fonts.mono = LoadMono(dir / "Inconsolata-Medium.ttf", dir, 500.0F / 1049);
         const auto& kit = common::CurrentFonts();
         if (!fonts.body) fonts.body = kit.regular ? kit.regular : ImGui::GetIO().Fonts->AddFontDefault();
         if (!fonts.bold) fonts.bold = kit.bold ? kit.bold : fonts.body;
@@ -373,7 +373,7 @@ namespace fusionui::modern::theme {
         if (!condensed.bold) condensed.bold = fonts.bold;
         condensed.card = Load(dir / "BreeSerif-Regular.ttf", dir);
         if (!condensed.card) condensed.card = condensed.body;
-        auto* terminal = LoadMono(dir / "ShareTechMono-Regular.ttf", dir);
+        auto* terminal = LoadMono(dir / "ShareTechMono-Regular.ttf", dir, 540.0F / 1127);
         if (!terminal) terminal = fonts.mono;
         condensed.mono = terminal;
         current.terminal = {terminal, terminal, terminal};
@@ -415,6 +415,8 @@ namespace fusionui::modern::theme {
         default: return current.fonts;
         }
     }
+
+    ImFont* TerminalFont() { return Current().terminal.mono; }
 
     float Scale() {
         const auto scale = Current().scale;

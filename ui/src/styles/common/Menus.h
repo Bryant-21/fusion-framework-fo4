@@ -14,6 +14,14 @@ namespace fusionui::styles::menus {
     screens::mainmenu::SettingsResult DrawSettings(const screens::mainmenu::SettingsPage& page, const fo4::Nav& nav);
     void DrawLoading(const screens::mainmenu::Loading& loading);
     void DrawDeath(const screens::death::Model& model, float alpha);
+    inline screens::wheel::Hit& WheelHit() { return common::ContextSlot<screens::wheel::Hit>(); }
+    // The quick inventory's scroll: remembered under a free pointer, else it follows the selected row alone.
+    struct QuickScroll { core::ListModel rows; };
+    inline core::ListModel& QuickRows(const screens::wheel::Model& model) {
+        auto& rows = common::ContextSlot<QuickScroll>().rows;
+        if (!model.pointer) rows = {};
+        return rows;
+    }
     void DrawWheel(const screens::wheel::Model& model, float alpha);
     void QuickInventory(const screens::wheel::Model& model, float x, float width, ImU32 ink, ImU32 accent);
     void DrawRadial(const screens::wheel::Model& model, float alpha);

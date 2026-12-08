@@ -27,10 +27,10 @@ namespace fusionui::localization {
     std::string NativeName(std::string_view code)
     {
         // Fallout 4's sLanguage codes ("cn" is Traditional Chinese) plus community tables.
-        static constexpr std::array<std::pair<std::string_view, std::string_view>, 12> names{{
+        static constexpr std::array<std::pair<std::string_view, std::string_view>, 13> names{{
             {"en", "English"}, {"de", "Deutsch"}, {"fr", "Français"}, {"it", "Italiano"}, {"es", "Español"},
             {"esmx", "Español (México)"}, {"pl", "Polski"}, {"ptbr", "Português (Brasil)"}, {"ru", "Русский"},
-            {"ja", "日本語"}, {"cn", "繁體中文"}, {"zhhans", "简体中文"},
+            {"ja", "日本語"}, {"cn", "繁體中文"}, {"zhhans", "简体中文"}, {"ko", "한국어"},
         }};
         for (const auto& [key, name] : names)
             if (key == code) return std::string{name};

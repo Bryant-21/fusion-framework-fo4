@@ -215,6 +215,7 @@ namespace fusionui::styles::menus {
                     const auto [ex, ey] = kFo4CrossCells[static_cast<std::size_t>(i)];
                     const auto origin = CrossPoint(ex, ey), center = CrossPoint(ex + 28.25F, ey + 27.5F);
                     const float size = kFo4CrossEntry * kScale;
+                    if (controls::Hover({origin.x, origin.y, size, size})) WheelHit().slot = i;
                     // bUseShadedBackground: the engine darkens the entry's bounds.
                     Box(origin.x, origin.y, size, size, core::framebacking::Fo4Shade(Fade(ink, alpha)));
                     if (!slot.name.empty()) Silhouette(slot, center.x, center.y, 32 * kScale, ink);  // HotkeyIcons_6 art spans ~31 of 54
@@ -256,11 +257,12 @@ namespace fusionui::styles::menus {
         const int selected = model.state.selected;
         if (list) {
             const float slide = skyrim ? core::menus::MenuFrame(core::menus::SkyrimFavoritesSlide, model.state.openAge) : 0;
-            const float x = (skyrim ? 430.0F : 72.0F) + slide, top = skyrim ? 454.0F : 300.0F, width = skyrim ? 340.0F : 420.0F;
-            frames::Panel(x - 15, top - 38, width + 30, skyrim ? 245.0F : 360.0F, slotInk);
+            const bool scrolls = skyrim && !model.pointer;
+            const float x = (skyrim ? 430.0F : 72.0F) + slide, top = scrolls ? 454.0F : skyrim ? 270.0F : 300.0F, width = skyrim ? 340.0F : 420.0F;
+            frames::Panel(x - 15, top - 38, width + 30, scrolls ? 245.0F : skyrim ? 391.0F : 360.0F, slotInk);
             const auto tab = model.tab == "FAVORITES" ? localization::Text("Favorites") : localization::Text(model.tab);
             Text(x + width, top - 31, 20, tab, slotAccent, kit::Align::Right, true, width);
-            const int first = skyrim ? std::max(0, selected) - 3 : 0, visible = skyrim ? 7 : 12;
+            const int first = scrolls ? std::max(0, selected) - 3 : 0, visible = scrolls ? 7 : 12;
             float y = top;
             for (int row = 0; row < visible; ++row) {
                 const int index = first + row;
@@ -269,6 +271,7 @@ namespace fusionui::styles::menus {
                 if (index >= 0 && index < rules::kSlots) {
                     const auto& slot = model.slots[static_cast<std::size_t>(index)];
                     const auto color = Fade(active ? slotAccent : slotInk, active ? 1.0F : 0.6F);
+                    if (controls::Hover({x, y, width, height})) WheelHit().slot = index;
                     if (active) {
                         Line(x, y + height - 1, x + width, y + height - 1, color);
                         if (skyrim) frames::Diamond(x + width + 8, y + height / 2, 4, color);
@@ -296,6 +299,7 @@ namespace fusionui::styles::menus {
                 const auto color = Fade(active ? slotAccent : slotInk, phase * (active ? 1.0F : 0.6F));
                 const auto [cx, cy] = core::menus::kStarfieldCrossCenters[static_cast<std::size_t>(i)];
                 const float x = 640 + cx / 1.5F, y = 360 + cy / 1.5F;
+                if (controls::Hover({x - 26, y - 26, 52, 52})) WheelHit().slot = i;
                 Box(x - 26, y - 26, 52, 52, Fade(modern::theme::Backdrop(IM_COL32(16, 27, 39, 220)), alpha * dim * phase));
                 if (active) { Box(x - 26, y - 26, 2, 52, color); kit::Canvas()->AddRect(At(x - 26, y - 26), At(x + 26, y + 26), color, 0, 0, Px(1)); }
                 if (!slot.name.empty()) Silhouette(slot, x, y - 2, 30.0F, color);
@@ -329,12 +333,17 @@ namespace fusionui::styles::menus {
         if (model.state.search.empty()) Text(x + 20, header + 31, 15, localization::Text("Search"), Fade(ink, 0.45F), kit::Align::Left, false, width - 40);
         else Text(x + 20, header + 31, 15, model.state.search + "_", ink, kit::Align::Left, false, width - 40);
         const int count = static_cast<int>(model.rows.size()), visible = static_cast<int>((bottom - top) / 30);
-        const int first = std::clamp(model.state.listIndex - visible + 1, 0, std::max(0, count - visible));
+        auto& list = QuickRows(model);
+        list.SetVisibleRows(visible);
+        list.SetCount(count);
+        list.Select(model.state.listIndex);
+        const int first = list.First();
         if (!count) Text(x + width / 2, top + 12, 18, localization::Text(model.noItems), ink, kit::Align::Center, false, width - 25);
         for (int i = first; i < count && i < first + visible; ++i) {
             const auto& row = model.rows[static_cast<std::size_t>(i)];
             const float y = top + (i - first) * 30;
             const bool active = i == model.state.listIndex;
+            if (controls::Hover({x + 8, y, width - 16, 30})) WheelHit().row = i;
             if (active) { Box(x + 8, y, width - 16, 28, Fade(accent, 0.15F)); Line(x + 8, y + 28, x + width - 8, y + 28, accent); }
             float left = x + 15;
             if (row.equipped) { Icon("item.equipped", left + 5, y + 13, 12, ink); left += 20; }
@@ -357,6 +366,9 @@ namespace fusionui::styles::menus {
         const int selected = model.state.selected;
         const bool inverted = family == Family::Fallout4 || family == Family::Starfield;  // their highlight is solid, its text black
         constexpr float kHalf = 3.14159265F / rules::kSlots;
+        const auto mouse = ImGui::GetMousePos(), middle = At(kCx, kCy);
+        if (const float r = std::hypot(mouse.x - middle.x, mouse.y - middle.y); r >= Px(kIn) && r <= Px(kOut))
+            WheelHit().slot = rules::Sector(mouse.x - middle.x, mouse.y - middle.y);
         Disc(kDisc, backdrop);
         for (int i = 0; i < rules::kSlots; ++i) {
             const auto& slot = model.slots[static_cast<std::size_t>(i)];

@@ -56,6 +56,8 @@ namespace fusionui::modern::theme {
     // fonts, so consumers shipping an older asset set remain usable.
     void LoadFonts(const std::filesystem::path& fontDir);
     const Fonts& CurrentFonts();
+    // Share Tech Mono in every style.
+    ImFont* TerminalFont();
 
     // Rebuilds the style for this UI scale (common::UiScale()). Cheap to call every
     // frame: it only rebuilds when the scale changes or the kit replaced the style.

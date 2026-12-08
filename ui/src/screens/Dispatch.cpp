@@ -207,7 +207,10 @@ namespace fusionui::screens::wheel {
         return fusionui::fo76::wheel::FactsOf(model);
     }
 
+    Hit Pointed() { return styles::menus::WheelHit(); }
+
     void Draw(const Model& model, float alpha) {
+        styles::menus::WheelHit() = {};
         const auto family = modern::theme::CurrentAppearance().family;
         if (model.radial && family == modern::theme::Family::Fallout76) return fusionui::fo76::wheel::Draw(model, alpha);
         if (model.radial) return styles::menus::DrawRadial(model, alpha);
