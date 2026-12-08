@@ -13,8 +13,8 @@ namespace fusionui::core::pauserows {
         bool operator==(const Wanted&) const = default;
     };
 
-    // The pause or title list as the last full walk left it. The menu's script rebuilds the list without telling anyone,
-    // and a rebuilt list has lost our rows, so looking at only those tells whether the walk must run again.
+    // The menu's script rebuilds its list without telling anyone, and a rebuilt list has lost our rows. Checking only those
+    // tells whether the full walk must run again.
     class Settled {
     public:
         void Store(const void* movie, std::uint32_t count, std::vector<Wanted> wanted, std::vector<std::optional<std::uint32_t>> at) {
@@ -25,7 +25,6 @@ namespace fusionui::core::pauserows {
         }
         void Clear() { movie_ = nullptr; }
 
-        // isOurs(index, id): the row at `index` is still our row `id`.
         template <class IsOurs>
         bool Holds(const void* movie, std::uint32_t count, const std::vector<Wanted>& wanted, IsOurs isOurs) const {
             if (!movie_ || movie != movie_ || count != count_ || wanted != wanted_) return false;

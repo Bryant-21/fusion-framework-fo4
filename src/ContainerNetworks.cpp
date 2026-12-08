@@ -60,7 +60,6 @@ struct Pool {
 
     Mirror mirror;
 
-    // Members changed since the queued reconcile was scheduled; a burst of events costs one pass over them.
     std::vector<std::uint32_t> pending;
     bool                       reconcile_queued = false;
 };
@@ -76,7 +75,6 @@ public:
     // Grows only at kGameDataReady, before any save loads, so queued tasks may hold an index.
     std::vector<Pool> pools;
 
-    // Network members the open bench read (BuildSharedContainer), reconciled when it closes.
     std::vector<std::uint32_t> bench_sources;
 
     int  syncing_depth = 0;
@@ -428,7 +426,6 @@ bool bounce_over_limit(const Pool& pool, RE::TESObjectREFR* ref, const StackMap&
     return bounced;
 }
 
-// The mirror rules (ContainerNetworkMirror.h) read and change real inventories through this.
 struct EngineWorld {
     Pool& pool;
 
@@ -626,8 +623,7 @@ void poll_hover()
     const auto form_id = ref->GetFormID();
     register_member(form_id, false);
 
-    // On every poll, not only when the crosshair arrives: the shared state can move while it rests here. A member
-    // already pushed at the current state costs nothing.
+    // On every poll: the shared state can move while the crosshair rests here.
     if (auto* pool = pool_of_member(form_id); pool && !current(pool->mirror, form_id)) {
         run_reconcile(*pool, std::array{ form_id });
     }
@@ -894,8 +890,7 @@ void NoteBenchSource(std::uint32_t form_id)
 void OnPreSave()
 {
     for (auto& pool : Context::get().pools) {
-        // Queued changes, and spending from the home or a loaded workshop that raised no event, can move the shared state
-        // past members that were current; then a full pass, whose pushes all follow its pulls.
+        // Queued changes and spending that raised no event can move the shared state past members that were current.
         run_reconcile(pool, pool.pending);
         if (std::ranges::any_of(pool.mirror.members, [&](auto form_id) { return !current(pool.mirror, form_id); })) {
             run_reconcile(pool, pool.mirror.members);

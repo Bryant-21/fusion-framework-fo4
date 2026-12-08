@@ -6,9 +6,8 @@
 #include <vector>
 
 namespace fusionfixes::storyscope {
-// Condition heads to the quest that owns them. Almost every evaluation the hooks see is a package, perk or effect whose
-// head owns nothing, so one bit per hashed head (16 to 32 bits per head, about 3-6% false hits) answers those before the
-// map is searched.
+// Almost every evaluation the hooks see is of a head that owns nothing; the bit filter answers those without a map
+// search.
 template <class Head, class Quest>
 class Owners {
 public:
@@ -27,7 +26,6 @@ public:
         for (const auto& owner : owners_) Mark(owner.first);
     }
 
-    // The quest to supply: only when the caller gave none and the list has one owner.
     Quest MissingScope(std::type_identity_t<Head> head, std::type_identity_t<Quest> callerScope) const
     {
         if (callerScope) return nullptr;

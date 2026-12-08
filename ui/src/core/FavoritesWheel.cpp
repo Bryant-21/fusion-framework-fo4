@@ -70,32 +70,8 @@ namespace fusionui::core::wheel {
 
     bool Pointer::OnRing() const { return reach > kPointerRadius && std::hypot(x, y) >= kRingStart; }
 
-    int RingTab(float x, float y, int count) {
-        if (count <= 0) return -1;
-        constexpr float kTurn = 2.0F * std::numbers::pi_v<float>;
-        // Clockwise from straight up, shifted half a tab so tab 0 is centred there.
-        float turn = std::atan2(x, -y) / kTurn + 0.5F / static_cast<float>(count);
-        turn -= std::floor(turn);
-        return std::min(count - 1, static_cast<int>(turn * static_cast<float>(count)));
-    }
-
     float RingTabAngle(int tab, int count) {
         return -std::numbers::pi_v<float> / 2 + 2.0F * std::numbers::pi_v<float> * static_cast<float>(tab) / static_cast<float>(std::max(count, 1));
-    }
-
-    int RingDwell::Advance(int hovered, float seconds) {
-        if (hovered != tab) {
-            tab = hovered;
-            held = 0.0F;
-            return -1;
-        }
-        if (tab < 0) return -1;
-        held += seconds;
-        if (held < kDwell) return -1;
-        const int fired = tab;
-        tab = -1;
-        held = 0.0F;
-        return fired;
     }
 
     int StepWheel(int current, int delta, int count) { return count <= 0 ? 0 : ((current + delta) % count + count) % count; }

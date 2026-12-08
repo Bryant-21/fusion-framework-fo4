@@ -152,7 +152,6 @@ namespace fusionui::fo76 {
         bool Fo76Inks();
     }
 
-    // Menus and the HUD share one shadow.
     inline constexpr DropShadow kTextShadow = kShadow, kIconShadow = kShadow;
 
     // The y that sets fo4::Text capitals of `size` centred in [top, top + height] (Roboto Condensed: cap top 444 and cap

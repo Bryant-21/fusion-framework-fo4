@@ -2,8 +2,9 @@
 // Lets one renderer with its own land shader draw dense land (docs/dense-land.md). FusionFramework.dll keeps the hooks, the
 // file, the heights and the grass; the drawer gets each quadrant. Get it with
 //   GetProcAddress(GetModuleHandleW(L"FusionFramework.dll"), "FusionFramework_GetLandDrawerAPI")
-// and call that with kLandDrawerVersion: a DLL without the export, or a null answer, cannot be drawn for. Register before
-// kGameDataReady, on the main thread; F4SEPlugin_Load is fine.
+// and call that with kLandDrawerVersion: a DLL without the export, or a null answer, cannot be drawn for. Call it even when
+// drawing is impossible: the game's shader draws then, while a Fusion Shaders that never calls keeps the land to itself.
+// Register before kGameDataReady, on the main thread; F4SEPlugin_Load is fine.
 #include <RE/T/TESObjectLAND.h>
 
 #include <cstddef>
@@ -13,10 +14,10 @@ namespace fusionframework::denseland {
 struct LandVertex;  // src/terrain/DenseLandCore.h, which a drawer compiles in (fusionframework_use_denseland_core)
 
 // Changes with anything below, LandVertex or the vertex and index order of a quadrant.
-inline constexpr std::uint32_t kLandDrawerVersion = 1;
+inline constexpr std::uint32_t kLandDrawerVersion = 2;
 
 struct DrawerSettings {
-    bool land = false;    // the drawer draws; off, the game's shader does when [DenseLand] is on
+    bool land = false;    // the drawer draws; off leaves dense land to the game's shader. Settled before kGameDataReady
     bool colors = false;  // the file's vertex colours
     bool grass = false;   // the file's grass; off keeps the ground textures' grass
     float grassDensity = 1.0f;
@@ -41,7 +42,7 @@ using GrassSink = void (*)(void* context, const RE::TESGrass* grass, const std::
 
 // Any thread that loads land, except acceptFile (inside Register).
 struct LandDrawer {
-    // False leaves the file to the game's shader; a file without a bank (bankBytes 0) is then not used at all.
+    // False leaves the file to the game's shader, which cannot draw one without a material bank (bankBytes 0).
     bool (*acceptFile)(const void* file, const wchar_t* path, const char* worldspace, const std::byte* bank, std::size_t bankBytes);
     // The four raw patches of a cell; false keeps the game's land and grass there.
     bool (*acceptCell)(std::int32_t x, std::int32_t y, const std::byte* bank, std::size_t bankBytes, const std::byte* patches, std::size_t patchesBytes);
@@ -52,11 +53,11 @@ struct LandDrawer {
 };
 
 struct LandDrawerAPI {
-    // True when Data/Terrain has a file the drawer accepts. The first drawer stays for the session.
+    // True when [DenseLand] bEnabled is on and Data/Terrain has a file the drawer accepts. The first drawer stays for the session.
     bool (*registerDrawer)(const LandDrawer& drawer);
     // Applies to land and grass built from now on; the caller rebuilds what is loaded.
     void (*configure)(const DrawerSettings& settings);
-    // The accepted file of a worldspace, or null; always null when the land hook is not in.
+    // The file a worldspace's land is drawn from, by the drawer or the game's shader; null when the land hook is not in.
     const void* (*fileOf)(const RE::TESWorldSpace* world);
     bool (*hasCell)(const void* file, std::int32_t x, std::int32_t y);
     bool (*grassHooked)();

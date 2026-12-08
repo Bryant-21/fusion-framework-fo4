@@ -151,7 +151,7 @@ namespace fusionui::fo4 {
         float pad = 8.0F;  // backdrop edge to content on all four sides (12 px at 1080p)
         float glyphRadius = 10.0F;  // the stock icon field: $Controller_Buttons at 20, the PC key's size
         std::optional<bool> gamepad;  // overrides the active device
-        bool interactive = true;      // false: the mouse neither hovers nor clicks it
+        bool interactive = true;
     };
     // Button-hint bar centred on style.centerX at stage y `y` (FO4 container 655, barter 688, pause 650).
     // Returns the index of a hint the mouse clicked, or -1.

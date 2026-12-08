@@ -1,7 +1,6 @@
 #pragma once
-// The engine-free core of a container network: the shared state, what each member held when last read, and the pull
-// and push rules that keep a member from duplicating or losing items. Reading and changing a real inventory is the
-// World's job, so the rules run unchanged against a model in fusionframework_networks_tests. A World provides:
+// The engine-free half of a container network, so fusionframework_networks_tests can run its rules on a model.
+// A World provides:
 //   const char* Name()                                     for log lines
 //   std::vector<std::uint32_t> KeptCurrent()               members every pass reconciles besides its triggers
 //   std::optional<StackMap> Read(std::uint32_t id)         live stacks; nullopt once the reference no longer resolves
@@ -22,7 +21,6 @@
 
 namespace fusionframework::networks {
 
-// A stack: the base object plus the encoded extra data that makes same-object stacks different items.
 struct StackKey {
     std::uint32_t          base = 0;
     std::vector<std::byte> extra;
@@ -46,7 +44,7 @@ using StackMap = std::map<StackKey, std::int64_t>;
 
 struct Mirror {
     StackMap shared;
-    // Bumped by every change to `shared`; `changed` holds the version that last moved each base object.
+    // `changed` holds the `version` that last moved each base object.
     std::uint64_t                          version = 0;
     std::map<std::uint32_t, std::uint64_t> changed;
     std::map<std::uint32_t, StackMap>      last_known;
@@ -55,7 +53,6 @@ struct Mirror {
     std::vector<std::uint32_t>             members;
 };
 
-// Pushed since the shared state last moved: nothing to catch up on.
 inline bool current(const Mirror& mirror, std::uint32_t form_id)
 {
     const auto it = mirror.mirrored.find(form_id);
@@ -75,9 +72,8 @@ inline StackMap diff(const StackMap& to, const StackMap& from)
     return out;
 }
 
-// How much of `live` the shared state already accounts for. Seeds last_known when adopting a container. After a load, a
-// box still holding last session's mirror would be adopted twice and double the shared state. Seeding the overlap
-// leaves only the player's actual deposit.
+// Seeds last_known when a container is adopted: after a load, a box still holding last session's mirror would
+// otherwise double the shared state.
 inline StackMap mirror_overlap(const StackMap& live, const StackMap& shared)
 {
     StackMap out;
@@ -169,11 +165,8 @@ inline void pull_into_shared(Mirror& mirror, const StackMap& delta)
     }
 }
 
-// Drops operations that only swap which variant of a base object a member holds, where the shared state has not moved
-// for it since the member was last mirrored. A stack pushed through apply() and read back can encode to different
-// bytes and look like remove-one/add-one forever. The member's mirror version tells that from a real swap: re-encoding
-// cannot change the shared state, but a swap must. Dropping a real swap leaves members holding different items while
-// shared counts one.
+// A stack pushed and read back can encode to different bytes and look like remove-one/add-one forever. Re-encoding
+// never moves the shared state but a real swap does, so only swaps the shared state has not moved for are dropped.
 inline void absorb_rekeys(StackMap& ops, const Mirror& mirror, std::uint32_t form_id)
 {
     const auto mirrored = mirror.mirrored.find(form_id);
@@ -236,15 +229,14 @@ void pull_member(Mirror& mirror, World& world, std::uint32_t form_id, StackMap l
     it->second = std::move(live);
 }
 
-// Right after pull_member read the member in the same pass, so last_known is what it holds now.
+// Only right after pull_member in the same pass: last_known must be what the member holds now.
 template <class World>
 void push_member(Mirror& mirror, World& world, std::uint32_t form_id)
 {
     const auto& live = mirror.last_known[form_id];
     auto        ops  = diff(mirror.shared, live);
 
-    // Never remove what the network merely refuses to hold. It is absent from the shared inventory, so the diff wants it
-    // gone, but removing it destroys it. Only pre-network contents reach here. pull_member bounces later deposits.
+    // What the network refuses to hold is missing from the shared state, so the diff would remove and destroy it.
     std::erase_if(ops, [&](const auto& entry) {
         return entry.second < 0 && !world.Keeps(entry.first.base);
     });
@@ -263,13 +255,10 @@ void push_member(Mirror& mirror, World& world, std::uint32_t form_id)
     mirror.mirrored[form_id] = mirror.version;
 }
 
-// Reconciles the triggers and the World's kept-current members, each once; every other member keeps what it was last
-// pushed until a pass includes it, so one change costs the same however many members the network has.
+// Other members wait for a pass that includes them, so a change costs the same however many there are.
 template <class World>
 void reconcile(Mirror& mirror, World& world, std::span<const std::uint32_t> triggers)
 {
-    // The triggers go first so the transfer that scheduled this pass is folded
-    // into the shared state before anything is mirrored out of it.
     std::vector<std::uint32_t> order;
     const auto add = [&](std::uint32_t form_id) {
         if (std::ranges::find(order, form_id) == order.end() &&

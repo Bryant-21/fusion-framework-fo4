@@ -201,8 +201,7 @@ namespace fusionui::core::hudlayout {
         Id id;
         float dx, dy;
     };
-    // Fallout 3 / New Vegas lifts its right column to the left one: AP's rule level with HP's, the CND bracket level with
-    // the compass's, and what stacks above AP with it (1.5 stage units to the FO3 / NV unit).
+    // The Fallout 3 / New Vegas right column, lifted level with the left one.
     inline constexpr std::array<Moved, 9> kMoved{{
         {Family::Pipboy3000, Id::Ap, 0, -30},
         {Family::Pipboy3000, Id::Grenades, 0, -30},
@@ -215,7 +214,6 @@ namespace fusionui::core::hudlayout {
         {Family::Pipboy3000, Id::Weapon, 0, -13.5F},
     }};
     inline constexpr int kLayoutVersion = 2;
-    // A transform read from a layout of `version` for today's default places.
     Transform Migrated(Family family, Id id, Transform t, std::int64_t version);
 
     // hud_layout.toml: [<family>.<component>] tables, user presets in [presets.<name>.<family>.<component>]; each family

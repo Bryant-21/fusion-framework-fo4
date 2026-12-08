@@ -91,8 +91,7 @@ namespace fusionui::core::iconruns {
         }
     }
 
-    // Each stretch of runs that shares a colour, with the tint it draws in: the run's own colour at the caller's alpha, or
-    // the caller's tint. Icons keep their layers in drawing order, so a later colour lies over an earlier one.
+    // Runs keep their drawing order, so a later colour lies over an earlier one.
     template <class Draw>
     void ForEachColor(std::span<const screens::hud::IconRun> runs, ImU32 tint, Draw draw) {
         for (std::size_t start = 0; start < runs.size();) {

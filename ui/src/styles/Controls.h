@@ -13,7 +13,6 @@ namespace fusionui::styles::controls {
     struct Rect { float x, y, width, height; };
     inline bool Hover(Rect rect) { return ImGui::IsMouseHoveringRect(At(rect.x, rect.y), At(rect.x + rect.width, rect.y + rect.height)); }
     inline bool Click(Rect rect) { return Hover(rect) && ImGui::IsMouseClicked(ImGuiMouseButton_Left); }
-    // A hint the cursor is on: highlighted, and claimed so an overlay's bar gets the click (common::ClaimPointer).
     inline bool HoverHint(Rect rect) {
         if (!Hover(rect)) return false;
         common::ClaimPointer(At(rect.x, rect.y), At(rect.x + rect.width, rect.y + rect.height));

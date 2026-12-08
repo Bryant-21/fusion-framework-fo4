@@ -185,7 +185,7 @@ private:
             Report(Format("{} could not be written. Undo last load puts your settings back.", result.file), w::Tone::Error);
             break;
         }
-        // The HUD layers keep the saved layout in memory; drop it so they read the loaded file.
+        // The HUD layers keep the saved layout in memory.
         if (result.error == LoadError::None || result.error == LoadError::WriteFailed)
             fusionui::fo4::hud::layout::SetFile(fusionui::fo4::hud::layout::File());
     }

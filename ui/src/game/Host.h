@@ -39,10 +39,9 @@ namespace fusionui::game {
         [[nodiscard]] bool Available() const { return available_; }
         [[nodiscard]] std::uint32_t ActiveDevice();
         void SetCursor(float x, float y);
-        // Render thread, from an overlay's render: its clickable under the cursor this frame (claimPointer).
+        // Render thread.
         void ClaimPointer(FUSIONUI_ClientId id, float x0, float y0, float x1, float y1);
-        // A left press with no modal up: true when the cursor is on a clickable an overlay claimed, which then gets
-        // the press, and its release from ReleaseClick, instead of the game.
+        // A left press with no modal up: true when an overlay claimed it, so the game must not see it.
         bool ClaimClick();
         void ReleaseClick();
         [[nodiscard]] bool WantsGameState();

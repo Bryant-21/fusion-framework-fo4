@@ -7,11 +7,11 @@
 namespace fusionfixes {
     // FusionFramework.toml [Fixes] and [Precombines], read once at plugin load (every key requires a restart).
     struct Settings {
-        bool scaleformFastStrings = true;
-        bool streamerTombstoneRebuild = true;
-        bool streamerColdListFix = true;
-        bool streamerAtomicSignal = true;
-        bool bsFilePrefetchLifetime = true;
+        bool scaleformFastStrings = false;
+        bool streamerTombstoneRebuild = false;
+        bool streamerColdListFix = false;
+        bool streamerAtomicSignal = false;
+        bool bsFilePrefetchLifetime = false;
         bool scaleformFirstInit = true;
         bool autoCalcHealth = true;
         bool combatAttackLocation = true;

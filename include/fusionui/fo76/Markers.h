@@ -1,7 +1,6 @@
 #pragma once
-// The fo76 style's quest, target and pet markers, shared by the HUD (compass, world markers, quest tracker) and the map,
-// so each case draws the same art everywhere and under every colour scheme. Header-only: every client draws with its
-// own copy, and the framework DLL exports nothing new for it.
+// The fo76 style's quest, target and pet markers, shared by the HUD and the map. Header-only, so the DLL exports
+// nothing for them.
 #include "fusionui/fo76/Theme.h"
 
 #include <imgui.h>
@@ -29,16 +28,14 @@ namespace fusionui::fo76::markers {
         Paw,             // a pet
     };
 
-    // Compass and map pins: main quests take squares, every other quest diamonds.
     constexpr Shape Pin(bool mainQuest, bool door, bool pet = false) {
         if (pet) return Shape::Paw;
         if (mainQuest) return door ? Shape::DoorSquare : Shape::CompassSquare;
         return door ? Shape::DoorDiamond : Shape::CompassDiamond;
     }
 
-    // `light` is the pin ink, `gold` the world-marker body and the door's edging, `centre` its lit middle. Ring edges
-    // and inner lines are opaque under every scheme: if the scene showed through them, the rings would run together.
-    // They take `dark` softened by the marker's own ink (PinLine, RingLine).
+    // `light` is the pin ink, `gold` the world-marker body and the door's edging, `centre` its lit middle. `dark` stays
+    // opaque: if the scene showed through the ring edges, the rings would run together.
     struct Inks {
         ImU32 light, gold, centre, dark;
     };
@@ -67,7 +64,6 @@ namespace fusionui::fo76::markers {
         default: return {};
         }
     }
-    // The star's middle above its foot, for a label beside it.
     inline constexpr float kStarCentre = -31.25F;
 
     namespace detail {
@@ -78,8 +74,7 @@ namespace fusionui::fo76::markers {
         // Points in art units, clockwise on screen.
         using Outline = std::vector<ImVec2>;
 
-        // `p` moved in by `d[i]` along each edge i (from point i to the next; a negative distance moves it out), with
-        // mitred corners. Inset and original pair point for point, so the strip between them is a quad per edge.
+        // Moves edge i in by `d[i]`, or out when negative. The result pairs with `p` point for point, as Band needs.
         inline Outline Inset(const Outline& p, const std::vector<float>& d) {
             const auto n = p.size();
             const auto line = [&](std::size_t i) {
@@ -99,13 +94,11 @@ namespace fusionui::fo76::markers {
         }
         inline Outline Inset(const Outline& p, float d) { return Inset(p, std::vector<float>(p.size(), d)); }
 
-        // A pin's or door's head (a square or diamond of half size `h` round (0, cy)) from where the stem's left side
-        // meets it, `s` left of the middle, round to the stem's right side.
+        // From the stem's left side round the head to its right; `s` is half the stem's width.
         inline Outline HeadArc(float cy, float h, bool diamond, float s) {
             if (diamond) return {{-s, cy + h - s}, {-h, cy}, {0, cy - h}, {h, cy}, {s, cy + h - s}};
             return {{-s, cy + h}, {-h, cy + h}, {-h, cy - h}, {h, cy - h}, {h, cy + h}, {s, cy + h}};
         }
-        // A head inside its outline: the middle, then the half sizes of its light ring, dark inner line and centre.
         struct Head {
             float cy, lit, hole, centre;
             bool diamond;
@@ -138,7 +131,6 @@ namespace fusionui::fo76::markers {
             ImVec2 P(float x, float y) const { return {at.x + x * unit, at.y + y * unit}; }
             ImU32 C(ImU32 color) const { return Faded(color, alpha); }
 
-            // A square (`diamond` false) or diamond of half size `h` round (cx, cy), corners clockwise from the top.
             std::array<ImVec2, 4> Quad(float cx, float cy, float h, bool diamond) const {
                 if (diamond) return {P(cx, cy - h), P(cx + h, cy), P(cx, cy + h), P(cx - h, cy)};
                 return {P(cx - h, cy - h), P(cx + h, cy - h), P(cx + h, cy + h), P(cx - h, cy + h)};
@@ -147,7 +139,6 @@ namespace fusionui::fo76::markers {
             void Ring(const std::array<ImVec2, 4>& outer, const std::array<ImVec2, 4>& inner, ImU32 color) const {
                 for (int i = 0; i < 4; ++i) list->AddQuadFilled(outer[i], outer[(i + 1) % 4], inner[(i + 1) % 4], inner[i], C(color));
             }
-            // A fan from the middle: the centre-lit fill.
             void Lit(const std::array<ImVec2, 4>& quad, ImU32 middle, ImU32 edge) const {
                 const ImVec2 mid{(quad[0].x + quad[2].x) / 2, (quad[0].y + quad[2].y) / 2};
                 const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
@@ -161,7 +152,6 @@ namespace fusionui::fo76::markers {
                     list->PrimWriteIdx(static_cast<ImDrawIdx>(base + 1 + (i + 1) % 4));
                 }
             }
-            // Dark edge, body ring, dark inner line and a centre lit from `middle` to `body`.
             void Rings(float cx, float cy, float h, bool diamond, ImU32 body, ImU32 middle, ImU32 dark) const {
                 const auto ring = [&](int i) { return Quad(cx, cy, h * kRings[i], diamond); };
                 Ring(ring(0), ring(1), dark);
@@ -170,20 +160,18 @@ namespace fusionui::fo76::markers {
                 Lit(ring(3), middle, body);
             }
             void Rect(float x0, float y0, float x1, float y1, ImU32 color) const { list->AddRectFilled(P(x0, y0), P(x1, y1), C(color)); }
-            // The frame between rectangle `o` and rectangle `i` inside it.
             void Between(const Rectangle& o, const Rectangle& i, ImU32 color) const {
                 Rect(o[0], o[1], o[2], i[1], color);
                 Rect(o[0], i[3], o[2], o[3], color);
                 Rect(o[0], i[1], i[0], i[3], color);
                 Rect(i[2], i[1], o[2], i[3], color);
             }
-            // A light band from `o` in to `i`, edged `e` in gold on both sides.
             void Edged(const Rectangle& o, const Rectangle& i, float e, ImU32 light, ImU32 gold) const {
                 Between(Grown(o, e), o, gold);
                 Between(o, i, light);
                 Between(i, Grown(i, -e), gold);
             }
-            // Filled, or a ring whose hole is `hole` of the radii.
+            // `hole` is a fraction of the radii; 0 fills.
             void Ellipse(float cx, float cy, float rx, float ry, ImU32 color, float hole = 0.0F) const {
                 constexpr int kSides = 16;
                 std::array<ImVec2, kSides> outer, inner;
@@ -197,7 +185,6 @@ namespace fusionui::fo76::markers {
             }
 
             ImVec2 P(ImVec2 p) const { return P(p.x, p.y); }
-            // The strip between an outline and its inset; an edge left in place (no width) draws nothing.
             void Band(const Outline& outer, const Outline& inner, ImU32 color) const {
                 for (std::size_t i = 0, n = outer.size(); i < n; ++i) {
                     const auto j = (i + 1) % n;
@@ -211,9 +198,7 @@ namespace fusionui::fo76::markers {
                 std::ranges::transform(p, points.begin(), [this](ImVec2 q) { return P(q); });
                 list->AddConcavePolyFilled(points.data(), static_cast<int>(points.size()), C(color));
             }
-            // The stem's light below a head: `inner` points `left` (the stem's left side, low) and `left + 1` (where it
-            // meets the head), their match `right - 1` and `right`, and a diamond's lowest corner between them, so it
-            // meets the head's light ring edge to edge.
+            // In `inner`, `left` and `left + 1` run up the stem's left side to the head, `right - 1` and `right` down its right.
             void StemLight(const Outline& inner, std::size_t left, std::size_t right, const Head& head, ImU32 light) const {
                 Outline core{inner[left], inner[left + 1]};
                 if (head.diamond) core.push_back({0, head.cy + head.lit});
@@ -230,8 +215,7 @@ namespace fusionui::fo76::markers {
         };
     }
 
-    // `at` in pixels, `unit` pixels per art unit (Bounds gives the art's size). `hollow`: a pin's or door's head, and the door, are dark
-    // inside their outlines.
+    // `unit`: pixels per art unit. `hollow` darkens a pin's or door's inside.
     inline void Draw(ImDrawList* list, Shape shape, ImVec2 at, float unit, const Inks& inks, float alpha = 1.0F, bool hollow = false) {
         const detail::Pen pen{list, at, unit, alpha};
         const ImU32 inside = hollow ? inks.dark : 0;
@@ -244,8 +228,7 @@ namespace fusionui::fo76::markers {
             list->AddQuadFilled(quad[0], quad[1], quad[2], quad[3], pen.C(inks.light));
             return;
         }
-        // Stemmed art is one piece: a single edge runs round head and stem, and the light runs unbroken from the stem
-        // into the head, so the head never reads as a separate badge on a stick.
+        // One outline round head and stem, so the head never reads as a badge on a stick.
         case Shape::CompassSquare:
         case Shape::CompassDiamond: {
             const bool diamond = shape == Shape::CompassDiamond;
@@ -265,7 +248,6 @@ namespace fusionui::fo76::markers {
         }
         case Shape::DoorSquare:
         case Shape::DoorDiamond: {
-            // Door frame, stem and head in one gold edge; the door itself stays see-through.
             const bool diamond = shape == Shape::DoorDiamond;
             constexpr float e = 0.45F, w = 10.775F + e, top = -28.3F - e, bottom = e, s = 0.85F + e;
             const float lit = diamond ? 6.88F : 5.1F;
@@ -289,7 +271,6 @@ namespace fusionui::fo76::markers {
             return;
         }
         case Shape::Star: {
-            // The stem runs up into the star's lower notch, one gold edge round both.
             constexpr float s = 0.725F;
             detail::Outline light;
             for (int i = 0; i < 10; ++i) {
@@ -301,7 +282,7 @@ namespace fusionui::fo76::markers {
                     continue;
                 }
                 const ImVec2 q = light.back();
-                const float y = q.y + (q.x - s) / q.x * (p.y - q.y);  // where the notch's sides cross the stem
+                const float y = q.y + (q.x - s) / q.x * (p.y - q.y);
                 light.insert(light.end(), {ImVec2{s, y}, ImVec2{s, 0}, ImVec2{-s, 0}, ImVec2{-s, y}});
             }
             pen.Band(detail::Inset(light, -0.45F), light, inks.gold);

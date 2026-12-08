@@ -96,10 +96,6 @@ namespace fusionui::core::inventory {
         return weight == 0 ? "0" : FormatNumber(std::round(value / weight), 0);
     }
 
-    inline std::string FormatWeight(double carried, double capacity) {
-        return FormatNumber(carried) + " / " + FormatNumber(capacity);
-    }
-
     // Condition 0..2 fills a dim bar (0..1) from the right, then a bright bar over it (1..2).
     struct ConditionFill {
         float dim = 0.0F;

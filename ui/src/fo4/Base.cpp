@@ -193,7 +193,7 @@ namespace fusionui::fo4 {
 
     void BeginMenu(const char* id, float dim, StageSize stage) {
         BeginLayer(id, stage, ImGuiWindowFlags_NoScrollWithMouse);
-        // One text shadow per style across every menu. FO4 (London too) draws menu text bare; the others keep their one shadow.
+        // Fallout 4 (London too) draws menu text bare.
         using styles::hudDraw::TextShadow;
         auto& shadow = styles::hudDraw::CurrentTextShadow();
         ShadowsBeforeMenus().push_back(shadow);

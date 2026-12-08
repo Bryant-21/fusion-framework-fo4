@@ -2,7 +2,6 @@
 
 #include "DenseLand.h"
 #include "DenseLandCore.h"
-#include "F4fsDenseLand.h"
 
 #include "../FrameworkToml.h"
 #include "../GameIDs.h"
@@ -11,7 +10,6 @@
 #include "fusionframework/Hooks.h"
 #include "fusionframework/LandDrawer.h"
 #include "fusionframework/Paths.h"
-#include "fusionframework/PluginToml.h"
 
 #include <algorithm>
 #include <atomic>
@@ -33,10 +31,9 @@ constexpr float kMaxAnchorResidual = 256.0f;
 constexpr float kMaxCollisionDeviation = 16.0f;
 constexpr std::size_t kCellCache = 128;
 
-// Whether the game's shader may draw dense land ([DenseLand] bEnabled) and place its grass.
 bool g_stock = false;
-bool g_stockGrass = false;
-bool g_textures = true;
+// A Fusion Shaders that never asks for the drawer interface has dense land of its own.
+std::atomic_bool g_drawerAsked{};
 
 // Set by registerDrawer before any hook, then constant.
 std::optional<LandDrawer> g_drawer;
@@ -97,12 +94,6 @@ std::string Lower(std::string text)
     return text;
 }
 
-// What the drawer draws with, or null while the game's shader draws.
-std::shared_ptr<const DrawerSettings> Drawing()
-{
-    return g_drawerOn.load(std::memory_order_relaxed) ? g_drawerSettings.load(std::memory_order_acquire) : nullptr;
-}
-
 bool DrawerAccepts(const Btd4File& file, const std::filesystem::path& path)
 {
     if (!g_drawer || (!file.UsesExternalMaterials() && !file.HasRawTerrain())) return false;
@@ -161,14 +152,20 @@ const Btd4File* SidecarOf(const RE::TESWorldSpace* world)
     return sidecar;
 }
 
-// The current worldspace's file, if whoever draws now can use it.
-const Btd4File* CurrentSidecar(const DrawerSettings* drawing)
+bool DrawerDraws(const Btd4File* file) { return g_drawerOn.load(std::memory_order_acquire) && g_drawable.contains(file); }
+bool Drawn(const Btd4File* file) { return DrawerDraws(file) || (g_stock && !file->UsesExternalMaterials()); }
+
+struct Source {
+    const Btd4File* file = nullptr;
+    std::shared_ptr<const DrawerSettings> drawing;  // null: the game's shader
+};
+
+Source CurrentSource()
 {
-    if (!drawing && !g_stock) return nullptr;
     const auto* tes = RE::TES::GetSingleton();
     const auto* file = SidecarOf(tes ? tes->worldSpace : nullptr);
-    if (!file) return nullptr;
-    return (drawing ? g_drawable.contains(file) : !file->UsesExternalMaterials()) ? file : nullptr;
+    if (!file || !Drawn(file)) return {};
+    return { file, DrawerDraws(file) ? g_drawerSettings.load(std::memory_order_acquire) : nullptr };
 }
 
 bool DrawerAcceptsCell(const Btd4File& file, const CellData& cell)
@@ -262,7 +259,6 @@ std::optional<LayerSlots> QuadrantLayers(const Btd4File& file, const CellData& c
     return MatchLayers(base ? base->textureSet : nullptr, overlays, layers);
 }
 
-// Hands a quadrant to the game's own land shader, in the engine's vertex format and with its material.
 void DrawStock(RE::BSTriShape& shape, std::vector<LandVertex>& vertices)
 {
     auto* renderer = Renderer();
@@ -283,8 +279,7 @@ void DrawStock(RE::BSTriShape& shape, std::vector<LandVertex>& vertices)
 
 void BuildQuadrant(RE::TESObjectLAND::LoadedLandData& data, std::uint32_t quad)
 {
-    const auto drawing = Drawing();
-    const auto* file = CurrentSidecar(drawing.get());
+    const auto [file, drawing] = CurrentSource();
     const auto cell = file ? CachedCell(*file, data.cellX, data.cellY, drawing.get()) : nullptr;
     if (!cell) return;
     auto* shape = data.geom[quad].get();
@@ -307,7 +302,7 @@ void BuildQuadrant(RE::TESObjectLAND::LoadedLandData& data, std::uint32_t quad)
     bool textures = false;
     if (drawing) {
         if (drawing->colors && !cell->colors.empty()) inputs.colors = cell->colors.data();
-    } else if (g_textures) {
+    } else {
         if (!cell->colors.empty()) inputs.colors = cell->colors.data();
         if (!cell->alphas.empty()) {
             if (const auto slots = QuadrantLayers(*file, *cell, data, quad)) {
@@ -354,7 +349,6 @@ void CreateGeometry(RE::TESObjectLAND::LoadedLandData* data, std::uint32_t quad)
     }
 }
 
-// The grass index of the cell's points that this parameter places in `quadrant`.
 struct Binding {
     const RE::GrassParam* parameter = nullptr;
     std::shared_ptr<const CellData> cell;
@@ -429,25 +423,17 @@ struct PointCursor {
 };
 thread_local PointCursor t_cursor;
 
-// A Fusion Shaders that registers no drawer can be switched to its own dense land while the game runs.
-bool ForeignLand(const RE::TESObjectLAND::LoadedLandData& data)
-{
-    return std::ranges::any_of(data.geom, [](const auto& shape) { return shape && shape->vertexDesc.desc != kLandVertexDesc; });
-}
-
-// The file's points are the cell's whole grass: each quadrant's grass list is served once here, CreateGrass adds every
-// point of a grass straight to the group shape and returns 0, so the engine adds nothing of its own.
+// The file's points are the cell's whole grass: CreateGrass adds them straight to the group shape and returns 0, so the
+// engine adds none of its own.
 std::int32_t GetGrassParameters(const RE::TESObjectLAND* land, std::int32_t quadrant, std::int32_t vertex, RE::TESGrassAreaParam* out, std::uint32_t capacity)
 {
     t_bindingCount = 0;
     const auto* data = land ? land->loadedData : nullptr;
-    const auto drawing = Drawing();
-    if (!(drawing ? drawing->grass : g_stockGrass)) return g_getGrassParameters(land, quadrant, vertex, out, capacity);
-    const auto* file = data && out && capacity && quadrant >= 0 && quadrant < 4 && vertex >= 0 &&
-                               vertex < static_cast<std::int32_t>(kCoarseQuadVertexCount) && (g_drawer || !ForeignLand(*data)) ?
-                           CurrentSidecar(drawing.get()) :
-                           nullptr;
-    const auto cell = file ? CachedCell(*file, data->cellX, data->cellY, drawing.get()) : nullptr;
+    const auto [file, drawing] = data && out && capacity && quadrant >= 0 && quadrant < 4 && vertex >= 0 &&
+                                         vertex < static_cast<std::int32_t>(kCoarseQuadVertexCount) ?
+                                     CurrentSource() :
+                                     Source{};
+    const auto cell = file && (!drawing || drawing->grass) ? CachedCell(*file, data->cellX, data->cellY, drawing.get()) : nullptr;
     if (!cell) return g_getGrassParameters(land, quadrant, vertex, out, capacity);
 
     auto& cursor = t_cursor;
@@ -466,7 +452,6 @@ std::int32_t GetGrassParameters(const RE::TESObjectLAND* land, std::int32_t quad
     return static_cast<std::int32_t>(count);
 }
 
-// The ground that is drawn: the dense heights, or LAND's where the cell kept them.
 const std::vector<float>& GrassApron(const Btd4File& file, const std::shared_ptr<const CellData>& cell, const RE::TESObjectLAND::LoadedLandData& data,
     const DrawerSettings* drawing)
 {
@@ -543,17 +528,12 @@ std::uint32_t CreateGrass(void* manager, const RE::CreateGrassParams& params)
     return g_createGrass(manager, params);
 }
 
-bool F4fsOwnsLand()
-{
-    if (!GetModuleHandleW(L"F4FS.dll")) return false;
-    const auto toml = config::ReadFile(config::PluginTomlPath("F4FS"));
-    return F4fsDrawsDenseLand(toml ? std::optional<std::string_view>{ *toml } : std::nullopt);
-}
+bool Enabled() { return FrameworkToml().LoadShared()->GetBool("DenseLand", "bEnabled", true); }
 
 bool RegisterDrawer(const LandDrawer& drawer)
 {
     // Too late once the files are sorted out; a second renderer never gets land.
-    if (g_discovered) return false;
+    if (g_discovered || !Enabled()) return false;
     g_drawer = drawer;
     DiscoverSidecars();
     return !g_drawable.empty();
@@ -568,7 +548,7 @@ void Configure(const DrawerSettings& settings)
 const void* FileOf(const RE::TESWorldSpace* world)
 {
     const auto* file = g_landHooked.load(std::memory_order_acquire) ? SidecarOf(world) : nullptr;
-    return file && g_drawable.contains(file) ? file : nullptr;
+    return file && Drawn(file) ? file : nullptr;
 }
 
 bool HasCell(const void* file, std::int32_t x, std::int32_t y) { return static_cast<const Btd4File*>(file)->Has(x, y); }
@@ -577,38 +557,36 @@ bool GrassHooked() { return g_grassHooked.load(std::memory_order_acquire); }
 constexpr LandDrawerAPI kDrawerApi{ &RegisterDrawer, &Configure, &FileOf, &HasCell, &GrassHooked };
 }
 
-const LandDrawerAPI* DrawerApi() { return &kDrawerApi; }
+const LandDrawerAPI* DrawerApi(std::uint32_t version)
+{
+    g_drawerAsked = true;
+    return version == kLandDrawerVersion ? &kDrawerApi : nullptr;
+}
 
 void Install()
 {
-    const auto toml = FrameworkToml().LoadShared();
-    const bool enabled = toml->GetBool("DenseLand", "bEnabled", true);
-    if (!enabled && !g_drawer) return;
-    const bool verified = fusionfixes::VerifiedRuntime("dense land").has_value();
-    if (!verified && !g_drawer) return;
-    if (!g_drawer && F4fsOwnsLand()) {
-        spdlog::info("dense land: Fusion Shaders draws it; nothing hooked");
+    if (!Enabled()) return;
+    if (!g_drawerAsked && GetModuleHandleW(L"F4FS.dll")) {
+        spdlog::info("dense land: left to Fusion Shaders; nothing hooked");
         return;
     }
+    g_stock = fusionfixes::VerifiedRuntime("dense land").has_value();
+    if (!g_stock && !g_drawerOn) return;
     DiscoverSidecars();
     for (const auto& [level, text] : g_discoveryLog) spdlog::log(level, "{}", text);
-    g_stock = enabled && verified;
-    if (g_stock ? g_sidecars.empty() : g_drawable.empty()) {
+    if (std::ranges::none_of(g_sidecars, [](const auto& file) { return Drawn(file.get()); })) {
         spdlog::info("dense land: no usable Data/Terrain/*.btd4; nothing hooked");
         return;
     }
-    g_textures = toml->GetBool("DenseLand", "bTextures", true);
-    const bool stockGrass = g_stock && toml->GetBool("DenseLand", "bGrass", true);
     if (!hooks::Install({ RE::ID::TESObjectLAND::CreateGeometry, &CreateGeometry, reinterpret_cast<void**>(&g_createGeometry) }, "dense land")) return;
     g_landHooked = true;
-    spdlog::info("dense land: land hooked (textures {}{})", g_textures ? "on" : "off", g_drawer ? ", Fusion Shaders draws when its dense terrain is on" : "");
-    if (!stockGrass && g_drawable.empty()) return;
+    for (const auto& file : g_sidecars)
+        if (Drawn(file.get())) spdlog::info("dense land: {} draws worldspace {}", DrawerDraws(file.get()) ? "Fusion Shaders" : "the game's shader", file->WorldspaceEditorId());
     const std::array grass{
         hooks::Hook{ ids::DenseLand::CreateGrass, &CreateGrass, reinterpret_cast<void**>(&g_createGrass) },
         hooks::Hook{ ids::DenseLand::GetGrassParameters, &GetGrassParameters, reinterpret_cast<void**>(&g_getGrassParameters) },
     };
     if (!hooks::Install(grass, "dense land grass")) return;
-    g_stockGrass = stockGrass;
     g_grassHooked = true;
     spdlog::info("dense land: grass hooked");
 }
@@ -616,5 +594,5 @@ void Install()
 
 extern "C" __declspec(dllexport) const fusionframework::denseland::LandDrawerAPI* FusionFramework_GetLandDrawerAPI(std::uint32_t version)
 {
-    return version == fusionframework::denseland::kLandDrawerVersion ? fusionframework::denseland::DrawerApi() : nullptr;
+    return fusionframework::denseland::DrawerApi(version);
 }

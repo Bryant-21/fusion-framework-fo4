@@ -110,8 +110,7 @@ inline Standing FromBounds(const Vec3& a_position, const Vec3& a_boundMin, const
     return { a_position, height, radius };
 }
 
-// The floor actors `a_resolve` still finds loaded, in list order. The rest leave the list, so once every actor that stood
-// on a marker has unloaded, refs that load stop checking for them.
+// Drops ids that no longer resolve, so loading refs stop checking once every actor on a marker has unloaded.
 template <class Id, class Resolve>
 auto LoadedFloorActors(std::vector<Id>& a_ids, Resolve&& a_resolve)
 {

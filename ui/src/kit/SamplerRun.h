@@ -2,8 +2,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
-// Brackets draws that need a texture sampler of their own (a bind callback, then a render-state reset). Draws that
-// follow each other in one command buffer share one bind and one reset, because a reset rebinds the whole pipeline.
+// Consecutive draws with the same sampler share one bind and one reset, because a reset rebinds the whole pipeline.
 namespace fusionui::kit {
     inline void BeginSampler(ImDrawList* list, ImDrawCallback bind) {
         auto& commands = list->CmdBuffer;

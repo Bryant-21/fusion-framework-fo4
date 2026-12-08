@@ -1,6 +1,7 @@
 #pragma once
 // The R) choice beside the activate prompt, shared by every B21 mod that lists one. FO4 already has a second
-// activate prompt: a perk's Activate choice turns the rollover into E) default, R) choice. FusionFramework.dll owns the
+// activate prompt: a perk's Activate choice turns the rollover into E) default, R) choice. On a quick-loot list, where R
+// transfers, the choice (a perk's too) is on the player's VATS control. FusionFramework.dll owns the
 // ActivateChoiceListener hooks; they are installed with the first provider. Register at load, main thread.
 #include <cstdint>
 #include <string_view>

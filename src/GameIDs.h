@@ -55,6 +55,14 @@ namespace QuickTrade {
     // AE: Script::ShowBarterMenu's only callee on 1.11.221/240, same body. OG id only in 1.10.163, AE id only in 1.11.x.
     inline constexpr REL::VariantID OpenBarterMenu{ 1391806, 2222699 };
 }
+namespace ActivateChoices {
+    // void HUDQuickContainer::RefreshRolloverIconsFromMappings(): the quick-loot hints' keys, as the HUD is built and after
+    // each remap. The third UIUtils::GetAllButtonsForUserEvent call (the hint of the activate choice) is "Jump"'s.
+    // OG exact_match; AE: HUDQuickContainer::UpdateDisplayObject's same callee, same body.
+    inline constexpr REL::VariantID RefreshQuickLootHints{ 1159721, 2221575 };
+    inline constexpr REL::Offset ChoiceHintCall{ 0x126, 0xD5 };
+    inline constexpr REL::VariantID GetAllButtonsForUserEvent{ 653484, 4483347 };
+}
 namespace CharacterCreation {
     // The chargen sex switch.
     inline constexpr REL::VariantID ChangeSex{ 723837, 2227266 };

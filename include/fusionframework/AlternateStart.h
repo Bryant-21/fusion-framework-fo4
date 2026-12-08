@@ -128,6 +128,14 @@ inline std::string ReplacedIntroPath(std::string_view introPath, std::string_vie
     return std::string{introPath.substr(0, introPath.size() - std::string_view{"Intro.bk2"}.size())} + std::string{video};
 }
 
+constexpr bool IsLegacyVideo(std::string_view path)
+{
+    constexpr std::string_view folder = "B21Legacy";
+    for (std::size_t at = 0; at + folder.size() < path.size(); ++at)
+        if (SameName(path.substr(at, folder.size()), folder)) return true;
+    return false;
+}
+
 struct StartChoice {
     std::string id, label;
 };

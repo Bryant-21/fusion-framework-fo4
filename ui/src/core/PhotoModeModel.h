@@ -103,11 +103,6 @@ namespace fusionui::core::photo {
             return Select(*c, static_cast<int>(found - c->options.begin()));
         }
 
-        std::optional<Change> SetSlider(std::string_view name, float value) {
-            auto* c = Find(name);
-            return c && c->slider ? SetValue(*c, value) : std::nullopt;
-        }
-
         void SetPanel(int index) { panel = std::clamp(index, 0, kPanelCount - 1); }
         // No wrap. True when the panel changed.
         bool Previous() {

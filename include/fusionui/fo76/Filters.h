@@ -16,8 +16,7 @@ namespace fusionui::fo76 {
         float strength = 1.0F;
     };
 
-    // Every HUD text and icon's shadow. The strength makes up for ShadowLayers' few taps: near black at the glyph's
-    // edge, gone 2.5 units out.
+    // The high strength makes up for ShadowLayers' few taps.
     inline constexpr DropShadow kShadow{IM_COL32(0, 0, 0, 255), 45.0F, 2.0F, 2.0F, 1.75F};
 
     // Calls draw(offset in screen px, tint) once per shadow tap. A blurred shadow is approximated by a core

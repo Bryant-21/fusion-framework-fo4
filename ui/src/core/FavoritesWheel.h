@@ -28,18 +28,8 @@ namespace fusionui::core::wheel {
 
     // Several wheels: their named tabs sit on a thin ring outside the slots, tab 0 centred at the top, clockwise.
     inline constexpr float kRingStart = 270.0F, kRingReach = 300.0F;
-    int RingTab(float x, float y, int count);
     // Radians, screen y down.
     float RingTabAngle(int tab, int count);
-    // The pointer has to rest on a tab this long before the wheel switches, so a flick toward an outer slot that
-    // overshoots onto the ring does not change wheels.
-    struct RingDwell {
-        static constexpr float kDwell = 0.4F;
-        int tab = -1;
-        float held = 0.0F;
-        // The tab to switch to once `hovered` (-1 none) has been held for kDwell, else -1.
-        int Advance(int hovered, float seconds);
-    };
     int StepWheel(int current, int delta, int count);
 
     // The selection highlight's alpha `age` seconds after the slot was selected / deselected.

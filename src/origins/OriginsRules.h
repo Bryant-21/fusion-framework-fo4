@@ -1,6 +1,5 @@
 #pragma once
-// Pure rules of the race origins (src/origins/Origins.cpp). No RE:: types; tested by fusionframework_origin_tests.
-// Contract: docs/origins.md. Catalogs are untrusted: a plugin may only hand out its own factions and spells.
+// No RE:: types. Catalogs are untrusted: a plugin may only hand out its own factions and spells (docs/origins.md).
 #include "../music/BattleMusicRules.h"
 
 #include <array>
@@ -30,7 +29,6 @@ inline bool IsValidId(std::string_view id)
     });
 }
 
-// The usable origins of one document, Origins/<plugin>.json; each skipped entry adds a line to `errors`.
 inline std::vector<Definition> Parse(std::string_view plugin, const nlohmann::json& document, std::vector<std::string>& errors)
 {
     const auto owner = catalog::LowerAscii(plugin);

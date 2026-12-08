@@ -45,8 +45,7 @@ void HealthHook(RE::Actor* target, RE::HitData* hit)
         hit->flags.none(kPredictDamage, kPredictBaseDamage)) {
         const auto aggressor = hit->aggressor.get();
         std::uint32_t limb;
-        // Preserve the field observed on the OG task path by IIF. The shared
-        // CommonLib declaration names the slot differently.
+        // The limb, as IIF reads it; CommonLib names this slot differently.
         std::memcpy(&limb, reinterpret_cast<const std::byte*>(hit) + 0xD0, sizeof(limb));
         HealthHit context{
             *target, aggressor.get(),

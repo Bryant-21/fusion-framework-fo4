@@ -751,7 +751,7 @@ namespace fusionframework::denseland {
         const bool noAbove = a_grass.waterAbove == kNoWaterDistance;
         const bool noBelow = a_grass.waterBelow == kNoWaterDistance;
         const float above = noAbove ? std::numeric_limits<float>::max() : a_waterHeight + static_cast<float>(a_grass.waterAbove);
-        // The source uses FLT_MIN (the smallest positive float), not -FLT_MAX, for "no lower bound".
+        // FLT_MIN rather than -FLT_MAX on purpose: without a lower bound, nothing at or below zero is kept.
         const float below = noBelow ? std::numeric_limits<float>::min() : a_waterHeight - static_cast<float>(a_grass.waterBelow);
         if (a_grass.flags & kGrassInvertWater) return below <= a_z && a_z <= above;
         return (noAbove || a_z < a_waterHeight || a_z > above) && (noBelow || a_z < below || a_z > a_waterHeight);

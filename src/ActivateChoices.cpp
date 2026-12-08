@@ -2,10 +2,13 @@
 #include "fusionframework/ActivateChoices.h"
 #include "fusionframework/VendorRules.h"
 
+#include "GameIDs.h"
 #include "Ordered.h"
+#include "fixes/ScaleformFirstInit.h"
 
 #include <cstddef>
 #include <mutex>
+#include <utility>
 
 namespace fusionframework::activatechoices {
 namespace {
@@ -81,6 +84,51 @@ void OnButtonRelease(Listener* listener, std::uint32_t button)
     if (!slot || *slot >= listener->size || Items(*listener)[*slot] != &shown) return originalRelease(listener, button);
     if (const auto ref = offered.get()) offering.chosen(*ref);
 }
+
+// The control map links quick loot's choice input (QuickContainerPerk) to Jump, so the player could not jump while a
+// choice is listed. Follow VATS instead.
+void LinkChoiceToVats()
+{
+    using Context = RE::UserEvents::INPUT_CONTEXT_ID;
+    auto* controls = RE::ControlMap::GetSingleton();
+    auto* perk = controls ? controls->controlMaps[std::to_underlying(Context::kQuickContainerMenuPerk)] : nullptr;
+    if (!perk) return;
+    for (auto& link : controls->linkedMappings) {
+        // A custom control map that links it elsewhere keeps its own key.
+        if (link.linkedMappingContext.get() != Context::kQuickContainerMenuPerk || link.linkedMappingName != "QuickContainerPerk" ||
+            link.linkFromName != "Jump") continue;
+        link.linkFromName = "VATS";
+        const auto device = link.device.get();
+        for (auto& mapping : perk->deviceMappings[std::to_underlying(device)])
+            if (mapping.eventID == link.linkedMappingName)
+                mapping.inputKey = static_cast<std::int32_t>(controls->GetMappedKey("VATS", device));
+    }
+}
+
+using ButtonsFn = void (*)(const RE::BSFixedString&, RE::BSFixedStringCS&, RE::BSFixedStringCS&);
+ButtonsFn originalButtons{};
+
+// Runs as the HUD is built and after every remap, "reset to defaults" (which reloads the control map's links) included.
+void ChoiceHintButtons(const RE::BSFixedString&, RE::BSFixedStringCS& key, RE::BSFixedStringCS& pad)
+{
+    LinkChoiceToVats();
+    originalButtons("QuickContainerPerk", key, pad);
+}
+
+void InstallChoiceKey()
+{
+    const auto site = REL::Relocation<std::uintptr_t>{ ids::ActivateChoices::RefreshQuickLootHints }.address() +
+                      ids::ActivateChoices::ChoiceHintCall.offset();
+    const auto target = REL::Relocation<std::uintptr_t>{ ids::ActivateChoices::GetAllButtonsForUserEvent }.address();
+    if (!fusionfixes::scaleforminit::CallsTarget(reinterpret_cast<const std::uint8_t*>(site), site, target)) {
+        spdlog::warn("activate choices: the quick-loot hint code differs; its third choice stays on Jump");
+        return;
+    }
+    static REL::Trampoline trampoline{ "FusionFramework_ActivateChoices" };
+    trampoline.create(16);
+    originalButtons = reinterpret_cast<ButtonsFn>(target);
+    trampoline.write_call<5>(site, &ChoiceHintButtons);
+}
 }
 
 bool AddProvider(std::int32_t order, Provider provider)
@@ -96,6 +144,7 @@ bool AddProvider(std::int32_t order, Provider provider)
         table.write_vfunc(1, UpdatePickRef);
         table.write_vfunc(3, OnButtonRelease);
         hooked = originalUpdate && originalRelease;
+        InstallChoiceKey();
         spdlog::info("activate choices: listener hooked");
     });
     return hooked;

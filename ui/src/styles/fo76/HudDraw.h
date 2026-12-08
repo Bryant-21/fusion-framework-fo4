@@ -48,7 +48,7 @@ namespace fusionui::fo76::hud::draw {
         ~Shifted() { GroupShift() = {}; }
     };
 
-    // The filters an element carries, `outer` drawn first. Meters, cards, the compass band and dividers have none.
+    // `outer` is drawn first.
     struct Fx {
         const DropShadow* outer = nullptr;
         const DropShadow* inner = nullptr;

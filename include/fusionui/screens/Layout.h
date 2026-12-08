@@ -17,9 +17,8 @@
 #include <span>
 
 namespace fusionui::screens {
-    // The screens functions read these structs straight from the calling plugin's memory, so a plugin built against
-    // other layouts reads garbage: one more field in Panel moved TradeView::playerList and crashed the transfer window.
-    // Every struct a screens function takes, returns or reaches through a span or pointer belongs here.
+    // The DLL reads these structs from the calling plugin's memory, so a plugin built against other layouts makes it read
+    // garbage. List every struct a screens function takes, returns or reaches through a span or pointer.
     inline constexpr std::array kSizes{
         sizeof(fo4::Nav), sizeof(fo4::Hint), sizeof(core::ListModel), sizeof(ButtonHint), sizeof(hud::IconRun),
         sizeof(hud::Palette), sizeof(hud::DailyOpsRank), sizeof(hud::DailyOpsUnlock), sizeof(hud::DailyOpsReport),
@@ -37,7 +36,7 @@ namespace fusionui::screens {
         sizeof(mainmenu::List), sizeof(mainmenu::ListResult), sizeof(mainmenu::Setting), sizeof(mainmenu::SettingsPage),
         sizeof(mainmenu::SettingsResult), sizeof(mainmenu::Loading), sizeof(core::mainmenu::Box)};
 
-    // FNV-1a over the sizes, in order.
+    // FNV-1a
     constexpr std::uint32_t LayoutId(std::span<const std::size_t> sizes) {
         std::uint32_t id = 2166136261u;
         for (const auto size : sizes) id = (id ^ static_cast<std::uint32_t>(size)) * 16777619u;

@@ -27,7 +27,7 @@ namespace fusionui::styles::inventory::parts {
         else if (!key.empty()) Icon(key, cx, cy, size, ink);
     }
 
-    // Item::radBadge centred on (cx, cy), on a dark disc so it reads over the icon it overlaps.
+    // The dark disc keeps it readable over the icon.
     inline void RadMark(float cx, float cy, float size, ImU32 color) {
         kit::Canvas()->AddCircleFilled(At(cx, cy), Px(size * 0.62F), IM_COL32(0, 0, 0, 170));
         Icon("damage.radiation", cx, cy, size, color);

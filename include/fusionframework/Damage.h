@@ -33,8 +33,7 @@ bool AddTypedModifier(std::int32_t order, TypedModifier modifier);
 using ResistanceListener = void (*)(RE::Actor& actor);
 bool AddResistanceListener(std::int32_t order, ResistanceListener listener);
 
-// Damage submitted to Actor::DoHitMe at the verified OG 1.10.163 task call site.
-// This exposes the input to the engine, not the final actor-value delta.
+// What the OG 1.10.163 damage task passes to Actor::DoHitMe, before the engine works out the Health change.
 struct HealthHit {
     RE::Actor& target;
     RE::Actor* aggressor;
@@ -53,8 +52,7 @@ struct HealthHit {
 using HealthModifier = float (*)(const HealthHit& hit) noexcept;
 bool AddHealthModifier(std::int32_t order, HealthModifier modifier);
 
-// Opt-in diagnostic for the installed Health hook. Logs a bounded sample
-// of changed player hit inputs and actor-value readings around DoHitMe.
+// Diagnostic: logs some of the player hits the Health hook changed.
 void EnablePlayerHealthTrace() noexcept;
 
 // Modifiers and listeners run in ascending `order`.

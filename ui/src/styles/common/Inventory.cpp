@@ -47,7 +47,6 @@ namespace fusionui::styles::inventory {
             return offset;
         }
 
-        // `text` cut with an ellipsis so it and `suffix` fit `width`.
         std::string Ellipsized(const std::string& text, float size, float width, bool bold, const std::string& suffix = {}) {
             if (TextWidth(size, text + suffix, bold) <= width) return text + suffix;
             std::size_t low = 0, high = rules::Utf8Length(text);
@@ -63,7 +62,6 @@ namespace fusionui::styles::inventory {
             return Ellipsized(item.name, size, width, bold, item.count == 1 ? std::string{} : std::format(" ({})", item.count));
         }
 
-        // Drawn only, the typed end in view; returns its right edge.
         float SearchField(float x, float y, float width, const std::string& text, const std::string& hint, bool active, ImU32 ink) {
             constexpr float kHeight = 16, kSize = 12;
             kit::Canvas()->AddRect(At(x, y), At(x + width, y + kHeight), Fade(ink, active ? 1.0F : 0.6F), 0, 0, Px(1));
@@ -205,7 +203,6 @@ namespace fusionui::styles::inventory {
                 }
                 x += size + 6;
             }
-            // Without an icon the radiation mark follows the name and its stars.
             const float trailingMark = item.radBadge && !icon ? 14.0F : 0.0F;
             if (prices && item.value >= 0) {
                 Text(right, y, metrics.font - 2, std::to_string(item.value), color, Align::Right, false, 62);
@@ -927,7 +924,6 @@ namespace fusionui::styles::inventory {
         if (!list.title.empty() || !list.headings.empty() || list.search) {
             const float y = list.headingTop / scale;
             const float headings = static_cast<float>(list.headings.size()) * kCellWidth;
-            // The field gives the title its room.
             const float title = list.title.empty() ? 0 : TextWidth(12, list.title, false) + 8;
             const float field = std::clamp(width - 26 - headings - title, 60.0F, 160.0F);
             const float titleX = list.search ? SearchField(x + 8, y - 2, field, *list.search, list.searchHint, list.searchActive, ink) + 8 : x + 12;

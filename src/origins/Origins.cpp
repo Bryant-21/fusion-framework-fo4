@@ -108,7 +108,6 @@ void Apply()
     ApplyHeight(*player, origin);
 }
 
-// Nothing was chosen and nothing given: the player is never touched.
 bool Untouched() { return state.key.empty() && !state.marker && state.abilities.empty() && !ownHeight && !rescale; }
 
 void Save(const F4SE::SerializationInterface* serial)

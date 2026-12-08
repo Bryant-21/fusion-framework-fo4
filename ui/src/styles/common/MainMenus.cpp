@@ -405,7 +405,6 @@ namespace fusionui::styles::menus {
         view::SettingsResult result{layout::StepSelection(page.selected, nav.dy, disabled), page.scroll};
         if (Hover(options) && ImGui::GetIO().MouseWheel) result.selected = layout::StepSelection(result.selected, ImGui::GetIO().MouseWheel > 0 ? -1 : 1, disabled);
         result.scroll = layout::ScrollFor(result.selected, page.scroll, count, visible);
-        // A long save list showed no sign of the rows below it; the bar sits in the panel's right gutter.
         if (count > visible) {
             const float rail = visible * pitch - 2, thumb = rail * visible / count, at = rail * result.scroll / count;
             Box(options.x + options.width + 4, options.y, 1.5F, rail, Fade(ink, 0.25F));

@@ -45,7 +45,7 @@ namespace fusionui::fo76 {
             if (!key.empty()) icons::Draw(Canvas(), key, Stage(cx, cy), Px(size), tint);
         }
 
-        // Item::radBadge centred on (cx, cy), on a dark disc so it reads over the icon it overlaps.
+        // The dark disc keeps it readable over the icon.
         void RadMark(float cx, float cy, float size, ImU32 color) {
             Canvas()->AddCircleFilled(Stage(cx, cy), Px(size * 0.62F), IM_COL32(0, 0, 0, 170));
             Icon("damage.radiation", cx, cy, size, color);
@@ -125,7 +125,6 @@ namespace fusionui::fo76 {
 
         bool HasHeader(const Panel& panel) { return !panel.headings.empty() || panel.search || !panel.pager.empty(); }
 
-        // A larger item icon grows the rows; fewer of them fit the panel.
         float TradeRowHeight(float iconScale) { return std::max(kTradeRowH, 28.0F * iconScale + 7.4F); }
 
         ListBox TradeListBox(Side side, bool header = false, float iconScale = 1.0F) {
@@ -160,7 +159,6 @@ namespace fusionui::fo76 {
             return {text + "...", fitted};
         }
 
-        // `subtitle`: a dim second line under the name, in a row tall enough for both.
         void TradeRow(float listX, float top, const Item& item, bool selected, bool prices, float width = 445.9F, float cellW = kCellW,
                       float rowH = kTradeRowH, float iconSize = 28.0F, std::string_view subtitle = {}) {
             constexpr float kSubtitleH = 14.0F;
@@ -214,7 +212,6 @@ namespace fusionui::fo76 {
                 }
                 x += iconSize + 6.0F;
             }
-            // Without an icon the radiation mark follows the name.
             const float nameMark = item.radBadge && !itemIcon ? 22.0F : 0.0F;
             const float keyWidth = item.favorite && !item.favoriteKey.empty() ? TextWidth(18.0F, item.favoriteKey, false, -0.1F) + 2.0F : 0.0F;
             const auto trailing = inv::TrailingIcons(flags);
@@ -433,7 +430,6 @@ namespace fusionui::fo76 {
             }
         }
 
-        // Drawn only, the typed end in view.
         void SearchField(float x0, float y0, float x1, float y1, const std::string& text, const std::string& hint, bool active) {
             constexpr float kSize = 20.0F;
             const ImU32 ink = theme::Hud(theme::Ink);
@@ -519,7 +515,6 @@ namespace fusionui::fo76 {
                 Text(tx, top + 3.0F, 28.0F, label.suffix, ink);
                 tx += TextWidth(28.0F, label.suffix);
             }
-            // These rows draw no item icon: the radiation mark follows the name.
             if (item.radBadge) {
                 RadMark(tx + 14.0F, cy, 18.0F, item.radBadge);
                 tx += 26.0F;
@@ -993,7 +988,7 @@ namespace fusionui::fo76 {
         const ImU32 ink = theme::Hud(theme::Ink);
         if (!list.title.empty() || !list.headings.empty() || list.search) {
             const float y = list.headingTop;
-            // With the bench screen this line is its header band: the title follows the header.
+            // The bench screen puts this line in its header band.
             float left = list.layout ? 657.9F + TextWidth(24.0F, Upper(list.layout->header), true, -0.4F) + 14.0F : list.x + 19.7F;
             if (!list.title.empty()) {
                 ShadowText(left, y, 18.0F, list.title, ink, true, 0.7F);

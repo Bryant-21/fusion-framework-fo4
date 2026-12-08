@@ -26,7 +26,6 @@ namespace fusionui::client {
         void FocusChanged(bool focused);
         [[nodiscard]] const std::string& Name() const { return name_; }
         [[nodiscard]] ImGuiContext* Context() const { return context_; }
-        // The clickable under the cursor in the last frame drawn (common::ClaimPointer), for the host.
         [[nodiscard]] const std::optional<std::pair<ImVec2, ImVec2>>& PointerClaim() const { return claim_; }
 
     private:

@@ -7,15 +7,15 @@ sStart = "vanilla"
 
 [Fixes]
 # bScaleformFastStrings: Use equivalent ASCII paths for Scaleform length, charAt, substring and indexOf; other inputs retain engine behavior. Requires restart.
-bScaleformFastStrings = true
+bScaleformFastStrings = false
 # bStreamerTombstoneRebuild: Rebuild the stock page-cache table periodically to remove tombstones. Requires restart.
-bStreamerTombstoneRebuild = true
+bStreamerTombstoneRebuild = false
 # bStreamerColdListFix: Fix a null eviction cursor and a detached singleton remaining on the hot list. Requires restart.
-bStreamerColdListFix = true
+bStreamerColdListFix = false
 # bStreamerAtomicSignal: Make physical-read completion counters atomic. Requires restart.
-bStreamerAtomicSignal = true
+bStreamerAtomicSignal = false
 # bBSFilePrefetchLifetime: Wait for page-cache prefetches before file/cache destruction; skip uncached prefetch. Requires restart.
-bBSFilePrefetchLifetime = true
+bBSFilePrefetchLifetime = false
 # bScaleformFirstInit: Bind the frame buffer when the first frame starts the Scaleform renderer with no render target
 # (a crash before the main menu). Requires restart.
 bScaleformFirstInit = true
@@ -82,15 +82,11 @@ bEnabled = true
 # (catalogs in Data/F4SE/Plugins/FusionFramework/LoadScreens/); off, every screen can show everywhere. Requires restart.
 bEnabled = true
 
-# Dense land: full-resolution ground for converted worlds that ship a Data/Terrain/<Worldspace>.btd4 file, drawn by the
-# game's own land shader. Fusion Shaders' dense terrain, when on, draws it instead, by its own settings. Uses more memory and load time.
+# Dense land: full-resolution ground for converted worlds that ship a Data/Terrain/<Worldspace>.btd4 file, drawn by
+# Fusion Shaders when installed, otherwise by the game's own land shader. Uses more memory and load time.
 [DenseLand]
 # bEnabled: Draw those worlds' land at full resolution; off, nothing is hooked. Requires restart.
 bEnabled = true
-# bTextures: Blend the ground textures and colours at full resolution too. Requires restart.
-bTextures = true
-# bGrass: Place the file's own grass instead of the ground textures' grass. Requires restart.
-bGrass = true
 
 [ModelSwaps]
 # bEnabled: Skin mods replace the meshes of the weapon or armor they are attached to (catalogs in

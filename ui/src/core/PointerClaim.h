@@ -3,7 +3,7 @@
 #include <span>
 
 namespace fusionui::core {
-    // A clickable an overlay drew under the cursor this frame, in display pixels.
+    // In display pixels.
     struct PointerClaim {
         std::uint32_t client{};
         float x0{}, y0{}, x1{}, y1{};

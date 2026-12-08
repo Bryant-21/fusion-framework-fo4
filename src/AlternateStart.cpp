@@ -2,6 +2,7 @@
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Config.h"
 #include "fusionframework/Hooks.h"
+#include "fusionframework/InputHandlers.h"
 #include "fusionframework/Paths.h"
 #include "FrameworkToml.h"
 #include "GameIDs.h"
@@ -31,6 +32,15 @@ std::map<std::string, std::string, std::less<>> introVideos;
 
 using BinkOpen = void* (*)(const char*, std::uint32_t);
 BinkOpen originalBinkOpen{};
+using BinkSetSoundTrack = void (*)(std::uint32_t, std::uint32_t*);
+BinkSetSoundTrack setSoundTrack{};
+using BinkSetVolume = void (*)(void*, std::uint32_t, std::int32_t);
+BinkSetVolume originalSetVolume{};
+std::atomic<void*> legacyMovie{};
+constexpr std::size_t kGetTranslation = 0x0D;
+using GetTranslation = void (*)(const RE::TESCameraState*, RE::NiPoint3&);
+std::atomic<GetTranslation> originalGetTranslation{};
+std::atomic<float> viewDrop{};
 
 std::optional<std::string> IntroVideo(std::string_view id)
 {
@@ -38,6 +48,48 @@ std::optional<std::string> IntroVideo(std::string_view id)
     const auto found = introVideos.find(id);
     return found == introVideos.end() ? std::nullopt : std::optional{found->second};
 }
+
+// PlayBinkMenu closes only on its movie's end event, which a movie that never opened does not send. It pauses the game, so
+// MQ101 and the start's timers would wait on it forever.
+void* SkipIntro()
+{
+    if (auto* queue = RE::UIMessageQueue::GetSingleton())
+        queue->AddMessage(RE::BSFixedString(RE::PlayBinkMenu::MENU_NAME), RE::UI_MESSAGE_TYPE::kHide);
+    return nullptr;
+}
+
+// Fallout 4 plays the audio track of its language (1-5); Fallout 3 and New Vegas videos have one track, 0.
+void* OpenMovie(const char* path, std::uint32_t flags)
+{
+    const bool legacy = path && IsLegacyVideo(path);
+    if (std::uint32_t track = 0; legacy && setSoundTrack) setSoundTrack(1, &track);
+    auto* movie = originalBinkOpen(path, flags);
+    if (legacy) legacyMovie = movie;
+    else if (auto* reused = movie) legacyMovie.compare_exchange_strong(reused, nullptr);
+    return movie;
+}
+
+void SetVolumeHook(void* movie, std::uint32_t track, std::int32_t volume)
+{
+    originalSetVolume(movie, movie && movie == legacyMovie ? 0 : track, volume);
+}
+
+// A script that disables the player's controls before its movie (New Vegas' opening) also disables the movie's skip key:
+// the engine marks the event disabled and PlayBinkMenu never sees its name. Text entry means a Fusion window has the keys.
+class MovieSkip final : public RE::BSInputEventUser {
+public:
+    bool ShouldHandleEvent(const RE::InputEvent* event) override
+    {
+        const auto* button = event ? event->As<RE::ButtonEvent>() : nullptr;
+        if (!button || !button->disabled || button->strUserEvent != "YButton") return false;
+        const auto* ui = RE::UI::GetSingleton();
+        const auto* map = RE::ControlMap::GetSingleton();
+        if (ui && ui->GetMenuOpen<RE::PlayBinkMenu>() && map && !map->byTextEntryCount)
+            const_cast<RE::ButtonEvent*>(button)->disabled = false;
+        return false;
+    }
+};
+MovieSkip movieSkip;
 
 // Tales hooks the same export with its own MinHook for tales.vault76; the two detours chain.
 void* BinkOpenHook(const char* path, std::uint32_t flags)
@@ -47,18 +99,18 @@ void* BinkOpenHook(const char* path, std::uint32_t flags)
         if (const auto video = IntroVideo(selected)) {
             if (video->empty()) {
                 spdlog::info("alternate start: {} skips Fallout 4's intro", selected);
-                return nullptr;
+                return SkipIntro();
             }
             const auto target = ReplacedIntroPath(path, *video);
-            if (auto* movie = originalBinkOpen(target.c_str(), flags)) {
+            if (auto* movie = OpenMovie(target.c_str(), flags)) {
                 spdlog::info("alternate start: {} plays {} as the intro", selected, target);
                 return movie;
             }
             spdlog::error("alternate start: {} did not open; Fallout 4's intro is skipped", target);
-            return nullptr;
+            return SkipIntro();
         }
     }
-    return originalBinkOpen(path, flags);
+    return OpenMovie(path, flags);
 }
 
 bool FromPlugin(const RE::TESForm& form, std::string_view plugin)
@@ -171,6 +223,26 @@ bool CharacterStepDone(std::monostate)
     return !stepPending;
 }
 
+void LoweredTranslation(const RE::TESCameraState* state, RE::NiPoint3& translation)
+{
+    originalGetTranslation.load()(state, translation);
+    translation.z -= viewDrop;
+}
+
+void LowerViewNative(std::monostate, float units)
+{
+    auto* camera = RE::PlayerCamera::GetSingleton();
+    const auto state = camera ? camera->cameraStates[RE::CameraStates::kFirstPerson].get() : nullptr;
+    if (!state) return;
+    viewDrop = units;
+    const auto table = *reinterpret_cast<std::uintptr_t*>(state);
+    const auto current = reinterpret_cast<GetTranslation*>(table)[kGetTranslation];
+    GetTranslation none{};
+    // The original goes in first: the camera can call the slot as soon as it is written.
+    if (units != 0.0f && originalGetTranslation.compare_exchange_strong(none, current))
+        REL::Relocation<std::uintptr_t>{table}.write_vfunc(kGetTranslation, LoweredTranslation);
+}
+
 bool Bind(RE::BSScript::IVirtualMachine* vm)
 {
     vm->BindNativeMethod(kScript, "Selected", SelectedNative);
@@ -180,6 +252,7 @@ bool Bind(RE::BSScript::IVirtualMachine* vm)
     vm->BindNativeMethod(kScript, "ChangeSex", ChangeSexNative);
     vm->BindNativeMethod(kScript, "ShowCharacterStep", ShowCharacterStepNative);
     vm->BindNativeMethod(kScript, "CharacterStepDone", CharacterStepDone);
+    vm->BindNativeMethod(kScript, "LowerView", LowerViewNative);
     return true;
 }
 }
@@ -214,11 +287,18 @@ void InstallIntroRoute()
     if (!target || !hooks::Install({target, reinterpret_cast<void*>(BinkOpenHook), reinterpret_cast<void**>(&originalBinkOpen)},
                                    "alternate start intro"))
         spdlog::error("alternate start: BinkOpen not hooked; Fallout 4's intro plays under every start");
+    setSoundTrack = module ? reinterpret_cast<BinkSetSoundTrack>(::GetProcAddress(module, "BinkSetSoundTrack")) : nullptr;
+    const auto volume = module ? reinterpret_cast<std::uintptr_t>(::GetProcAddress(module, "BinkSetVolume")) : 0;
+    if (!volume || !hooks::Install({volume, reinterpret_cast<void*>(SetVolumeHook), reinterpret_cast<void**>(&originalSetVolume)},
+                                   "legacy video volume"))
+        spdlog::warn("alternate start: BinkSetVolume not hooked; converted videos ignore the volume settings");
+    input::Register(&movieSkip);
 }
 
 // Main thread (F4SE messages). Quests already started in a save are unaffected. The flag only gates the new-game start.
 void ApplySuppression()
 {
+    viewDrop = 0.0f;
     const auto selected = Selected();
     const std::scoped_lock lock(registryMutex);
     for (auto* quest : suppressedQuests) quest->data.flags |= kStartGameEnabled;

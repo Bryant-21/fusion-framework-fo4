@@ -93,7 +93,6 @@ namespace fusionui::styles::hudDraw {
         const float capMiddle = h ? (h->Y0 + h->Y1) / 2 : pixels / 2;
         return top + height / 2 - capMiddle / Px(1);
     }
-    // Calls `paint(dx, dy, ink)` for each layer of the theme's shadow under ink of `alpha`.
     template <class Paint>
     void ShadowTaps(float alpha, Paint&& paint) {
         if (CurrentTextShadow() == TextShadow::None) return;
@@ -108,8 +107,6 @@ namespace fusionui::styles::hudDraw {
             fo76::ShadowLayers(soft ? kMenuShadow : fo76::kShadow, alpha, [&](ImVec2 offset, ImU32 ink) { paint(offset.x * unit, offset.y * unit, ink); });
         }
     }
-    // ShadowTaps, then `paint(0, 0, color)`: anything drawn through it (a HUD silhouette beside its label) carries the same
-    // shadow as the theme's text.
     template <class Paint>
     void TextShadowed(ImU32 color, Paint&& paint) {
         // Black or near-black ink (a highlighted row on its plate, Starfield's #2B2B2B on grey) gets no black shadow,
