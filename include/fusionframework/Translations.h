@@ -87,7 +87,7 @@ inline void Load(std::string_view table, std::string_view language = {})
         const auto path = paths::GameRoot() / "Data" / relative;
         std::error_code error;
         if (!std::filesystem::is_regular_file(path, error)) {
-            if (required) spdlog::error("translations: missing loose table {}", path.string());
+            if (required) spdlog::error("translations: missing loose table {}", relative);
             return;
         }
         RE::BSResourceStreamParser stream(relative.c_str());
@@ -97,7 +97,11 @@ inline void Load(std::string_view table, std::string_view language = {})
         }
         RE::BSStreamParser<wchar_t> parser(&stream);
         const auto before = translator->translator.translationMap.size();
-        translator->AddTranslations(&parser);
+        {
+            // Text reads the map under this lock.
+            std::scoped_lock guard{detail::Cache().lock};
+            translator->AddTranslations(&parser);
+        }
         spdlog::info("translations: loaded {}; table entries {} -> {}", relative,
             before, translator->translator.translationMap.size());
     };
@@ -144,7 +148,8 @@ inline std::string Translate(std::string_view key)
 
 // Native UI text: `key` ("$MOD_Name", or one of FO4's own "$KEY"s) in the active language, `english`
 // when no loaded table has it. `modkit mod translate-ui` collects these calls into <table>_en.txt
-// and machine-translates it, so both arguments must be string literals. Cached; any thread.
+// and machine-translates it, so both arguments must be string literals. Cached; any thread, though a key's first lookup
+// off the game thread can race another DLL's Load (the lock is this DLL's).
 inline std::string Text(std::string_view key, std::string_view english)
 {
     auto& cache = detail::Cache();

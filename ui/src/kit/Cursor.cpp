@@ -9,18 +9,22 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <memory>
 #include <string>
 
 namespace fusionui::common {
     namespace {
-        std::string cursorKey;
-        std::string cursorOutlineKey;
+        struct CursorKeys {
+            std::string key, outline;
+        };
+        // Set from plugin load, read by the render thread.
+        std::atomic<std::shared_ptr<const CursorKeys>> cursorKeys{std::make_shared<const CursorKeys>()};
     }
 
     void SetCursorIcon(std::string_view key) {
-        cursorKey = key;
-        cursorOutlineKey = cursorKey.empty() ? std::string{} : cursorKey + ".outline";
+        cursorKeys = std::make_shared<const CursorKeys>(CursorKeys{std::string(key), key.empty() ? std::string{} : std::string(key) + ".outline"});
     }
 
     void DrawGameCursor(ImDrawList* list, ImVec2 tip, ImU32 color, float scale) {
@@ -29,8 +33,9 @@ namespace fusionui::common {
         const auto& appearance = modern::theme::CurrentAppearance();
         const auto choice = modern::art::Pack(appearance.cursor, appearance.family);
         const auto* cursor = modern::art::FindCursor(choice);
-        std::string_view key = choice == "simple" ? std::string_view{} : cursor ? cursor->key : cursorKey;
-        std::string_view outline = cursor ? cursor->outline : cursorOutlineKey;
+        const auto set = cursorKeys.load();
+        std::string_view key = choice == "simple" ? std::string_view{} : cursor ? cursor->key : set->key;
+        std::string_view outline = cursor ? cursor->outline : set->outline;
         float frame = cursor ? cursor->size : 21.75F;
         if (!cursor)
             for (const auto& candidate : modern::art::Cursors)

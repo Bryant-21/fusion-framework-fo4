@@ -84,7 +84,7 @@ namespace fusionui::mcm {
     struct Binding {
         std::string mod, id, description;
         Json action;
-        int key{}, modifiers{};
+        int key{}, modifiers{};  // MCM's codes: Win32 virtual keys, mouse 256+, gamepad 266+
     };
     class Keybinds {
     public:
@@ -92,12 +92,14 @@ namespace fusionui::mcm {
         std::vector<Binding> All() const;
         std::optional<Binding> Find(std::string_view mod, std::string_view id) const;
         std::optional<Binding> Match(int key, int modifiers) const;
-        std::optional<Binding> Handle(int key, int modifiers, bool down);
+        std::vector<Binding> Handle(int key, int modifiers, bool down);
         bool Set(std::string_view mod, std::string_view id, int key, int modifiers);
     private:
         mutable std::mutex mutex_;
         std::filesystem::path file_;
         std::vector<Binding> bindings_;
-        std::map<int, Binding> held_;
+        Json foreign_ = Json::array();  // saved keys of mods that are not installed now
+        bool unreadable_{};
+        std::map<int, std::vector<Binding>> held_;
     };
 }

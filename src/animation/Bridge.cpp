@@ -1,5 +1,6 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/ActorUpdate.h"
+#include "fusionframework/Config.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/AnimationBridgeAPI.h"
 #include "AnimationBridge.h"
@@ -36,7 +37,7 @@ namespace bridge
         constexpr float pi = std::numbers::pi_v<float>;
         using anim::Role;
 
-        // BGSActionData (1.10.155 PDB): ActionInput 0x00 (vtable, ref, target, action, priority, data), ActionOutput 0x28, uiFlags 0x58.
+        // BGSActionData: ActionInput 0x00 (vtable, ref, target, action, priority, data), ActionOutput 0x28, uiFlags 0x58.
         struct ActionData
         {
             void* vtable;
@@ -493,11 +494,12 @@ namespace bridge
             if (!std::filesystem::is_directory(folder, error)) {
                 return;
             }
-            for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
-                if (Lower(entry.path().extension().string()) != ".json") {
+            for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+                const auto& entry = *it;
+                if (Lower(fusionframework::config::Utf8(entry.path().extension())) != ".json") {
                     continue;
                 }
-                const auto name = entry.path().filename().string();
+                const auto name = fusionframework::config::Utf8(entry.path().filename());
                 try {
                     std::ifstream input(entry.path(), std::ios::binary);
                     std::stringstream text;
@@ -734,7 +736,7 @@ namespace bridge
             if (!instance) {
                 return RagdollPlace::Missing;
             }
-            // hknpPhysicsSystem::m_world at +0x18 (1.10.155 PDB; bhkPhysicsSystem::AddToWorld reads it the same way in 1.10.163).
+            // hknpPhysicsSystem::m_world at +0x18 (bhkPhysicsSystem::AddToWorld reads it there in 1.10.163).
             const auto* instanceWorld = *reinterpret_cast<void* const*>(reinterpret_cast<const std::byte*>(instance) + 0x18);
             if (instanceWorld && instanceWorld != world->m_worldNP.get()) {
                 return RagdollPlace::OtherWorld;
@@ -1264,7 +1266,7 @@ namespace bridge
                 std::vector<RE::NiPointer<RE::NiAVObject>> mirrors(candidates.begin(), candidates.end());
                 state.bones.push_back({ name, RE::NiPointer<RE::NiAVObject>(node), node->parent, ToPose(node->local), std::move(mirrors) });
             }
-            if (state.bones.size() * 2 < state.profile->bones.size()) {
+            if (state.bones.empty() || state.bones.size() * 2 < state.profile->bones.size()) {
                 const auto* group = state.root->IsNode();
                 std::string missing;
                 for (std::size_t index = 0; index < std::min<std::size_t>(15, unmatched.size()); ++index) {
@@ -2699,7 +2701,7 @@ namespace bridge
                 originalUpdateMovement(actor, seconds);
                 return;
             }
-            struct alignas(16) SmallDelta  // MovementHandlerOutputDataSmallDelta (1.10.155 PDB, 0x40)
+            struct alignas(16) SmallDelta  // MovementHandlerOutputDataSmallDelta (0x40)
             {
                 RE::MovementData data;
                 float timeDelta{};
@@ -3126,7 +3128,7 @@ namespace bridge
             return true;
         }
 
-        // Layouts from the 1.10.155 PDB; the 1.10.163 and 1.11.240 bodies use the same offsets (see GameIDs.h).
+        // The 1.10.163 and 1.11.240 bodies use the same offsets (see GameIDs.h).
         struct CombatAttackData
         {
             RE::BGSAttackData* attack;  // 00

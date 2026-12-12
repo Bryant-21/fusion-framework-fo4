@@ -22,8 +22,11 @@ namespace fusionfixes {
         bool dialogueConditionScope = true;
         bool patrolStartAtNearest = true;
         bool storyConditionScope = true;
+        bool closestLocAlias = false;
         bool grassShapeRace = true;
+        bool inputDeviceSwitch = true;
         bool collisionMarkerOverlap = true;
+        bool contactSearch = false;
         bool precombineOverflowIndex = true;
     };
 
@@ -45,8 +48,11 @@ namespace fusionfixes {
         s.dialogueConditionScope = a_doc.GetBool("Fixes", "bDialogueConditionScope", s.dialogueConditionScope);
         s.patrolStartAtNearest = a_doc.GetBool("Fixes", "bPatrolStartAtNearest", s.patrolStartAtNearest);
         s.storyConditionScope = a_doc.GetBool("Fixes", "bStoryConditionScope", s.storyConditionScope);
+        s.closestLocAlias = a_doc.GetBool("Fixes", "bClosestLocAlias", s.closestLocAlias);
         s.grassShapeRace = a_doc.GetBool("Fixes", "bGrassShapeRace", s.grassShapeRace);
+        s.inputDeviceSwitch = a_doc.GetBool("Fixes", "bInputDeviceSwitch", s.inputDeviceSwitch);
         s.collisionMarkerOverlap = a_doc.GetBool("Fixes", "bCollisionMarkerOverlap", s.collisionMarkerOverlap);
+        s.contactSearch = a_doc.GetBool("Fixes", "bContactSearch", s.contactSearch);
         s.precombineOverflowIndex = a_doc.GetBool("Precombines", "bOverflowIndex", s.precombineOverflowIndex);
         return s;
     }

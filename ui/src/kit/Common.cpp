@@ -165,10 +165,26 @@ namespace fusionui::common {
         return font;
     }
 
+    ImFont* LoadMonoFont(const std::filesystem::path& file, const std::filesystem::path& letters, float lettersScale, std::span<const FontMerge> merge) {
+        auto* font = AddFont(file);
+        if (!font) return nullptr;
+        static constexpr ImWchar kSymbols[]{0x2190, 0xFFFF, 0};
+        ImFontConfig under;
+        under.MergeMode = true;
+        under.ExtraSizeScale = lettersScale;
+        under.GlyphExcludeRanges = kSymbols;
+        AddFont(letters, under);
+        MergeFonts(merge);
+        return font;
+    }
+
     const Fonts& InitBaseContext(const std::filesystem::path& fontDir) {
         auto& io = ImGui::GetIO();
         io.IniFilename = nullptr;
         io.LogFilename = nullptr;
+#ifdef NDEBUG
+        io.ConfigDebugHighlightIdConflicts = false;
+#endif
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
         // Roboto Condensed has no arrows, stars or box glyphs. Segoe UI Symbol supplies them on Windows. The shipped
@@ -394,6 +410,11 @@ namespace fusionui::common {
         if (button >> 8 && IsPadGlyph(button)) return PadGlyphWidth(r, (button >> 8) - 1) + r + PadGlyphWidth(r, button & 0xFF);
         if (core::padglyph::Size size{}; ArtOf(button, r, size)) return ArtWidth(button, size);
         return core::padglyph::Width(core::padglyph::ShapeOf(button), r, LabelWidth(r, LabelOf(button)));
+    }
+
+    void PadGlyphLayer(ImDrawList* list, ImVec2 c, float r, std::uint32_t button, ImU32 ink, bool shadow) {
+        if (!shadow) PadGlyph(list, c, r, button, ink);
+        else if (button <= FUSIONUI_PAD_Y) list->AddCircleFilled(c, r, ink);
     }
 
     void PadGlyph(ImDrawList* list, ImVec2 c, float r, std::uint32_t button, ImU32 ink) {

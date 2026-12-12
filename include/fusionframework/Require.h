@@ -33,7 +33,8 @@ inline bool LayoutMatches(const Dll& dll, std::uint32_t (*installedLayout)())
 inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Version", "Fusion Framework",
     FUSION_PACK_VERSION(FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR, FUSIONFRAMEWORK_VERSION_PATCH)};
 
-// Loads each DLL in order and checks it has the built-against major version and at least its minor.patch.
+// Loads each DLL in order and checks it has the built-against major version, at least its minor.patch, and every
+// function this plugin imports from it.
 // Returns empty when all pass. Otherwise it returns one player-facing line naming what to install or update, logged
 // and shown once in a message box the player dismisses with OK at the first kPostLoadGame / kNewGame. Check registers
 // that F4SE listener itself, so call it after F4SE::Init. Call it first in F4SEPlugin_Load and, when it fails, call

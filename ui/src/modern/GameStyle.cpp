@@ -1,5 +1,6 @@
 #include "fusionui/GameStyle.h"
 #include "kit/Settings.h"
+#include "modern/UiColorStore.h"
 
 #include <atomic>
 #include <chrono>
@@ -25,6 +26,8 @@ namespace fusionui::gamestyle {
             cached = {doc.GetString(section, "sStyle", defaults.style), doc.GetBool(section, "bStyleFollowsPipboy", defaults.followsPipboy),
                       doc.GetString(section, "sColorScheme", defaults.colorScheme), doc.GetString(section, "sHighlightColor", defaults.highlight)};
             colorblindId = doc.GetString(section, "sColorblind", "");
+            uicolors::Read(doc);
+            uicolors::SetCustom(cached.colorScheme == uicolors::kSchemeName);
         }
     }
 
@@ -82,7 +85,9 @@ namespace fusionui::gamestyle {
 
     Resolved Current() {
         const auto source = worldStyleSource.load();
-        return Resolve(Saved(), FittedPipboyStyle(), {}, source ? source() : std::string_view{});
+        auto resolved = Resolve(Saved(), FittedPipboyStyle(), {}, source ? source() : std::string_view{});
+        resolved.highlight = uicolors::Color(uicolors::Role::Highlight, resolved.highlight) | (uicolors::Picked(uicolors::Role::Highlight) & IM_COL32_A_MASK);
+        return resolved;
     }
 
     namespace {
@@ -103,6 +108,7 @@ namespace fusionui::gamestyle {
         });
         std::lock_guard lock(mutex);
         cached = choice;
+        uicolors::SetCustom(choice.colorScheme == uicolors::kSchemeName);
         stored = true;
         nextRead = std::chrono::steady_clock::now() + std::chrono::seconds(1);
     }

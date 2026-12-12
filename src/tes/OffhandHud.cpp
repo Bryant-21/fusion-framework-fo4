@@ -3,6 +3,7 @@
 #include <spdlog/spdlog.h>
 #include "fusionframework/LeftHand.h"
 #include "fusionframework/LeftHandRules.h"
+#include "fusionframework/Translations.h"
 #include "fusionhud/Provider.h"
 
 #include <cstddef>
@@ -15,16 +16,21 @@
 namespace fusionframework::lefthand {
 std::string KeyCap();
 void PressPipboyOffhand();
+std::string OffhandLabel(const RE::TESForm* item);
+// OffhandPipboy.cpp, without Fusion HUD.
+void InstallStockPipboy();
+const RE::TESForm* StockSelection();
 namespace {
 
 const FUSIONHUD_Api* hud{};
-std::string keyCap;  // UI thread
+std::string keyCap, label;  // UI thread
 
 const RE::TESForm* Selected()
 {
+    if (!hud) return StockSelection();
     FUSIONHUD_PipboySelection row{};
     row.size = sizeof(row);
-    if (!hud || !hud->pipboySelection(&row)) return nullptr;
+    if (!hud->pipboySelection(&row)) return nullptr;
     const auto* item = static_cast<const RE::TESForm*>(row.object);
     return Takes(item) ? item : nullptr;
 }
@@ -44,7 +50,8 @@ void PipboyHints(void*, FUSIONHUD_PipboyHotkeySink* sink)
     hint.size = sizeof(hint);
     hint.id = "offhand";
     hint.key = keyCap.c_str();
-    hint.label = PressClears(item == Offhand(), item == Held()) ? "Offhand (set)" : "Set Offhand";
+    label = OffhandLabel(item);
+    hint.label = label.c_str();
     hint.enabled = 1;
     // Any page, with a pad button too (L3 asked for; Fusion HUD gives a free one). The key is read by LeftHand.cpp.
     hint.flags = FUSIONHUD_HOTKEY_PAD;
@@ -76,6 +83,12 @@ void FavoritesAction(void*, const FUSIONHUD_FavoritesSubject* subject, const cha
 
 }  // namespace
 
+std::string OffhandLabel(const RE::TESForm* item)
+{
+    using translations::Text;
+    return PressClears(item == Offhand(), item == Held()) ? Text("Offhand (set)") : Text("Set Offhand");
+}
+
 void PressPipboyOffhand()
 {
     if (const auto* item = Selected()) F4SE::GetTaskInterface()->AddTask([item] { Designate(item); });
@@ -83,7 +96,7 @@ void PressPipboyOffhand()
 
 void RegisterOffhandHud()
 {
-    if (!(hud = fusionhud::FindHost())) return spdlog::info("left hand: no Fusion HUD; the Pip-Boy Set Offhand hint is off");
+    if (!(hud = fusionhud::FindHost())) return InstallStockPipboy();
     static FUSIONHUD_Provider provider{};
     provider.size = sizeof(provider);
     provider.name = "FusionFramework.offhand";
@@ -93,7 +106,8 @@ void RegisterOffhandHud()
     provider.favoritesAction = &FavoritesAction;
     if (!hud->registerProvider(&provider)) {
         hud = nullptr;
-        return spdlog::warn("left hand: Fusion HUD rejected the Set Offhand hint");
+        spdlog::warn("left hand: Fusion HUD rejected the Set Offhand hint");
+        return InstallStockPipboy();
     }
     spdlog::info("left hand: Set Offhand hint and favorites Left Hand registered with Fusion HUD");
 }

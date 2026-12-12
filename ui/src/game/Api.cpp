@@ -9,12 +9,15 @@
 #include "core/StartGate.h"
 #include "../../../src/FrameworkToml.h"
 #include "client/CallerOptions.h"
+#include "client/SettingsClients.h"
 #include "client/ClientRuntime.h"
 #include "client/PerfClient.h"
 #include "game/GameState.h"
 #include "game/Host.h"
 #include "game/Tasks.h"
+#include "game/KeybindingsRuntime.h"
 #include "game/McmRuntime.h"
+#include "game/MenuFramework.h"
 
 #include <spdlog/spdlog.h>
 
@@ -146,7 +149,11 @@ namespace fusionui {
                 game::McmRuntime::RegisterPapyrus();
                 game::ArmEarlyStart();
             }
-            if (stages & core::StartGate::kGameDataReady) game::StartHost(false);
+            if (stages & core::StartGate::kGameDataReady) {
+                game::StartHost(false);
+                // Not in the early start: MCM pages check their required plugins, and no plugin has loaded by then.
+                OnMainThread([] { game::McmRuntime::Start(); game::MenuFramework::Start(); });
+            }
         }
     }
 
@@ -282,6 +289,16 @@ namespace fusionui {
         RegisterKeysWithHost(*p);
         keyProviders.push_back(std::move(p)); return true;
     }
+    bool keys::RegisterHotkey(const char* provider, const char* label, Hotkey hotkey, std::function<void()> pressed) {
+        return game::KeybindingsRuntime::RegisterHotkey(provider, label, std::move(hotkey), std::move(pressed));
+    }
+    bool keys::RegisterHandledHotkey(const char* provider, const char* label, Hotkey hotkey, std::function<void(Binding&)> describe) {
+        return game::KeybindingsRuntime::RegisterHandledHotkey(provider, label, std::move(hotkey), std::move(describe));
+    }
+    std::pair<int, int> keys::CurrentHotkey(const char* provider, const char* id) {
+        const auto chord = game::KeybindingsRuntime::HotkeyChord(provider, id);
+        return {chord.key, chord.modifiers};
+    }
     std::vector<FUSIONUI_SettingsPanel> SettingsPanels() {
         if (!host || host->size < offsetof(FUSIONUI_HostApi, settingsPanels) + sizeof(host->settingsPanels) ||
             !host->settingsPanels) return {};
@@ -308,6 +325,18 @@ namespace fusionui {
             copy.settingsIndex = r->settingsIndex;
         }
         SendSettingsIndex(copy);
+    }
+    namespace client {
+        Client* SettingsClient(FUSIONUI_ClientId id) {
+            std::scoped_lock guard(mutex);
+            for (const auto& r : clients)
+                if (id && r->id == id && !r->failed) return r->client;
+            return nullptr;
+        }
+        bool HasSettingsIndex(FUSIONUI_ClientId id) {
+            std::scoped_lock guard(mutex);
+            return std::ranges::any_of(clients, [&](const auto& r) { return r->id == id && !r->settingsIndex.empty(); });
+        }
     }
     std::vector<FUSIONUI_SettingsHit> SearchSettings(std::string_view query, std::uint32_t limit) {
         if (!FUSIONUI_HOST_HAS(host, settingsSearch)) return {};

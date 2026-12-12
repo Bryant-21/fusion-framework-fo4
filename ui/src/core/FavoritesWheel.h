@@ -83,11 +83,12 @@ namespace fusionui::core::wheel {
         bool inspect = true;
         bool tent = false;
         std::array<bool, kSlots> toLeftHand{};
+        std::array<bool, kSlots> equipped{};
         std::span<const Row> rows;  // sorted (SortRows)
     };
 
-    enum class Command { Accept, Cancel, Close, Next, Previous, Change, Inspect, Tent, LeftHand };
-    enum class IntentKind { None, Use, Close, OpenList, CloseList, Assign, Inspect, Tent, LeftHand };
+    enum class Command { Accept, Cancel, Close, Next, Previous, Change, Inspect, Tent, LeftHand, Remove };
+    enum class IntentKind { None, Use, Close, OpenList, CloseList, Assign, Inspect, Tent, LeftHand, Remove };
     struct Intent {
         IntentKind kind = IntentKind::None;
         int slot = -1;
@@ -101,6 +102,6 @@ namespace fusionui::core::wheel {
     void Refilter(State& state, std::span<const Row> rows, std::vector<Row>& shown);
 
     // The favorites wheel's button hints, in display order.
-    enum class Hint { Tent, Scroll, Select, Use, Change, Inspect, InspectRepair, Back, Wheel, Rename, Category, Sort, LeftHand };
+    enum class Hint { Tent, Scroll, Select, Use, Change, Inspect, InspectRepair, Back, Wheel, Rename, Category, Sort, LeftHand, Unequip, Remove };
     std::vector<Hint> Hints(const State& state, const Facts& facts, bool gamepad, bool repairable, int wheels = 1);
 }

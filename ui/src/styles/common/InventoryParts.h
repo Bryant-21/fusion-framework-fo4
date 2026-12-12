@@ -1,5 +1,6 @@
 #pragma once
 #include "fusionui/screens/Inventory.h"
+#include "fusionui/UiColors.h"
 #include "styles/Frames.h"
 #include "styles/Controls.h"
 #include "core/IconRuns.h"
@@ -56,6 +57,7 @@ namespace fusionui::styles::inventory::parts {
     }
 
     inline void Selection(Rect box, bool selected, bool focused, ImU32 ink, bool player) {
+        if (selected) ink = uicolors::HighlightInk(ink);
         // Starfield's InvItem / InvCategory: every row sits on a flat plate (10%), the highlighted one at 40% while its list has focus, with no bar or outline.
         if (FamilyNow() == Family::Starfield) {
             Box(box.x, box.y, box.width, box.height - 2, modern::theme::Backing(IM_COL32(16, 27, 39, 0)));
@@ -65,16 +67,16 @@ namespace fusionui::styles::inventory::parts {
         if (FamilyNow() == Family::Fallout4) {
             Box(box.x, box.y, box.width, box.height, Fade(ink, focused ? 1.0F : 0.45F));
             const float edge = player ? box.x + box.width : box.x, dir = player ? 1.0F : -1.0F;
-            kit::Canvas()->AddTriangleFilled(At(edge, box.y), At(edge + dir * core::selection::kPoint, box.y + box.height / 2), At(edge, box.y + box.height), ink);
+            kit::Canvas()->AddTriangleFilled(At(edge, box.y), At(edge + dir * core::selection::kPoint, box.y + box.height / 2), At(edge, box.y + box.height), Fade(ink, focused ? 1.0F : 0.45F));
             const auto chevron = core::selection::ChevronStroke(edge, dir, box.y, box.y + box.height);
             for (const auto& p : chevron.points) kit::Canvas()->PathLineTo(At(p.x, p.y));
-            kit::Canvas()->PathStroke(ink, ImDrawFlags_None, Px(chevron.thickness));
+            kit::Canvas()->PathStroke(Fade(ink, focused ? 1.0F : 0.45F), ImDrawFlags_None, Px(chevron.thickness));
         } else if (FamilyNow() == Family::Skyrim) {
             // Skyrim's inventory lifts the selected row on a dark plate over a rule, which no other screen of its style does.
-            Box(box.x, box.y, box.width, box.height, IM_COL32(0, 0, 0, 160));
+            Box(box.x, box.y, box.width, box.height, modern::theme::SchemeFill(IM_COL32(0, 0, 0, 160)));
             Line(box.x, box.y + box.height - 1, box.x + box.width, box.y + box.height - 1, Fade(ink, 0.65F));
         } else {
-            frames::Highlight({box.x, box.y, box.width, box.height - 1}, ink);
+            frames::Highlight({box.x, box.y, box.width, box.height - 1}, Fade(ink, focused ? 1.0F : 0.45F));
         }
     }
 }

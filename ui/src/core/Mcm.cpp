@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <fstream>
 #include <optional>
@@ -51,6 +52,15 @@ namespace fusionui::mcm {
         }
         bool Truth(const Json& value) {
             return value.is_boolean() ? value.get<bool>() : value.is_number() ? value.get<double>() != 0 : !value.empty();
+        }
+        // keyinput submits "key,modifiers" and textinput free text: a numeric source takes the leading number.
+        std::optional<double> NumberOf(const Json& value) {
+            if (value.is_boolean()) return value.get<bool>() ? 1.0 : 0.0;
+            if (value.is_number()) return value.get<double>();
+            if (!value.is_string()) return std::nullopt;
+            const auto text = Trim(value.get<std::string>());
+            double number{};
+            return std::from_chars(text.data(), text.data() + text.size(), number).ec == std::errc{} ? std::optional(number) : std::nullopt;
         }
         Page MakePage(const Json& config, const Json& owner, Backend& backend, std::string name) {
             Page page{backend.Text(name), owner.value("modName", "")};
@@ -130,10 +140,12 @@ namespace fusionui::mcm {
     std::vector<Menu> Load(const std::filesystem::path& configDir, Backend& backend) {
         std::vector<Menu> menus, extensions;
         std::error_code error;
-        for (const auto& dir : std::filesystem::directory_iterator(configDir, error)) {
-            if (!dir.is_directory()) continue;
+        for (std::filesystem::directory_iterator it(configDir, error), end; !error && it != end; it.increment(error)) {
+            const auto& dir = *it;
+            std::error_code missing;
+            if (!dir.is_directory(missing)) continue;
             const auto file = dir.path() / "config.json";
-            if (!std::filesystem::exists(file)) continue;
+            if (!std::filesystem::exists(file, missing)) continue;
             try {
                 const auto config = ReadJson(file);
                 auto menu = Parse(config, backend);
@@ -143,7 +155,8 @@ namespace fusionui::mcm {
                     extensions.push_back(std::move(menu));
                 } else menus.push_back(std::move(menu));
             } catch (const std::exception& e) {
-                const auto name = dir.path().filename().string();
+                const auto utf8 = dir.path().filename().u8string();
+                const std::string name(utf8.begin(), utf8.end());
                 menus.push_back({name, name, {{"Configuration error", name, {}, e.what()}}});
             }
         }
@@ -200,7 +213,7 @@ namespace fusionui::mcm {
                 if (row.value.empty()) row.error = "This positioner has no native coordinate settings.";
             }
             row.options = backend.List(source);
-            if (d.contains("groupControl") && Truth(row.value)) groups.push_back(d["groupControl"].get<int>());
+            if (d.contains("groupControl") && d["groupControl"].is_number() && Truth(row.value)) groups.push_back(d["groupControl"].get<int>());
             const auto type = d.value("type", "");
             if (type == "customClipLoader" || type == "image") row.error = "This control requires a custom Flash asset.";
             if (d.value("action", Json::object()).value("type", "") == "CallExternalFunction")
@@ -243,9 +256,10 @@ namespace fusionui::mcm {
         const auto mod = d.value("modName", page.mod), id = d.value("id", ""), type = d.value("type", "");
         auto value = input;
         const auto sourceType = source.value("sourceType", "");
+        const auto parsed = NumberOf(input);
         if (sourceType.ends_with("Bool")) value = Truth(input);
-        else if (sourceType.ends_with("Int") && (input.is_number() || input.is_boolean())) value = input.is_boolean() ? input.get<bool>() ? 1 : 0 : static_cast<int>(input.get<double>());
-        else if ((sourceType.ends_with("Float") || sourceType == "GlobalValue") && (input.is_number() || input.is_boolean())) value = input.is_boolean() ? input.get<bool>() ? 1.0 : 0.0 : input.get<double>();
+        else if (sourceType.ends_with("Int") && parsed) value = static_cast<int>(*parsed);
+        else if ((sourceType.ends_with("Float") || sourceType == "GlobalValue") && parsed) value = *parsed;
         if (value.is_number() && (type == "slider" || ((type == "textinputInt" || type == "textinputFloat") &&
                                                       source.contains("min") && source.contains("max")))) {
             const auto low = source.value("min", 0.0), high = std::max(low, source.value("max", 1.0)), step = source.value("step", 0.0);
@@ -396,6 +410,8 @@ namespace fusionui::mcm {
         file_ = root / "Settings/Keybinds.json";
         bindings_.clear();
         held_.clear();
+        foreign_ = Json::array();
+        unreadable_ = false;
         std::error_code error;
         for (const auto& dir : std::filesystem::directory_iterator(root / "Config", error)) {
             const auto file = dir.path() / "keybinds.json";
@@ -408,12 +424,17 @@ namespace fusionui::mcm {
             } catch (...) {}
         }
         if (!std::filesystem::exists(file_)) return;
-        try {
-            for (const auto& key : ReadJson(file_).at("keybinds")) {
+        Json saved;
+        try { saved = ReadJson(file_).at("keybinds"); }
+        catch (...) { unreadable_ = true; return; }
+        for (const auto& key : saved) {
+            try {
                 auto found = std::ranges::find_if(bindings_, [&](const Binding& b) { return b.mod == key.value("modName", "") && b.id == key.value("id", ""); });
-                if (found != bindings_.end()) { found->key = key.value("keycode", 0); found->modifiers = key.value("modifiers", 0); }
-            }
-        } catch (...) {}
+                if (found == bindings_.end()) { foreign_.push_back(key); continue; }
+                const int code = key.value("keycode", 0), modifiers = key.value("modifiers", 0);
+                found->key = code; found->modifiers = modifiers;
+            } catch (...) {}
+        }
     }
     std::vector<Binding> Keybinds::All() const { std::scoped_lock guard(mutex_); return bindings_; }
     std::optional<Binding> Keybinds::Find(std::string_view mod, std::string_view id) const {
@@ -426,32 +447,31 @@ namespace fusionui::mcm {
         for (const auto& b : bindings_) if (key && b.key == key && b.modifiers == modifiers) return b;
         return {};
     }
-    std::optional<Binding> Keybinds::Handle(int key, int modifiers, bool down) {
+    std::vector<Binding> Keybinds::Handle(int key, int modifiers, bool down) {
         std::scoped_lock guard(mutex_);
         if (down) {
-            for (const auto& b : bindings_) if (key && b.key == key && b.modifiers == modifiers) {
-                held_[key] = b;
-                return b;
-            }
-        } else if (const auto found = held_.find(key); found != held_.end()) {
-            const auto binding = found->second;
-            held_.erase(found);
-            return binding;
+            std::vector<Binding> pressed;
+            for (const auto& b : bindings_) if (key && b.key == key && b.modifiers == modifiers) pressed.push_back(b);
+            if (!pressed.empty()) held_[key] = pressed;
+            return pressed;
         }
-        return {};
+        auto released = held_.extract(key);
+        return released ? std::move(released.mapped()) : std::vector<Binding>{};
     }
     bool Keybinds::Set(std::string_view mod, std::string_view id, int key, int modifiers) {
         if (key < 0 || key > 281 || modifiers < 0 || modifiers > 7) return false;
         std::scoped_lock guard(mutex_);
         auto found = std::ranges::find_if(bindings_, [&](const Binding& b) { return b.mod == mod && b.id == id; });
         if (found == bindings_.end()) return false;
-        for (const auto& b : bindings_) if (&b != &*found && key && b.key == key && b.modifiers == modifiers) return false;
+        std::error_code error;
+        if (unreadable_ && !std::filesystem::copy_file(file_, std::filesystem::path(file_) += ".bak", std::filesystem::copy_options::overwrite_existing, error))
+            return false;
         const auto old = *found;
         found->key = key; found->modifiers = modifiers;
-        Json saved{{"version", 1}, {"keybinds", Json::array()}};
+        Json saved{{"version", 1}, {"keybinds", foreign_}};
         for (const auto& b : bindings_)
             saved["keybinds"].push_back({{"modName", b.mod}, {"id", b.id}, {"keycode", b.key}, {"modifiers", b.modifiers}});
-        if (Save(file_, saved.dump(2))) return true;
+        if (Save(file_, saved.dump(2))) { unreadable_ = false; return true; }
         *found = old;
         return false;
     }

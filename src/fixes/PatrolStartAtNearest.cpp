@@ -14,7 +14,7 @@ namespace fusionfixes::patrol {
         // PatrolActorPackageData::StartAtNearestPoint walks the patrol points but takes the position it measures
         // from the current point once, before the loop, so every pass measures the same point and the current one
         // (the path start, which Init has just set) always wins: "Start At Nearest?" never moves a patrol. Same code
-        // on 1.10.155 (PDB), 1.10.163, 1.11.221 and 1.11.240; docs/fixes/patrol-start-at-nearest.md.
+        // on 1.10.163, 1.11.221 and 1.11.240; docs/fixes/patrol-start-at-nearest.md.
         struct PatrolActorPackageData {
             void* vtable;
             std::uint32_t state;

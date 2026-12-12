@@ -11,7 +11,8 @@ namespace fusionui {
     class Client;
 
     // One row of the global MOD SETTINGS search. `section` is shown under the result; `page` comes back to the panel
-    // through TakeSettingsJump so it can open the right page.
+    // through TakeSettingsJump so it can open the right page. A `page` starting with '@' has the settings window scroll to
+    // the control named `label` and frame it.
     struct SettingsEntry {
         std::string label;
         std::string section;

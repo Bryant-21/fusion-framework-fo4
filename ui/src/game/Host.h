@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -80,7 +81,8 @@ namespace fusionui::game {
         FUSIONUI_ClientId clickTarget_{};
         bool clickHeld_{};
         std::vector<FUSIONUI_Event> clickEvents_;
-        std::vector<Client> clients_;
+        // A deque: each client's desc.name points into its own entry, which registering another must not move.
+        std::deque<Client> clients_;
         bool available_{};
         bool started_{};
         std::atomic<bool> wantsGameState_{};

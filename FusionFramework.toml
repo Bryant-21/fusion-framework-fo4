@@ -40,11 +40,20 @@ bDialogueConditionScope = true
 bPatrolStartAtNearest = true
 # bStoryConditionScope: Story Manager start conditions on quest aliases see their quest. Requires restart.
 bStoryConditionScope = true
+# bClosestLocAlias: A quest location alias filled "closest to" an empty location alias no longer crashes the game
+# (Sim Settlements 2 started where the player has no location). Experimental. Requires restart.
+bClosestLocAlias = false
+# bInputDeviceSwitch: The game follows the device in use. Without it, a connected controller turns off the keyboard and
+# mouse. Stands down when Addictol is loaded (its own bInputSwitch does this). Requires restart.
+bInputDeviceSwitch = true
 # bGrassShapeRace: Keep a shared grass shape alive while a fast grid shift builds and removes its cells' grass. Requires restart.
 bGrassShapeRace = true
 # bCollisionMarkerOverlap: An actor that loads inside a collision marker stays where it was placed instead of being pushed
 # out (FO76 turrets and bosses); the marker still blocks everyone else. Requires restart.
 bCollisionMarkerOverlap = true
+# bContactSearch: Stop a rare freeze when many small loose objects touch (Fallout 4 1.11 only). On whatever this says while
+# a mod that needs it is installed, such as Destructible World. Requires restart.
+bContactSearch = false
 
 [Precombines]
 # bOverflowIndex: Experimental. A mod whose <plugin>.cdx would overflow the game's precombine index (a startup crash in

@@ -19,10 +19,4 @@ constexpr bool StaleBlock(float& staleSince, bool wantBlocking, bool graphBlocki
     if (staleSince < 0.0F) staleSince = now;
     return now - staleSince >= grace;
 }
-
-// Equip trace: every equip while an actor's count is young, then one in 25, so a looping guard can't flood the log.
-constexpr bool TraceEquip(std::uint32_t count)
-{
-    return count < 30 || count % 25 == 0;
-}
 }

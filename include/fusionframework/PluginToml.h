@@ -20,11 +20,11 @@ inline Document LoadPluginToml(std::string_view plugin)
     const auto path = PluginTomlPath(plugin);
     const auto text = ReadFile(path);
     if (!text) {
-        spdlog::warn("{} missing; using defaults", path.string());
+        spdlog::warn("{} missing; using defaults", Utf8(path));
         return {};
     }
     std::string error;
-    auto document = Document::TryParse(*text, &error, path.filename().string());
+    auto document = Document::TryParse(*text, &error, Utf8(path.filename()));
     if (!error.empty()) spdlog::error("{}; using defaults", error);
     return document;
 }

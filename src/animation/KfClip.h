@@ -78,7 +78,6 @@ namespace bridge::kf
         Channel<3> color;  // EmissiveColor only
     };
 
-    // NiControllerSequence cycle type.
     enum class Cycle : std::uint32_t
     {
         Loop,

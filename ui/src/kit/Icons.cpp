@@ -5,6 +5,8 @@
 #include "fusionui/modern/GameArt.h"
 #include "core/IconResolve.h"
 
+#include <spdlog/spdlog.h>
+
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -67,6 +69,8 @@ namespace fusionui::icons {
             auto atlas = std::make_unique<IconAtlas>();
             std::error_code error;
             if (std::filesystem::is_regular_file(pack.file, error) && atlas->Load(device, pack.file)) pack.atlas = std::move(atlas);
+            else spdlog::warn("FUSIONUI: icon pack {} is missing or invalid; skipped",
+                reinterpret_cast<const char*>(pack.file.filename().u8string().c_str()));
         }
     }
 
@@ -89,7 +93,8 @@ namespace fusionui::icons {
         if (result.pack >= 0) {
             auto& atlas = *packs[static_cast<std::size_t>(result.pack)].atlas;
             // Skyrim-style packs ship a black rim layer under each glyph (`<art>.back`).
-            const auto back = std::string(result.art) + ".back";
+            thread_local std::string back;
+            back.assign(result.art).append(".back");
             if (atlas.Has(back)) {
                 const ImU32 rim = tint & IM_COL32_A_MASK;
                 atlas.Draw(list, back, center, size, Palette4{rim, rim, rim, rim}, alpha, shadow);

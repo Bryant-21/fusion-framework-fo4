@@ -6,6 +6,7 @@
 #include "fusionui/fo76/Filters.h"
 #include "fusionui/fo76/Theme.h"
 #include "styles/Controls.h"
+#include "core/LineBreak.h"
 
 #include <algorithm>
 #include <cctype>
@@ -57,7 +58,8 @@ namespace fusionui::fo76::camp {
 
         std::string Upper(std::string_view text) {
             std::string out(text);
-            for (auto& c : out) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            for (auto& c : out)  // ASCII only: std::toupper follows a C locale another plugin may set to a code page
+                if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
             return out;
         }
 
@@ -79,24 +81,15 @@ namespace fusionui::fo76::camp {
             fo4::TextIn(Wide(), x, y, em, text, color, align);
         }
 
-        // `width` in stage units.
+        // `width` in stage units; the last of `lines` takes the rest.
         std::vector<std::string> Wrap(std::string_view text, float capHeight, float width, bool bold, int lines) {
-            std::vector<std::string> out;
-            std::string line;
-            std::size_t at = 0;
-            while (at < text.size()) {
-                const auto space = text.find(' ', at);
-                const auto word = text.substr(at, space == std::string_view::npos ? std::string_view::npos : space - at);
-                at = space == std::string_view::npos ? text.size() : space + 1;
-                const auto candidate = line.empty() ? std::string(word) : line + " " + std::string(word);
-                if (!line.empty() && CapsWidth(capHeight, candidate, bold) > width && static_cast<int>(out.size()) + 1 < lines) {
-                    out.push_back(line);
-                    line = std::string(word);
-                } else {
-                    line = candidate;
-                }
-            }
-            if (!line.empty() || out.empty()) out.push_back(line);
+            const auto parts = core::linebreak::Lines(text, width, [&](const char* a, const char* b) {
+                return CapsWidth(capHeight, {a, static_cast<std::size_t>(b - a)}, bold);
+            });
+            const auto keep = std::min(parts.size(), static_cast<std::size_t>(std::max(lines, 1)));
+            std::vector<std::string> out(parts.begin(), parts.begin() + static_cast<std::ptrdiff_t>(keep));
+            if (parts.size() > keep) out.back() = std::string(parts[keep - 1].data(), text.data() + text.size());
+            if (out.empty()) out.emplace_back();
             return out;
         }
 
@@ -166,6 +159,7 @@ namespace fusionui::fo76::camp {
         bool TwoLineHeader(const Model& m) { return CapsWidth(27, m.buildLabel, true) > 93 || CapsWidth(27, m.modifyLabel, true) > 140; }
 
         void ModeKey(const Model& m, float x, float capTop, ImU32 color) {
+            if (m.modifyLabel.empty()) return;
             if (m.gamepad && m.modePad != kNoPad) common::PadGlyph(fo4::Canvas(), fo4::Stage(x + 14, capTop + 9), fo4::Px(13), m.modePad, color);
             else WideText(x, capTop + 2, kKeyEm, m.modeKey, color);
         }
@@ -399,6 +393,7 @@ namespace fusionui::fo76::camp {
                 return;
             }
             const bool blueprint = m.blueprintBudget >= 0;
+            if (!blueprint && m.budgetLabel.empty()) return;
             Caps(783, 34, 27, Upper(blueprint ? m.blueprintBudgetLabel : m.budgetLabel), p.accent, true);
             if (!blueprint) {
                 const auto percent = static_cast<int>(std::floor(std::clamp(m.budgetStored, 0.0F, 1.0F) * 100.0F));
@@ -679,7 +674,7 @@ namespace fusionui::fo76::camp {
 
     Palette Tinted(const Palette& p, ImU32 hud) {
         const auto scale = [&](ImU32 color) { return theme::SchemeInk(theme::Scheme(), color, hud, theme::Highlight()); };
-        return {.text = scale(p.text), .accent = scale(p.accent), .hostile = scale(p.hostile), .stored = scale(p.stored),
+        return {.text = scale(p.text), .accent = scale(p.accent), .hostile = uicolors::Color(uicolors::Role::Warning, scale(p.hostile)), .stored = scale(p.stored),
                 .blueprint = scale(p.blueprint), .friendly = scale(p.friendly)};
     }
 

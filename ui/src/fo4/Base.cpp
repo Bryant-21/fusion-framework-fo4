@@ -189,15 +189,26 @@ namespace fusionui::fo4 {
             thread_local std::vector<styles::hudDraw::TextShadow> saved;
             return saved;
         }
+
+        // Fallout 4 (London too) draws menu text bare.
+        void PushMenuShadow() {
+            using styles::hudDraw::TextShadow;
+            auto& shadow = styles::hudDraw::CurrentTextShadow();
+            ShadowsBeforeMenus().push_back(shadow);
+            shadow = modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout4 ? TextShadow::None : TextShadow::Style;
+        }
+
+        void PopMenuShadow() {
+            if (auto& saved = ShadowsBeforeMenus(); !saved.empty()) {
+                styles::hudDraw::CurrentTextShadow() = saved.back();
+                saved.pop_back();
+            }
+        }
     }
 
     void BeginMenu(const char* id, float dim, StageSize stage) {
         BeginLayer(id, stage, ImGuiWindowFlags_NoScrollWithMouse);
-        // Fallout 4 (London too) draws menu text bare.
-        using styles::hudDraw::TextShadow;
-        auto& shadow = styles::hudDraw::CurrentTextShadow();
-        ShadowsBeforeMenus().push_back(shadow);
-        shadow = modern::theme::CurrentAppearance().family == modern::theme::Family::Fallout4 ? TextShadow::None : TextShadow::Style;
+        PushMenuShadow();
         const auto& io = ImGui::GetIO();
         if (dim > 0.0F) Canvas()->AddRectFilled({0, 0}, io.DisplaySize, IM_COL32(0, 0, 0, static_cast<int>(dim * 255)));
     }
@@ -205,11 +216,20 @@ namespace fusionui::fo4 {
     StageSize CurrentStage() { return Current().stage; }
 
     void EndMenu() {
-        if (auto& saved = ShadowsBeforeMenus(); !saved.empty()) {
-            styles::hudDraw::CurrentTextShadow() = saved.back();
-            saved.pop_back();
-        }
+        PopMenuShadow();
         EndLayer();
+    }
+
+    void BeginRegion(ImVec2 origin, float scale) { BeginRegion(origin, scale, kFo4Stage); }
+
+    void BeginRegion(ImVec2 origin, float scale, StageSize stage) {
+        Current() = {.scale = scale, .base = scale, .origin = origin, .stage = stage, .list = ImGui::GetWindowDrawList()};
+        PushMenuShadow();
+    }
+
+    void EndRegion() {
+        PopMenuShadow();
+        Current().list = nullptr;
     }
 
     namespace hud {
@@ -285,10 +305,12 @@ namespace fusionui::fo4 {
                 return family == hl::Family::Fo76 && Fo76Minimal() ? hl::Family::Fo76Minimal : family;
             }
 
+            std::filesystem::path FileOf(const std::filesystem::path& set) { return set.empty() ? AssetDir() / "hud_layout.toml" : set; }
+
             std::filesystem::path File() {
                 auto& saved = SavedStore();
                 std::scoped_lock lock(saved.mutex);
-                return saved.file.empty() ? AssetDir() / "hud_layout.toml" : saved.file;
+                return FileOf(saved.file);
             }
 
             void SetFile(std::filesystem::path file) {
@@ -299,11 +321,10 @@ namespace fusionui::fo4 {
             }
 
             hl::Layout Saved(hl::Family family) {
-                const auto file = File();
                 auto& saved = SavedStore();
                 std::scoped_lock lock(saved.mutex);
                 if (!saved.layouts) {
-                    const auto document = hl::Load(file);
+                    const auto document = hl::Load(FileOf(saved.file));
                     saved.layouts.emplace();
                     for (std::size_t i = 0; i < saved.layouts->size(); ++i)
                         (*saved.layouts)[i] = hl::Read(document, static_cast<hl::Family>(i));
@@ -413,7 +434,7 @@ namespace fusionui::fo4 {
         return nav;
     }
 
-    void ShadedBackground(float x0, float y0, float x1, float y1) { Rect(x0, y0, x1, y1, core::framebacking::Fo4Shade(Fg())); }
+    void ShadedBackground(float x0, float y0, float x1, float y1) { Rect(x0, y0, x1, y1, modern::theme::SchemeFill(core::framebacking::Fo4Shade(Fg()))); }
 
     void Brackets(float x0, float x1, float topY, float bottomY, float gapFrom, float gapTo) {
         const auto fg = Fg();
@@ -551,8 +572,8 @@ namespace fusionui::fo4 {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) chosen = i;
             }
             const bool on = i == selected;
-            if (on) Rect(bx, by, bx + kButtonW, by + kButtonH, Fg());
-            Text(640.0F, by + 6.2F, 18.0F, Upper(buttons[static_cast<std::size_t>(i)]), on ? Black : Fg(), true, -0.5F, Align::Center);
+            if (on) Rect(bx, by, bx + kButtonW, by + kButtonH, uicolors::HighlightInk(Fg()));
+            Text(640.0F, by + 6.2F, 18.0F, Upper(buttons[static_cast<std::size_t>(i)]), on ? uicolors::OnHighlight(Black) : Fg(), true, -0.5F, Align::Center);
         }
         return chosen;
     }

@@ -16,4 +16,5 @@ namespace fusionui::keys {
         const auto scan = ::MapVirtualKeyW(key, MAPVK_VK_TO_VSC_EX);
         return static_cast<int>((scan & 0xFF) | (scan & 0xFF00 ? 0x80 : 0));
     }
+    int FromKeyCode(int code) { return code >= 256 ? code : code > 0 ? FromVirtualKey(static_cast<unsigned>(code)) : 0; }
 }

@@ -46,7 +46,6 @@ namespace {
 
 using Caster = RE::MagicCaster;
 
-// MagicCaster members (1.10.155 PDB names).
 struct CasterLayout {
     std::byte padding[0x28];
     RE::MagicItem* currentSpell;  // 28
@@ -640,6 +639,17 @@ void AddCasterOwner(const CasterOwner& owner)
     ownerCount.store(count + 1, std::memory_order_release);
     if (owner.magicNode && !originalMagicNode && !fusionframework::hooks::Install(MagicNodeHook(), "caster magic node"))
         spdlog::error("hand casting: ActorMagicCaster::GetMagicNode detour failed; caster owners' magic nodes unused");
+}
+
+void Reset()
+{
+    {
+        const std::scoped_lock lock(clipMutex);
+        clipCasts.clear();
+    }
+    keywordMasks.clear();
+    keywordChecked.clear();
+    sentSteps.clear();
 }
 
 void SeedVoiceNode(RE::Actor& actor)

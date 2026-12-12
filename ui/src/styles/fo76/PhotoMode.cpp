@@ -80,7 +80,7 @@ namespace fusionui::fo76 {
             for (int i = 0; i < core::photo::kPanelCount; ++i) {
                 const auto at = kTabIcons[static_cast<std::size_t>(i)];
                 icons::Draw(Canvas(), kPhotoTabIcons[static_cast<std::size_t>(i)], Stage(kTabX + at.x, kTabY + at.y), Px(kTabIcon),
-                            i == selected ? theme::DarkOnGold : Hud(kTabArt));
+                            i == selected ? uicolors::OnHighlight(theme::DarkOnGold) : Hud(kTabArt));
             }
 
             const ImU32 key = Hud(theme::Ink);
@@ -105,8 +105,8 @@ namespace fusionui::fo76 {
                 else RadialRect(x0, y0, x1, y1, Faded(Hud(theme::GoldLight), alpha), Faded(Hud(theme::Gold), alpha));
             }
 
-            const ImU32 label = Faded(selected ? theme::DarkOnGold : Hud(kLabel), alpha);
-            const ImU32 ink = Faded(selected ? theme::DarkOnGold : Hud(kCream), alpha);
+            const ImU32 label = Faded(selected ? uicolors::OnHighlight(theme::DarkOnGold) : Hud(kLabel), alpha);
+            const ImU32 ink = Faded(selected ? uicolors::OnHighlight(theme::DarkOnGold) : Hud(kCream), alpha);
             const float wx = x + kWidgetDx, wy = y + kWidgetDy;
             const auto text = [&](float x, float ty, float size, std::string_view s, ImU32 color, bool bold, Align align) {
                 if (selected) fo4::Text(x, ty, size, s, color, bold, 0.0F, align);

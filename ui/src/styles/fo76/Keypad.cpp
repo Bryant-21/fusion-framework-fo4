@@ -82,7 +82,7 @@ namespace fusionui::fo76 {
         for (int key = 0; key < kp::kKeys; ++key) {
             const auto cell = Cell(key);
             const float x0 = cell.x + kFaceInset, y0 = cell.y + kFaceInset, x1 = cell.x + kCell - kFaceInset, y1 = cell.y + kCell - kFaceInset;
-            Rect(x0, y0, x1, y1, theme::CardHeader);
+            Rect(x0, y0, x1, y1, modern::theme::SchemeFill(theme::CardHeader));
             Canvas()->AddRect(Stage(x0, y0), Stage(x1, y1), (theme::Hud(theme::Ink) & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 64), 0.0F, 0, Px(1.0F));
             const auto label = kp::kLabels[static_cast<std::size_t>(key)];
             const float size = label.size() > 1 ? 28.0F : 44.0F;

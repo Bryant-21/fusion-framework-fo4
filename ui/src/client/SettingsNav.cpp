@@ -18,6 +18,9 @@ namespace fusionui::client::settingsnav {
             ImGuiWindow* searchRoot{};
         };
 
+        bool otherMod{};
+        bool linkPressed{};
+
         State& Current() { return common::ContextSlot<State>(); }
 
         bool Inside(const ImGuiWindow* window, const ImGuiWindow* root) {
@@ -111,6 +114,20 @@ namespace fusionui::client::settingsnav {
         s.selectedRect = g.LastItemData.NavRect;
         s.selectedScope = g.CurrentFocusScopeId;
     }
+
+    void BeginOtherMod() {
+        otherMod = true;
+        linkPressed = false;
+    }
+
+    bool EndOtherMod() {
+        otherMod = false;
+        return linkPressed;
+    }
+
+    bool InOtherMod() { return otherMod; }
+
+    void NoteLink(bool pressed) { linkPressed = linkPressed || pressed; }
 
     bool Route(bool back) {
         ImGuiContext& g = *GImGui;

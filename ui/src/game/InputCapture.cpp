@@ -5,7 +5,7 @@
 #include "game/InputCapture.h"
 #include "game/GameState.h"
 #include "game/Host.h"
-#include "game/McmRuntime.h"
+#include "game/KeybindingsRuntime.h"
 
 #include <cstdint>
 #include <mutex>
@@ -35,13 +35,15 @@ namespace fusionui::game::InputCapture {
                                             static_cast<float>(move->mouseInputY), 0}, false);
                 else if (const auto* press = e->As<RE::ButtonEvent>())
                     Host::Get().OnRawInput({core::RawKind::Button, Device(press->device.get()), static_cast<std::uint32_t>(press->idCode), press->value, press->heldDownSecs, 0, 0, 0}, false);
-                if (e->eventType == RE::INPUT_EVENT_TYPE::kButton) McmRuntime::OnButton(*e->As<RE::ButtonEvent>());
+                if (e->eventType == RE::INPUT_EVENT_TYPE::kButton) KeybindingsRuntime::OnButton(*e->As<RE::ButtonEvent>());
                 const auto* button = e->eventType == RE::INPUT_EVENT_TYPE::kButton ? e->As<RE::ButtonEvent>() : nullptr;
                 if (button && LeftMouse(*button)) {
                     if (button->QJustPressed()) clicking_ = Host::Get().ClaimClick();
                     if (clicking_) return true;
                 }
                 std::scoped_lock guard(heldLock_);
+                // A Menu Framework mod can keep a release from us: a new press is the game's again.
+                if (button && button->QJustPressed()) held_.erase(Key(*button));
                 return button && held_.contains(Key(*button));
             }
             void OnButtonEvent(const RE::ButtonEvent* e) override {

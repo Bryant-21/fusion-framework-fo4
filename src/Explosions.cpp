@@ -46,6 +46,7 @@ bool HookInit3D()
 
 bool AddListener(std::int32_t order, Listener listener)
 {
+    if (!listener) return false;
     {
         const std::scoped_lock lock(installMutex);
         if (!originalSpawn) {

@@ -6,6 +6,7 @@ namespace fusionui::client {
         if (vk >= 'A' && vk <= 'Z') return static_cast<ImGuiKey>(ImGuiKey_A + (vk - 'A'));
         if (vk >= '0' && vk <= '9') return static_cast<ImGuiKey>(ImGuiKey_0 + (vk - '0'));
         if (vk >= 0x70 && vk <= 0x7B) return static_cast<ImGuiKey>(ImGuiKey_F1 + (vk - 0x70));
+        if (vk >= 0x7C && vk <= 0x87) return static_cast<ImGuiKey>(ImGuiKey_F13 + (vk - 0x7C));
         if (vk >= 0x60 && vk <= 0x69) return static_cast<ImGuiKey>(ImGuiKey_Keypad0 + (vk - 0x60));
         switch (vk) {
         case 0x08: return ImGuiKey_Backspace;   case 0x09: return ImGuiKey_Tab;
@@ -26,6 +27,11 @@ namespace fusionui::client {
         case 0xC0: return ImGuiKey_GraveAccent; case 0xDB: return ImGuiKey_LeftBracket;
         case 0xDC: return ImGuiKey_Backslash;   case 0xDD: return ImGuiKey_RightBracket;
         case 0xDE: return ImGuiKey_Apostrophe;
+        case 0x13: return ImGuiKey_Pause;       case 0x14: return ImGuiKey_CapsLock;
+        case 0x2C: return ImGuiKey_PrintScreen; case 0x5D: return ImGuiKey_Menu;
+        case 0x90: return ImGuiKey_NumLock;     case 0x91: return ImGuiKey_ScrollLock;
+        case 0x6A: return ImGuiKey_KeypadMultiply; case 0x6E: return ImGuiKey_KeypadDecimal;
+        case 0x6F: return ImGuiKey_KeypadDivide;
         case 0x6B: return ImGuiKey_KeypadAdd;   case 0x6D: return ImGuiKey_KeypadSubtract;
         default: return ImGuiKey_None;
         }

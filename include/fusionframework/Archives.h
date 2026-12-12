@@ -80,7 +80,7 @@ namespace fusionframework::archives
 	[[nodiscard]] bool DecodeChunk(ChunkCodec codec, std::span<const std::byte> src, std::span<std::byte> dst) noexcept;
 
 	// The tag does not reach every texture: the texture index stores and hands out chunk entries through
-	// NativeDesc::operator=, which copies every field but the padding (redb 1.10.155/163: CursorInsertAt,
+	// NativeDesc::operator=, which copies every field but the padding (CursorInsertAt,
 	// TryReplaceAt, GetDesc, Request). An entry that replaces a vanilla texture keeps the vanilla padding.
 	// So the codec of a chunk is looked up by the fields that are copied.
 	class ChunkCodecIndex
@@ -126,8 +126,8 @@ namespace fusionframework::archives
 	// A "BSA\0" header of version 105; nullopt for any other version, or when `bytes` is short.
 	[[nodiscard]] std::optional<BsaHeader> ParseBsaHeader(std::span<const std::byte> bytes) noexcept;
 
-	// One BSA v105 index as Fallout 4's BSALoader lays out a v104 one (BSResource::Archive2::BSALoader,
-	// redb 1.10.155 PDB; the same on 1.10.163 and 1.11.221/240): RegisterBSA walks it and inserts the entries.
+	// One BSA v105 index as Fallout 4's BSALoader lays out a v104 one (BSResource::Archive2::BSALoader;
+	// the same on 1.10.163 and 1.11.221/240): RegisterBSA walks it and inserts the entries.
 	struct BsaIndex
 	{
 		std::array<std::byte, kBsaHeaderSize> header{};  // as on disk; RegisterBSA reads the flags

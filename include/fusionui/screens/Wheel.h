@@ -58,6 +58,8 @@ namespace fusionui::screens::wheel {
         int wheel = 0;
         int hoverTab = -1;
         bool renaming = false;  // `wheels[wheel]` is being typed; a caret follows it
+        // A free mouse pointer picks slots and rows: what the selection scrolls must hold still under it.
+        bool pointer = false;
     };
 
     // The facts core::wheel::Step needs, read off the model (its rows span stays valid while `model` lives).
@@ -65,4 +67,11 @@ namespace fusionui::screens::wheel {
 
     // Draws the whole wheel; `alpha` fades it as a whole.
     void Draw(const Model& model, float alpha = 1.0F);
+
+    // The slot and the quick inventory row under the mouse in this context's last Draw, -1 none.
+    struct Hit {
+        int slot = -1;
+        int row = -1;
+    };
+    Hit Pointed();
 }

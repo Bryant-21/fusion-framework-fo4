@@ -1,12 +1,17 @@
+#include <fusionframework/Paths.h>
 #include <F4SE/F4SE.h>
 #include <RE/Fallout.h>
 #include "game/KeybindingsRuntime.h"
 #include "game/McmRuntime.h"
+#include "game/MenuFramework.h"
 #include "fusionui/FusionUI.h"
 #include "fusionui/Tasks.h"
 #include "fusionui/modern/Widgets.h"
 #include "client/KeybindingsView.h"
 #include "core/Mcm.h"
+#include "fusionui/Settings.h"
+#include "game/Host.h"
+#include "kit/Settings.h"
 #include <Windows.h>
 #include <algorithm>
 #include <cctype>
@@ -27,8 +32,8 @@ namespace fusionui::game::KeybindingsRuntime {
             "Videos", "Robot workbench", "Creations"};
         int Macro(int device, int raw) {
             if (raw < 0 || raw == 255) return 0;
-            if (device == 0) return raw > 0 && raw < 255 ? raw : 0;
-            if (device == 1) return raw < 10 ? 256 + raw : 0;
+            if (device == 0) return keys::FromKeyCode(raw);  // virtual keys
+            if (device == 1) return raw < 8 ? 256 + raw : raw == 0x800 ? 264 : raw == 0x900 ? 265 : 0;
             return keys::FromGamepadMask(static_cast<unsigned int>(raw));
         }
         std::vector<keys::Binding> GameBindings() {
@@ -69,6 +74,39 @@ namespace fusionui::game::KeybindingsRuntime {
         std::string Lower(std::string text) {
             std::ranges::transform(text,text.begin(),[](unsigned char c) { return static_cast<char>(std::tolower(c)); }); return text;
         }
+        struct OwnHotkey {
+            std::string provider, source;
+            keys::Hotkey hotkey;
+            keys::Chord chord;
+            std::function<void()> pressed;
+            std::function<void(keys::Binding&)> describe;
+            std::string Key() const { return provider + "." + hotkey.id; }
+        };
+        std::mutex hotkeyMutex;
+        std::vector<OwnHotkey> hotkeys;
+
+        void Set(const keys::Editable& target, keys::Chord chord) {
+            if (target.owner=="MCM") { McmRuntime::SetKey(target.provider,target.id,chord); return; }
+            std::scoped_lock lock(hotkeyMutex);
+            for (auto& own : hotkeys) if (own.provider==target.provider && own.hotkey.id==target.id)
+                if (settings::Shared().Update([&](auto& document) { document.Set("Hotkeys",own.Key(),std::format("{},{}",chord.key,chord.modifiers)); }))
+                    own.chord=chord;
+        }
+        // A player who moves here from F4SE Menu Framework keeps the key that opened its window ("f1" when its ini names none).
+        void ImportMenuFrameworkKey() {
+            std::error_code error;
+            const auto ini=std::filesystem::absolute("Data/F4SE/Plugins/F4SEMenuFramework.ini",error);
+            if (MenuFramework::RealInstalled() || !std::filesystem::exists(ini,error) ||
+                settings::Shared().LoadShared()->Has("Hotkeys","FusionFramework.OpenSettings")) return;
+            wchar_t text[16]{};
+            ::GetPrivateProfileStringW(L"General",L"ToggleKey",L"f1",text,static_cast<DWORD>(std::size(text)),ini.c_str());
+            int key{}, number{};
+            if ((text[0]=='f' || text[0]=='F') && ::swscanf_s(text+1,L"%d",&number)==1 && number>=1 && number<=24) key=VK_F1+number-1;
+            else if (text[0] && !text[1] && text[0]<128 && std::isalnum(text[0])) key=std::toupper(text[0]);
+            else for (const auto& [name,code] : {std::pair{L"insert",VK_INSERT},{L"delete",VK_DELETE},{L"home",VK_HOME},{L"end",VK_END}})
+                if (::_wcsicmp(text,name)==0) key=code;
+            if (key) Set({"","FusionFramework","OpenSettings"},{key,0});
+        }
         class CatalogClient final : public Client {
         public:
             void Refresh() {
@@ -76,16 +114,26 @@ namespace fusionui::game::KeybindingsRuntime {
                 auto game=GameBindings();
                 next.sources.insert(next.sources.begin(),{"Fallout4","Fallout 4", "Live control tables: all 33 input contexts",game.size()});
                 next.bindings.insert(next.bindings.begin(),game.begin(),game.end());
-                auto mcm=McmRuntime::CatalogBindings();
-                next.sources.push_back({"MCM","MCM","Keybind definitions and current saved assignments; activation scope unknown",mcm.size()});
-                next.bindings.insert(next.bindings.end(),mcm.begin(),mcm.end());
+                const auto mcm=McmRuntime::AddCatalog(next);
+                next.sources.push_back({"MCM","MCM","Keybind definitions and current saved assignments; activation scope unknown",mcm});
+                {
+                    std::scoped_lock lock(hotkeyMutex);
+                    for (const auto& own : hotkeys) {
+                        next.editable[next.bindings.size()]={"",own.provider,own.hotkey.id,own.chord,{own.hotkey.key,own.hotkey.modifiers},static_cast<bool>(own.describe)};
+                        next.bindings.push_back({own.hotkey.id,own.hotkey.label,own.source,keys::FromKeyCode(own.chord.key),own.chord.modifiers,true,{"Gameplay"},"press"});
+                        if (own.describe) own.describe(next.bindings.back());
+                        auto source=std::ranges::find(next.sources,own.provider,&keys::Source::id);
+                        if (source==next.sources.end()) next.sources.push_back({own.provider,own.source,"Published",1});
+                        else ++source->count;
+                    }
+                }
                 std::error_code error;
                 for (const auto& file : std::filesystem::directory_iterator("Data/F4SE/Plugins",error)) {
-                    if (Lower(file.path().extension().string())!=".dll") continue;
-                    const auto name=Lower(file.path().stem().string());
+                    if (Lower(fusionframework::paths::AnsiName(file.path().extension()))!=".dll") continue;
+                    const auto name=Lower(fusionframework::paths::AnsiName(file.path().stem()));
                     if (std::ranges::any_of(next.sources,[&](const auto& source) { return Lower(source.id)==name; })) continue;
                     const bool loaded=::GetModuleHandleW(file.path().filename().c_str())!=nullptr;
-                    next.undisclosed.push_back(file.path().filename().string() + (loaded ? "" : " (not loaded)"));
+                    next.undisclosed.push_back(fusionframework::paths::AnsiName(file.path().filename()) + (loaded ? "" : " (not loaded)"));
                 }
                 std::ranges::sort(next.undisclosed);
                 next.conflicts=keys::Conflicts(next.bindings);
@@ -95,18 +143,72 @@ namespace fusionui::game::KeybindingsRuntime {
             void OnFocusChanged(bool focused) override { if (focused) Refresh(); }
             void DrawSettingsNavigation(const FrameContext&) override { view_.Navigation(); }
             void Draw(const FrameContext&) override {
-                std::shared_ptr<const keys::Snapshot> snapshot;
-                { std::scoped_lock lock(mutex_); snapshot=snapshot_; }
-                if (snapshot && view_.Draw(*snapshot)) QueueGameTask([this] { Refresh(); });
+                if (view_.Draw(Edit())) QueueGameTask([this] { Refresh(); });
+            }
+            keys::Editing Edit() {
+                std::scoped_lock lock(mutex_);
+                return {snapshot_,[](const keys::Editable& target, keys::Chord chord) {
+                    QueueGameTask([target,chord] { Set(target,chord); KeybindingsRuntime::Refresh(); });
+                }};
             }
         private:
             std::mutex mutex_;
             std::shared_ptr<const keys::Snapshot> snapshot_=std::make_shared<keys::Snapshot>();
             keys::View view_;
         } client;
+
+        bool AddHotkey(OwnHotkey own) {
+            if (own.provider.empty() || own.hotkey.id.empty() || own.hotkey.label.empty()) return false;
+            own.chord={own.hotkey.key,own.hotkey.modifiers};
+            if (const auto saved=settings::Shared().LoadShared()->TryGetString("Hotkeys",own.Key())) {
+                keys::Chord chord;
+                if (::sscanf_s(saved->c_str(),"%d,%d",&chord.key,&chord.modifiers)==2) own.chord=chord;
+            }
+            std::scoped_lock lock(hotkeyMutex);
+            if (std::ranges::any_of(hotkeys,[&](const auto& other) { return other.Key()==own.Key(); })) return false;
+            hotkeys.push_back(std::move(own));
+            return true;
+        }
     }
     bool Register(const FUSIONUI_KeybindingProvider& provider) { return providers.Add(provider); }
+    bool RegisterHotkey(const char* provider, const char* label, keys::Hotkey hotkey, std::function<void()> pressed) {
+        return provider && pressed && AddHotkey({provider,label ? label : provider,std::move(hotkey),{},std::move(pressed),{}});
+    }
+    bool RegisterHandledHotkey(const char* provider, const char* label, keys::Hotkey hotkey, std::function<void(keys::Binding&)> describe) {
+        return provider && describe && AddHotkey({provider,label ? label : provider,std::move(hotkey),{},{},std::move(describe)});
+    }
+    keys::Chord HotkeyChord(std::string_view provider, std::string_view id) {
+        std::scoped_lock lock(hotkeyMutex);
+        for (const auto& own : hotkeys) if (own.provider==provider && own.hotkey.id==id) return own.chord;
+        return {};
+    }
+    void SetHotkey(const char* provider, const char* id, keys::Chord chord) { Set({"",provider,id},chord); }
+    void Refresh() { client.Refresh(); }
+    keys::Editing Edit() { return client.Edit(); }
+    void OnButton(const RE::ButtonEvent& event) {
+        if (Host::Get().WantsGameState()) return;
+        const bool down=event.value>0;
+        if (!(down && event.heldDownSecs==0) && !(event.value==0 && event.heldDownSecs>0)) return;
+        int code=static_cast<int>(event.idCode);
+        if (event.device==RE::INPUT_DEVICE::kMouse) {
+            if (code<0 || code>7) return;
+            code+=256;
+        } else if (event.device==RE::INPUT_DEVICE::kGamepad) {
+            code=keys::FromGamepadMask(static_cast<unsigned>(code));
+            if (code<266 || code>281) return;
+        } else if (event.device!=RE::INPUT_DEVICE::kKeyboard) return;
+        else if ((code>=VK_SHIFT && code<=VK_MENU) || (code>=VK_LSHIFT && code<=VK_RMENU)) return;
+        const auto held=[](int key) { return (::GetAsyncKeyState(key)&0x8000)!=0; };
+        const int modifiers=(held(VK_SHIFT) ? 1 : 0)|(held(VK_CONTROL) ? 2 : 0)|(held(VK_MENU) ? 4 : 0);
+        McmRuntime::OnKey(code,modifiers,down,event.heldDownSecs);
+        if (!down) return;
+        std::scoped_lock lock(hotkeyMutex);
+        for (const auto& own : hotkeys) if (own.pressed && own.chord.key && own.chord==keys::Chord{code,modifiers})
+            QueueGameTask([pressed=own.pressed] { if (McmRuntime::HotkeysAllowed()) pressed(); });
+    }
     void Start() {
-        fusionui::Register(client,{.name="FUSIONUI_Keybindings",.settings=true,.settingsLabel="Keybindings",.settingsIcon=modern::icon::Keyboard,.settingsCategory="Fusion",.settingsVersion=""});
+        RegisterHotkey("FusionFramework","Fusion Framework",{"OpenSettings","Open Fusion Settings"},[] { OpenSettings(); });
+        ImportMenuFrameworkKey();
+        fusionui::Register(client,{.name="FUSIONUI_Keybindings",.settings=true,.settingsLabel="Keybindings",.settingsIcon=modern::icon::Keyboard,.settingsCategory="Fusion Setup",.settingsVersion=""});
     }
 }

@@ -19,7 +19,9 @@
 namespace fusionui::perf {
     namespace {
         constexpr auto kSection = "Performance";
-        constexpr std::uint32_t kMaxCaptureFrames = 250000;
+        // The settings page's longest capture (300 s) at 240 fps: every frame keeps a row, so an "until stopped" capture
+        // ends here.
+        constexpr std::uint32_t kMaxCaptureFrames = 300 * 240;
 
         std::string Narrow(std::wstring_view text) {
             if (text.empty()) return {};

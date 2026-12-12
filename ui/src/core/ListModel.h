@@ -9,6 +9,8 @@ namespace fusionui::core {
         void Select(int index);
         void Move(int delta, bool wrap);
         void Page(int direction);
+        // One mouse wheel notch, true when the list is long enough to scroll. A shorter list moves its selection instead.
+        bool Wheel(float notch);
 
         [[nodiscard]] int Count() const { return count_; }
         [[nodiscard]] int Selected() const { return selected_; }

@@ -3,6 +3,7 @@
 // Weapons render with their attachments (the catalogs only know base forms); fan-made power armor renders its own model.
 #include "fusionframework/icons/Raster.h"
 #include "fusionframework/icons/Transform.h"
+#include <RE/B/BSEffectShaderProperty.h>
 #include <RE/B/BSGraphics.h>
 #include <RE/B/BSShaderProperty.h>
 #include <RE/B/BSTriShape.h>
@@ -23,15 +24,17 @@ inline float Half(std::uint16_t bits)
 
 // Skinned ground models (power armor, bows) draw in bind pose, like the offline catalog.
 // loading: a shape's geometry had no CPU copy yet, which a model polled the frame it loads can show.
+// effects: given, effect-shader shapes (beams, sight dots, glows) go there instead: a laser sight's dot sits a thousand
+// units past the muzzle, and framing it shrank the gun to a few pixels.
 inline bool Collect(RE::NiAVObject& object, const RE::NiTransform& transform, std::vector<Triangle>& triangles, bool& loading,
-    unsigned depth = 0)
+    std::vector<Triangle>* effects = nullptr, unsigned depth = 0)
 {
     if (depth > 64) return false;
     if (object.GetAppCulled()) return true;
     if (auto* node = object.IsNode()) {
         for (auto& child : node->children)
             if (child && !Collect(*child, child->GetFlags() & kUsesParentWorld ? transform : Compose(transform, child->local),
-                    triangles, loading, depth+1)) return false;
+                    triangles, loading, effects, depth+1)) return false;
         return true;
     }
     auto* shape = object.IsTriShape();
@@ -39,7 +42,8 @@ inline bool Collect(RE::NiAVObject& object, const RE::NiTransform& transform, st
     // Heat haze (the minigun barrel's BaseRefractionMesh) only distorts the scene while firing.
     if (const auto* shader = static_cast<const RE::BSShaderProperty*>(shape->properties[1].get());
         shader && shader->flags.any(RE::BSShaderProperty::EShaderPropertyFlag::kRefraction)) return true;
-    if (shape->IsDynamicTriShape() || triangles.size() + shape->numTriangles > 200000) return false;
+    auto& out = effects && netimmerse_cast<const RE::BSEffectShaderProperty*>(shape->properties[1].get()) ? *effects : triangles;
+    if (shape->IsDynamicTriShape() || out.size() + shape->numTriangles > 200000) return false;
     if (!shape->rendererData) { loading = true; return false; }
     const auto* geometry = static_cast<const RE::BSGraphics::TriShape*>(shape->rendererData);
     auto* vb = geometry->vertexBuffer;
@@ -70,7 +74,7 @@ inline bool Collect(RE::NiAVObject& object, const RE::NiTransform& transform, st
         std::uint16_t indices[3];
         std::memcpy(indices, static_cast<const std::byte*>(ib->data) + i*6, sizeof(indices));
         if (indices[0] >= vertices.size() || indices[1] >= vertices.size() || indices[2] >= vertices.size()) return false;
-        triangles.push_back({vertices[indices[0]],vertices[indices[1]],vertices[indices[2]]});
+        out.push_back({vertices[indices[0]],vertices[indices[1]],vertices[indices[2]]});
     }
     return true;
 }

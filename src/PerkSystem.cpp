@@ -252,6 +252,8 @@ bool Register(const System& system)
     static bool sinking{};
     if (!std::exchange(sinking, true))
         if (auto* source = RE::LevelIncrease::GetEventSource()) source->RegisterSink(&levelSink);
+    fusionui::Register(page, { .name = "FusionFrameworkPerkSystems", .settings = true, .settingsLabel = "Perk Systems",
+                               .settingsIcon = fusionui::modern::icon::Star, .settingsCategory = "Fusion Setup" });
     spdlog::info("perk system: {} registered, mode {}", system.id, ModeName(mode));
     return true;
 }
@@ -303,12 +305,6 @@ std::uint8_t SetAsideRank(const RE::BGSPerk* perk)
 void Refresh()
 {
     if (const auto* tasks = F4SE::GetTaskInterface()) tasks->AddTask(Apply);
-}
-
-void RegisterPage()
-{
-    fusionui::Register(page, { .name = "FusionFrameworkPerkSystems", .settings = true, .settingsLabel = "Perk Systems",
-                               .settingsIcon = fusionui::modern::icon::Star, .settingsCategory = "Fusion" });
 }
 
 void Revert()

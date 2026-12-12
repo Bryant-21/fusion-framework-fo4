@@ -69,14 +69,16 @@ bool B21Row(const Value& row)
     return !StringMember(row, "fusionuiEntry").empty() || Flagged(row, "FusionUISettings") || Flagged(row, "b21PhotoMode");
 }
 
+// Holds no value of the movie, which owns it and frees it as it goes: the list is the event's currentTarget.
 class EntryPress final : public Scaleform::GFx::FunctionHandler {
 public:
-    explicit EntryPress(Value list) : list_(std::move(list)) {}
     void Call(const Params& args) override
     {
-        Value row;
-        if (!list_.GetMember("selectedEntry", &row) || !row.IsObject() || !Ours(row)) return;
-        if (args.argCount && args.args[0].IsObject()) args.args[0].Invoke("stopImmediatePropagation");
+        Value list, row;
+        if (!args.argCount || !args.args[0].IsObject() || !args.args[0].GetMember("currentTarget", &list) ||
+            !list.GetMember("selectedEntry", &row) || !row.IsObject() || !Ours(row))
+            return;
+        args.args[0].Invoke("stopImmediatePropagation");
         if (Flagged(row, "disabled")) return;
         const auto id = StringMember(row, "fusionuiEntry");
         std::function<void()> activate;
@@ -87,9 +89,6 @@ public:
         }
         if (activate) activate();
     }
-
-private:
-    Value list_;
 };
 
 bool FindMainMenu(RE::IMenu& menu, Scaleform::GFx::Movie& movie, Value& main)
@@ -209,8 +208,9 @@ const char* EnsureEntries(RE::IMenu& menu, bool title)
     if (listenedMovie != movie) {
         listenedMovie = movie;
         Value callback;
-        Scaleform::Ptr<EntryPress> handler{new EntryPress(list)};
-        movie->CreateFunction(&callback, handler.get());
+        auto* handler = new EntryPress;
+        movie->CreateFunction(&callback, handler);
+        handler->Release();  // the function object holds its own reference
         const std::array args{Value("BSScrollingList::itemPress"), callback, Value(false), Value(1000)};
         listening = list.Invoke("addEventListener", args);
     }

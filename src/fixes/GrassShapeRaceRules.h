@@ -83,4 +83,17 @@ private:
     std::array<Slot, kSlots> slots{};
     std::vector<Removal> deferred;
 };
+
+// Runs at most `budget` put-off removals; true when the budget ran out and more may wait. The budget is checked before
+// `next` because `next` takes the removal out of the book: one taken and not run would hold its slot forever.
+template <class Next, class Run>
+bool DrainSome(int budget, Next next, Run run)
+{
+    for (int done = 0; done < budget; ++done) {
+        const auto removal = next();
+        if (!removal) return false;
+        run(*removal);
+    }
+    return true;
+}
 }

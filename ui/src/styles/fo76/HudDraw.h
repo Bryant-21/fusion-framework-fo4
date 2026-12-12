@@ -9,6 +9,7 @@
 #include "fusionui/screens/HudPalette.h"
 #include "fusionui/screens/IconRun.h"
 #include "fusionui/fo76/Theme.h"
+#include "core/LineBreak.h"
 
 #include <algorithm>
 #include <cctype>
@@ -36,7 +37,8 @@ namespace fusionui::fo76::hud::draw {
 
     inline std::string Upper(std::string_view text) {
         std::string out(text);
-        for (auto& c : out) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        for (auto& c : out)  // ASCII only: std::toupper follows a C locale another plugin may set to a code page
+            if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
         return out;
     }
 
@@ -174,30 +176,15 @@ namespace fusionui::fo76::hud::draw {
         return out + "...";
     }
 
-    // Greedy word wrap at `width`. With `maxLines`, the last line takes the rest and ends in "..." when the
-    // text does not fit.
+    // Word wrap at `width`. With `maxLines`, the last line takes the rest and ends in "..." when the text does not fit.
     inline std::vector<std::string> Wrap(std::string_view text, float capHeight, float width, bool bold = false,
                                          std::size_t maxLines = SIZE_MAX) {
-        std::vector<std::string> lines;
-        std::string line;
-        for (std::size_t i = 0; i < text.size();) {
-            const auto end = std::min(text.find(' ', i), text.size());
-            const auto word = std::string(text.substr(i, end - i));
-            const auto candidate = line.empty() ? word : line + " " + word;
-            if (!line.empty() && CapsWidth(capHeight, candidate, bold) > width) {
-                lines.push_back(line);
-                line = word;
-                if (lines.size() == maxLines) break;
-            } else {
-                line = candidate;
-            }
-            i = end + 1;
-        }
-        if (lines.size() < maxLines) {
-            if (!line.empty()) lines.push_back(line);
-        } else {
-            lines.back() = Ellipsize(lines.back() + " " + line + "...", capHeight, width, bold);
-        }
+        const auto parts = core::linebreak::Lines(text, width, [&](const char* a, const char* b) {
+            return CapsWidth(capHeight, {a, static_cast<std::size_t>(b - a)}, bold);
+        });
+        std::vector<std::string> lines(parts.begin(), parts.begin() + static_cast<std::ptrdiff_t>(std::min(parts.size(), maxLines)));
+        if (parts.size() > maxLines)
+            lines.back() = Ellipsize(std::string_view(parts[maxLines - 1].data(), text.data() + text.size()), capHeight, width, bold);
         return lines;
     }
 }

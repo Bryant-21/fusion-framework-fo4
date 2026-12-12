@@ -36,6 +36,7 @@ namespace fusionui::core::backups {
         std::string file;
     };
     // Saves the current files to `undo` (which may be `backup` itself) first. Writes nothing when a backup file is
-    // unreadable or invalid TOML, or the undo copy fails.
+    // unreadable or invalid TOML, or the undo copy fails. Loading `undo` itself also deletes the settings files it lacks;
+    // any other backup leaves files it lacks as they are.
     LoadResult Load(const Roots& roots, const std::filesystem::path& backup, const std::filesystem::path& undo);
 }

@@ -13,7 +13,7 @@ namespace fusionui::kit {
         }
     }
 
-    std::optional<IconAtlasData> ParseIconAtlas(std::string_view json) {
+    std::optional<IconAtlasData> ParseIconAtlas(std::string_view json) try {
         const auto root = nlohmann::json::parse(json, nullptr, false);
         if (!root.is_object() || root.value("version", 0) != 1) return std::nullopt;
         IconAtlasData data;
@@ -62,5 +62,8 @@ namespace fusionui::kit {
             data.icons.emplace(name, entry);
         }
         return data;
+    } catch (const nlohmann::json::exception&) {
+        // value() throws on a field of another type (or an icon that is not an object): a bad pack like any other.
+        return std::nullopt;
     }
 }

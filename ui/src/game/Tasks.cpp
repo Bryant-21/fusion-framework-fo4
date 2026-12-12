@@ -4,6 +4,7 @@
 #include "game/Tasks.h"
 
 #include <F4SE/F4SE.h>
+#include <spdlog/spdlog.h>
 
 #include <utility>
 #include <atomic>
@@ -21,7 +22,15 @@ namespace fusionui::game {
         static core::DeferredTaskQueue queue{[](core::DeferredTaskQueue::Task next) {
             if (auto* tasks = F4SE::GetTaskInterface()) tasks->AddTask(std::move(next));
         }};
-        queue.Post(std::move(task));
+        // F4SE runs tasks with no catch: an exception from any client's task would end the game.
+        queue.Post([task = std::move(task)] {
+            try {
+                task();
+            } catch (const std::exception& error) {
+                static std::atomic_flag logged;
+                if (!logged.test_and_set()) spdlog::error("FUSIONUI: a game task threw and was skipped: {}", error.what());
+            }
+        });
     }
 }
 

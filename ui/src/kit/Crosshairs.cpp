@@ -23,8 +23,15 @@
 namespace fusionui::crosshairs {
     namespace {
         struct Image { std::string key; Texture texture; };
-        // `used` is the ImGui frame that last drew it.
-        struct Raster { std::string key; int size{}; Texture texture; int used{}; };
+        // `used` orders draws across every client's context; `context` and `frame` name the draw list that last sampled it.
+        struct Raster {
+            std::string key;
+            int size{};
+            Texture texture;
+            std::uint64_t used{};
+            ImGuiContext* context{};
+            int frame{};
+        };
         // Raster textures kept at once (RGBA texels): about two full-screen 4K scopes.
         constexpr std::size_t kRasterBudget = 16u << 20;
         struct Store {
@@ -34,6 +41,7 @@ namespace fusionui::crosshairs {
             std::vector<Image> images;
             std::vector<std::pair<std::string, core::crosshairs::Contours>> shapes;
             std::vector<Raster> rasters;
+            std::uint64_t draws{};
             std::vector<std::string> warnings;
             ~Store() {
                 for (auto& image : images) image.texture.Release();
@@ -57,15 +65,18 @@ namespace fusionui::crosshairs {
                 for (const auto& r : store.rasters) texels += static_cast<std::size_t>(r.size) * static_cast<std::size_t>(r.size);
                 while (texels > kRasterBudget && !store.rasters.empty()) {
                     const auto oldest = std::ranges::min_element(store.rasters, {}, &Raster::used);
-                    if (oldest->used >= ImGui::GetFrameCount()) break;  // this frame's draw list still samples it
+                    // This client's unsubmitted draw list samples it; other clients have rendered theirs.
+                    if (oldest->context == ImGui::GetCurrentContext() && oldest->frame == ImGui::GetFrameCount()) break;
                     texels -= static_cast<std::size_t>(oldest->size) * static_cast<std::size_t>(oldest->size);
                     oldest->texture.Release();
                     store.rasters.erase(oldest);
                 }
-                store.rasters.push_back({std::string(key), bucket, *texture, 0});
+                store.rasters.push_back({std::string(key), bucket, *texture});
                 raster = std::prev(store.rasters.end());
             }
-            raster->used = ImGui::GetFrameCount();
+            raster->used = ++store.draws;
+            raster->context = ImGui::GetCurrentContext();
+            raster->frame = ImGui::GetFrameCount();
             const float half = size / 2;
             list->AddImage(raster->texture.Id(), {center.x - half, center.y - half}, {center.x + half, center.y + half}, {0, 0}, {1, 1}, tint);
             return true;

@@ -2,6 +2,7 @@
 // call every hkbClipGenerator makes for its animation binding, installed on the first enabled override only.
 #include "fusionframework/Game.h"
 #include "fusionframework/AnimationBridgeAPI.h"
+#include "fusionframework/Config.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/Task.h"
 #include "../GameIDs.h"
@@ -546,8 +547,9 @@ namespace bridge::clips
         };
         std::vector<ClipEntry> loaded;
         std::vector<FileOverride> files;
-        for (const auto& file : std::filesystem::directory_iterator(folder, error)) {
-            if (Lower(file.path().extension().string()) != ".json") {
+        for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+            const auto& file = *it;
+            if (Lower(fusionframework::config::Utf8(file.path().extension())) != ".json") {
                 continue;
             }
             try {
@@ -558,12 +560,12 @@ namespace bridge::clips
                 if (!loadedPlugin(parsed.plugin)) {
                     continue;
                 }
-                spdlog::info("AnimationBridge: kNVSE clips {}: {} clips and {} AnimGroupOverride sets for {}", file.path().filename().string(),
-                    parsed.clips.size(), parsed.files.size(), parsed.plugin);
+                spdlog::info("AnimationBridge: kNVSE clips {}: {} clips and {} AnimGroupOverride sets for {}",
+                    fusionframework::config::Utf8(file.path().filename()), parsed.clips.size(), parsed.files.size(), parsed.plugin);
                 std::ranges::move(parsed.clips, std::back_inserter(loaded));
                 std::ranges::move(parsed.files, std::back_inserter(files));
             } catch (const std::exception& what) {
-                spdlog::warn("AnimationBridge: kNVSE clips {}: {}", file.path().filename().string(), what.what());
+                spdlog::warn("AnimationBridge: kNVSE clips {}: {}", fusionframework::config::Utf8(file.path().filename()), what.what());
             }
         }
         std::size_t registered = 0;

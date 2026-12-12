@@ -12,7 +12,8 @@ namespace fusionframework::task {
 void Every(std::function<std::chrono::milliseconds()> interval, std::function<bool()> gate, std::function<void()> tick)
 {
     static std::mutex mutex;
-    static std::vector<std::jthread> tickers;
+    // Never destroyed: at exit the tickers are already killed, and stopping one could wait on a lock it held.
+    static auto& tickers = *new std::vector<std::jthread>;
     auto queued = std::make_shared<std::atomic_bool>(false);
     auto shared = std::make_shared<std::function<void()>>(std::move(tick));
     std::lock_guard lock(mutex);

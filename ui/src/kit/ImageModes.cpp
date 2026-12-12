@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <random>
@@ -151,6 +152,29 @@ float4 main(PS i) : SV_Target {
 }
 )";
 
+        // The HUD alone, premultiplied. Scanlines thin the alpha too, so the world shows through them; the glow only adds light.
+        constexpr char kHudCrtPs[] = R"(
+Texture2D t : register(t0);
+SamplerState s : register(s0);
+cbuffer C : register(b0) { float2 size; float brightness; float bar; };
+struct PS { float4 pos : SV_POSITION; float4 col : COLOR0; float2 uv : TEXCOORD0; };
+static const float2 dirs[8] = { float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1),
+                                float2(0.7, 0.7), float2(-0.7, 0.7), float2(0.7, -0.7), float2(-0.7, -0.7) };
+float4 main(PS i) : SV_Target {
+    float unit = max(1.0, size.y / 1080.0);
+    float4 c = t.SampleLevel(s, i.uv, 0);
+    float3 glow = 0;
+    [unroll] for (int k = 0; k < 8; ++k)
+        glow += t.SampleLevel(s, i.uv + dirs[k] * 2.0 * unit / size, 0).rgb * 0.075 +
+                t.SampleLevel(s, i.uv + dirs[k] * 5.0 * unit / size, 0).rgb * 0.05;
+    float scan = 0.84 + 0.16 * cos(6.2831853 * floor(i.pos.y) / (4.0 * round(unit)));
+    float band = saturate(1.0 - abs(i.uv.y - bar) / 0.08);
+    float gain = brightness * (1.0 + 0.5 * band * band);
+    return float4((c.rgb * 1.08 + glow * 0.6 * (1.0 - 0.9 * c.a)) * scan * gain, c.a * scan);
+}
+)";
+        struct HudCrtConstants { float width, height, brightness, bar; };
+
         struct CrtConstants {
             float targetW, targetH, minX, minY, maxX, maxY, time, curve;
             float glitchY, glitchH, glitchShift, glitch;
@@ -177,7 +201,11 @@ float4 main(PS i) : SV_Target {
         };
         struct DeviceObjects {
             ID3D11Device* device{};
-            Shader pipBoy, filter, colorize, crt, nativeSprite;
+            Shader pipBoy, filter, colorize, crt, nativeSprite, hudCrt;
+            ComPtr<ID3D11RenderTargetView> hudTarget;
+            ComPtr<ID3D11ShaderResourceView> hudView;
+            ComPtr<ID3D11BlendState> premultiplied;
+            D3D11_TEXTURE2D_DESC hudDesc{};
             ComPtr<ID3D11Texture2D> sceneCopy;
             ComPtr<ID3D11ShaderResourceView> sceneView;
             ComPtr<ID3D11SamplerState> sceneSampler;
@@ -367,6 +395,69 @@ float4 main(PS i) : SV_Target {
             }
         } crtSignal;   // UI thread only
 
+        void BindHudCrt(const ImDrawList*, const ImDrawCmd* cmd) {
+            Bind(cmd, &objects.hudCrt, sizeof(HudCrtConstants));
+            const auto* state = static_cast<ImGui_ImplDX11_RenderState*>(ImGui::GetPlatformIO().Renderer_RenderState);
+            const float factor[4]{};
+            if (state) state->DeviceContext->OMSetBlendState(objects.premultiplied.Get(), factor, 0xFFFFFFFF);
+        }
+
+        // The HUD's own target, like `view` but always with a full alpha channel: an HDR10 back buffer has two bits of it.
+        bool EnsureHudTarget(ID3D11Device* device, ID3D11RenderTargetView* view) {
+            ComPtr<ID3D11Resource> resource;
+            view->GetResource(&resource);
+            ComPtr<ID3D11Texture2D> texture;
+            if (!resource || FAILED(resource.As(&texture))) return false;
+            D3D11_TEXTURE2D_DESC source{};
+            texture->GetDesc(&source);
+            D3D11_RENDER_TARGET_VIEW_DESC viewDesc{};
+            view->GetDesc(&viewDesc);
+            auto& o = objects;
+            D3D11_TEXTURE2D_DESC desc{};
+            desc.Width = source.Width;
+            desc.Height = source.Height;
+            desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
+            desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+            switch (viewDesc.Format != DXGI_FORMAT_UNKNOWN ? viewDesc.Format : source.Format) {
+            case DXGI_FORMAT_R8G8B8A8_UNORM:
+            case DXGI_FORMAT_B8G8R8A8_UNORM: desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; break;
+            case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
+            case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB: desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; break;
+            default: desc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT; break;
+            }
+            if (!o.premultiplied) {
+                D3D11_BLEND_DESC blend{};
+                auto& rt = blend.RenderTarget[0];
+                rt.BlendEnable = TRUE;
+                rt.SrcBlend = rt.SrcBlendAlpha = D3D11_BLEND_ONE;
+                rt.DestBlend = rt.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+                rt.BlendOp = rt.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+                rt.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+                if (FAILED(device->CreateBlendState(&blend, &o.premultiplied))) return false;
+            }
+            if (o.hudView && o.hudDesc.Width == desc.Width && o.hudDesc.Height == desc.Height && o.hudDesc.Format == desc.Format) return true;
+            o.hudTarget.Reset();
+            o.hudView.Reset();
+            ComPtr<ID3D11Texture2D> target;
+            if (FAILED(device->CreateTexture2D(&desc, nullptr, &target)) ||
+                FAILED(device->CreateRenderTargetView(target.Get(), nullptr, &o.hudTarget)) ||
+                FAILED(device->CreateShaderResourceView(target.Get(), nullptr, &o.hudView))) {
+                o.hudView.Reset();
+                return false;
+            }
+            o.hudDesc = desc;
+            return true;
+        }
+
+        HudCrtConstants HudCrtSignal(ImVec2 size) {
+            // One clock for every client, so the HUD and the minimap share one bar.
+            static const auto start = std::chrono::steady_clock::now();
+            const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            double brightness = 0.98 + 0.02 * std::sin(now * 3.1);
+            if (std::fmod(now, 11.0) < 0.4) brightness -= 0.06 * (0.5 + 0.5 * std::sin(now * 6.283185307 * 12.0));
+            return {size.x, size.y, static_cast<float>(brightness), static_cast<float>(std::fmod(now, 7.0) / 2.5 * 1.2 - 0.1)};
+        }
+
         // If a shader cannot be built its callback binds nothing and the image draws unfiltered.
         void AddShadedImage(ImDrawList* list, const Texture& texture, ImVec2 min, ImVec2 max, float alpha, ImDrawCallback bind,
                             const void* constants, std::size_t size) {
@@ -447,6 +538,39 @@ float4 main(PS i) : SV_Target {
     }
 
     void ReleaseDeviceObjects() { objects = {}; }
+
+    // Draws the frame to a target of its own and lays that over the current one through kHudCrtPs; false draws nothing.
+    bool RenderCrtHud(ID3D11Device* device, ID3D11DeviceContext* context, ImDrawData* drawData) {
+        ComPtr<ID3D11RenderTargetView> screen;
+        ComPtr<ID3D11DepthStencilView> depth;
+        context->OMGetRenderTargets(1, &screen, &depth);
+        if (!screen || !Ensure(device, &DeviceObjects::hudCrt, kHudCrtPs, sizeof(kHudCrtPs) - 1, "fusionui_hud_crt", sizeof(HudCrtConstants)) ||
+            !EnsureHudTarget(device, screen.Get())) return false;
+        constexpr float clear[4]{};
+        context->ClearRenderTargetView(objects.hudTarget.Get(), clear);
+        context->OMSetRenderTargets(1, objects.hudTarget.GetAddressOf(), nullptr);
+        ImGui_ImplDX11_RenderDrawData(drawData);
+        context->OMSetRenderTargets(1, screen.GetAddressOf(), depth.Get());
+
+        // Through ImGui's renderer, which saves and restores the pipeline state other graphics mods left.
+        const auto constants = HudCrtSignal(drawData->DisplaySize);
+        const ImVec2 end{drawData->DisplayPos.x + drawData->DisplaySize.x, drawData->DisplayPos.y + drawData->DisplaySize.y};
+        ImDrawList list(ImGui::GetDrawListSharedData());
+        list._ResetForNewFrame();
+        list.PushClipRect(drawData->DisplayPos, end);
+        list.AddCallback(&BindHudCrt, const_cast<HudCrtConstants*>(&constants), sizeof(constants));
+        list.AddImage(reinterpret_cast<ImTextureID>(objects.hudView.Get()), drawData->DisplayPos, end);
+        list.AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+        ImDrawData composite;
+        composite.Valid = true;
+        composite.DisplayPos = drawData->DisplayPos;
+        composite.DisplaySize = drawData->DisplaySize;
+        composite.FramebufferScale = drawData->FramebufferScale;
+        composite.OwnerViewport = drawData->OwnerViewport;
+        composite.AddDrawList(&list);
+        ImGui_ImplDX11_RenderDrawData(&composite);
+        return true;
+    }
 
     // Called once per device when the client starts, so a Pip-Boy shader never compiles on its first use.
     void WarmShaders(ID3D11Device* device) {

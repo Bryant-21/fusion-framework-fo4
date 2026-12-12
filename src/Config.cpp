@@ -14,14 +14,23 @@ namespace {
         const auto mantissa = text.substr(0, exp);
         const auto dot = mantissa.find('.');
         const auto decimals = dot == std::string_view::npos ? 0 : mantissa.size() - dot - 1;
-        if (exp == std::string_view::npos) {
-            fmt.fmt = toml::floating_format::fixed;
-            fmt.prec = decimals == 0 ? 1 : decimals;
-        } else {
-            fmt.fmt = toml::floating_format::scientific;
-            fmt.prec = decimals;
-        }
+        fmt.fmt = exp == std::string_view::npos ? toml::floating_format::fixed : toml::floating_format::scientific;
+        fmt.prec = decimals == 0 ? 1 : decimals;  // toml11 prints 6 digits for 0
         return fmt;
+    }
+
+    // toml11 reads an exponent float's precision as all its digits but prints it as the decimals, so each load and
+    // save would add a digit.
+    void FixExponentPrecision(Value& value)
+    {
+        if (value.is_table()) {
+            for (auto& [key, child] : value.as_table()) FixExponentPrecision(child);
+        } else if (value.is_array()) {
+            for (auto& child : value.as_array()) FixExponentPrecision(child);
+        } else if (value.is_floating() && value.as_floating_fmt().fmt == toml::floating_format::scientific) {
+            auto& digits = value.as_floating_fmt().prec;
+            digits = digits > 2 ? digits - 1 : 1;
+        }
     }
 
     template <class F>
@@ -87,6 +96,7 @@ Document Document::Parse(std::string_view text, std::string_view sourceName)
     }
     Document doc;
     doc.root_ = std::move(result.unwrap());
+    FixExponentPrecision(doc.root_);
     return doc;
 }
 

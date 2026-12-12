@@ -40,16 +40,22 @@ namespace fusionui::core::backups {
             return live;
         }
 
-        std::vector<fs::path> SettingsFiles(const Roots& roots) {
+        // nullopt when the folders could not be fully listed: a partial list would save a partial backup. A missing
+        // optional file is no error, though MSVC's status() reports it as one.
+        std::optional<std::vector<fs::path>> SettingsFiles(const Roots& roots) {
             std::vector<fs::path> files;
             std::error_code error;
             for (fs::directory_iterator it(roots.plugins, error), end; !error && it != end; it.increment(error)) {
-                std::error_code typeError;
                 const auto relative = fs::path("Plugins") / it->path().filename();
-                if (it->is_regular_file(typeError) && IsSettingsFile(relative)) files.push_back(relative);
+                if (it->is_regular_file(error) && IsSettingsFile(relative)) files.push_back(relative);
             }
-            for (const auto* relative : {"Plugins/FusionUI/hud_layout.toml", "F4SE/FusionMap/ui_settings.toml"})
-                if (fs::is_regular_file(LivePath(roots, relative), error)) files.emplace_back(relative);
+            if (error) return std::nullopt;
+            for (const auto* relative : {"Plugins/FusionUI/hud_layout.toml", "F4SE/FusionMap/ui_settings.toml"}) {
+                const auto status = fs::status(LivePath(roots, relative), error);
+                if (status.type() == fs::file_type::not_found) continue;
+                if (error) return std::nullopt;
+                if (fs::is_regular_file(status)) files.emplace_back(relative);
+            }
             return files;
         }
     }
@@ -81,6 +87,7 @@ namespace fusionui::core::backups {
         for (const auto& part : relative) parts.push_back(Utf8(part));
         if (parts.size() == 2 && parts[0] == "Plugins") {
             const auto& file = parts[1];
+            if (SameText(file, "F4FS.toml")) return true;  // Fusion Shaders
             return file.size() > 11 && SameText(file.substr(0, 6), "Fusion") && SameText(file.substr(file.size() - 5), ".toml");
         }
         const auto is = [&](std::string_view root, std::string_view folder, std::string_view file) {
@@ -104,12 +111,20 @@ namespace fusionui::core::backups {
     }
 
     bool Save(const Roots& roots, const fs::path& backup) {
+        const auto files = SettingsFiles(roots);
+        if (!files) {
+            spdlog::error("settings backup: could not list the settings files; {} not saved", Utf8(backup));
+            return false;
+        }
         auto staging = backup;
         staging += L".saving";
+        auto previous = backup;
+        previous += L".old";
         std::error_code error;
         fs::remove_all(staging, error);
+        fs::remove_all(previous, error);
         fs::create_directories(staging, error);
-        for (const auto& relative : SettingsFiles(roots)) {
+        for (const auto& relative : *files) {
             const auto text = cfg::ReadFile(LivePath(roots, relative));
             if (!text || !cfg::WriteFile(staging / relative, *text)) {
                 spdlog::error("settings backup: could not copy {} into {}", Utf8(relative), Utf8(backup));
@@ -117,10 +132,19 @@ namespace fusionui::core::backups {
                 return false;
             }
         }
-        fs::remove_all(backup, error);
-        fs::rename(staging, backup, error);
-        if (error) spdlog::error("settings backup: could not save {} ({})", Utf8(backup), error.message());
-        return !error;
+        // The old copy is kept until the new one is in place, so a failed rename never leaves no backup at all.
+        const bool replacing = fs::exists(backup, error);
+        if (replacing) fs::rename(backup, previous, error);
+        if (!error) fs::rename(staging, backup, error);
+        if (error) {
+            spdlog::error("settings backup: could not save {} ({})", Utf8(backup), error.message());
+            std::error_code restoreError;
+            if (replacing && !fs::exists(backup, restoreError)) fs::rename(previous, backup, restoreError);
+            fs::remove_all(staging, restoreError);
+            return false;
+        }
+        fs::remove_all(previous, error);
+        return true;
     }
 
     LoadResult Load(const Roots& roots, const fs::path& backup, const fs::path& undo) {
@@ -152,10 +176,22 @@ namespace fusionui::core::backups {
         // A folder only partly listed would load only part of the backup.
         if (error) return {LoadError::Unreadable, Utf8(backup.filename())};
         if (files.empty()) return {LoadError::Empty, {}};
+        // The undo copy holds every settings file there was, so loading it also removes the ones a load added since.
+        std::vector<fs::path> added;
+        if (backup == undo) {
+            const auto live = SettingsFiles(roots);
+            if (!live) return {LoadError::Unreadable, {}};
+            for (const auto& relative : *live) {
+                const auto path = LivePath(roots, relative);
+                if (std::ranges::none_of(files, [&](const File& file) { return file.live == path; })) added.push_back(path);
+            }
+        }
         if (!Save(roots, undo)) return {LoadError::UndoFailed, {}};
         LoadResult result;
         for (const auto& file : files)
             if (!cfg::WriteFile(file.live, file.text) && result.error == LoadError::None) result = {LoadError::WriteFailed, Utf8(file.live.filename())};
+        for (const auto& path : added)
+            if (!fs::remove(path, error) && error && result.error == LoadError::None) result = {LoadError::WriteFailed, Utf8(path.filename())};
         return result;
     }
 }

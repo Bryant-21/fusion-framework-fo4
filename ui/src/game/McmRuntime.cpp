@@ -1,3 +1,4 @@
+#include <fusionframework/Paths.h>
 #include <F4SE/F4SE.h>
 #include "kit/Localization.h"
 #include <RE/Fallout.h>
@@ -5,9 +6,12 @@
 #include "fusionui/fo4/MenuRefs.h"
 
 #include "game/McmRuntime.h"
+#include "game/KeybindingsRuntime.h"
+#include "game/MenuFramework.h"
 #include "game/GameState.h"
 #include "game/Host.h"
 #include "fusionui/FusionUI.h"
+#include "fusionui/Settings.h"
 #include "fusionui/Tasks.h"
 #include "fusionui/modern/Widgets.h"
 #include "client/McmView.h"
@@ -47,8 +51,18 @@ namespace fusionui::game::McmRuntime {
             }).detach();
         }
 
+        // F4SE Menu Framework replaces MCM too: with both, every MCM hotkey fired twice and each kept its own copy of the
+        // settings. Its [MCMCompat] Enabled turns its one off.
+        bool MenuFrameworkProvides() {
+            if (!MenuFramework::RealInstalled()) return false;
+            wchar_t value[8]{};
+            std::error_code error;
+            const auto ini = std::filesystem::absolute("Data/F4SE/Plugins/F4SEMenuFramework.ini", error);
+            ::GetPrivateProfileStringW(L"MCMCompat", L"Enabled", L"true", value, static_cast<DWORD>(std::size(value)), ini.c_str());
+            return ::_wcsicmp(value, L"false") != 0 && ::wcscmp(value, L"0") != 0;
+        }
         bool OriginalInstalled() {
-            return !ReplacementEnabled("Data/F4SE/Plugins", ::GetModuleHandleW(L"mcm.dll") || ::GetModuleHandleW(L"f4mcm.dll"));
+            return MenuFrameworkProvides() || !ReplacementEnabled("Data/F4SE/Plugins", ::GetModuleHandleW(L"mcm.dll") || ::GetModuleHandleW(L"f4mcm.dll"));
         }
         RE::BSScript::IVirtualMachine* VM() {
             auto* game = RE::GameVM::GetSingleton();
@@ -140,7 +154,7 @@ namespace fusionui::game::McmRuntime {
             std::ranges::sort(files);
             for (const auto& suffix : {std::string("_en"), "_" + language}) {
                 for (const auto& file : files) {
-                    auto stem = file.stem().string();
+                    auto stem = fusionframework::paths::AnsiName(file.stem());
                     std::ranges::transform(stem, stem.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                     auto wanted = suffix;
                     std::ranges::transform(wanted, wanted.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -197,6 +211,8 @@ namespace fusionui::game::McmRuntime {
             }
             bool Write(const Json& source, std::string_view mod, std::string_view id, const Json& input) override {
                 const auto type = source.value("sourceType", "");
+                const bool numeric = type.ends_with("Bool") || type.ends_with("Int") || type.ends_with("Float") || type == "GlobalValue";
+                if (numeric && !input.is_number() && !input.is_boolean()) return false;
                 auto value = input;
                 if (type.ends_with("Bool")) value = input.is_boolean() ? input.get<bool>() : input.get<double>() != 0;
                 else if (type.ends_with("Int")) value = input.is_boolean() ? input.get<bool>() ? 1 : 0 : static_cast<int>(input.get<double>());
@@ -210,8 +226,11 @@ namespace fusionui::game::McmRuntime {
                     if (const auto object = Script(source); object && VM())
                         return VM()->SetPropertyValue(object, source.value("propertyName", "").c_str(), Pack(value), {});
                 }
-                if (type == "Hotkey" && value.is_array() && value.size() == 2)
-                    return keys.Set(mod, id, value[0].get<int>(), value[1].get<int>());
+                if (type == "Hotkey" && value.is_array() && value.size() == 2 && value[0].is_number() && value[1].is_number()) {
+                    if (!keys.Set(mod, id, value[0].get<int>(), value[1].get<int>())) return false;
+                    QueueGameTask([] { KeybindingsRuntime::Refresh(); });
+                    return true;
+                }
                 return false;
             }
             bool Call(const Json& action, const Json& params) override {
@@ -285,6 +304,16 @@ namespace fusionui::game::McmRuntime {
             void Register() {
                 fusionui::Register(*this, {.name = registration_.c_str(), .pausesGame = true, .settings = true,
                     .settingsLabel = menu_.name.c_str(), .settingsIcon = modern::icon::Gear, .settingsCategory = "MCM", .settingsVersion = ""});
+                std::vector<SettingsEntry> index;
+                for (std::size_t i = 0; i < menu_.pages.size(); ++i)
+                    for (const auto& row : menu_.pages[i].rows) {
+                        const auto type = row.definition.value("type", "");
+                        if (type == "text" || type == "spacer" || type == "section") continue;
+                        if (auto text = PlainText(backend.Text(row.definition.value("text", ""))); !text.empty())
+                            index.push_back({std::move(text), menu_.pages[i].name, PlainText(backend.Text(row.definition.value("help", ""))),
+                                             "@" + std::to_string(i)});
+                    }
+                if (!index.empty()) SetSettingsIndex(*this, index);
             }
             void OnFocusChanged(bool focused) override {
                 std::scoped_lock guard(mutex_);
@@ -293,6 +322,7 @@ namespace fusionui::game::McmRuntime {
                     activeMenu = menu_.mod;
                     session.Select(menu_.mod, backend);
                     Refresh(menu_.pages[page_], backend);
+                    QueueGameTask([] { KeybindingsRuntime::Refresh(); });
                 } else {
                     activeMenu.clear();
                     QueueGameTask([] { if (activeMenu.empty()) session.Close(backend); });
@@ -312,8 +342,18 @@ namespace fusionui::game::McmRuntime {
                     return;
                 }
                 std::size_t page{};
+                const auto editing = KeybindingsRuntime::Edit();
+                const auto jump = TakeSettingsJump(*this);
                 {
                     std::scoped_lock guard(mutex_);
+                    if (jump && jump->page.starts_with('@')) {
+                        const auto wanted = static_cast<std::size_t>(std::atoi(jump->page.c_str() + 1));
+                        if (wanted < menu_.pages.size() && wanted != page_) {
+                            page_ = wanted;
+                            lastRevision_ = ~revision.load();
+                            QueueGameTask([] { session.PageChanged(backend); });
+                        }
+                    }
                     page = page_;
                     view_.Draw(menu_, page_, [this, page](std::size_t row, const Json& value) {
                         QueueGameTask([this, page, row, value] {
@@ -321,7 +361,7 @@ namespace fusionui::game::McmRuntime {
                             Change(menu_.pages[page], row, value, backend);
                             ++revision;
                         });
-                    });
+                    }, &editing);
                 }
                 const auto now = std::chrono::steady_clock::now();
                 if ((now >= nextRefresh_ || lastRevision_ != revision.load()) && !refreshQueued_.exchange(true)) {
@@ -345,15 +385,6 @@ namespace fusionui::game::McmRuntime {
             std::uint64_t lastRevision_{};
         };
         std::vector<std::unique_ptr<McmClient>> clients;
-
-        bool HotkeysAllowed() {
-            const auto* ui = RE::UI::GetSingleton();
-            if (!ui || Host::Get().WantsGameState() || fusionui::fo4::menurefs::IsOpen(RE::MainMenu::MENU_NAME) ||
-                fusionui::fo4::menurefs::IsOpen(RE::LoadingMenu::MENU_NAME)) return false;
-            for (const auto& menu : ui->menuStack)
-                if (menu && menu->menuFlags.any(RE::UI_MENU_FLAGS::kPausesGame)) return false;
-            return true;
-        }
 
         bool Bind(RE::BSScript::IVirtualMachine* vm) {
             if (!enabled || !vm) return true;
@@ -383,7 +414,7 @@ namespace fusionui::game::McmRuntime {
 
     void RegisterPapyrus() {
         enabled = !OriginalInstalled();
-        if (!enabled) { spdlog::info("FUSIONUI: MCM.dll installed; native MCM category, API and hotkeys disabled"); return; }
+        if (!enabled) { spdlog::info("FUSIONUI: MCM or F4SE Menu Framework installed; native MCM category, API and hotkeys disabled"); return; }
         settings.Load("Data/MCM");
         if (const auto* papyrus = F4SE::GetPapyrusInterface()) papyrus->Register(&Bind);
     }
@@ -407,41 +438,45 @@ namespace fusionui::game::McmRuntime {
         }
         spdlog::info("FUSIONUI: loaded {} native MCM menus and {} keybind definitions", clients.size(), keys.All().size());
     }
-    std::vector<fusionui::keys::Binding> CatalogBindings() {
+    bool Enabled() { return enabled; }
+    bool HotkeysAllowed() {
+        const auto* ui = RE::UI::GetSingleton();
+        if (!ui || Host::Get().WantsGameState() || fusionui::fo4::menurefs::IsOpen(RE::MainMenu::MENU_NAME) ||
+            fusionui::fo4::menurefs::IsOpen(RE::LoadingMenu::MENU_NAME)) return false;
+        if (const auto* controls = RE::ControlMap::GetSingleton(); controls && controls->byTextEntryCount > 0) return false;
+        for (const auto& menu : ui->menuStack)
+            if (menu && menu->menuFlags.any(RE::UI_MENU_FLAGS::kPausesGame)) return false;
+        return true;
+    }
+    bool SetKey(std::string_view mod, std::string_view id, fusionui::keys::Chord chord) {
+        if (!enabled || !keys.Set(mod, id, chord.key, chord.modifiers)) return false;
+        ++revision;
+        return true;
+    }
+    std::size_t AddCatalog(fusionui::keys::Snapshot& snapshot) {
         Keybinds installed;
         if (!enabled) { installed.Load("Data/MCM"); LoadTranslations(); }
-        std::vector<fusionui::keys::Binding> result;
+        std::size_t count{};
         for (const auto& key : enabled ? keys.All() : installed.All()) {
-            if (!key.key) continue;
+            if (!key.key && !enabled) continue;
+            if (enabled) snapshot.editable[snapshot.bindings.size()] = {"MCM", key.mod, key.id, {key.key, key.modifiers}};
             fusionui::keys::Binding binding{key.id, PlainText(backend.Text(key.description.empty() ? key.id : key.description)),
-                "MCM / " + key.mod, key.key, key.modifiers, true};
+                "MCM / " + key.mod, fusionui::keys::FromKeyCode(key.key), key.modifiers, true};
             const auto type = key.action.is_object() ? key.action.value("type", "") : "";
             binding.trigger = type == "SendEvent" ? "press / release" :
                 type == "CallFunction" || type == "CallGlobalFunction" || type == "RunConsoleCommand" ? "press" : "unknown";
             binding.conditions = "MCM binding; mod activation conditions are not declared in keybinds.json.";
             if (binding.trigger == "press / release")
                 binding.conditions += " The mod receives OnControlUp's held duration and decides hold behavior in its script.";
-            result.push_back(std::move(binding));
+            snapshot.bindings.push_back(std::move(binding));
+            ++count;
         }
-        return result;
+        return count;
     }
-    void OnButton(const RE::ButtonEvent& event) {
-        if (!enabled || Host::Get().WantsGameState()) return;
-        if (!(event.value > 0 && event.heldDownSecs == 0) && !(event.value == 0 && event.heldDownSecs > 0)) return;
-        int code = static_cast<int>(event.idCode);
-        if (event.device == RE::INPUT_DEVICE::kMouse) {
-            if (code < 0 || code > 7) return;
-            code += 256;
-        } else if (event.device == RE::INPUT_DEVICE::kGamepad) {
-            static constexpr int masks[]{1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 4096, 8192, 16384, 32768, 9, 10};
-            const auto found = std::ranges::find(masks, code);
-            if (found == std::end(masks)) return;
-            code = 266 + static_cast<int>(std::distance(std::begin(masks), found));
-        } else if (event.device != RE::INPUT_DEVICE::kKeyboard) return;
-        if (code == 42 || code == 54 || code == 29 || code == 157 || code == 56 || code == 184) return;
-        const int modifiers = (::GetAsyncKeyState(VK_SHIFT) & 0x8000 ? 1 : 0) | (::GetAsyncKeyState(VK_CONTROL) & 0x8000 ? 2 : 0) | (::GetAsyncKeyState(VK_MENU) & 0x8000 ? 4 : 0);
-        if (auto binding = keys.Handle(code, modifiers, event.value > 0)) {
-            QueueGameTask([binding = *binding, down = event.value > 0, held = event.heldDownSecs] {
+    void OnKey(int code, int modifiers, bool down, float held) {
+        if (!enabled) return;
+        for (auto& match : keys.Handle(code, modifiers, down)) {
+            QueueGameTask([binding = std::move(match), down, held] {
                 if (!HotkeysAllowed()) return;
                 if (binding.action.value("type", "") == "SendEvent") {
                     if (auto object = Script(binding.action); object && VM()) {

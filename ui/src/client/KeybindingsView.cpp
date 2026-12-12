@@ -144,9 +144,10 @@ namespace fusionui::keys {
         if (snapshot.undisclosed.empty()) ImGui::TextDisabled("%s", localization::Text("None found. Papyrus/private handlers can still be undisclosed.").c_str());
         for (const auto& module : snapshot.undisclosed) ImGui::BulletText("%s", module.c_str());
         ImGui::Spacing();
-        ImGui::TextWrapped("%s", localization::Text("State filters describe declared input contexts, not a simulation of every menu priority or mod condition. Pip-Boy includes shared menu navigation. Activation distinguishes press, tap, hold and release where known. Unknown handlers are not assumed to use press. Overlap means the declared key, modifiers, state and activation coincide; possible collisions need their conditions checked. No bindings are changed.").c_str());
+        ImGui::TextWrapped("%s", localization::Text("State filters describe declared input contexts, not a simulation of every menu priority or mod condition. Pip-Boy includes shared menu navigation. Activation distinguishes press, tap, hold and release where known. Unknown handlers are not assumed to use press. Overlap means the declared key, modifiers, state and activation coincide; possible collisions need their conditions checked.").c_str());
     }
-    bool View::Draw(const Snapshot& snapshot) {
+    bool View::Draw(const Editing& editing) {
+        const auto& snapshot = *editing.snapshot;
         ImGui::SetCursorPos({t::Px(24),t::Px(20)});
         ImGui::BeginChild("keybindingsContent", { -t::Px(24), -t::Px(16) });
         if (coverage_) { Coverage(snapshot); ImGui::EndChild(); return false; }
@@ -192,7 +193,7 @@ namespace fusionui::keys {
         const auto query = Lower(search_.data());
         for (std::size_t i=0; i<snapshot.bindings.size(); ++i) {
             const auto& b=snapshot.bindings[i];
-            if ((b.key>=266)!=gamepad_ || !InContext(b,context_) || (!source_.empty() && source_!=b.source)) continue;
+            if ((b.key && (b.key>=266)!=gamepad_) || !InContext(b,context_) || (!source_.empty() && source_!=b.source)) continue;
             if (conflictsOnly_ && levels_[i]==Collision::None) continue;
             if (!query.empty() && Lower(b.label+" "+b.source+" "+ChordName(b)+" "+b.trigger+" "+Scope(b)).find(query)==std::string::npos) continue;
             visible.push_back(i);
@@ -200,6 +201,7 @@ namespace fusionui::keys {
         std::ranges::stable_sort(visible,[&](auto a,auto b) {
             if (levels_[a]!=levels_[b]) return levels_[a]>levels_[b];
             const auto& first=snapshot.bindings[a]; const auto& second=snapshot.bindings[b];
+            if (!first.key != !second.key) return second.key==0;
             if (first.key!=second.key) return first.key<second.key;
             return first.label<second.label;
         });
@@ -221,8 +223,8 @@ namespace fusionui::keys {
         if (showMap_ && gamepad_ && ImGui::GetContentRegionAvail().y<t::Px(130)) { ImGui::EndChild(); return refresh; }
         if (ImGui::BeginTable("bindings",5,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerH|ImGuiTableFlags_ScrollY|ImGuiTableFlags_Resizable, {0, std::max(t::Px(120),ImGui::GetContentRegionAvail().y)})) {
             ImGui::TableSetupColumn(localization::Text("Action").c_str(),ImGuiTableColumnFlags_WidthStretch,2.2F);
-            ImGui::TableSetupColumn(localization::Text("Binding").c_str(),ImGuiTableColumnFlags_WidthStretch,1.1F);
-            ImGui::TableSetupColumn(localization::Text("Activation").c_str(),ImGuiTableColumnFlags_WidthStretch,1.8F);
+            ImGui::TableSetupColumn(localization::Text("Binding").c_str(),ImGuiTableColumnFlags_WidthStretch,2.0F);
+            ImGui::TableSetupColumn(localization::Text("Activation").c_str(),ImGuiTableColumnFlags_WidthStretch,1.4F);
             ImGui::TableSetupColumn(localization::Text("Source / State").c_str(),ImGuiTableColumnFlags_WidthStretch,2.4F);
             ImGui::TableSetupColumn(localization::Text("Conflicts").c_str(),ImGuiTableColumnFlags_WidthStretch,1.0F);
             ImGui::TableSetupScrollFreeze(0,1); ImGui::TableHeadersRow();
@@ -241,7 +243,9 @@ namespace fusionui::keys {
                     }
                     ImGui::EndPopup();
                 }
-                ImGui::TableNextColumn(); ImGui::TextUnformatted(ChordName(b).c_str());
+                ImGui::TableNextColumn();
+                if (const auto own=snapshot.editable.find(i); own==snapshot.editable.end()) ImGui::TextUnformatted(ChordName(b).c_str());
+                else if (const auto chord=chords_.Draw(own->second.chord,b,&editing,own->second.fallback,own->second.handled)) editing.set(own->second,*chord);
                 ImGui::TableNextColumn(); ImGui::TextWrapped("%s",localization::Text(b.trigger).c_str());
                 ImGui::TableNextColumn(); ImGui::TextUnformatted(localization::Text(b.source).c_str()); ImGui::TextDisabled("%s", Scope(b).c_str());
                 ImGui::TableNextColumn(); const auto level=levels_[i];

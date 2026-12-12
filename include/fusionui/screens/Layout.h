@@ -2,6 +2,7 @@
 #include "fusionframework/Require.h"
 #include "fusionui/screens/ButtonHints.h"
 #include "fusionui/screens/CampBuild.h"
+#include "fusionui/screens/ColorPicker.h"
 #include "fusionui/screens/DailyOps.h"
 #include "fusionui/screens/DeathScreen.h"
 #include "fusionui/screens/HudPalette.h"
@@ -30,11 +31,12 @@ namespace fusionui::screens {
         sizeof(camp::Card), sizeof(camp::QuickOption), sizeof(camp::QuickMenu), sizeof(camp::BlueprintList),
         sizeof(camp::SettlementStat), sizeof(camp::Model), sizeof(camp::Input), sizeof(camp::Result), sizeof(camp::Layout),
         sizeof(camp::NavState), sizeof(core::camp::NavShape), sizeof(Delta), sizeof(StatRow), sizeof(ModEffect), sizeof(Effect),
-        sizeof(Item), sizeof(ListResult), sizeof(Panel), sizeof(TabKeys), sizeof(TradeView), sizeof(PreviewSlot),
+        sizeof(Item), sizeof(ListResult), sizeof(Panel), sizeof(TabKeys), sizeof(TradeBalance), sizeof(TradeView), sizeof(PreviewSlot),
         sizeof(TradeResult), sizeof(WorkbenchRow), sizeof(StageRect), sizeof(WorkbenchLayout), sizeof(WorkbenchList),
         sizeof(PerkCard), sizeof(PaperDoll), sizeof(PipBoyView), sizeof(PipBoyResult), sizeof(mainmenu::RowArt), sizeof(mainmenu::Row),
         sizeof(mainmenu::List), sizeof(mainmenu::ListResult), sizeof(mainmenu::Setting), sizeof(mainmenu::SettingsPage),
-        sizeof(mainmenu::SettingsResult), sizeof(mainmenu::Loading), sizeof(core::mainmenu::Box)};
+        sizeof(mainmenu::SettingsResult), sizeof(mainmenu::Loading), sizeof(core::mainmenu::Box),
+        sizeof(ColorPickerState), sizeof(ColorPickerBox)};
 
     // FNV-1a
     constexpr std::uint32_t LayoutId(std::span<const std::size_t> sizes) {

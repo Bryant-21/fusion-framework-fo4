@@ -33,6 +33,8 @@ namespace fusionui::icons {
         {"camp.category.history", "\xEF\x87\x9A"},     // clock-rotate-left
         {"camp.category.quest", "\xEF\x88\x99"},       // diamond
         {"camp.category.dwellers", "\xEF\x94\x80"},    // user-group
+        {"camp.category.tree", "\xEF\x86\xBB"},        // tree
+        {"camp.category.vehicle", "\xEF\x97\xA4"},     // car-side
         {"settlement.people", "\xEF\x80\x87"},         // user
         {"settlement.food", "\xEF\x83\xB5"},           // utensils
         {"settlement.water", "\xEF\x81\x83"},          // droplet
@@ -226,6 +228,10 @@ namespace fusionui::icons {
         {"resist.cold", "\xE2\x9D\x84"},               // snowflake
         {"resist.poison", "\xE2\x98\xA0"},             // skull-crossbones
         {"resist.radiation", "\xEF\x9E\xB9"},          // radiation
+        // Fuels (a stat row's icon: B21_Vehicles' Fuel row)
+        {"fuel.core", "\xEF\x97\x9F"},                // car-battery, as hud.fusioncore
+        {"fuel.oil", "\xEF\x81\x83"},                 // droplet
+        {"fuel.coolant", "\xE2\x9D\x84"},             // snowflake
         {"hud.rads", "\xEF\x9E\xB9"},                  // radiation
         {"hud.ap", "\xE2\x9A\xA1"},                    // bolt
         {"hud.crit.star", "\xE2\xAD\x90"},             // star

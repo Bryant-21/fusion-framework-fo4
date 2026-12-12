@@ -419,6 +419,6 @@ namespace fusionui::perf {
         fusionui::Register(overlay, {.name = "FUSIONUI_Performance", .modal = false, .padPointer = false, .opensAtTitle = true,
                                      .showsOverPauseMenu = true});
         fusionui::Register(page, {.name = "FUSIONUI_PerformancePage", .settings = true, .settingsLabel = "Performance",
-                               .settingsIcon = modern::icon::Performance, .settingsCategory = "Fusion", .settingsVersion = ""});
+                               .settingsIcon = modern::icon::Performance, .settingsCategory = "Fusion Setup", .settingsVersion = ""});
     }
 }

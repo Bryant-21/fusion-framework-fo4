@@ -311,6 +311,7 @@ class FiredSink final : public RE::BSTEventSink<WeaponFiredEvent> {
         std::shared_ptr<Attack> attack;
         std::vector<PendingHit> waiting;
         bool wearWeapon{};
+        const bool player = event.shooter->IsPlayerRef();
         {
             std::lock_guard lock(attackMutex);
             if (SweepDue(nextAttackSweep)) {
@@ -320,8 +321,6 @@ class FiredSink final : public RE::BSTEventSink<WeaponFiredEvent> {
             }
             attack = NewAttack(*event.shooter, *event.weapon, fusionframework::lefthand::FiringIndex());
             wearWeapon = attack->equipment && WearsWhenFired(BaseWeaponType(*event.weapon), hasProjectile) && attack->claims.ClaimWeapon();
-            if (event.shooter->IsPlayerRef())
-                NotifyWeaponFired(attack->combatToken, *event.projectiles);
             for (const auto& projectile : *event.projectiles) {
                 if (!projectile) continue;
                 auto handle = projectile->GetHandle();
@@ -337,7 +336,9 @@ class FiredSink final : public RE::BSTEventSink<WeaponFiredEvent> {
                 }
             }
         }
-        if (event.shooter->IsPlayerRef() && Ready()) {
+        // Outside attackMutex: a listener may call back into the condition API.
+        if (player) NotifyWeaponFired(attack->combatToken, *event.projectiles);
+        if (player && Ready()) {
             static std::atomic_uint logged{};
             if (logged.fetch_add(1) < 8)
                 spdlog::info("condition: shot {:08X}, projectiles={}, selected={}",

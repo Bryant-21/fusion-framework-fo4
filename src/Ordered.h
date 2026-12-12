@@ -2,6 +2,7 @@
 // Callbacks kept in ascending order, registered on the main thread and read from any thread.
 #include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <shared_mutex>
 #include <utility>
@@ -15,21 +16,20 @@ public:
     void Add(std::int32_t order, Callback callback)
     {
         const std::unique_lock lock(mutex_);
-        const auto at = std::ranges::upper_bound(entries_, order, {}, &Entry::order);
-        entries_.insert(at, Entry{order, callback});
+        auto next = std::make_shared<std::vector<Entry>>(*entries_);
+        const auto at = std::ranges::upper_bound(*next, order, {}, &Entry::order);
+        next->insert(at, Entry{order, callback});
+        entries_ = std::move(next);
     }
 
-    bool Empty() const
-    {
-        const std::shared_lock lock(mutex_);
-        return entries_.empty();
-    }
+    bool Empty() const { return Snapshot()->empty(); }
 
+    // Runs on a snapshot, outside the lock: a callback may add a callback (seen from the next pass on).
     template <class Visit>
     void ForEach(Visit&& visit) const
     {
-        const std::shared_lock lock(mutex_);
-        for (const auto& entry : entries_) visit(entry.callback);
+        const auto entries = Snapshot();
+        for (const auto& entry : *entries) visit(entry.callback);
     }
 
 private:
@@ -37,7 +37,12 @@ private:
         std::int32_t order;
         Callback callback;
     };
+    std::shared_ptr<const std::vector<Entry>> Snapshot() const
+    {
+        const std::shared_lock lock(mutex_);
+        return entries_;
+    }
     mutable std::shared_mutex mutex_;
-    std::vector<Entry> entries_;
+    std::shared_ptr<const std::vector<Entry>> entries_ = std::make_shared<const std::vector<Entry>>();
 };
 }

@@ -8,6 +8,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace fusionui::fo76::mainmenu {
@@ -68,6 +69,27 @@ namespace fusionui::fo76::mainmenu {
 
         // Title large rows: bold 60; minor rows: bold 24.5 (underlined when selected); pause rows: 33.
         float SizeOf(Kind kind, bool minor) { return kind == Kind::Title ? (minor ? 24.5F : 60.0F) : 33.0F; }
+
+        // A pause row from the list's left edge: the selected one on the gold bar, its slant kept when `box` ends short.
+        void PauseRow(const layout::Box& box, const Row& row, bool selected) {
+            const auto& m = layout::kPause;
+            const float size = SizeOf(Kind::Pause, false), y = TextTop(box.y0, box.y1 - box.y0, size);
+            const ImU32 ink = theme::Hud(theme::Ink);
+            if (selected) {
+                Bar(box.y0, box.y1, box.x1, box.x1 * m.barBottomRight / m.barTopRight, row.disabled ? theme::Unavailable : theme::Hud(theme::Gold));
+                fo4::Text(m.textX, y, size, row.label, uicolors::OnHighlight(theme::DarkOnGold), false);
+            } else {
+                ShadowText(m.textX, y, size, row.label, row.disabled ? theme::Unavailable : ink, false);
+            }
+            if (row.busy) Spinner(m.textX + fo4::TextWidth(size, row.label, false) + 26.0F, (box.y0 + box.y1) / 2, 14.0F, ink);
+        }
+    }
+
+    float RowHeight() { return layout::kPause.rowHeight; }
+
+    void DrawRow(const Row& row, bool selected, float width) {
+        const auto& m = layout::kPause;
+        PauseRow({0.0F, 0.0F, std::min(m.barTopRight, width / Px(1)), m.rowHeight}, row, selected);
     }
 
     std::vector<layout::Box> RowBoxes(const List& list) {
@@ -81,7 +103,6 @@ namespace fusionui::fo76::mainmenu {
         const auto& m = MetricsOf(list.kind);
         const auto boxes = fusionui::fo76::mainmenu::RowBoxes(list);
         const ImU32 ink = theme::Hud(theme::Ink);
-        const ImU32 gold = theme::Hud(theme::Gold);
         ListResult result;
         for (std::size_t i = 0; i < list.rows.size(); ++i) {
             const auto& row = list.rows[i];
@@ -95,18 +116,19 @@ namespace fusionui::fo76::mainmenu {
                 result.hovered = static_cast<int>(i);
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) result.clicked = static_cast<int>(i);
             }
-            if (selected && !minor && list.kind == Kind::Title) {
+            if (list.kind == Kind::Pause) {
+                PauseRow(box, row, selected);
+                continue;
+            }
+            if (selected && !minor) {
                 TitleBanner(box.y0, box.y1, m, row.disabled);
                 // Only the converted Vault Boy art (a sprite sheet); without it the row shows none.
                 const auto& art = row.art;
-                fo4::Text(m.textX, y, size, row.label, theme::DarkOnGold, bold);
+                fo4::Text(m.textX, y, size, row.label, uicolors::OnHighlight(theme::DarkOnGold), bold);
                 // The Vault Boy is layered over the label.
                 if (art.texture)
                     Canvas()->AddImage(art.texture, Stage(m.textX + art.x, box.y0 + art.y),
                                        Stage(m.textX + art.x + art.width, box.y0 + art.y + art.height), art.uv0, art.uv1);
-            } else if (selected && !minor) {
-                Bar(box.y0, box.y1, m.barTopRight, m.barBottomRight, row.disabled ? theme::Unavailable : gold);
-                fo4::Text(m.textX, y, size, row.label, theme::DarkOnGold, bold);
             } else {
                 const ImU32 color = row.disabled ? theme::Unavailable : ink;
                 ShadowText(m.textX, y, size, row.label, color, bold);
@@ -168,11 +190,20 @@ namespace fusionui::fo76::mainmenu {
         result.back = nav.cancel;
 
         const int visible = s.visible;
+        const float bottom = s.top + s.rowHeight * static_cast<float>(visible);
+        // The wheel and the chevrons step the selection, which the owner hands to the stock list it mirrors.
+        const auto step = [&](int dy) { result.selected = layout::StepSelection(result.selected, dy, disabled); };
+        if (const float wheel = ImGui::GetIO().MouseWheel; wheel != 0.0F && ImGui::IsMouseHoveringRect(Stage(s.x0, s.top), Stage(s.x1, bottom)))
+            step(wheel > 0 ? -1 : 1);
+        const auto chevronClicked = [&](float y) {
+            return ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsMouseHoveringRect(Stage(s.x0, y - 18.0F), Stage(s.x0 + 60.0F, y + 18.0F));
+        };
+        if (page.scroll > 0 && chevronClicked(s.top - 16.0F)) step(-1);
+        if (page.scroll + visible < count && chevronClicked(bottom + 16.0F)) step(1);
         result.scroll = layout::ScrollFor(result.selected, page.scroll, count, visible);
         const ImU32 ink = theme::Hud(theme::Ink);
         if (result.scroll > 0) ShadowIcon("ui.chevron.up", s.x0 + 29.0F, s.top - 16.0F, 22.0F, ink);
-        if (result.scroll + visible < count)
-            ShadowIcon("ui.chevron.down", s.x0 + 29.0F, s.top + s.rowHeight * static_cast<float>(visible) + 16.0F, 22.0F, ink);
+        if (result.scroll + visible < count) ShadowIcon("ui.chevron.down", s.x0 + 29.0F, bottom + 16.0F, 22.0F, ink);
 
         const float valueSize = 33.0F, labelSize = 33.0F;
         for (int i = result.scroll; i < std::min(count, result.scroll + visible); ++i) {
@@ -190,7 +221,7 @@ namespace fusionui::fo76::mainmenu {
                 Canvas()->AddRectFilled(Stage(s.x0, y0), Stage(s.x1, y1), modern::theme::Backdrop(theme::MenuPanel));
                 Canvas()->AddRectFilled(Stage(s.x0, y1 - 1.0F), Stage(s.x1, y1), IM_COL32(0x31, 0x39, 0x3B, 166));
             }
-            const ImU32 color = row.disabled ? theme::Unavailable : selected ? theme::DarkOnGold : ink;
+            const ImU32 color = row.disabled ? theme::Unavailable : selected ? uicolors::OnHighlight(theme::DarkOnGold) : ink;
             const bool toggle = row.kind == Setting::Kind::Toggle;
             const std::string value = toggle ? (row.value ? page.onLabel : page.offLabel)
                                      : row.value >= 0 && row.value < static_cast<int>(row.options.size())

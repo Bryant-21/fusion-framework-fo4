@@ -39,10 +39,9 @@ namespace fusionui::screens::hud {
         std::string viewRewards = "VIEW REWARDS", exit = "EXIT";
         float age = 0.0F;  // since this page opened
     };
-    // A rank entry's pose. A just-earned rank shows locked until it activates. Its lock plays "unlock" once the
-    // ranks are in (kDailyOpsRanksIn). Then, 1.5 s + 0.8 s per earlier unearned rank later,
-    // the lock fades and the entry plays "activate" (icon, title and time grow from their locked scales with a
-    // bounce and a #1E92CB glow). After that it loops "on" (the glow breathes over 120 frames).
+    // A rank entry's pose. A just-earned rank shows locked until it activates: the lock grows once the ranks are in
+    // (kDailyOpsRanksIn), then 1.5 s + 0.8 s per earlier unearned rank later it fades and the icon, title and time
+    // grow from their locked scales with a bounce and a #1E92CB glow, which then breathes over 120 frames.
     // Scales are relative to the earned layout; `lock` is the lock body's scale over its locked 0.25.
     struct DailyOpsRankPose {
         float icon = 1.0F, title = 1.0F, time = 1.0F;  // locked: 0.716, 0.596, 0.85
@@ -53,7 +52,7 @@ namespace fusionui::screens::hud {
     };
     inline constexpr float kDailyOpsRanksIn = 65.0F;
     inline DailyOpsRankPose DailyOpsRankAt(DailyOpsRank::State state, int unearnedBefore, float reportFrame) {
-        // Frames 1..31 of "activate" (1 = the locked "off" pose).
+        // Activation frames 1..31 (1 = the locked pose).
         static constexpr float kIcon[] = {0.716F, 0.716F, 0.709F, 0.702F, 0.697F, 0.693F, 0.690F, 0.690F, 0.692F, 0.697F, 0.705F,
                                           0.719F, 0.740F, 0.770F, 0.813F, 0.863F, 0.912F, 0.950F, 0.977F, 0.996F, 1.010F, 1.018F,
                                           1.024F, 1.026F, 1.027F, 1.026F, 1.023F, 1.019F, 1.013F, 1.007F, 1.0F};
@@ -72,7 +71,7 @@ namespace fusionui::screens::hud {
             const int i = std::min(static_cast<int>(t), 29);
             return track[i] + (track[i + 1] - track[i]) * (t - static_cast<float>(i));
         };
-        // "on" loops frames 31..151: blur 16 -> 5 -> 16, strength 0.297 -> 0.79, colour toward #1E92CC and back.
+        // Glow loop over frames 31..151: blur 16 -> 5 -> 16, strength 0.297 -> 0.79, colour toward #1E92CC and back.
         const auto breathe = [](DailyOpsRankPose& pose, float f) {
             const float tri = 1.0F - std::abs(std::fmod(f - 31.0F, 120.0F) - 60.0F) / 60.0F;
             pose.glowBlur = 16.0F - 11.0F * tri;
@@ -86,8 +85,7 @@ namespace fusionui::screens::hud {
         }
         pose = {at(kIcon, 1), at(kTitle, 1), at(kTime, 1), 0, 0, IM_COL32(30, 146, 203, 255), 0, 1, 1, 0};
         if (state == DailyOpsRank::State::Locked) return pose;
-        // The lock: "unlock" grows the body 0.25 -> 0.387 -> 0.375 and lifts it up-left 16, holds,
-        // then "fadeOut" over 10 frames at activation.
+        // The lock grows 0.25 -> 0.387 -> 0.375 and lifts up-left 16, holds, then fades over 10 frames at activation.
         const float unlock = reportFrame - kDailyOpsRanksIn + 2.0F;
         const float activate = reportFrame - (kDailyOpsRanksIn + 45.0F + 24.0F * static_cast<float>(unearnedBefore)) + 2.0F;
         if (unlock > 12) {

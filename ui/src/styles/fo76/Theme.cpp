@@ -28,7 +28,10 @@ namespace fusionui::fo76 {
     }
     theme::ColorScheme theme::Scheme() { return SchemeStore().load(std::memory_order_relaxed); }
     void theme::SetScheme(ColorScheme scheme) { SchemeStore().store(scheme, std::memory_order_relaxed); }
-    ImU32 theme::Highlight() { return HighlightStore().load(std::memory_order_relaxed); }
+    ImU32 theme::Highlight() {
+        const ImU32 picked = uicolors::Picked(uicolors::Role::Highlight);
+        return picked ? picked : HighlightStore().load(std::memory_order_relaxed);
+    }
     void theme::SetHighlight(ImU32 highlight) { HighlightStore().store(highlight, std::memory_order_relaxed); }
     ImU32 theme::Hud(ImU32 fo76) { return SchemeInk(Scheme(), fo76, common::HudColor(), Highlight()); }
     bool theme::Fo76Inks() {
@@ -167,33 +170,45 @@ namespace fusionui::fo76 {
         const auto text = Upper(label);
         const float width = TextWidth(26.0F, text, true);
         const float size = width > look.textWidth - 4.0F ? 26.0F * (look.textWidth - 4.0F) / width : 26.0F;
-        fo4::Text(look.textX + 2.0F, look.textY + 1.4F + (26.0F - size) / 2.0F, size, text, theme::DarkOnGold, true);
+        fo4::Text(look.textX + 2.0F, look.textY + 1.4F + (26.0F - size) / 2.0F, size, text, uicolors::OnHighlight(theme::DarkOnGold), true);
+    }
+
+    namespace {
+        // HintBar's row at `scale`: buttons sit 20 apart and the strip is padded by one value (12 px at 1080p) on all four sides.
+        constexpr float kHintPad = 12.0F, kHintSpacing = 20.0F, kHintText = 26.0F, kHintKeyGap = 6.0F, kHintGlyph = 13.5F;
+        bool DrawsGlyph(const fo4::Hint& hint) {
+            return common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD && common::IsPadGlyph(hint.padButton);
+        }
+        struct HintRow {
+            std::vector<std::string> keys, labels;
+            std::vector<float> keyWidths, widths;
+            float total = 0.0F;  // without the strip's padding
+        };
+        HintRow MeasureHints(std::span<const fo4::Hint> hints, float scale, bool boldLabels) {
+            HintRow row;
+            // Measured at the drawn pixel size: a small bar (shrunk to fit, or on a stage scaled up) measured at its stage size
+            // came out narrower than it draws and its hints ran together.
+            const auto drawnWidth = [&](std::string_view text, bool bold) { return TextWidth(Px(kHintText * scale), text, bold) / Px(1.0F); };
+            for (const auto& hint : hints) {
+                row.keys.push_back(std::string(hint.key) + ")");
+                row.labels.push_back(Upper(hint.label));
+                row.keyWidths.push_back(DrawsGlyph(hint) ? common::PadGlyphWidth(Px(kHintGlyph * scale), hint.padButton) / Px(1.0F) : drawnWidth(row.keys.back(), false));
+                row.widths.push_back(row.keyWidths.back() + kHintKeyGap * scale + drawnWidth(row.labels.back(), boldLabels));
+                row.total += row.widths.back();
+            }
+            row.total += kHintSpacing * scale * static_cast<float>(hints.size() - 1);
+            return row;
+        }
     }
 
     int HintBar(std::span<const fo4::Hint> hints, float y, float centerX, ImU32 baseInk, float scale, bool boldLabels, bool interactive) {
-        // The strip starts 5 below the bar's origin; buttons sit 20
-        // apart. The strip is padded by one value (12 px at 1080p) on all four sides.
-        const float kOffset = 5.0F * scale, kPad = 12.0F * scale, kSpacing = 20.0F * scale;
-        const float kKeySize = 26.0F * scale, kLabelSize = 26.0F * scale, kKeyGap = 6.0F * scale, kGlyph = 13.5F * scale;
+        // The strip starts 5 below the bar's origin.
+        const float kOffset = 5.0F * scale, kPad = kHintPad * scale, kSpacing = kHintSpacing * scale;
+        const float kKeySize = kHintText * scale, kLabelSize = kHintText * scale, kKeyGap = kHintKeyGap * scale, kGlyph = kHintGlyph * scale;
         const float kHeight = kKeySize + 2 * kPad, kTextDy = 4.0F * scale + (kHeight - 38.0F * scale) / 2;
         constexpr float kPlateClearance = 250.0F;
         if (hints.empty()) return -1;
-        const bool gamepad = common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD;
-        const auto glyph = [&](const fo4::Hint& hint) { return gamepad && common::IsPadGlyph(hint.padButton); };
-        std::vector<std::string> keys, labels;
-        std::vector<float> keyWidths, widths;
-        float total = 0.0F;
-        // Measured at the drawn pixel size: a small bar (shrunk to fit, or on a stage scaled up) measured at its stage size
-        // came out narrower than it draws and its hints ran together.
-        const auto drawnWidth = [](float size, std::string_view text, bool bold) { return TextWidth(Px(size), text, bold) / Px(1.0F); };
-        for (const auto& hint : hints) {
-            keys.push_back(std::string(hint.key) + ")");
-            labels.push_back(Upper(hint.label));
-            keyWidths.push_back(glyph(hint) ? common::PadGlyphWidth(Px(kGlyph), hint.padButton) / Px(1.0F) : drawnWidth(kKeySize, keys.back(), false));
-            widths.push_back(keyWidths.back() + kKeyGap + drawnWidth(kLabelSize, labels.back(), boldLabels));
-            total += widths.back();
-        }
-        total += kSpacing * static_cast<float>(hints.size() - 1);
+        const auto [keys, labels, keyWidths, widths, total] = MeasureHints(hints, scale, boldLabels);
         // A row wider than the stage, less 40 units of 1080 each side, draws again evenly smaller (keys, labels, gaps and
         // strip). The 1-unit slack absorbs glyph rounding, so it shrinks once. The screen's bottom bar instead keeps clear
         // of the bottom-left name plate (kTradeCorner, 240 wide).
@@ -203,7 +218,7 @@ namespace fusionui::fo76 {
         if (const float wide = total + 2 * kPad; room > 0.0F && wide > room + 1.0F)
             return HintBar(hints, y, centerX, baseInk, scale * room / wide, boldLabels, interactive);
         const float left = centerX - total / 2, top = y + kOffset;
-        Rect(left - kPad, top, left + total + kPad, top + kHeight, IM_COL32(0, 0, 0, 102));
+        Rect(left - kPad, top, left + total + kPad, top + kHeight, modern::theme::SchemeFill(IM_COL32(0, 0, 0, 102)));
 
         int clicked = -1;
         float x = left;
@@ -215,9 +230,9 @@ namespace fusionui::fo76 {
                 common::ClaimPointer(Stage(x, top), Stage(x + widths[i], top + kHeight));
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) clicked = static_cast<int>(i);
             }
-            const ImU32 ink = hover ? theme::DarkOnGold : WithAlpha(baseInk, enabled ? 1.0F : 0.5F);
+            const ImU32 ink = hover ? uicolors::OnHighlight(theme::DarkOnGold) : WithAlpha(baseInk, enabled ? 1.0F : 0.5F);
             // The hint bar has no filter; a drop shadow under a glyph or label read as a second, offset copy.
-            if (glyph(hints[i])) common::PadGlyph(Canvas(), Stage(x + keyWidths[i] / 2, top + kHeight / 2), Px(kGlyph), hints[i].padButton, ink);
+            if (DrawsGlyph(hints[i])) common::PadGlyph(Canvas(), Stage(x + keyWidths[i] / 2, top + kHeight / 2), Px(kGlyph), hints[i].padButton, ink);
             else fo4::Text(x, top + kTextDy, kKeySize, keys[i], ink);
             fo4::Text(x + keyWidths[i] + kKeyGap, top + kTextDy, kLabelSize, labels[i], ink, boldLabels);
             x += widths[i] + kSpacing;
@@ -239,15 +254,15 @@ namespace fusionui::fo76 {
                     kThumbY1 = bench ? 615.1F : 613.6F, cx = bench ? 957.5F : 960.0F;
         ModalResult result;
         if (bench) {
-            Rect(549.35F, 346.1F, 1366.35F, 757.3F, IM_COL32(0x11, 0x14, 0x14, 244));
-            Rect(549.35F, 346.1F, 1366.35F, 440.4F, IM_COL32(0x11, 0x14, 0x14, 255));
+            Rect(549.35F, 346.1F, 1366.35F, 757.3F, modern::theme::SchemeFill(IM_COL32(0x11, 0x14, 0x14, 244)));
+            Rect(549.35F, 346.1F, 1366.35F, 440.4F, modern::theme::SchemeFill(IM_COL32(0x11, 0x14, 0x14, 255)));
             Canvas()->AddRect(Stage(549.35F, 346.1F), Stage(1366.35F, 757.3F), theme::Hud(theme::Gold), 0.0F, 0, Px(1.0F));
             ShadowText(cx, 362.35F, 32.0F, Upper(m.header), theme::Hud(theme::Gold), true, 0.0F, Align::Center);
             Rect(886.15F, 481.0F, 1026.65F, 522.5F, IM_COL32(0, 0, 0, 255));
             Canvas()->AddRect(Stage(886.15F, 481.0F), Stage(1026.65F, 522.5F), theme::Hud(IM_COL32(0xDC, 0xB7, 0x52, 0xFF)), 0.0F, 0, Px(1.0F));
             ShadowText(957.95F, 482.95F, 32.0F, std::to_string(q.value), theme::Hud(theme::Ink), true, 0.0F, Align::Center);
         } else {
-            Rect(kX0, kY0, kX1, kY1, IM_COL32(0x11, 0x14, 0x14, 244));
+            Rect(kX0, kY0, kX1, kY1, modern::theme::SchemeFill(IM_COL32(0x11, 0x14, 0x14, 244)));
             Canvas()->AddRect(Stage(kX0, kY0), Stage(kX1, kY1), theme::Hud(theme::Gold), 0.0F, 0, Px(1.0F));
             // the quantity title sits 6 lower than the confirm's
             ShadowText(cx, kY0 + kModalTitleDy + 6.0F, 28.0F, Upper(m.header), theme::Hud(theme::Gold), true, 0.0F, Align::Center);
@@ -352,7 +367,7 @@ namespace fusionui::fo76 {
             const auto label = Upper(m.buttons[static_cast<std::size_t>(i)]);
             if (i == selected) {
                 SelectionPlate(x0, y0, x0 + kButtonW, y0 + kButtonH, 0.65F);
-                fo4::Text(960.0F, TextTop(y0, kButtonH, 26.0F), 26.0F, label, theme::DarkOnGold, false, 0.0F, Align::Center);
+                fo4::Text(960.0F, TextTop(y0, kButtonH, 26.0F), 26.0F, label, uicolors::OnHighlight(theme::DarkOnGold), false, 0.0F, Align::Center);
             } else {
                 ShadowText(960.0F, TextTop(y0, kButtonH, 26.0F), 26.0F, label, usable(i) ? theme::Hud(theme::Ink) : theme::Unavailable, false, 0.0F, Align::Center);
             }
@@ -379,7 +394,7 @@ namespace fusionui::fo76 {
         // before the sources; each source a 284-wide name field right-aligned at its origin and its components 17.25 past
         // it, 38.3 apart, each on a faint cream band with the tag / lock icon before its 26-pt text, dimmed 0.65 while
         // short; 5 between sources; at most 400 tall before the list scrolls one component a step; the button bar inside
-        // the box, 20 above its bottom. Width max(400, content + 32), where any source makes the content 676.9.
+        // the box, 20 above its bottom. Width max(400, content + 32), the bar included, where any source makes the content 676.9.
         // FO4 extras: the repair ways as the confirm modal's 300 x 35 rows (pitch 41.5) when there are two or
         // more, the selected way's costs as a source named after it, and the condition row before and after.
         namespace inv = core::inventory;
@@ -441,9 +456,20 @@ namespace fusionui::fo76 {
         float rowW = 300.0F;
         for (const auto& option : m.options)
             rowW = std::max(rowW, TextWidth(26.0F, Upper(option.label)) + TextWidth(26.0F, option.target) + 40.0F);
-        // shortcut: the hint bar's own width is left out of the content; a box of four long
-        // hints, no sources and a short question would draw its bar past the edge. Measure HintBar if one shows up.
-        const float content = std::max({TextWidth(28.0F, header, true), m.subtitle.empty() ? 0.0F : TextWidth(28.0F, m.subtitle),
+        // The hint bar: CONFIRM, the alternates when set, CANCEL unless the confirm has none.
+        std::array<fo4::Hint, 4> hints{};
+        std::array<RepairPress, 4> meaning{};
+        std::size_t shown = 0;
+        const auto add = [&](fo4::Hint hint, RepairPress what) { hints[shown] = hint, meaning[shown++] = what; };
+        add({FUSIONUI_PAD_A, "SPACE", m.confirm, ready}, RepairPress::Confirm);
+        if (m.alt) add({FUSIONUI_PAD_X, "R", m.alt}, RepairPress::Alt);
+        if (m.alt2) add({FUSIONUI_PAD_Y, "T", m.alt2}, RepairPress::Alt2);
+        if (m.cancel) add({FUSIONUI_PAD_B, "TAB", m.cancel}, RepairPress::Cancel);
+        const std::span bar(hints.data(), shown);
+        // HintBar shrinks a row wider than the stage less 40 a side.
+        const float barWidth = std::min(MeasureHints(bar, 1.0F, true).total + 2 * kHintPad, 1840.0F);
+
+        const float content = std::max({TextWidth(28.0F, header, true), m.subtitle.empty() ? 0.0F : TextWidth(28.0F, m.subtitle), barWidth,
                                          lines.empty() ? 0.0F : kSourcesWidth, rows ? rowW : 0.0F, condition ? kCnd + kMeterW * 2 + kCndArrow : 0.0F});
         const float width = std::max(kMinWidth, content + kPadding);
         float head = kQuestionY - 4.0F + kTextLine + (m.subtitle.empty() ? 0.0F : kTextLine);
@@ -455,7 +481,7 @@ namespace fusionui::fo76 {
         const float height = std::min(bottom, kMaxHeight) + kBarGap + kBar + kBarGap;
         const float barY = height - kBar - kBarGap, listBottom = barY - kBarGap;
         const float x0 = 960.0F - width / 2, y0 = 540.0F - height / 2, mid = 960.0F;
-        Rect(x0, y0, x0 + width, y0 + height, IM_COL32(0x11, 0x14, 0x14, 244));
+        Rect(x0, y0, x0 + width, y0 + height, modern::theme::SchemeFill(IM_COL32(0x11, 0x14, 0x14, 244)));
         Canvas()->AddRect(Stage(x0, y0), Stage(x0 + width, y0 + height), WithAlpha(theme::Hud(theme::Gold), 191.0F / 255.0F), 0.0F, 0, Px(1.0F));
 
         const ImU32 ink = theme::Hud(theme::Ink);
@@ -491,8 +517,8 @@ namespace fusionui::fo76 {
                 const auto label = Upper(option.label);
                 if (i == selected && option.enabled) {
                     SelectionPlate(listX, top, listX + rowW, top + kRowH, 0.65F);
-                    fo4::Text(listX + 10.0F, TextTop(top, kRowH, 26.0F), 26.0F, label, theme::DarkOnGold);
-                    fo4::Text(listX + rowW - 10.0F, TextTop(top, kRowH, 26.0F), 26.0F, option.target, theme::DarkOnGold, false, 0.0F, Align::Right);
+                    fo4::Text(listX + 10.0F, TextTop(top, kRowH, 26.0F), 26.0F, label, uicolors::OnHighlight(theme::DarkOnGold));
+                    fo4::Text(listX + rowW - 10.0F, TextTop(top, kRowH, 26.0F), 26.0F, option.target, uicolors::OnHighlight(theme::DarkOnGold), false, 0.0F, Align::Right);
                 } else {
                     const ImU32 color = option.enabled ? ink : theme::Unavailable;
                     ShadowText(listX + 10.0F, TextTop(top, kRowH, 26.0F), 26.0F, label, color);
@@ -554,21 +580,19 @@ namespace fusionui::fo76 {
             }
         }
 
-        // The hint bar: CONFIRM, the alternates when set, CANCEL unless the confirm has none.
-        std::array<fo4::Hint, 4> hints{};
-        std::array<RepairPress, 4> meaning{};
-        std::size_t shown = 0;
-        const auto add = [&](fo4::Hint hint, RepairPress what) { hints[shown] = hint, meaning[shown++] = what; };
-        add({FUSIONUI_PAD_A, "SPACE", m.confirm, ready}, RepairPress::Confirm);
-        if (m.alt) add({FUSIONUI_PAD_X, "R", m.alt}, RepairPress::Alt);
-        if (m.alt2) add({FUSIONUI_PAD_Y, "T", m.alt2}, RepairPress::Alt2);
-        if (m.cancel) add({FUSIONUI_PAD_B, "TAB", m.cancel}, RepairPress::Cancel);
-        const int clicked = HintBar(std::span(hints.data(), shown), y0 + barY, mid, ink, 1.0F, true);
+        const int clicked = HintBar(bar, y0 + barY, mid, ink, 1.0F, true);
         if (clicked >= 0) press = meaning[static_cast<std::size_t>(clicked)];
         else if ((nav.accept || ImGui::IsKeyPressed(ImGuiKey_Space, false)) && press == RepairPress::None) press = RepairPress::Confirm;
         else if (m.alt && (ImGui::IsKeyPressed(ImGuiKey_R, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false))) press = RepairPress::Alt;
         else if (m.alt2 && (ImGui::IsKeyPressed(ImGuiKey_T, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false))) press = RepairPress::Alt2;
         else if (m.cancel && nav.cancel) press = RepairPress::Cancel;
         return press == RepairPress::Confirm && !ready ? RepairPress::None : press;
+    }
+}
+
+namespace fusionui::fo76 {
+    // The export for plugins built before HintBar took `interactive`; without it they crash drawing a hint bar.
+    int HintBar(std::span<const fo4::Hint> hints, float y, float centerX, ImU32 ink, float scale, bool boldLabels) {
+        return HintBar(hints, y, centerX, ink, scale, boldLabels, true);
     }
 }

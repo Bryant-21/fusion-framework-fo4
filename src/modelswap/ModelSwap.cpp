@@ -106,7 +106,7 @@ RE::NiAVObject* Load3D(RE::TESObjectREFR* ref, bool background)
     return originalLoad3D(ref, background);
 }
 
-// The queued ref's handle, per the 1.10.155 PDB layout; AE 1.11.x QueueModels reads the same offset.
+// The queued ref's handle; AE 1.11.x QueueModels reads the same offset.
 constexpr std::size_t QueuedReferenceHandleOffset = 0x308;
 
 // Placed and dropped weapons and armor queue their base mesh through BSModelDB::QueuedHandles::AddRequest.

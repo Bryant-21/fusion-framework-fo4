@@ -480,6 +480,17 @@ void Maintain(RE::Actor& actor)
     SyncCull(actor);
 }
 
+void Reset()
+{
+    stale.clear();
+    lost.clear();
+    reattached.clear();
+    displaced.clear();
+    lastLeft.clear();
+    lastRight.clear();
+    seenHands.clear();
+}
+
 void SyncCull(RE::Actor& actor)
 {
     // Also after a left equip that left no left weapon: its cull hides the right one all the same.

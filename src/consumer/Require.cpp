@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <format>
 
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
 namespace fusionframework::require {
 namespace {
 std::filesystem::path OwnDirectory()
@@ -29,6 +31,24 @@ HMODULE Load(const char* file)
 {
     if (auto* loaded = ::GetModuleHandleA(file)) return loaded;
     return ::LoadLibraryW((OwnDirectory() / file).c_str());
+}
+
+// A delay-loaded function the DLL lacks crashes the game at its first call, so look for all of them up front.
+const char* MissingImport(const char* file, HMODULE module)
+{
+    const auto* base = reinterpret_cast<const std::byte*>(&__ImageBase);
+    const auto& nt = *reinterpret_cast<const IMAGE_NT_HEADERS*>(base + __ImageBase.e_lfanew);
+    const auto& directory = nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT];
+    if (!directory.VirtualAddress) return nullptr;
+    for (auto* dll = reinterpret_cast<const ImgDelayDescr*>(base + directory.VirtualAddress); dll->rvaDLLName; ++dll) {
+        if (_stricmp(reinterpret_cast<const char*>(base + dll->rvaDLLName), file) != 0) continue;
+        for (auto* thunk = reinterpret_cast<const IMAGE_THUNK_DATA*>(base + dll->rvaINT); thunk->u1.AddressOfData; ++thunk) {
+            if (IMAGE_SNAP_BY_ORDINAL(thunk->u1.Ordinal)) continue;
+            const auto* name = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + thunk->u1.AddressOfData)->Name;
+            if (!::GetProcAddress(module, name)) return name;
+        }
+    }
+    return nullptr;
 }
 
 std::string Format(std::uint32_t version)
@@ -82,13 +102,16 @@ std::string Check(std::string_view plugin, std::initializer_list<Dll> dlls)
         } else if (const auto installed = version(); (installed >> 20) > (dll.version >> 20)) {
             problem = std::format("{} was built for {} {}, but {} is installed; update {}.", plugin, dll.download,
                                   Format(dll.version), Format(installed), plugin);
-        } else if (installed < dll.version) {
+        } else if ((installed >> 10) < (dll.version >> 10)) {  // patch releases add no exports; MissingImport still checks
             problem = std::format("{} needs {} {} or newer, but {} is installed; update {}.", plugin, dll.download,
                                   Format(dll.version), Format(installed), dll.download);
         } else if (const auto layout = dll.layoutExport ? ::GetProcAddress(module, dll.layoutExport) : nullptr;
                    !LayoutMatches(dll, reinterpret_cast<std::uint32_t (*)()>(layout))) {
             problem = std::format("{} and the installed {} {} are from different builds; install the {} released with {}.",
                                   plugin, dll.download, Format(installed), dll.download, plugin);
+        } else if (const auto* missing = MissingImport(dll.file, module)) {
+            spdlog::error("{} has no {}", dll.file, missing);
+            problem = std::format("{} does not work with the installed {} {}; update both.", plugin, dll.download, Format(installed));
         }
         if (problem.empty()) continue;
         spdlog::error("{}", problem);
