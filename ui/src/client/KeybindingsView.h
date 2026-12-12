@@ -1,5 +1,5 @@
 #pragma once
-#include "core/Keybindings.h"
+#include "client/ChordEditor.h"
 #include "fusionui/Common.h"
 #include <array>
 #include <imgui.h>
@@ -8,7 +8,7 @@ namespace fusionui::keys {
     class View {
     public:
         void Navigation();
-        bool Draw(const Snapshot& snapshot);
+        bool Draw(const Editing& editing);
     private:
         bool coverage_{}, gamepad_{}, conflictsOnly_{}, showMap_{};
         std::string context_, source_;
@@ -16,6 +16,7 @@ namespace fusionui::keys {
         std::array<char, 128> search_{};
         std::vector<Collision> levels_;
         bool diagramClicked_{};
+        ChordEditor chords_;
         void Map(const Snapshot& snapshot, const std::vector<std::size_t>& visible);
         void Key(const Snapshot& snapshot, const std::vector<std::size_t>& visible, int code, float x, float y, float width, float height);
         void Coverage(const Snapshot& snapshot);

@@ -21,7 +21,7 @@ namespace fusionui::core::hudlayout {
         Fatigue, Flashlight, PowerArmorWarning, Tutorial, Magicka, Dialogue, HintBar,
         // In-world markers by FO4 marker type: shown or hidden only, never moved (they ride their world point).
         WorldQuest, WorldPlayerSet, WorldLocation, WorldCompanion, WorldPowerArmor, WorldEnemy, WorldRecon,
-        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Grenades, Count
+        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Grenades, DialogueHistory, Count
     };
     inline constexpr std::size_t kCount = static_cast<std::size_t>(Id::Count);
 
@@ -71,6 +71,7 @@ namespace fusionui::core::hudlayout {
         {Id::Loot, "loot", "Quick loot & item info", Group::Interaction, false},
         {Id::Revive, "revive", "Revive prompt", Group::Interaction, false},
         {Id::Dialogue, "dialogue", "Dialogue choices", Group::Interaction, true},
+        {Id::DialogueHistory, "dialogue_history", "Dialogue history", Group::Interaction, true},
         {Id::HintBar, "hint_bar", "Button hints", Group::Interaction, true},
         {Id::WorldQuest, "world_quest", "Quest targets", Group::World, false},
         {Id::WorldPlayerSet, "world_custom", "Custom marker", Group::World, false},
@@ -88,8 +89,8 @@ namespace fusionui::core::hudlayout {
     std::string_view FamilyKey(Family family);
     inline bool Editable(Family, Id id) { return id != Id::None; }
     // Dialogue options stay pickable by key and mouse whatever the layout says, so a hidden box would take invisible
-    // clicks and leave the player choosing blind: it moves and scales only.
-    inline bool Hideable(Id id) { return id != Id::Dialogue; }
+    // clicks and leave the player choosing blind: it moves and scales only. The history's keys work the same way.
+    inline bool Hideable(Id id) { return id != Id::Dialogue && id != Id::DialogueHistory; }
 
     inline constexpr float kMinScale = 0.5F, kMaxScale = 2.0F;
     struct Transform {

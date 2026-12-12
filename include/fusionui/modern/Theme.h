@@ -1,5 +1,7 @@
 #pragma once
 
+#include "fusionui/UiColors.h"
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -146,8 +148,18 @@ namespace fusionui::modern::theme {
                                     : IM_COL32(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, 0);
         return rgb | (a << IM_COL32_A_SHIFT);
     }
+    inline ImU32 PickedBackdrop(ImU32 fill, ImU32 picked) {
+        const ImU32 rgb = (picked >> IM_COL32_R_SHIFT & 0xFF) << 16 | (picked >> IM_COL32_G_SHIFT & 0xFF) << 8 | (picked >> IM_COL32_B_SHIFT & 0xFF);
+        return BackdropColor(fill, static_cast<int>(rgb), static_cast<float>(picked >> IM_COL32_A_SHIFT & 0xFF) / 255.0F, uicolors::kPlainOpacity);
+    }
+    // `fill`, or the Custom scheme's background where one is picked: for a fill the background settings above leave alone.
+    inline ImU32 SchemeFill(ImU32 fill) {
+        const ImU32 picked = uicolors::Picked(uicolors::Role::Background);
+        return picked ? PickedBackdrop(fill, picked) : fill;
+    }
     // For the window and panel backgrounds a style draws itself; text, icons and bars keep their colours.
     inline ImU32 Backdrop(ImU32 fill) {
+        if (const ImU32 picked = uicolors::Picked(uicolors::Role::Background)) return PickedBackdrop(fill, picked);
         const auto& appearance = CurrentAppearance();
         return BackdropColor(fill, appearance.backgroundColor, appearance.backgroundOpacity, DefaultAppearance().backgroundOpacity);
     }
@@ -156,11 +168,13 @@ namespace fusionui::modern::theme {
     inline ImU32 Backing(ImU32 glass) {
         const auto& appearance = CurrentAppearance();
         constexpr ImU32 customAlpha = 190;
-        return Backdrop((glass & ~IM_COL32_A_MASK) | (appearance.backgroundColor < 0 ? 0 : customAlpha << IM_COL32_A_SHIFT));
+        return Backdrop((glass & ~IM_COL32_A_MASK) | (appearance.backgroundColor < 0 && !uicolors::Picked(uicolors::Role::Background) ? 0 : customAlpha << IM_COL32_A_SHIFT));
     }
     // A background colour at the player's background opacity, for panels an app fills itself.
     inline ImU32 Translucent(ImU32 color) {
-        const auto alpha = static_cast<float>((color >> IM_COL32_A_SHIFT) & 0xFF) * CurrentAppearance().backgroundOpacity;
+        const ImU32 picked = uicolors::Picked(uicolors::Role::Background);
+        const float opacity = picked ? static_cast<float>(picked >> IM_COL32_A_SHIFT & 0xFF) / 255.0F : CurrentAppearance().backgroundOpacity;
+        const auto alpha = static_cast<float>((color >> IM_COL32_A_SHIFT) & 0xFF) * opacity;
         return (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha + 0.5F) << IM_COL32_A_SHIFT);
     }
 

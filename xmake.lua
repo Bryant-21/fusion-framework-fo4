@@ -139,7 +139,7 @@ target("FusionFramework")
         author = "B21",
         description = "Shared runtime core and UI for B21 F4SE plugins"
     })
-    add_rules("fusion.exports", { prefixes = { "fusionframework::", "fusionui::", "Im" }, packages = { "imgui" } })
+    add_rules("fusion.exports", { prefixes = { "fusionframework::", "fusionui::", "Im", "ig" }, packages = { "imgui" } })
     add_rules("fusionui.map-icons")
     set_default(fusionframework_standalone)
     fusionui_dirs()

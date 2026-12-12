@@ -68,4 +68,15 @@ inline std::filesystem::path DataDir(std::string_view plugin)
     std::filesystem::create_directories(dir, ec);
     return dir;
 }
+
+// path::string() throws on a name the ANSI code page cannot hold, which any file another mod ships may have; "" then.
+inline std::string AnsiName(const std::filesystem::path& name)
+{
+    try {
+        return name.string();
+    } catch (const std::system_error&) {
+        return {};
+    }
+}
+
 }

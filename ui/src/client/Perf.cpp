@@ -348,8 +348,8 @@ namespace fusionui::perf {
             std::error_code error;
             for (const auto& entry : std::filesystem::directory_iterator(CaptureDirectory(), error)) {
                 const auto& path = entry.path();
-                if (path.extension() == ".json" && path.stem().string().starts_with("FUSIONUI_Capture_"))
-                    state.files.push_back({path, path.stem().string()});
+                if (const auto stem = ToUtf8(path.stem()); path.extension() == ".json" && stem.starts_with("FUSIONUI_Capture_"))
+                    state.files.push_back({path, stem});
             }
             std::ranges::sort(state.files, std::greater{}, &CaptureFile::name);
             if (state.files.size() > 50) state.files.resize(50);

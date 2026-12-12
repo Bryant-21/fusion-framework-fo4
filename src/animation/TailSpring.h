@@ -76,7 +76,7 @@ namespace bridge::tail
 
     bool Finite(const anim::Native& transform);
 
-    // FO4 applies NiMatrix3 entries transposed: NiTransform::operator* (1.10.155 PDB) computes p' = sum_j p[j] * entry[j] and
+    // FO4 applies NiMatrix3 entries transposed: NiTransform::operator* computes p' = sum_j p[j] * entry[j] and
     // (A * B).entry = B.entry * A.entry. The column-vector rotation this file's math uses is transpose(entry).
     std::array<kf::Value<3>, 3> Transposed(const std::array<kf::Value<3>, 3>& m);
     // The engine's NiTransform::operator* on raw entries, for tests.

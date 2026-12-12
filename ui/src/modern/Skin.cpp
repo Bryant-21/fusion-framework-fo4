@@ -1,7 +1,9 @@
 #include "fusionui/modern/SkinWidgets.h"
 
+#include "client/SettingsHelp.h"
 #include "core/FrameBacking.h"
 #include "core/StyleFonts.h"
+#include "fusionui/fo76/Theme.h"
 #include "fusionui/modern/Theme.h"
 
 #include <imgui_internal.h>
@@ -37,9 +39,42 @@ namespace fusionui::modern::w::skin {
         }
     }
 
+    namespace {
+        void ApplyPicked(Palette& p) {
+            using uicolors::Role;
+            constexpr Col black = Rgba(0, 0, 0);
+            const bool solidBand = ChA(p.band) == 255;
+            if (const Col main = uicolors::Picked(Role::Main); main && p.look == Look::Fo76) {
+                p.text = main;
+                p.dim = Mix(black, main, 0.62F);
+                p.faint = WithA(main, ChA(p.faint));
+                p.edge = WithA(main, ChA(p.edge));
+                p.railLine = WithA(main, ChA(p.railLine));
+                p.band = p.accent = p.scrollThumb = p.keyLine = fo76::theme::HudTint(kBandGold, main);
+                p.bandLight = fo76::theme::HudTint(kBandLight, main);
+            }
+            if (const Col picked = uicolors::Picked(Role::Highlight)) {
+                p.accent = p.scrollThumb = p.keyLine = picked;
+                p.band = WithA(picked, ChA(p.band));
+                p.bandLight = p.look == Look::Fo76 ? Mix(picked, Rgba(255, 255, 255), 0.35F) : p.band;
+                if (p.sel) p.sel = ChA(p.sel) == 255 ? Mix(black, picked, 0.36F) : WithA(picked, ChA(p.sel));
+                if (solidBand) p.inkOnSel = uicolors::OnHighlight(p.inkOnSel);
+                p.onAccent = uicolors::OnHighlight(p.onAccent);
+            }
+            if (const Col picked = uicolors::Picked(Role::Background)) {
+                const Col deep = Mix(WithA(picked, 255), black, 0.35F);
+                p.glass = theme::Backdrop(p.glass);
+                p.sideGlass = theme::Backdrop(p.sideGlass);
+                p.bg = WithA(picked, 255);
+                for (Col* fill : {&p.field, &p.headBar, &p.numberBg, &p.keyGlass, &p.scrollFill}) *fill = WithA(deep, ChA(*fill));
+            }
+        }
+    }
+
     void Begin(int skin, ImU32 hud) {
         auto& c = Cur();
         c.p = For(skin, hud);
+        ApplyPicked(c.p);
         c.fo4 = SanitizeSkin(skin) == 0;
         c.s = theme::Px(1.0F);
         c.active = true;
@@ -55,6 +90,7 @@ namespace fusionui::modern::w::skin {
         c.p = look == Look::Themed
                   ? FromTheme({theme::Background, theme::Input, theme::Text, theme::Accent, theme::OnAccent, theme::Faint, theme::Error})
                   : ForLook(look, hud);
+        if (look != Look::Themed) ApplyPicked(c.p);
         c.fo4 = false;
         c.s = theme::Px(1.0F);
         c.active = true;
@@ -165,8 +201,23 @@ namespace fusionui::modern::w::skin {
     std::string Caps(std::string_view t) {
         std::string s(t);
         if (!Capitals(P().look)) return s;
-        for (auto& ch : s)
+        for (std::size_t i = 0; i < s.size(); ++i) {
+            auto& ch = s[i];
             if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
+            // Two-byte UTF-8: Latin with accents and Cyrillic.
+            const auto lead = static_cast<unsigned char>(ch);
+            if (lead < 0xC3 || lead > 0xD1 || i + 1 >= s.size()) continue;
+            const unsigned lower = (lead & 0x1Fu) << 6 | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu);
+            unsigned upper = lower;
+            if (lower >= 0xE0 && lower <= 0xFE && lower != 0xF7) upper -= 0x20;
+            else if (lower == 0xFF) upper = 0x178;
+            else if ((lower >= 0x139 && lower <= 0x148) || (lower >= 0x179 && lower <= 0x17E)) upper -= lower % 2 == 0;
+            else if (lower >= 0x100 && lower <= 0x177 && lower != 0x131 && lower != 0x138) upper -= lower % 2;
+            else if (lower >= 0x430 && lower <= 0x44F) upper -= 0x20;
+            else if (lower >= 0x450 && lower <= 0x45F) upper -= 0x50;
+            ch = static_cast<char>(0xC0 | upper >> 6);
+            s[++i] = static_cast<char>(0x80 | (upper & 0x3F));
+        }
         return s;
     }
     void Words(ImDrawList* dl, float x0, float cy, float css, std::string_view t, ImU32 ink, bool bold, Al al, float spacing, bool edge) {
@@ -474,6 +525,8 @@ namespace fusionui::modern::w::skin {
     bool SwitchItem(const char* label, bool on, bool enabled) {
         ImGui::BeginDisabled(!enabled);
         const bool pressed = w::Check(label, on, false, !enabled);
+        auto& g = *ImGui::GetCurrentContext();
+        auto item = g.LastItemData;
         ImGui::EndDisabled();
         const char* end = ImGui::FindRenderedTextEnd(label);
         if (end != label) {
@@ -483,7 +536,13 @@ namespace fusionui::modern::w::skin {
             const float h = ImGui::GetFrameHeight();
             ImGui::Dummy({TextW(kTextSize, text, true), h});
             Words(ImGui::GetWindowDrawList(), at.x, at.y + h / 2, kTextSize, text, enabled ? P().text : P().dim, true);
+            // The switch stays the last item, over its label too: the caller's tooltip shows on either and on pad focus.
+            const auto& words = g.LastItemData;
+            item.Rect.Add(words.Rect);
+            item.StatusFlags |= words.StatusFlags & ImGuiItemStatusFlags_HoveredRect;
+            g.LastItemData = item;
         }
+        client::settingshelp::MarkControl(label);
         return pressed && enabled;
     }
 

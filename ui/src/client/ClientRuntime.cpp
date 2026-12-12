@@ -6,6 +6,7 @@
 #include "fusionui/Icons.h"
 #include "fusionui/Crosshairs.h"
 #include "fusionui/Paths.h"
+#include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/modern/Theme.h"
 #include "kit/PadArt.h"
 
@@ -14,20 +15,25 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <atomic>
 #include <utility>
 #include <cstddef>
 
 namespace fusionui::common {
     void WarmShaders(ID3D11Device* device);
+    bool RenderCrtHud(ID3D11Device* device, ID3D11DeviceContext* context, ImDrawData* drawData);
 }
 
 namespace fusionui {
     namespace {
         // Clients draw one at a time on the render thread; Render reads it right after its client's Draw.
-        thread_local bool backCancelsAsked{};
+        thread_local bool backCancelsAsked{}, hudDrawn{};
+        std::atomic<bool> hudCrt{};
     }
 
     void PadKeyboardBackCancels() { backCancelsAsked = true; }
+    void SetHudCrt(bool on) { hudCrt = on; }
+    void DrawsHud() { hudDrawn = true; }
 }
 
 namespace fusionui::client {
@@ -76,6 +82,8 @@ namespace fusionui::client {
             const auto c = frame.hudColor;
             common::SetHudColor(IM_COL32(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, 255));
         }
+        uicolors::Refresh();
+        if (const ImU32 picked = uicolors::Picked(uicolors::Role::Main)) common::SetHudColor(picked);
         ImGui::GetStyle().MouseCursorScale = std::max(1.0F, frame.displayHeight / 720.0F);
         io.DeltaTime = frame.deltaSeconds > 0.0F ? frame.deltaSeconds : 1.0F / 60.0F;
         // The host drops input queued for a closing client, so key-ups never arrive; without this a key
@@ -121,6 +129,9 @@ namespace fusionui::client {
         common::padart::Load(ctx.d3d);
         ImGui_ImplDX11_NewFrame();
         ImGui::NewFrame();
+        hudDrawn = false;
+        // The skin state is one per module: a client that threw mid-draw would leave its skin on for the next.
+        modern::w::skin::End();
         const bool familyControlled = client_.PrepareAppearance();
         if (settings_ && !familyControlled) modern::theme::SetAppearanceClient("FUSIONUI_Settings");
         if (settings_) settingsHost_.Draw(client_, ctx, familyControlled);
@@ -142,7 +153,7 @@ namespace fusionui::client {
         }
         ImGui::Render();
         if (auto* drawData = ImGui::GetDrawData(); NeedsRenderDrawData(drawData))
-            ImGui_ImplDX11_RenderDrawData(drawData);
+            if (!hudDrawn || !hudCrt || !common::RenderCrtHud(frame.device, frame.context, drawData)) ImGui_ImplDX11_RenderDrawData(drawData);
         ImGui::SetCurrentContext(previous);
     }
 
@@ -155,6 +166,7 @@ namespace fusionui::client {
         icons::ReleaseDeviceObjects();
         crosshairs::ReleaseDeviceObjects();
         common::padart::ReleaseDeviceObjects();
+        SettingsHost::ReleaseDeviceObjects();
         backend_ = false;
         device_ = nullptr;
         created_ = false;

@@ -109,7 +109,7 @@ void DiscoverSidecars()
     std::map<std::string, std::size_t> perWorld;
     std::vector<std::unique_ptr<Btd4File>> found;
     for (std::filesystem::directory_iterator it(paths::GameRoot() / L"Data" / L"Terrain", error), end; !error && it != end; it.increment(error)) {
-        if (Lower(it->path().extension().string()) != ".btd4") continue;
+        if (Lower(config::Utf8(it->path().extension())) != ".btd4") continue;
         std::string reason;
         auto file = Btd4File::Open(it->path(), reason, g_drawer.has_value());
         const bool drawable = file && DrawerAccepts(*file, it->path());
@@ -118,11 +118,11 @@ void DiscoverSidecars()
             file.reset();
         }
         if (!file) {
-            note(spdlog::level::warn, std::format("dense land: rejected {} ({})", it->path().filename().string(), reason));
+            note(spdlog::level::warn, std::format("dense land: rejected {} ({})", config::Utf8(it->path().filename()), reason));
             continue;
         }
         ++perWorld[Lower(file->WorldspaceEditorId())];
-        note(spdlog::level::info, std::format("dense land: {} -> worldspace {} ({} cells, plugin {})", it->path().filename().string(),
+        note(spdlog::level::info, std::format("dense land: {} -> worldspace {} ({} cells, plugin {})", config::Utf8(it->path().filename()),
             file->WorldspaceEditorId(), file->CellCount(), file->PluginNames().front()));
         if (drawable) g_drawable.insert(file.get());
         found.push_back(std::move(file));

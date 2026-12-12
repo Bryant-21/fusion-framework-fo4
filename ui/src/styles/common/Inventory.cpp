@@ -368,12 +368,12 @@ namespace fusionui::styles::inventory {
                 if (ImGui::IsKeyPressed(ImGuiKey_PageDown)) model.Page(1);
                 if (ImGui::IsKeyPressed(ImGuiKey_PageUp)) model.Page(-1);
             }
-            if (interactive && Hover(box) && ImGui::GetIO().MouseWheel != 0) model.Move(ImGui::GetIO().MouseWheel > 0 ? -1 : 1, false);
+            const bool scrolled = interactive && Hover(box) && model.Wheel(ImGui::GetIO().MouseWheel);
             if (interactive) {
                 for (const auto& row : rows::RowBoxes(metrics, model.First(), model.Count(), model.Selected(), box.y, box.height)) {
                     const Rect target{box.x, row.top, box.width, row.height};
                     const auto delta = ImGui::GetIO().MouseDelta;
-                    if (Hover(target) && (delta.x != 0 || delta.y != 0)) model.Select(row.index);
+                    if (Hover(target) && (scrolled || delta.x != 0 || delta.y != 0)) model.Select(row.index);
                     if (Click(target)) { model.Select(row.index); result.activated = row.index; }
                 }
             }
@@ -710,6 +710,29 @@ namespace fusionui::styles::inventory {
         ImGui::PopID();
     }
 
+    void Balance(const view::TradeBalance& balance, float center, float top, ImU32 ink) {
+        if (balance.label.empty()) return;
+        constexpr float kHalf = 110, kHeight = 48, kPoint = 16;
+        ink = Fade(ink, balance.dim ? 0.5F : 1.0F);
+        const float left = center - kHalf, right = center + kHalf, line = top + 9, bottom = top + kHeight, middle = (line + bottom) / 2;
+        Box(left, line, 2 * kHalf, bottom - line, IM_COL32(0, 0, 0, 150));
+        const float label = std::min(TextWidth(14, balance.label, true), 2 * kHalf - 24);
+        Line(left, line, center - label / 2 - 6, line, ink, 2);
+        Line(center + label / 2 + 6, line, right, line, ink, 2);
+        Line(left, bottom, right, bottom, ink, 2);
+        for (const int side : {-1, 1}) {
+            const float edge = center + side * kHalf;
+            if (side == balance.arrow) kit::Canvas()->AddTriangleFilled(At(edge, line - 5), At(edge + side * kPoint, middle), At(edge, bottom + 5), ink);
+            else Line(edge, line, edge, bottom, ink, 2);
+        }
+        Text(center, top, 14, balance.label, ink, Align::Center, true, 2 * kHalf - 24);
+        if (balance.amount.empty()) return;
+        const float icon = balance.currency.empty() ? 0.0F : 24.0F;
+        const float start = center - (std::min(TextWidth(20, balance.amount, true), 2 * kHalf - 48) + icon) / 2;
+        if (icon > 0) Icon(balance.currency, start + 9, middle + 4, 18, ink);
+        Text(start + icon, middle - 8, 20, balance.amount, ink, Align::Left, true, 2 * kHalf - 48);
+    }
+
     view::TradeResult TradeMenu(const view::TradeView& model, const view::Nav& nav) {
         const TradeScope scope(WideLists(model));
         view::TradeResult result;
@@ -721,6 +744,8 @@ namespace fusionui::styles::inventory {
         else Text(Width() / 2, 12, 24, model.corner, Fade(ink, 0.65F), Align::Center, false, 300);
         if (single) OwnerHeader(model, result.column, model.interactive);
         const auto beside = TradeList();
+        constexpr float kBalanceTop = 614;
+        const float balanceCenter = single ? SingleCardCenter() : Width() / 2;
         if (FamilyNow() == Family::Starfield) {
             auto& state = Browse(false, model.tab, model.session);
             if (!model.interactive || (result.column == 0 ? model.player : model.other).focusSearch) state.categories = false;
@@ -735,6 +760,7 @@ namespace fusionui::styles::inventory {
                 const bool prices = model.kind == view::TradeKind::Barter;
                 if (result.column == 0) DrawPanel(view::Side::Player, model.player, model.playerItems, *model.playerList, false, {}, prices, false, &beside);
                 else DrawPanel(view::Side::Other, model.other, model.otherItems, *model.otherList, false, {}, prices, false, &beside);
+                Balance(model.balance, balanceCenter, kBalanceTop, ink);
                 return result;
             }
             result.tab = Cycle(model.tabs, model.tab, model.tabEnabled, model.interactive, model.tabKeys);
@@ -756,14 +782,15 @@ namespace fusionui::styles::inventory {
             const auto& item = items[static_cast<std::size_t>(selected)];
             const float center = single ? SingleCardCenter() : Width() / 2;
             const float width = TradeCardWidth(center);
-            constexpr float kCardBottom = 638;
+            const float kCardBottom = model.balance.label.empty() ? 638.0F : kBalanceTop - 12;
             const float modelTop = single ? 88.0F : 100.0F, modelBottom = single ? 205.0F : 250.0F;  // the card stops under the model
             const float effects = item.effects.empty() ? 0 : std::min(120.0F, EffectsHeight(item.effects, width)) + 9;
             const float top = DrawCard(item, center, kCardBottom, ink, kCardBottom - modelBottom - effects, model.interactive, width, CardMode::Trade);
             Effects(item.effects, center, top - 9, ink, width, 120, model.interactive);
-            result.preview = Preview(center, modelTop, single ? std::max(modelBottom, top - effects) : modelBottom);
+            result.preview = Preview(center, modelTop, single ? std::clamp(top - effects, modelBottom, modelTop + 150) : modelBottom);
         }
         Text(Width() / 2, 644, 14, model.status, ink, Align::Center, false, Width() - 80);
+        Balance(model.balance, balanceCenter, kBalanceTop, ink);
         if (model.interactive) result.hint = ScreenHints(model.hints, ink);
         return result;
     }
@@ -779,10 +806,29 @@ namespace fusionui::styles::inventory {
             Stars(titleStars, titleX + titleWidth + 12, 40, 17, ink);
             if (item.unique) Icon("item.unique", titleX + titleWidth + 12 + titleStars * 19.0F + (titleStars ? 2 : 0), 40, 18, ink);
         }
+        if (item.iconKey == view::kInspectVaultBoy) {
+            const auto* box = view::kInspectVaultBoyBox;
+            frames::Panel(box[0], box[1], box[2], box[3], ink);
+        }
+        const bool about = item.mods.empty() && !item.description.empty();
+        auto card = item;
+        card.iconKey.clear();
+        if (about) {
+            card.description.clear();
+            card.typeLine.clear();
+        }
         const float center = std::min(190.0F, Width() / 4);
-        const float top = DrawCard(item, center, 625, ink, 420, true, FLT_MAX, CardMode::Stats);
+        const float top = DrawCard(card, center, 625, ink, 420, true, FLT_MAX, CardMode::Stats);
         Effects(item.effects, center, top - 12, ink);
         const float x = Width() - 365, width = 335;
+        if (about) {
+            const bool titled = !item.typeLine.empty();
+            const float head = !titled ? 16.0F : frames::ClassicFrame() ? 34.0F : 60.0F;
+            const float height = std::min(495.0F, head + WrappedHeight(16, width - 48, item.description) + 16);
+            const float body = titled ? frames::TitledPanel(x, 130, width, height, item.typeLine, ink) + 8 : (frames::Panel(x, 130, width, height, ink), 130 + head);
+            Wrapped(x + 24, body, 16, width - 48, item.description, ink, false, Align::Left);
+        }
+        if (item.mods.empty()) return ScreenHints(hints, ink);
         frames::Panel(x, 130, width, 495, ink);
         Text(x + width / 2, 142, 20, localization::Text("CURRENT MODS"), ink, Align::Center, true, width - 24);
         float full = 0;

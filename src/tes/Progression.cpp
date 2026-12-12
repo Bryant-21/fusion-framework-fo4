@@ -178,7 +178,7 @@ bool MenuOpen(const char* name)
     return ui && ui->GetMenuOpen(name);
 }
 
-// ContainerMenuMode STEALING_FROM_CONTAINER (1.10.155 PDB): FO4's pickpocket mode on a living actor.
+// ContainerMenuMode STEALING_FROM_CONTAINER: FO4's pickpocket mode on a living actor.
 bool Stealing()
 {
     constexpr std::uint32_t kStealingFromContainer = 1;

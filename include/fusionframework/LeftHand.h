@@ -16,7 +16,6 @@ inline constexpr std::uint32_t kRightIndex = 0, kLeftIndex = 1;
 // kGameDataReady or later. False when FO4's hand slots are missing; everything below then does nothing.
 bool Available();
 RE::BGSObjectInstance Equipped(RE::Actor& actor, std::uint32_t index);
-// The left weapon's 3D is on the actor.
 bool Has3D(RE::Actor& actor);
 // Game thread. True when the engine took the left weapon out itself (a right weapon whose slot wants both hands) and
 // nothing has filled or emptied the hand since (Unequip: the Pip-Boy toggle, the key). A mod that puts the weapon back
@@ -83,7 +82,6 @@ struct OffhandRule {
 };
 // kGameDataReady or later. Also registers the Pip-Boy hint and the favorites action with Fusion HUD once.
 void AddOffhandRule(const OffhandRule& rule);
-// Some rule takes `item`.
 bool Takes(const RE::TESForm* item);
 const RE::TESForm* Offhand();
 // Game thread. Makes `item` the offhand item, with a notice, and puts it in the left hand. If the left hand already

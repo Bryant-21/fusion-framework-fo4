@@ -1,5 +1,6 @@
 #pragma once
 #include "fusionui/Colorblind.h"
+#include "fusionui/UiColors.h"
 
 #include <imgui.h>
 
@@ -19,4 +20,12 @@ namespace fusionui::screens::hud {
         palette.friendly = Recolor(colors, colorblind::Role::Friendly, palette.friendly);
         return palette;
     }
+
+    // The inks above under the Custom color scheme.
+    inline ImU32 EnemyInk(const Palette& palette) { return uicolors::Color(uicolors::Role::Enemy, palette.hostile); }
+    inline ImU32 FriendlyInk(const Palette& palette) { return uicolors::Color(uicolors::Role::Friendly, palette.friendly); }
+    inline ImU32 WarningInk(const Palette& palette) { return uicolors::Color(uicolors::Role::Warning, palette.hostile); }
+    inline ImU32 RadsInk(const Palette& palette) { return uicolors::Color(uicolors::Role::Rads, palette.hostile); }
+    inline ImU32 HealthInk(const Palette& palette) { return uicolors::Color(uicolors::Role::Health, palette.hud); }
+    inline ImU32 ApInk(const Palette& palette) { return uicolors::Color(uicolors::Role::Ap, palette.hud); }
 }

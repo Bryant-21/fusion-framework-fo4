@@ -140,6 +140,14 @@ namespace fusionui::screens {
         ImGuiKey previousKey = ImGuiKey_Z, nextKey = ImGuiKey_C;
         std::uint32_t previousPad = FUSIONUI_PAD_LB, nextPad = FUSIONUI_PAD_RB;
     };
+    // A pending barter offer's caps, between the panels: the arrow points at who is paid.
+    struct TradeBalance {
+        std::string label;   // empty hides it
+        std::string amount;
+        std::string currency = "currency.caps";
+        int arrow = 0;       // -1 the player, 1 the vendor, 0 neither
+        bool dim = false;    // the payer can't cover it
+    };
     struct TradeView {
         TradeKind kind = TradeKind::Barter;
         std::span<const std::string> tabs;
@@ -154,6 +162,7 @@ namespace fusionui::screens {
         std::string corner;  // corner plate label; empty hides it
         std::span<const Hint> hints;
         std::string_view status;
+        TradeBalance balance;
         bool interactive = true;
         std::uint64_t session = 0;
     };
@@ -176,6 +185,12 @@ namespace fusionui::screens {
 
     // Inspect: title + stars, effect lines, ITEM STATS on the left, CURRENT MODS on the right, the INSPECT
     // corner plate and the hint bar. Returns the clicked hint or -1.
+    // An item without mods has no CURRENT MODS: its description (a magazine's perk, a bobblehead's bonus) takes that
+    // panel, under typeLine as its header, and the card leaves both out; with no description there is no panel.
+    // An iconKey of kInspectVaultBoy frames kInspectVaultBoyBox (720-line stage units, top left) in the style's own
+    // frame, for the host to move FO4's featured-item Vault Boy movie into.
+    inline constexpr const char* kInspectVaultBoy = "inspect.vaultboy";
+    inline constexpr float kInspectVaultBoyBox[4]{40.0F, 70.0F, 190.0F, 190.0F};  // x, y, width, height
     int InspectCard(const Item& item, std::span<const Hint> hints);
 
     // A workbench inventory row, drawn into the box of the stock row it stands in for.

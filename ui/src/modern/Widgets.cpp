@@ -8,8 +8,10 @@
 #include "fusionui/Crosshairs.h"
 #include "fusionui/Common.h"
 #include "client/KeyCapture.h"
+#include "client/SettingsHelp.h"
 #include "client/SettingsNav.h"
 #include "fusionui/Keybindings.h"
+#include "fusionui/screens/ColorPicker.h"
 
 #include <Windows.h>
 #include <shellapi.h>
@@ -24,6 +26,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace fusionui::modern::w {
     namespace {
@@ -250,7 +253,8 @@ namespace fusionui::modern::w {
         ImGui::TextUnformatted(shown.c_str());
     }
 
-    void Heading(std::string_view text, int count) {
+    namespace {
+        void DrawHeading(std::string_view text, int count) {
         if (skin::Active()) {
             const auto* window = ImGui::GetCurrentWindow();
             const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -302,10 +306,16 @@ namespace fusionui::modern::w {
             window->DrawList->AddLine({left, y - d}, {left, y + d}, theme::Accent, theme::Px(2));
             window->DrawList->AddLine({right, y - d}, {right, y + d}, theme::Accent, theme::Px(2));
         }
+        }
+    }
+
+    void Heading(std::string_view text, int count) {
+        DrawHeading(text, count);
+        client::settingshelp::NoteHeading(text);
     }
 
     bool HeadingToggle(const char* id, std::string_view text, bool collapsed) {
-        Heading(text);
+        DrawHeading(text, -1);
         const auto min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
         auto* window = ImGui::GetCurrentWindow();
         const float left = window->WorkRect.Min.x, right = window->WorkRect.Max.x;
@@ -323,6 +333,7 @@ namespace fusionui::modern::w {
     }
 
     void Muted(std::string_view text) {
+        client::settingshelp::NoteText(text);
         if (skin::Active()) return skin::TextItem(text, skin::P().dim, true);
         ImGui::PushStyleColor(ImGuiCol_Text, theme::Muted);
         ImGui::PushTextWrapPos(0.0F);
@@ -486,8 +497,11 @@ namespace fusionui::modern::w {
     }
 
     bool NavigationItem(const char* id, const char* label, const char* glyph, bool selected, bool* expanded) {
+        // A page is only the open one in the mod that is open.
+        if (client::settingsnav::InOtherMod()) selected = false;
         if (skin::Active() && !expanded) {
             const bool pressed = skin::NavPage(id, label, selected);
+            client::settingsnav::NoteLink(pressed);
             if (selected) {
                 ImGui::SetItemDefaultFocus();
                 client::settingsnav::NoteSelected();
@@ -502,6 +516,7 @@ namespace fusionui::modern::w {
         ImGui::PushStyleColor(ImGuiCol_HeaderHovered, {0, 0, 0, 0});
         ImGui::PushStyleColor(ImGuiCol_HeaderActive, {0, 0, 0, 0});
         const bool pressed = ImGui::Selectable(id, selected, ImGuiSelectableFlags_None, {width - toggleWidth, height});
+        client::settingsnav::NoteLink(pressed);
         ImGui::PopStyleColor(3);
         auto* list = ImGui::GetWindowDrawList();
         const ImVec2 end{pos.x + width, pos.y + height};
@@ -552,23 +567,92 @@ namespace fusionui::modern::w {
         const float knob = height / 2 - theme::Px(3);
         list->AddCircleFilled({on ? pos.x + width - height / 2 : pos.x + height / 2, top + height / 2}, knob,
                               on ? theme::OnAccent : theme::Muted);
+        client::settingshelp::MarkControl(label);
         const char* end = ImGui::FindRenderedTextEnd(label);
         list->AddText({pos.x + width + theme::Px(10), pos.y + (rowHeight - labelSize.y) / 2}, enabled ? theme::Text : theme::Faint, label, end);
         return pressed && enabled;
     }
 
+    namespace {
+        struct RowState {
+            bool open{};
+            ImVec2 top{};
+            float width{};
+            float bottom{};  // of the wrapped name
+            float reset{};   // the room RowReset took from the control
+            std::string label;
+        };
+        RowState& CurrentRow() { return common::ContextSlot<RowState>(); }
+
+        int Dropdown(std::span<const std::string> labels, int current) {
+            int clicked = -1;
+            float widest = 0;
+            for (const auto& label : labels) widest = std::max(widest, ImGui::CalcTextSize(label.c_str()).x);
+            const float width = std::max(theme::Px(260), widest + ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 4);
+            ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, width));
+            const bool known = current >= 0 && current < static_cast<int>(labels.size());
+            if (ImGui::BeginCombo("##dropdown", known ? labels[static_cast<std::size_t>(current)].c_str() : "")) {
+                for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
+                    ImGui::PushID(i);
+                    if (ImGui::Selectable(labels[static_cast<std::size_t>(i)].c_str(), i == current)) clicked = i;
+                    if (i == current) ImGui::SetItemDefaultFocus();
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+            client::settingshelp::MarkControl();
+            return clicked;
+        }
+    }
+
     int Segmented(const char* id, std::span<const char* const> labels, int current) {
         int clicked = -1;
         ImGui::PushID(id);
+        if (client::settingshelp::InPage()) {
+            std::vector<std::string> shown;
+            float width = 0;
+            for (const char* label : labels) {
+                shown.push_back(localization::Text(label));
+                width += (skin::Active() ? skin::ButtonWidth(shown.back())
+                                         : ImGui::CalcTextSize(shown.back().c_str()).x + ImGui::GetStyle().FramePadding.x * 2) + theme::Px(6);
+            }
+            if (labels.size() > 3 || width > ImGui::GetContentRegionAvail().x) {
+                clicked = Dropdown(shown, current);
+                ImGui::PopID();
+                return clicked;
+            }
+            // Skinned buttons are shorter than a row's name line.
+            if (CurrentRow().open && skin::Active())
+                ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.0F, (ImGui::GetFrameHeight() - skin::S(skin::kButtonH)) / 2));
+        }
+        // The row's last ImGui item is the button pointed at, over the whole row's rectangle, so a Tooltip covers every button.
+        auto& g = *ImGui::GetCurrentContext();
+        ImGuiLastItemData item{};
+        ImRect row;
+        bool held = false;
+        const float top = ImGui::GetCursorPosY();
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {theme::Px(6), ImGui::GetStyle().ItemSpacing.y});
         for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
-            if (i > 0) ImGui::SameLine();
+            if (i > 0) {
+                ImGui::SameLine();
+                ImGui::SetCursorPosY(top);
+            }
             ImGui::PushID(i);
             const bool selected = i == current;
             // Each button sits under PushID(i), so the translated label is safe as its id.
             const auto label = localization::Text(labels[static_cast<std::size_t>(i)]);
             if (selected ? Primary(label.c_str()) : Button(label.c_str())) clicked = i;
+            if (i == 0) row = g.LastItemData.Rect;
+            row.Add(g.LastItemData.Rect);
+            const bool pointed = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+            if (pointed || !held) item = g.LastItemData;
+            held = held || pointed;
             ImGui::PopID();
+        }
+        if (!labels.empty()) {
+            item.Rect = row;
+            g.LastItemData = item;
+            client::settingshelp::MarkControl();
         }
         ImGui::PopStyleVar();
         ImGui::PopID();
@@ -582,10 +666,11 @@ namespace fusionui::modern::w {
         auto state = static_cast<client::KeyCapture>(storage->GetInt(stateId));
         const bool idle = state == client::KeyCapture::Idle;
         const auto label = idle ? keys::KeyName(keys::FromVirtualKey(static_cast<unsigned>(vk)))
-                                : std::string{"Press a key...  (Esc cancels, Backspace unbinds)"};
+                                : localization::Text("Press a key (Esc cancels, Backspace clears)");
         if (Button(std::format("{}###key", label).c_str(), true, {width, 0}))
             state = idle ? client::KeyCapture::Waiting : client::KeyCapture::Idle;
         const bool changed = client::StepKeyCapture(state, vk, ImGui::GetItemID());
+        client::settingshelp::MarkControl();
         storage->SetInt(stateId, static_cast<int>(state));
         ImGui::PopID();
         return changed;
@@ -626,9 +711,14 @@ namespace fusionui::modern::w {
     }
 
     bool SliderFloat(const char* id, float& value, float min, float max, const char* format, ImGuiSliderFlags flags) {
-        if (skin::Active()) return skin::SliderFloatItem(id, value, min, max, format, flags);
+        if (skin::Active()) {
+            const bool moved = skin::SliderFloatItem(id, value, min, max, format, flags);
+            client::settingshelp::MarkControl();
+            return moved;
+        }
         ImGui::SetNextItemWidth(-FLT_MIN);
         const bool changed = ImGui::SliderFloat(id, &value, min, max, format, flags);
+        client::settingshelp::MarkControl();
         char low[32], high[32], current[32];
         ImFormatString(low, sizeof(low), format, min);
         ImFormatString(high, sizeof(high), format, max);
@@ -638,9 +728,14 @@ namespace fusionui::modern::w {
     }
 
     bool SliderInt(const char* id, int& value, int min, int max, const char* format, ImGuiSliderFlags flags) {
-        if (skin::Active()) return skin::SliderIntItem(id, value, min, max, format, flags);
+        if (skin::Active()) {
+            const bool moved = skin::SliderIntItem(id, value, min, max, format, flags);
+            client::settingshelp::MarkControl();
+            return moved;
+        }
         ImGui::SetNextItemWidth(-FLT_MIN);
         const bool changed = ImGui::SliderInt(id, &value, min, max, format, flags);
+        client::settingshelp::MarkControl();
         char low[32], high[32], current[32];
         ImFormatString(low, sizeof(low), format, min);
         ImFormatString(high, sizeof(high), format, max);
@@ -665,7 +760,102 @@ namespace fusionui::modern::w {
         return delta;
     }
 
+    void BeginRow(std::string_view label, bool changed) {
+        auto& row = CurrentRow();
+        row = {.open = true, .top = ImGui::GetCursorScreenPos(), .width = ImGui::GetContentRegionAvail().x, .label = std::string(label)};
+        // Every row's controls get their own ID scope, so pages can name them "##on" in each row.
+        ImGui::PushID(label.data(), label.data() + label.size());
+        const float indent = theme::Px(16), control = std::min(theme::Px(400), row.width * 0.46F);
+        if (changed) {
+            const float y = row.top.y + ImGui::GetFrameHeight() / 2;
+            ImGui::GetWindowDrawList()->AddCircleFilled({row.top.x + theme::Px(5), y}, theme::Px(4), skin::Active() ? skin::P().accent : theme::Accent);
+            client::settingshelp::NoteChanged();
+        }
+        const float x = ImGui::GetCursorPosX();
+        ImGui::SetCursorPosX(x + indent);
+        ImGui::AlignTextToFramePadding();
+        ImGui::PushTextWrapPos(x + control - theme::Px(12));
+        ImGui::TextUnformatted(label.data(), label.data() + label.size());
+        ImGui::PopTextWrapPos();
+        row.bottom = std::max(ImGui::GetItemRectMax().y, row.top.y + ImGui::GetFrameHeight());
+        ImGui::SameLine();
+        ImGui::SetCursorScreenPos({row.top.x + control, row.top.y});
+        ImGui::BeginGroup();
+    }
+
+    bool RowReset(bool live, const char* tooltip) {
+        auto& row = CurrentRow();
+        const float side = skin::Active() ? skin::S(skin::kResetW) : ImGui::GetFrameHeight();
+        bool pressed = false;
+        if (live) {
+            const auto control = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos({row.top.x + row.width - side, row.top.y});
+            ImGui::PushID(row.label.c_str());
+            pressed = skin::Active() ? ResetButton("##rowReset", true) : Icon("##rowReset", icon::Refresh);
+            if (tooltip) Tooltip(tooltip);
+            ImGui::PopID();
+            ImGui::SameLine(0, 0);
+            ImGui::SetCursorScreenPos(control);
+        }
+        auto* window = ImGui::GetCurrentWindow();
+        row.reset = side + theme::Px(8);
+        window->ContentRegionRect.Max.x -= row.reset;
+        window->WorkRect.Max.x -= row.reset;
+        return pressed;
+    }
+
+    void EndRow(std::string_view help) {
+        ImGui::EndGroup();
+        ImGui::PopID();
+        auto& row = CurrentRow();
+        if (row.reset > 0) {
+            auto* own = ImGui::GetCurrentWindow();
+            own->ContentRegionRect.Max.x += row.reset;
+            own->WorkRect.Max.x += row.reset;
+            row.reset = 0;
+        }
+        client::settingshelp::CheckTarget(row.label);
+        row.open = false;
+        const float gap = ImGui::GetStyle().ItemSpacing.y;
+        const float bottom = std::max(row.bottom, ImGui::GetItemRectMax().y);
+        ImGui::SetCursorScreenPos({row.top.x, bottom});
+        ImGui::Dummy({0, 0});
+        auto& g = *ImGui::GetCurrentContext();
+        auto* window = ImGui::GetCurrentWindow();
+        const ImRect area(row.top.x, row.top.y, row.top.x + row.width, bottom);
+        const bool focused = g.NavCursorVisible && g.NavWindow == window &&
+                             area.Contains(ImGui::WindowRectRelToAbs(window, window->NavRectRel[ImGuiNavLayer_Main]).GetCenter());
+        const bool hovered = !g.NavCursorVisible && ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(area.Min, area.Max);
+        if (!client::settingshelp::InPage()) {
+            if (!help.empty() && (focused || hovered)) ImGui::SetTooltip("%.*s", static_cast<int>(help.size()), help.data());
+            return;
+        }
+        client::settingshelp::Offer(help, focused || hovered);
+        if (focused || hovered)
+            window->DrawList->AddRectFilled({area.Min.x, area.Min.y - gap / 2}, {area.Max.x, area.Max.y + gap / 2}, IM_COL32(255, 255, 255, 14));
+    }
+
+    void BeginSettingsPage(const char* id) {
+        const float height = ImGui::GetContentRegionAvail().y - client::settingshelp::StripHeight() - ImGui::GetStyle().ItemSpacing.y;
+        ImGui::BeginChild(id, {0, std::max(theme::Px(100), height)}, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
+        client::settingshelp::Begin();
+    }
+
+    void EndSettingsPage() {
+        const auto help = client::settingshelp::End();
+        ImGui::EndChild();
+        const auto min = ImGui::GetCursorScreenPos();
+        const ImVec2 size{ImGui::GetContentRegionAvail().x, client::settingshelp::StripHeight()};
+        client::settingshelp::DrawStrip(help, min, {min.x + size.x, min.y + size.y});
+        ImGui::Dummy(size);
+    }
+
     void Tooltip(const char* text) {
+        if (client::settingshelp::NoteHelp(text)) return;
+        if (client::settingshelp::IsControl()) {
+            if (*text) client::settingshelp::Offer(text, ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled));
+            return;
+        }
         if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) return;
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {theme::Px(8), theme::Px(6)});
         // ImGui keeps a tooltip on screen only while it is narrower than the screen, so wrap long hints.
@@ -678,20 +868,6 @@ namespace fusionui::modern::w {
     }
 
     bool ColorChooser(const char* id, std::array<float, 3>& rgb, const std::array<float, 3>& fallback, bool offerHud) {
-        struct Preset {
-            const char* name;
-            std::array<float, 3> rgb;
-        };
-        static constexpr std::array kPresets{
-            Preset{"Green (FO4 / FO76 HUD)", {18 / 255.0F, 1.0F, 21 / 255.0F}},
-            Preset{"Amber", {1.0F, 0.71F, 0.26F}},
-            Preset{"Blue", {0.18F, 0.81F, 1.0F}},   Preset{"White", {0.86F, 0.92F, 1.0F}},
-            Preset{"Red", {1.0F, 0.31F, 0.31F}},    Preset{"Vault-Tec", {1.0F, 0.84F, 0.16F}},
-            Preset{"FO76 Pip-Boy default", {0.1019608F, 0.5019608F, 1.0F}},
-            Preset{"FO76 Quick-Boy / power armor default", {0.4823529F, 0.6666667F, 0.8509804F}},
-            Preset{"FO76 mod menu", {0.49F, 0.99F, 0.42F}},
-            Preset{"FO76 power armor mod menu", {1.0F, 0.82F, 0.41F}},
-        };
         const auto same = [](const std::array<float, 3>& a, const std::array<float, 3>& b) {
             for (std::size_t i = 0; i < a.size(); ++i)
                 if (std::abs(a[i] - b[i]) > 0.003F) return false;
@@ -702,15 +878,20 @@ namespace fusionui::modern::w {
         const auto before = rgb;
 
         ImGui::PushID(id);
-        ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, theme::Px(300)));
-        ImGui::ColorEdit3("##edit", rgb.data(), ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoLabel);
+        const auto packed = [](const std::array<float, 3>& c) { return ImGui::ColorConvertFloat4ToU32({c[0], c[1], c[2], 0}); };
+        const auto pick = [&](std::uint32_t color) {
+            const auto picked = ImGui::ColorConvertU32ToFloat4(color);
+            rgb = {picked.x, picked.y, picked.z};
+        };
+        const std::array swatches{packed(hud), packed(fallback)};
+        auto color = packed(rgb);
+        if (screens::ColorSwatch("##edit", color, swatches, theme::Px(1.2F))) pick(color);
         const float swatch = theme::Px(24);
-        for (std::size_t i = 0; i < kPresets.size(); ++i) {
-            if (i) ImGui::SameLine(0, theme::Px(6));
-            const auto& preset = kPresets[i];
-            if (ImGui::ColorButton(preset.name, {preset.rgb[0], preset.rgb[1], preset.rgb[2], 1.0F}, ImGuiColorEditFlags_NoTooltip, {swatch, swatch}))
-                rgb = preset.rgb;
-            Tooltip(preset.name);
+        for (bool first = true; const auto& preset : core::colorpicker::kPresets) {
+            if (!std::exchange(first, false)) ImGui::SameLine(0, theme::Px(6));
+            if (ImGui::ColorButton(preset.name, ImGui::ColorConvertU32ToFloat4(preset.color | IM_COL32_A_MASK), ImGuiColorEditFlags_NoTooltip, {swatch, swatch}))
+                pick(preset.color);
+            Tooltip(localization::Text(preset.name).c_str());
         }
         if (offerHud) {
             ImGui::SameLine(0, theme::Px(6));
@@ -1062,8 +1243,14 @@ namespace fusionui::modern::w {
                 rows();
                 ImGui::Separator();
             }
-            Heading(localization::Text("Appearance"));
-            AppearanceSettings(state.familyControlled);
+            // Fold only when the client's own rows come first; alone, Appearance is the whole popover.
+            bool expanded = true;
+            if (rows) {
+                if (ImGui::IsWindowAppearing()) ImGui::SetNextItemOpen(theme::SavedWindowFlag("QuickSettings", "AppearanceOpen"));
+                expanded = ImGui::CollapsingHeader(localization::Text("Appearance").c_str());
+                if (ImGui::IsItemToggledOpen()) theme::SaveWindowFlag("QuickSettings", "AppearanceOpen", expanded);
+            } else Heading(localization::Text("Appearance"));
+            if (expanded) AppearanceSettings(state.familyControlled);
             ImGui::EndPopup();
         }
         ImGui::PopStyleVar(2);
@@ -1421,7 +1608,8 @@ namespace fusionui::modern::w {
         ImGui::PushFont(theme::CurrentFonts().body, theme::Px(textSize));  // popped before EndTable: rows live in the table's child
         const float rowHeight = ImGui::GetTextLineHeight() + theme::Px(10);
         int index = 0;
-        for (const auto& row : rows.is_array() ? rows : nlohmann::json::array()) {
+        static const nlohmann::json kNoRows = nlohmann::json::array();
+        for (const auto& row : rows.is_array() ? rows : kNoRows) {
             ImGui::TableNextRow(ImGuiTableRowFlags_None, rowHeight);
             ImGui::PushID(index);
             const auto key = Str(row, rowKey);

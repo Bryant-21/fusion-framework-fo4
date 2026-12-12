@@ -5,6 +5,7 @@
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Origins.h"
 
+#include "fusionui/Common.h"
 #include "fusionui/FusionUI.h"
 #include "fusionui/GameStyle.h"
 #include "fusionui/Paths.h"
@@ -24,9 +25,6 @@
 #include <string>
 #include <utility>
 
-namespace fusionframework::perksystem {
-void RegisterPage();
-}
 namespace fusionframework::backupspage {
 void RegisterPage();
 }
@@ -44,7 +42,11 @@ std::map<std::string, bool> launched;
 bool Toggle(bool value, const char* key, const std::string& label, const std::string& tip, const char* section = "Fixes",
             bool restart = true)
 {
+    ImGui::PushID(section);
+    ImGui::PushID(key);
     const bool changed = w::Switch(label.c_str(), value);
+    ImGui::PopID();
+    ImGui::PopID();
     if (changed) FrameworkToml().Update([&](Document& d) { d.Set(section, key, !value); });
     w::Tooltip(tip.c_str());
     if (!restart) return changed;
@@ -95,6 +97,7 @@ public:
         w::Heading(Text("Interface"));
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster."));
         Toggle(fixes.scaleformFirstInit, "bScaleformFirstInit", Text("Scaleform first-frame render target"), Text("Stops a crash when the game starts. Leave it on."));
+        Toggle(fixes.inputDeviceSwitch, "bInputDeviceSwitch", Text("Keyboard and controller together"), Text("Use your keyboard, mouse or controller at any time. Without it, turning on a controller switches off the keyboard and mouse. Does nothing with Addictol, which has its own switch."));
         w::Heading(Text("World and actors"));
         Toggle(fixes.autoCalcHealth, "bAutoCalcHealth", Text("Auto-calculated health above 32767"), Text("Very tough enemies keep their full health instead of glitching."));
         Toggle(fixes.collisionMarkerOverlap, "bCollisionMarkerOverlap", Text("Actors placed inside collision markers stay put"), Text("Turrets and bosses stay where they belong instead of being pushed away."));
@@ -106,6 +109,7 @@ public:
         Toggle(fixes.dialogueConditionScope, "bDialogueConditionScope", Text("Dialogue alias conditions under XDI"), Text("Fixes missing dialogue options in some mods."));
         Toggle(fixes.patrolStartAtNearest, "bPatrolStartAtNearest", Text("Patrol \"Start At Nearest\""), Text("Guards on patrol start walking from the nearest spot."));
         Toggle(fixes.storyConditionScope, "bStoryConditionScope", Text("Story Manager alias conditions"), Text("Fixes some mod quests that never start."));
+        Toggle(fixes.closestLocAlias, "bClosestLocAlias", Text("Quest locations \"closest to\" nowhere"), Text("Test feature. Stops a crash when a mod quest such as Sim Settlements 2 starts where you have no location."));
         w::Heading(Text("Precombines"));
         Toggle(fixes.precombineOverflowIndex, "bOverflowIndex", Text("Large precombine mods"), Text("Test feature. Stops a crash at startup with some very big mods."), "Precombines");
         w::Heading(Text("Diagnostics"));
@@ -186,8 +190,18 @@ public:
         ImGui::SetCursorPos({ theme::Px(24), theme::Px(20) });
         ImGui::BeginChild("frameworkController", { -theme::Px(24), -theme::Px(16) });
         w::Title(Text("Controller"));
-        w::Muted(Text("Button icons in Fusion menus and hints. The game's own menus always show Xbox buttons."));
+        w::Heading(Text("Cursor speed"));
+        // Shown as a percentage of the default multiplier, 1.5.
+        static float percent = 0;
+        static bool editing = false;
+        if (!editing) percent = fusionui::common::PointerMultiplier() / 1.5F * 100.0F;
+        ImGui::SetNextItemWidth(-1);
+        w::SliderFloat("##cursorSpeed", percent, 35.0F, 265.0F, "%.0f%%");
+        editing = ImGui::IsItemActive();
+        if (ImGui::IsItemDeactivatedAfterEdit()) fusionui::common::SetPointerMultiplier(percent / 100.0F * 1.5F);
+        w::Tooltip(Text("How fast the controller moves the cursor in Fusion menus. The mouse follows your Windows pointer speed.").c_str());
         w::Heading(Text("Button icons"));
+        w::Muted(Text("Button icons in Fusion menus and hints. The game's own menus always show Xbox buttons."));
         GamepadChoice("##padGlyphs", "sPadGlyphs", Text("Pick which controller buttons are shown."), { { "auto", Text("Match the connected controller") }, { "xbox", Text("Xbox") }, { "playstation", Text("PlayStation") } });
         w::Heading(Text("PlayStation icon colours"));
         GamepadChoice("##padGlyphColors", "sPadGlyphColors", Text("Pick the colour of PlayStation buttons."), { { "hud", Text("HUD colour") }, { "colored", Text("Controller colours") } });
@@ -233,6 +247,8 @@ public:
         w::Tooltip(Text("Menus change their look to match your Pip-Boy.").c_str());
         w::Heading(Text("Color scheme"));
         StyleChoice("##scheme", choice.colorScheme, gs::kColorSchemes);
+        w::Tooltip(Text("Custom: your own colors for everything Fusion draws.").c_str());
+        if (choice.colorScheme == fusionui::uicolors::kSchemeName) fusionui::uicolors::Editor();
         w::Heading(Text("Colorblind"));
         if (auto colorblind = fusionui::colorblind::Saved(); StyleChoice("##colorblind", colorblind, gs::kColorblindModes))
             fusionui::colorblind::Save(colorblind);
@@ -342,16 +358,17 @@ StylePage stylePage;
 void Register()
 {
     fusionui::Register(page, { .name = "FusionFrameworkFixes", .settings = true, .settingsLabel = "Engine Fixes",
-                               .settingsIcon = fusionui::modern::icon::Bugs, .settingsCategory = "Fusion" });
+                               .settingsIcon = fusionui::modern::icon::Bugs, .settingsCategory = "Fusion Setup" });
     fusionui::Register(featuresPage, { .name = "FusionFrameworkFeatures", .settings = true, .settingsLabel = "Features",
-                                       .settingsIcon = fusionui::modern::icon::Plugin, .settingsCategory = "Fusion" });
-    fusionui::Register(newGamePage, { .name = "FusionFrameworkNewGame", .settings = true, .settingsLabel = "New Game",
-                                      .settingsIcon = fusionui::modern::icon::Play, .settingsCategory = "Fusion" });
+                                       .settingsIcon = fusionui::modern::icon::Plugin, .settingsCategory = "Fusion Setup" });
+    // Conversions register their starts at plugin load, so the list is complete before the host asks for pages.
+    if (!alternatestart::Registered().empty())
+        fusionui::Register(newGamePage, { .name = "FusionFrameworkNewGame", .settings = true, .settingsLabel = "New Game",
+                                          .settingsIcon = fusionui::modern::icon::Play, .settingsCategory = "Fusion Setup" });
     fusionui::Register(controllerPage, { .name = "FusionFrameworkController", .settings = true, .settingsLabel = "Controller",
-                                         .settingsIcon = fusionui::modern::icon::Gamepad, .settingsCategory = "Fusion" });
+                                         .settingsIcon = fusionui::modern::icon::Gamepad, .settingsCategory = "Fusion Setup" });
     fusionui::Register(stylePage, { .name = "FusionFrameworkStyle", .settings = true, .settingsLabel = "Style",
-                                    .settingsIcon = fusionui::modern::icon::Palette, .settingsCategory = "Fusion" });
-    perksystem::RegisterPage();
+                                    .settingsIcon = fusionui::modern::icon::Palette, .settingsCategory = "Fusion Setup" });
     backupspage::RegisterPage();
 }
 }

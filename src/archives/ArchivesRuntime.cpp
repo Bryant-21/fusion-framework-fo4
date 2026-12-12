@@ -69,7 +69,7 @@ namespace fusionframework::archives
 		constexpr std::size_t kLoaderBufferCapacity = 0x100000;
 
 		// Archive2::BSALoader (0x68 bytes: BSArchiveHeader, pDirectories, two AutoScrapBuffers, the parsed arrays and the
-		// error), the same on OG and AE (redb PDB struct; AE ctor stores at the same offsets).
+		// error), the same on OG and AE (the AE ctor stores at the same offsets).
 		constexpr std::size_t kBsaLoaderDirectories = 0x28;
 		constexpr std::size_t kBsaLoaderEntryBuffer = 0x30;
 		constexpr std::size_t kBsaLoaderDataBuffer = 0x38;

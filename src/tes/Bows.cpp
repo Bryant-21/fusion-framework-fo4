@@ -353,7 +353,7 @@ void Load()
     const bool staves = settings.GetBool("HandCasting", "bEnabled", true);
     if (!bows && !staves) return;
     const bool stagger = bows && settings.GetBool("Bows", "bStagger", true);
-    for (const auto& document : catalog::LoadDocuments("FusionFramework", "Weapons")) {
+    for (const auto& document : catalog::LoadDocuments("FusionFramework", "Weapons")) try {
         const auto& json = document.json;
         // Oblivion's catalog uses the Skyrim animation types (bow 7, staff 8).
         const auto source = json.value("source_game", std::string{});
@@ -389,6 +389,8 @@ void Load()
             bowstagger::Load(*section, document.plugin);
         spdlog::info("Weapons {}: {} weapons ({} Dwarven crossbows), {} ammunition, {} unresolved rows skipped", document.plugin,
             weapons.size(), dwarven, ammunition.size(), skipped);
+    } catch (const std::exception& error) {
+        spdlog::warn("Weapons {}: {}; the rest of the catalog is skipped", document.plugin, error.what());
     }
     if (stagger) bowstagger::Install();
     if (weapons.empty()) return;

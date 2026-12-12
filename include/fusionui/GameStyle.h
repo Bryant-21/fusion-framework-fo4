@@ -2,6 +2,7 @@
 // The game style every Fusion window draws in (the HUD, the map, gameplay menus): FusionUI.toml [Style], set from
 // Fusion Settings, the HUD's or the map's options. Separate from the tool windows' appearance (modern::theme).
 #include "fusionui/Colorblind.h"
+#include "fusionui/UiColors.h"
 #include "fusionui/fo76/Theme.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/screens/Style.h"
@@ -15,7 +16,7 @@
 namespace fusionui::gamestyle {
     inline constexpr std::string_view kSection = "Style";
 
-    // auto|fo76|fo76minimal|fo4|london|fnv|fo3|skyrim|starfield; hud|dark|fo76|starfield; "auto" or RRGGBB.
+    // auto|fo76|fo76minimal|fo4|london|fnv|fo3|skyrim|starfield; hud|dark|fo76|starfield|custom; "auto" or RRGGBB.
     // Its layout is shared with released plugins through Saved() / Save(): [Style] sColorblind is colorblind::Saved().
     struct Choice {
         std::string style = "auto";
@@ -33,7 +34,7 @@ namespace fusionui::gamestyle {
                                         Option{"fnv", "Fallout 3 / New Vegas"}, Option{"skyrim", "Skyrim"},
                                         Option{"starfield", "Starfield"}};
     inline constexpr std::array kColorSchemes{Option{"hud", "HUD Color"}, Option{"dark", "Dark"}, Option{"fo76", "Fallout 76"},
-                                              Option{"starfield", "Starfield"}};
+                                              Option{"starfield", "Starfield"}, Option{uicolors::kSchemeName, "Custom"}};
     // [Style] sColorblind: off, then colorblind::kPalettes.
     inline constexpr auto kColorblindModes = [] {
         std::array<Option, colorblind::kPalettes.size() + 1> modes{Option{"off", "Off"}};

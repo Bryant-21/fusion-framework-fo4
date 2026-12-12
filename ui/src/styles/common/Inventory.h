@@ -12,6 +12,8 @@ namespace fusionui::styles::inventory {
     // Both lists widen when either carries columns or search, so names keep their room and the window stays symmetrical.
     inline bool HasHeader(const view::Panel& panel) { return !panel.headings.empty() || panel.search || !panel.pager.empty(); }
     inline bool WideLists(const view::TradeView& model) { return HasHeader(model.player) || HasHeader(model.other); }
+    // Centred on `center`, 48 tall.
+    void Balance(const view::TradeBalance&, float center, float top, ImU32 ink);
     // The panel's search field, typed into; the caller draws its frame. Everything in pixels.
     void SearchInput(view::Side side, const view::Panel& panel, ImVec2 min, ImVec2 max, ImFont* font, float size, float inset, ImU32 ink, ImU32 hintInk,
                      bool enabled);

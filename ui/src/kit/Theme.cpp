@@ -1,4 +1,5 @@
 #include "fusionui/fo76/Style.h"
+#include "fusionui/modern/Theme.h"
 #include "kit/StyleInternal.h"
 
 namespace fusionui::fo76::detail {
@@ -18,7 +19,7 @@ namespace fusionui::fo76::detail {
         const auto v = [](ImU32 col) { return ImGui::ColorConvertU32ToFloat4(col); };
         c[ImGuiCol_Text] = v(theme::Hud(theme::Ink));
         c[ImGuiCol_TextDisabled] = v(theme::Disabled);
-        c[ImGuiCol_WindowBg] = c[ImGuiCol_PopupBg] = c[ImGuiCol_ChildBg] = v(theme::Panel);
+        c[ImGuiCol_WindowBg] = c[ImGuiCol_PopupBg] = c[ImGuiCol_ChildBg] = v(modern::theme::SchemeFill(theme::Panel));
         c[ImGuiCol_ChildBg].w = 0.0F;
         c[ImGuiCol_Border] = c[ImGuiCol_Separator] = v(theme::Hud(theme::Edge));
         c[ImGuiCol_FrameBg] = v(theme::Hud(IM_COL32(255, 255, 203, 26)));

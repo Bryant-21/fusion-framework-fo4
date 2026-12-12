@@ -28,7 +28,7 @@ namespace bridge::beasttail
 
     namespace
     {
-        // BSSkin::Instance / BSSkin::BoneData (1.10.155 PDB; the AE bone-resolve loop writes the same offsets).
+        // BSSkin::Instance / BSSkin::BoneData (the AE bone-resolve loop writes the same offsets).
         template <class T>
         struct RawArray
         {

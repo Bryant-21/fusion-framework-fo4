@@ -5,14 +5,10 @@
 #include "fusionframework/tes/ShieldRules.h"
 #include "Shields.h"
 #include "fusionframework/ActorUpdate.h"
-#include "fusionframework/Hooks.h"
 #include "../GameIDs.h"
-
-#include <Windows.h>
 
 #include <atomic>
 #include <chrono>
-#include <format>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -37,8 +33,6 @@ struct HandState {
 };
 std::unordered_map<std::uint32_t, HandState> lastQueued;
 std::atomic_uint epoch{};
-std::mutex traceLock;
-std::unordered_map<std::uint32_t, std::uint32_t> traced;
 float staleBlockSince = -1.0F;
 
 RE::BGSObjectInstance Equipped(RE::Actor& actor, std::uint32_t index)
@@ -132,54 +126,6 @@ void Update(RE::Actor& actor)
     }
 }
 
-using EquipFn = bool (*)(RE::ActorEquipManager*, RE::Actor*, const RE::BGSObjectInstance*, std::uint32_t, std::uint32_t,
-    const RE::BGSEquipSlot*, bool, bool, bool, bool, bool);
-EquipFn originalEquip{};
-
-std::string Callers(void* const* frames, std::uint16_t count)
-{
-    std::string text;
-    for (std::uint16_t i = 0; i < count; ++i) {
-        HMODULE module{};
-        char path[MAX_PATH]{};
-        if (!::GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                static_cast<LPCSTR>(frames[i]), &module) || !::GetModuleFileNameA(module, path, MAX_PATH)) continue;
-        const std::string_view name = path;
-        text += std::format(" {}+{:#x}", name.substr(name.find_last_of("\\/") + 1),
-            reinterpret_cast<std::uintptr_t>(frames[i]) - reinterpret_cast<std::uintptr_t>(module));
-    }
-    return text;
-}
-
-bool EquipObject(RE::ActorEquipManager* manager, RE::Actor* actor, const RE::BGSObjectInstance* object, std::uint32_t stackID,
-    std::uint32_t number, const RE::BGSEquipSlot* slot, bool queue, bool force, bool sounds, bool now, bool locked)
-{
-    const auto* armor = object && object->object ? object->object->As<RE::TESObjectARMO>() : nullptr;
-    const bool traceable = actor && actor->currentProcess && actor != RE::PlayerCharacter::GetSingleton() && object &&
-        object->object && (!armor || Converted(*armor)) && CarriesConvertedShield(*actor);
-    if (!traceable) return originalEquip(manager, actor, object, stackID, number, slot, queue, force, sounds, now, locked);
-    void* frames[8]{};
-    const auto depth = ::RtlCaptureStackBackTrace(1, 8, frames, nullptr);
-    const auto state = std::to_underlying(actor->weaponState);
-    const auto* data = actor->currentProcess->middleHigh;
-    const auto cull = data ? static_cast<std::uint8_t>(data->weaponCullCounter) : 0;
-    const auto* right = Equipped(*actor, 0).object;
-    const auto* left = Equipped(*actor, 1).object;
-    const bool result = originalEquip(manager, actor, object, stackID, number, slot, queue, force, sounds, now, locked);
-    std::uint32_t count{};
-    {
-        std::scoped_lock lock(traceLock);
-        count = traced[actor->GetFormID()]++;
-    }
-    if (!rules::TraceEquip(count)) return result;
-    const auto* item = object->object;
-    spdlog::info("shield trace: {:08X} equip #{} {:08X} {} '{}' slot {:08X} queue {} force {} -> {}; weapon state {} combat {} "
-        "cull {:#x} right {:08X} left {:08X}; from{}", actor->GetFormID(), count, item->GetFormID(), item->GetFormTypeString(),
-        RE::TESFullName::GetFullName(*item), slot ? slot->GetFormID() : 0, queue, force, result, state, actor->IsInCombat(), cull,
-        right ? right->GetFormID() : 0, left ? left->GetFormID() : 0, Callers(frames, depth));
-    return result;
-}
-
 void Queue(RE::Actor* actor, float)
 {
     if (!actor || !actor->currentProcess || !actor->Get3D()) return;
@@ -224,11 +170,8 @@ void Load()
     if (!profiles.empty()) {
         fusionframework::actors::OnUpdate(Queue);
         if (!fusionframework::actors::Install()) spdlog::error("Weapon/shield actor update hook failed");
-        const fusionframework::hooks::Hook trace{ RE::ID::ActorEquipManager::EquipObject, reinterpret_cast<void*>(&EquipObject),
-            reinterpret_cast<void**>(&originalEquip) };
-        fusionframework::hooks::Install(trace, "shield equip trace");
     }
-    spdlog::info("Weapon/shield: {} converted equipment profiles; in-game validation pending", profiles.size());
+    spdlog::info("Weapon/shield: {} converted equipment profiles", profiles.size());
 }
 
 void Reset()
@@ -239,7 +182,5 @@ void Reset()
     reloadPending.clear();
     lastQueued.clear();
     staleBlockSince = -1.0F;
-    std::scoped_lock trace(traceLock);
-    traced.clear();
 }
 }

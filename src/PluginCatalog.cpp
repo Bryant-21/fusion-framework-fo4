@@ -48,8 +48,10 @@ std::vector<CatalogDocument> LoadDocuments(std::string_view owner, std::string_v
     if (!fs::is_directory(directory, ec)) return documents;
 
     std::vector<std::string> fileNames;
-    for (const auto& entry : fs::directory_iterator(directory, ec)) {
-        if (!entry.is_regular_file(ec)) continue;
+    for (fs::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code status;
+        if (!it->is_regular_file(status)) continue;
+        const auto& entry = *it;
         // path::string() throws on a name the ANSI code page cannot hold; no plugin can carry such a name.
         try {
             fileNames.push_back(entry.path().filename().string());

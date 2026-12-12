@@ -32,6 +32,7 @@ namespace fusionui::modern::theme {
         int accentRevision = 0;
         Family paletteFamily = Family::Modern;
         ImU32 paletteHud = 0;
+        std::uint32_t paletteColors = 0;
         bool paletteSet = false;
 
         ContextTheme& Current() { return common::ContextSlot<ContextTheme>(); }
@@ -198,13 +199,28 @@ namespace fusionui::modern::theme {
                 Statuses(IM_COL32(0x79, 0xCD, 0x92, 0xFF), IM_COL32(0xED, 0xC5, 0x75, 0xFF), IM_COL32(0xF2, 0x8A, 0x91, 0xFF));
                 break;
             }
+            if (const ImU32 picked = uicolors::Picked(uicolors::Role::Main); picked && family == Family::Modern) {
+                Text = picked;
+                Muted = Mix(black, picked, 0.78F);
+                Faint = Mix(black, picked, 0.52F);
+            }
+            if (const ImU32 picked = uicolors::Picked(uicolors::Role::Background)) {
+                const ImU32 solid = picked | IM_COL32_A_MASK;
+                Background = PickedBackdrop(Background, solid);
+                Sidebar = PickedBackdrop(Sidebar, Mix(solid, black, 0.25F));
+                Surface = PickedBackdrop(Surface, Mix(solid, Text, 0.1F));
+                Input = PickedBackdrop(Input, Mix(solid, Text, 0.16F));
+            }
+            if (const ImU32 picked = uicolors::Picked(uicolors::Role::Highlight)) AssignAccent(picked, uicolors::OnHighlight(OnAccent));
         }
 
         void Colors(float backgroundOpacity, int backgroundColor) {
             auto* c = ImGui::GetStyle().Colors;
             const auto hover = Blend(Input, Accent, 0.28F);
             c[ImGuiCol_WindowBg] = Vec(backgroundColor < 0 ? Background : BackdropColor(Background, backgroundColor, 1.0F, 1.0F));
-            c[ImGuiCol_WindowBg].w *= backgroundOpacity;
+            const ImU32 picked = uicolors::Picked(uicolors::Role::Background);
+            if (picked) c[ImGuiCol_WindowBg] = Vec(Background);
+            c[ImGuiCol_WindowBg].w *= picked ? Vec(picked).w : backgroundOpacity;
             c[ImGuiCol_ChildBg] = Vec(IM_COL32(0, 0, 0, 0));
             c[ImGuiCol_PopupBg] = Vec(Surface);
             c[ImGuiCol_Text] = Vec(Text);
@@ -345,11 +361,12 @@ namespace fusionui::modern::theme {
 
         void UpdatePalette(Family family) {
             const auto hud = common::HudColor();
-            if (paletteSet && paletteFamily == family && paletteHud == hud) return;
+            if (paletteSet && paletteFamily == family && paletteHud == hud && paletteColors == uicolors::Revision()) return;
             Palette(family, hud);
             paletteSet = true;
             paletteFamily = family;
             paletteHud = hud;
+            paletteColors = uicolors::Revision();
             ++accentRevision;
         }
     }
@@ -357,8 +374,14 @@ namespace fusionui::modern::theme {
     ImVec4 Vec(ImU32 color) { return ImGui::ColorConvertU32ToFloat4(color); }
 
     void LoadFonts(const std::filesystem::path& dir) {
+        // Modern is this context's style: scale changes rebuild it instead of the fo76 default.
+        common::SetStyleRebuild([](float scale) { Apply(scale); });
         auto& current = Current();
         auto& fonts = current.fonts;
+        // Once per context: clients call this from OnContextCreated, which the runtime calls again after a device reset,
+        // and the runtime calls it as well; each load would add every font to the atlas again. A context created at a
+        // destroyed one's address finds its slot filled, but not with fonts of its own atlas.
+        if (fonts.body && ImGui::GetIO().Fonts->Fonts.contains(fonts.body)) return;
         fonts.body = Load(dir / "Roboto-Regular.ttf", dir);
         fonts.bold = Load(dir / "Roboto-Bold.ttf", dir, true);
         fonts.mono = LoadMono(dir / "Inconsolata-Medium.ttf", dir, 500.0F / 1049);
@@ -373,7 +396,14 @@ namespace fusionui::modern::theme {
         if (!condensed.bold) condensed.bold = fonts.bold;
         condensed.card = Load(dir / "BreeSerif-Regular.ttf", dir);
         if (!condensed.card) condensed.card = condensed.body;
-        auto* terminal = LoadMono(dir / "ShareTechMono-Regular.ttf", dir, 540.0F / 1127);
+        // Share Tech Mono (FO4's $Terminal_Font) has no Cyrillic. Consolas, FO4's fontconfig $DebugTextFont, fills those
+        // letters nearer its narrow, light look than DejaVu Sans Mono does; DejaVu stays for systems without it (Proton).
+        constexpr float kShareTech = 540.0F / 1127;
+        const auto consolas = common::WindowsFont(L"consola.ttf");
+        std::error_code missing;
+        auto* terminal = std::filesystem::exists(consolas, missing)
+                             ? common::LoadMonoFont(dir / "ShareTechMono-Regular.ttf", consolas, kShareTech / (1126.0F / 2048), Merge(dir, false, {}))
+                             : LoadMono(dir / "ShareTechMono-Regular.ttf", dir, kShareTech);
         if (!terminal) terminal = fonts.mono;
         condensed.mono = terminal;
         current.terminal = {terminal, terminal, terminal};
@@ -397,8 +427,6 @@ namespace fusionui::modern::theme {
         starfield.mono = terminal;
         if (!starfield.body) starfield.body = fonts.body;
         if (!starfield.bold) starfield.bold = fonts.bold;
-        // Modern is this context's style: scale changes rebuild it instead of the fo76 default.
-        common::SetStyleRebuild([](float scale) { Apply(scale); });
     }
 
     const Fonts& CurrentFonts() {

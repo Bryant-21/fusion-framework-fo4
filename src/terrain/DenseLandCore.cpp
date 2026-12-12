@@ -261,23 +261,25 @@ namespace fusionframework::denseland {
                 return false;
             }
         }
-        const std::unique_ptr<libdeflate_decompressor, decltype(&libdeflate_free_decompressor)> inflater(
+        // Kept per reading thread: GRSP's bound is about 4 MB, too much to allocate and zero again for every grass cell.
+        thread_local const std::unique_ptr<libdeflate_decompressor, decltype(&libdeflate_free_decompressor)> inflater(
             libdeflate_alloc_decompressor(), &libdeflate_free_decompressor);
+        thread_local std::vector<std::uint8_t> scratch;
         if (!inflater) {
             a_error = "inflater allocation";
             return false;
         }
-        a_out.resize(a_maxSize);
+        if (scratch.size() < a_maxSize) scratch.resize(a_maxSize);
         std::size_t consumed = 0;
         std::size_t produced = 0;
         const auto status = libdeflate_zlib_decompress_ex(inflater.get(), compressed.data(), compressed.size(),
-            a_out.data(), a_out.size(), &consumed, &produced);
+            scratch.data(), a_maxSize, &consumed, &produced);
         if (status != LIBDEFLATE_SUCCESS || consumed != compressed.size()) {
             a_out.clear();
             a_error = "corrupt compressed channel";
             return false;
         }
-        a_out.resize(produced);
+        a_out.assign(scratch.begin(), scratch.begin() + static_cast<std::ptrdiff_t>(produced));
         return true;
     }
 

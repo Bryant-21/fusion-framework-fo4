@@ -40,8 +40,9 @@ std::vector<std::string> Tables()
 {
     std::vector<std::string> tables;
     std::error_code error;
-    for (const auto& entry : std::filesystem::directory_iterator(PluginsDir(), error)) {
-        const auto name = entry.path().filename().string();
+    for (std::filesystem::directory_iterator it(PluginsDir(), error), end; !error && it != end; it.increment(error)) {
+        const auto& entry = *it;
+        const auto name = paths::AnsiName(entry.path().filename());
         if (name.size() <= 7 || !name.ends_with("_en.txt")) continue;
         char bom[2]{};
         std::ifstream(entry.path(), std::ios::binary).read(bom, 2);
@@ -54,8 +55,9 @@ std::vector<std::string> Available()
 {
     std::vector<std::string> codes{"en"};
     std::error_code error;
-    for (const auto& entry : std::filesystem::directory_iterator(PluginsDir(), error)) {
-        const auto name = entry.path().filename().string();
+    for (std::filesystem::directory_iterator it(PluginsDir(), error), end; !error && it != end; it.increment(error)) {
+        const auto& entry = *it;
+        const auto name = paths::AnsiName(entry.path().filename());
         constexpr std::string_view prefix = "FusionFramework_";
         if (!name.starts_with(prefix) || !name.ends_with(".txt")) continue;
         const auto code = translations::detail::Lower(name.substr(prefix.size(), name.size() - prefix.size() - 4));

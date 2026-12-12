@@ -27,7 +27,7 @@ namespace fusionfixes::objectcloth {
             return reinterpret_cast<const char*>(a_ptr & ~std::uintptr_t{ 1 });
         }
 
-        // Havok cloth layouts from the 1.10.155 PDB; the retail runtimes share them.
+        // Havok cloth layouts, the same on OG and AE.
         struct HkTransformSetDefinition {
             void* vtable;
             std::uint64_t refCount;

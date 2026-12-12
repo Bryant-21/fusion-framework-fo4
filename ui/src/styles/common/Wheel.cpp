@@ -1,4 +1,5 @@
 #include "styles/common/Menus.h"
+#include "fusionui/UiColors.h"
 #include "styles/Controls.h"
 #include "styles/Frames.h"
 #include "core/MenuStyles.h"
@@ -72,6 +73,8 @@ namespace fusionui::styles::menus {
                 case rules::Hint::Wheel: add(FUSIONUI_PAD_LB, "Mouse wheel", "Wheel"); break;
                 case rules::Hint::Rename: add(common::kNoPad, "R", model.renaming ? "Done" : "Rename"); break;
                 case rules::Hint::LeftHand: add(FUSIONUI_PAD_LS, "G", "Left Hand"); break;
+                case rules::Hint::Unequip: add(FUSIONUI_PAD_A, "Space", "Unequip"); break;
+                case rules::Hint::Remove: add(FUSIONUI_PAD_BACK, "Del", "Remove"); break;
                 case rules::Hint::Category: add(FUSIONUI_PAD_LB, "Left/Right", "Category"); break;
                 case rules::Hint::Sort: add(FUSIONUI_PAD_X, "F1", "Sort"); break;
                 }
@@ -217,7 +220,7 @@ namespace fusionui::styles::menus {
                     const float size = kFo4CrossEntry * kScale;
                     if (controls::Hover({origin.x, origin.y, size, size})) WheelHit().slot = i;
                     // bUseShadedBackground: the engine darkens the entry's bounds.
-                    Box(origin.x, origin.y, size, size, core::framebacking::Fo4Shade(Fade(ink, alpha)));
+                    Box(origin.x, origin.y, size, size, modern::theme::SchemeFill(core::framebacking::Fo4Shade(Fade(ink, alpha))));
                     if (!slot.name.empty()) Silhouette(slot, center.x, center.y, 32 * kScale, ink);  // HotkeyIcons_6 art spans ~31 of 54
                     // Quickkey_tf ($MAIN_Font 20 at (2, 0)) shows for keyboard and mouse only.
                     if (keyboard) Label(origin.x + 4 * kScale, origin.y + 2 * kScale, 20 * kScale, rules::HotkeyLabel(i), ink, false, kit::Align::Left, 0);
@@ -378,13 +381,13 @@ namespace fusionui::styles::menus {
             Wedge(theta, kIn, kOut, h0, h1, family == Family::Starfield ? Fade(slotInk, 0.2F) : backdrop);
             if (active) Highlight(family, theta, kIn, kOut, h0, h1, slotAccent);
             const float x = kCx + kIconR * std::cos(theta), y = kCy + kIconR * std::sin(theta);
-            const auto color = active && inverted ? IM_COL32_BLACK : Fade(active ? slotAccent : slotInk, active ? 1.0F : 0.8F);
+            const auto color = active && inverted ? uicolors::OnHighlight(IM_COL32_BLACK) : Fade(active ? slotAccent : slotInk, active ? 1.0F : 0.8F);
             if (!slot.name.empty()) Silhouette(slot, x, y, kIcon, color, active && inverted);
             if (slot.leftHand) HandMark(x + 18, y - 30, 16, color);
             else if (slot.equipped) Icon("item.equipped", x + 16, y - 14, 10, color);
             Text(kCx + kHotkey * std::cos(theta), kCy + kHotkey * std::sin(theta) - 7, 12, rules::HotkeyLabel(i), slotInk, kit::Align::Center, false);
         }
-        const int count = static_cast<int>(model.wheels.size());
+        const int count = model.wheels.size() > 1 ? static_cast<int>(model.wheels.size()) : 0;
         for (int i = 0; i < count; ++i) {
             const float theta = rules::RingTabAngle(i, count), half = 3.14159265F / static_cast<float>(count);
             const float h0 = half - 3.0F / kTabIn, h1 = half - 3.0F / kTabOut;
@@ -393,7 +396,7 @@ namespace fusionui::styles::menus {
             if (shown || hovered) Highlight(family, theta, kTabIn, kTabOut, h0, h1, Fade(slotAccent, shown ? 1.0F : 0.5F));
             auto name = model.wheels[static_cast<std::size_t>(i)];
             if (shown && model.renaming) name += "_";
-            const auto color = shown && inverted ? IM_COL32_BLACK : shown || hovered ? slotAccent : Fade(slotInk, 0.8F);
+            const auto color = shown && inverted ? uicolors::OnHighlight(IM_COL32_BLACK) : shown || hovered ? slotAccent : Fade(slotInk, 0.8F);
             ArcText(name, theta, (kTabIn + kTabOut) / 2, 13, 2 * half * (kTabIn + kTabOut) / 2 - 16, color);
         }
         if (selected >= 0 && selected < rules::kSlots) {

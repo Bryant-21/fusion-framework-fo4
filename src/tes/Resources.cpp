@@ -6,6 +6,7 @@
 #include "../GameIDs.h"
 #include "BowRuntime.h"
 #include "ChildWorldLod.h"
+#include "HandCastingRuntime.h"
 #include "Progression.h"
 #include "Shields.h"
 #include "Tes.h"
@@ -225,6 +226,9 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         bows::SetLoaded(true);
     if (message->type == F4SE::MessagingInterface::kPreLoadGame || message->type == F4SE::MessagingInterface::kNewGame) {
         shields::Reset();
+        hands::Reset();
+        // Registration closes before gameplay: the restore and cost hooks read the pools without a lock.
+        ready = false;
         hudValue = nullptr;
         hudDelay = false;
     }

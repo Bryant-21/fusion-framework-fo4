@@ -9,7 +9,7 @@
 
 namespace fusionfixes::musiccontinuity {
     namespace {
-        // BGSPlayerMusicChanger, from its BGSActorCellEvent handler (OG 1.10.155 0xE8FF10, AE 1.11.221 0xD4CC70).
+        // BGSPlayerMusicChanger, from its BGSActorCellEvent handler (OG 1.10.163 0xE8FF20, AE 1.11.221 0xD4CC70).
         struct PlayerMusicChanger {
             void* cellSinkVtable;
             void* deathSinkVtable;

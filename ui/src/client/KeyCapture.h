@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Keybindings.h"
 #include <imgui.h>
 
 namespace fusionui::client {
@@ -8,4 +9,6 @@ namespace fusionui::client {
     // so those neither close the menu nor press the button again. Esc or pad B cancels. Backspace or Delete unbinds
     // (vk 0). Returns true when vk changed.
     bool StepKeyCapture(KeyCapture& state, int& vk, ImGuiID owner);
+    // The same for a key, mouse or gamepad button with its modifiers. Left click cancels too; Backspace alone clears.
+    bool StepChordCapture(KeyCapture& state, keys::Chord& chord, ImGuiID owner);
 }

@@ -12,7 +12,6 @@ class NiUpdateData;
 }
 
 namespace fusionframework::bonetree {
-// The pass's own arguments.
 using Listener = void (*)(RE::BSFlattenedBoneTree& tree, RE::NiUpdateData& data, std::uint32_t flags);
 // Ahead of the engine's pass: put back what the last pass changed. Ascending `order`, registration order within one.
 void BeforePass(std::int32_t order, Listener listener);

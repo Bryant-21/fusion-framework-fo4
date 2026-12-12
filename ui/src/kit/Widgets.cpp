@@ -1,3 +1,4 @@
+#include "fusionui/UiColors.h"
 #include "fusionui/fo76/Style.h"
 #include "kit/StyleInternal.h"
 
@@ -28,8 +29,8 @@ namespace fusionui::fo76 {
         bool pressed = ImGui::InvisibleButton(label, size, ImGuiButtonFlags_EnableNav);
         const bool hot = enabled && (ImGui::IsItemHovered() || ItemNavFocused() || ImGui::IsItemActive());
         auto* list = ImGui::GetWindowDrawList();
-        if (hot) list->AddRectFilled(pos, {pos.x + size.x, pos.y + size.y}, Accent());
-        const ImU32 color = !enabled ? theme::Disabled : hot ? theme::DarkOnGold : ImGui::GetColorU32(ImGuiCol_Text);
+        if (hot) list->AddRectFilled(pos, {pos.x + size.x, pos.y + size.y}, uicolors::Color(uicolors::Role::Highlight, Accent()));
+        const ImU32 color = !enabled ? theme::Disabled : hot ? uicolors::OnHighlight(theme::DarkOnGold) : ImGui::GetColorU32(ImGuiCol_Text);
         const float left = pos.x + style.FramePadding.x +
                            (size.x - style.FramePadding.x * 2 - text.x - glyphWidth) * style.ButtonTextAlign.x;
         if (glyph) PadGlyph(list, {left + glyphWidth * 0.5F - style.ItemInnerSpacing.x * 0.5F, pos.y + size.y * 0.5F}, r, padButton);

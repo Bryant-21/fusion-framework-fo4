@@ -1,6 +1,16 @@
 #pragma once
+#include "client/ChordEditor.h"
+#include <string_view>
 #include "fusionui/Abi.h"
+namespace RE { class ButtonEvent; }
 namespace fusionui::game::KeybindingsRuntime {
     bool Register(const FUSIONUI_KeybindingProvider& provider);
+    bool RegisterHotkey(const char* provider, const char* label, keys::Hotkey hotkey, std::function<void()> pressed);
+    bool RegisterHandledHotkey(const char* provider, const char* label, keys::Hotkey hotkey, std::function<void(keys::Binding&)> describe);
+    keys::Chord HotkeyChord(std::string_view provider, std::string_view id);
+    void SetHotkey(const char* provider, const char* id, keys::Chord chord);
     void Start();
+    void OnButton(const RE::ButtonEvent& event);
+    void Refresh();  // game thread
+    keys::Editing Edit();
 }

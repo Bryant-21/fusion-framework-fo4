@@ -1,6 +1,9 @@
 #include "client/SettingsHost.h"
+#include "client/SettingsClients.h"
+#include "client/SettingsHelp.h"
 #include "client/SettingsNav.h"
 #include "core/StyleFonts.h"
+#include "fusionframework/Config.h"
 #include "fusionui/Common.h"
 #include "fusionui/Settings.h"
 #include "fusionui/fo76/Theme.h"
@@ -15,6 +18,8 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <exception>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,20 +28,29 @@ namespace fusionui::client {
     namespace {
 #include "client/SettingsLogos.inc"
 
+        std::optional<Texture> fusion, bacup, b21;
+        bool loaded{};
+
         const Texture* CategoryLogo(ID3D11Device* device, std::string_view category) {
-            static std::optional<Texture> fusion, bacup, b21;
-            static bool loaded{};
             if (!loaded && device) {
                 loaded = true;
                 fusion = LoadImageFile(device, std::as_bytes(std::span(kFusionLogoPng)));
                 bacup = LoadImageFile(device, std::as_bytes(std::span(kBacupLogoPng)));
                 b21 = LoadImageFile(device, std::as_bytes(std::span(kB21LogoPng)));
             }
-            if (category == "Fusion" && fusion) return &*fusion;
+            if ((category == "Fusion" || category == "Fusion Setup") && fusion) return &*fusion;
             if (category == "BACUP" && bacup) return &*bacup;
             if (category == "Bryant21" && b21) return &*b21;
             return nullptr;
         }
+    }
+
+    void SettingsHost::ReleaseDeviceObjects() {
+        for (auto* logo : {&fusion, &bacup, &b21}) {
+            if (*logo) (*logo)->Release();
+            logo->reset();
+        }
+        loaded = false;
     }
 
     namespace {
@@ -51,12 +65,77 @@ namespace fusionui::client {
                         .empty();
         }
 
-        void DrawSearchResults(const std::vector<FUSIONUI_SettingsPanel>& panels) {
+        // One settings host per mod draws the same sidebar, so what it shows of the mods that are not open is shared.
+        std::map<FUSIONUI_ClientId, bool> hasPages;
+        std::set<FUSIONUI_ClientId> peeked;
+
+        // A setting found on a page the host read itself (ReadNextPage), or that leaves the scrolling to the host.
+        constexpr char kHostScrolls = '@';
+
+        bool HostReads(const FUSIONUI_SettingsPanel& panel) {
+            const std::string_view category = SettingsCategory(panel.id);
+            const bool ours = category == "Fusion Setup" || category == "Bryant21" || category == "BACUP" ||
+                              (panel.label && std::string_view(panel.label) == "Fusion Papyrus");
+            const auto pages = hasPages.find(panel.id);
+            return ours && !(pages != hasPages.end() && pages->second);
+        }
+
+        // A mod that does not list its settings gets its page drawn once, unseen and out of reach of any input, and the
+        // widgets on it say what it holds. One page a frame, so opening the window never stalls.
+        void ReadNextPage(const std::vector<FUSIONUI_SettingsPanel>& panels, const FrameContext& frame) {
+            static std::set<FUSIONUI_ClientId> read, listed;
+            static std::string language;
+            const auto* host = localization::Installed();
+            if (const auto now = host ? host->chosen() : std::string{}; now != language) {
+                language = now;
+                read.clear();
+            }
+            for (const auto& panel : panels) {
+                if (!HostReads(panel) || read.contains(panel.id)) continue;
+                read.insert(panel.id);
+                auto* client = SettingsClient(panel.id);
+                if (!client || (HasSettingsIndex(panel.id) && !listed.contains(panel.id))) continue;
+                listed.insert(panel.id);
+                const bool searched = searchRead;
+                ImGuiErrorRecoveryState stack;
+                ImGui::ErrorRecoveryStoreState(&stack);
+                ImGui::SetNextWindowPos({0, 0});
+                ImGui::SetNextWindowSize({frame.width, 8000});
+                ImGui::Begin("##settingsReader", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
+                             ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoBackground);
+                // Hidden after Begin: the page draws in full and nothing of it reaches the screen.
+                ImGui::GetCurrentWindow()->Hidden = true;
+                ImGui::PushID(static_cast<int>(panel.id));
+                ImGui::BeginDisabled();
+                settingshelp::BeginIndex();
+                try {
+                    client->Draw(frame);
+                } catch (const std::exception&) {
+                    ImGui::ErrorRecoveryTryToRecoverState(&stack);
+                    settingshelp::EndIndex();
+                    searchRead = searched;
+                    return;
+                }
+                std::vector<SettingsEntry> entries;
+                for (auto& row : settingshelp::EndIndex())
+                    entries.push_back({std::move(row.label), std::move(row.section), std::move(row.help), std::string(1, kHostScrolls)});
+                ImGui::EndDisabled();
+                ImGui::PopID();
+                ImGui::End();
+                searchRead = searched;
+                SetSettingsIndex(*client, entries);
+                return;
+            }
+        }
+
+        // `open`: the mod on screen, which shows its own matches; 0 lists every mod's.
+        void DrawSearchResults(const std::vector<FUSIONUI_SettingsPanel>& panels, FUSIONUI_ClientId open = 0) {
             namespace theme = modern::theme;
             namespace w = modern::w;
             namespace sk = modern::w::skin;
-            const auto hits = SearchSettings(settingsSearch);
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {theme::Px(24), theme::Px(20)});
+            auto hits = SearchSettings(settingsSearch);
+            std::erase_if(hits, [&](const auto& hit) { return open && hit.id == open; });
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {theme::Px(24), theme::Px(open ? 8 : 20)});
             ImGui::BeginChild("##searchResults", {0, 0}, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
             ImGui::PopStyleVar();
             if (hits.empty()) {
@@ -64,6 +143,7 @@ namespace fusionui::client {
                 ImGui::EndChild();
                 return;
             }
+            if (open) w::Title(localization::Text("In other mods"));
             std::vector<FUSIONUI_ClientId> mods;
             for (const auto& hit : hits)
                 if (std::ranges::find(mods, hit.id) == mods.end()) mods.push_back(hit.id);
@@ -80,6 +160,7 @@ namespace fusionui::client {
                         settingsSearch[0] = '\0';
                         if (wholePanel) OpenSettings(hit.id);
                         else JumpToSetting(hit.id, hit.page, hit.label);
+                        if (hit.page[0] == kHostScrolls) settingshelp::SetTarget(hit.label);
                     }
                     auto* list = ImGui::GetWindowDrawList();
                     const float size = theme::Px(theme::BodySize), y = pos.y + (height - size) / 2;
@@ -128,6 +209,54 @@ namespace fusionui::client {
             ImGui::EndPopup();
         }
         ImGui::EndChild();
+    }
+
+    void SettingsHost::DrawPages(Client& client, const FrameContext& frame, float indent) {
+        // Only drawing the links tells whether there are any, so a collapsed mod draws them unseen once.
+        const bool unseen = !navigationExpanded_;
+        if (unseen && modPages_) return;
+        const float top = ImGui::GetCursorPosY();
+        if (unseen) ImGui::PushClipRect({0, 0}, {0, 0}, true);
+        ImGui::Indent(indent);
+        client.DrawSettingsNavigation(frame);
+        ImGui::Unindent(indent);
+        modPages_ = ImGui::GetCursorPosY() > top;
+        if (unseen) {
+            ImGui::PopClipRect();
+            ImGui::SetCursorPosY(top);
+        }
+    }
+
+    bool SettingsHost::OtherHasPages(FUSIONUI_ClientId id, const FrameContext& frame) {
+        const auto [found, unknown] = hasPages.try_emplace(id);
+        auto* client = unknown ? SettingsClient(id) : nullptr;
+        if (!client) return found->second;
+        const auto at = ImGui::GetCursorPos();
+        const auto* window = ImGui::GetCurrentWindow();
+        const auto bounds = window->DC.CursorMaxPos, ideal = window->DC.IdealMaxPos;
+        settingsnav::BeginOtherMod();
+        ImGui::PushClipRect({0, 0}, {0, 0}, true);
+        ImGui::BeginDisabled();
+        client->DrawSettingsNavigation(frame);
+        ImGui::EndDisabled();
+        ImGui::PopClipRect();
+        settingsnav::EndOtherMod();
+        found->second = ImGui::GetCursorPosY() > at.y;
+        ImGui::SetCursorPos(at);
+        auto& dc = ImGui::GetCurrentWindow()->DC;
+        dc.CursorMaxPos = bounds;
+        dc.IdealMaxPos = ideal;
+        return found->second;
+    }
+
+    void SettingsHost::DrawOtherPages(FUSIONUI_ClientId id, const FrameContext& frame, float indent) {
+        auto* client = SettingsClient(id);
+        if (!client) return;
+        settingsnav::BeginOtherMod();
+        ImGui::Indent(indent);
+        client->DrawSettingsNavigation(frame);
+        ImGui::Unindent(indent);
+        if (settingsnav::EndOtherMod()) OpenSettings(id);
     }
 
     void SettingsHost::Draw(Client& client, const FrameContext& frame, bool familyControlled) {
@@ -233,6 +362,7 @@ namespace fusionui::client {
             std::ranges::stable_sort(categories, {}, lower);
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Script Extender"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Bryant21"; });
+            std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Fusion Setup"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Fusion"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "BACUP"; });
             const auto favoriteKey = [](const auto& panel) { return std::string("Favorite:") + (panel.label ? panel.label : ""); };
@@ -242,8 +372,14 @@ namespace fusionui::client {
                 return found != favorites_.end() ? found->second
                                                  : favorites_.emplace(key, theme::SavedWindowFlag("FUSIONUI_Settings", key)).first->second;
             };
+            const auto togglePeek = [](FUSIONUI_ClientId id) {
+                if (!peeked.erase(id)) peeked.insert(id);
+            };
             const auto drawModernPanel = [&](const auto& panel) {
                 ImGui::PushID(static_cast<int>(panel.id));
+                if (panel.selected && peeked.erase(panel.id)) navigationExpanded_ = true;
+                const bool otherPages = !panel.selected && OtherHasPages(panel.id, frame);
+                bool peek = otherPages && peeked.contains(panel.id);
                 const auto panelLabel = localization::Text(panel.label ? panel.label : "");
                 const bool favorite = isFavorite(panel);
                 const float side = ImGui::GetFrameHeight();
@@ -253,7 +389,8 @@ namespace fusionui::client {
                     ImGui::TableSetupColumn("favorite", ImGuiTableColumnFlags_WidthFixed, side + theme::Px(4));
                     ImGui::TableNextColumn();
                     if (w::NavigationItem("##mod", panelLabel.c_str(), panel.icon, panel.selected != 0,
-                                          panel.selected ? &navigationExpanded_ : nullptr)) OpenSettings(panel.id);
+                                          panel.selected && modPages_.value_or(false) ? &navigationExpanded_ : otherPages ? &peek : nullptr)) OpenSettings(panel.id);
+                    if (peek != (otherPages && peeked.contains(panel.id))) togglePeek(panel.id);
                     ImGui::TableNextColumn();
                     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (theme::Px(44) - side) / 2);
                     if (w::Icon("favorite", modern::icon::Star, (favorite ? localization::Text("Remove from favorites") : localization::Text("Add to favorites")).c_str(), favorite))
@@ -264,11 +401,8 @@ namespace fusionui::client {
                     ImGui::EndTable();
                 }
                 ImGui::PopStyleVar();
-                if (panel.selected && navigationExpanded_) {
-                    ImGui::Indent(theme::Px(14));
-                    client.DrawSettingsNavigation(frame);
-                    ImGui::Unindent(theme::Px(14));
-                }
+                if (panel.selected) DrawPages(client, frame, theme::Px(14));
+                else if (peek) DrawOtherPages(panel.id, frame, theme::Px(14));
                 ImGui::PopID();
             };
             const auto drawPanel = [&](const auto& panel) {
@@ -277,7 +411,10 @@ namespace fusionui::client {
                 const auto panelLabel = localization::Text(panel.label ? panel.label : "");
                 const bool favorite = isFavorite(panel);
                 const bool selected = panel.selected != 0;
-                const bool banded = selected && !(navigationExpanded_ && modPages_);
+                if (selected && peeked.erase(panel.id)) navigationExpanded_ = true;
+                const bool pages = selected ? modPages_.value_or(false) : OtherHasPages(panel.id, frame);
+                const bool expanded = pages && (selected ? navigationExpanded_ : peeked.contains(panel.id));
+                const bool banded = selected && !expanded;
                 ImGui::SetNextItemAllowOverlap();
                 if (w::NavigationItem("##mod", panelLabel.c_str(), nullptr, banded)) OpenSettings(panel.id);
                 const bool rowHovered = ImGui::IsItemHovered();
@@ -286,11 +423,14 @@ namespace fusionui::client {
                 const ImU32 onRow = banded ? sk::P().inkOnSel : sk::P().text;
                 auto* rowList = ImGui::GetWindowDrawList();
                 const auto after = ImGui::GetCursorScreenPos();
-                if (selected) {
+                if (pages) {
                     ImGui::SetCursorScreenPos(mn);
-                    if (ImGui::InvisibleButton("##pages", {sk::S(sk::kNavTextX), h})) navigationExpanded_ = !navigationExpanded_;
-                    w::Tooltip((navigationExpanded_ ? localization::Text("Hide pages") : localization::Text("Show pages")).c_str());
-                    sk::Caret(rowList, mn.x + sk::S(sk::kNavCaretX), cy, navigationExpanded_, onRow, false);
+                    if (ImGui::InvisibleButton("##pages", {sk::S(sk::kNavTextX), h})) {
+                        if (selected) navigationExpanded_ = !navigationExpanded_;
+                        else togglePeek(panel.id);
+                    }
+                    w::Tooltip((expanded ? localization::Text("Hide pages") : localization::Text("Show pages")).c_str());
+                    sk::Caret(rowList, mn.x + sk::S(sk::kNavCaretX), cy, expanded, onRow, false);
                 }
                 ImGui::SetCursorScreenPos({mx.x - h, mn.y});
                 if (ImGui::InvisibleButton("##favorite", {h, h})) {
@@ -307,17 +447,13 @@ namespace fusionui::client {
                     rowList->AddText(font, glyph, {mx.x - h / 2 - extent.x / 2, cy - extent.y / 2}, ink, modern::icon::Star);
                 }
                 ImGui::SetCursorScreenPos(after);
-                if (selected) {
-                    const float top = ImGui::GetCursorPosY();
-                    if (navigationExpanded_) {
-                        ImGui::Indent(sk::S(sk::kSubIndent));
-                        client.DrawSettingsNavigation(frame);
-                        ImGui::Unindent(sk::S(sk::kSubIndent));
-                        modPages_ = ImGui::GetCursorPosY() > top;
-                    }
-                }
+                if (selected) DrawPages(client, frame, sk::S(sk::kSubIndent));
+                else if (expanded) DrawOtherPages(panel.id, frame, sk::S(sk::kSubIndent));
                 ImGui::PopID();
             };
+            FUSIONUI_ClientId openId{};
+            for (const auto& panel : panels)
+                if (panel.selected) openId = panel.id;
             std::vector<FUSIONUI_ClientId> searchHits;
             if (settingsSearch[0])
                 for (const auto& hit : SearchSettings(settingsSearch)) searchHits.push_back(hit.id);
@@ -325,7 +461,10 @@ namespace fusionui::client {
                 return settingsSearch[0] && (std::ranges::find(searchHits, panel.id) != searchHits.end() ||
                                                 ContainsFolded(panel.label ? panel.label : "", settingsSearch));
             };
-            const auto categoryLabel = [](std::string_view value) { return localization::Text(value); };
+            // Consumers register into the "Fusion Setup" id, so only its shown name changes.
+            const auto categoryLabel = [](std::string_view value) {
+                return value == "Fusion Setup" ? localization::Text("Framework") : localization::Text(value);
+            };
             const auto drawGroup = [&](const std::string& group, const auto& listed) {
                 const auto key = "Collapsed:" + group;
                 auto found = collapsed_.find(key);
@@ -376,11 +515,12 @@ namespace fusionui::client {
                 for (const auto& panel : panels) if (listed(panel) && (!collapsed || searchFinds(panel))) drawPanel(panel);
                 ImGui::Dummy({0, theme::Px(12)});
             }
+            const float strip = helpStrip_ ? settingshelp::StripHeight() : 0.0F;
             if (skinned) {
                 ImGui::PopStyleVar();
                 ImGui::EndChild();
                 ImGui::SetCursorScreenPos({panes.page.x0 + gap, panes.page.y0 + gap});
-                ImGui::BeginChild("##settingsBody", {panes.page.x1 - panes.page.x0 - gap * 2, panes.page.y1 - panes.page.y0 - gap * 2},
+                ImGui::BeginChild("##settingsBody", {panes.page.x1 - panes.page.x0 - gap * 2, panes.page.y1 - panes.page.y0 - gap * 2 - strip},
                                   ImGuiChildFlags_NavFlattened);
             } else {
                 ImGui::EndChild();
@@ -388,23 +528,45 @@ namespace fusionui::client {
                 const auto sidebarMax = ImGui::GetItemRectMax();
                 ImGui::GetWindowDrawList()->AddLine({sidebarMax.x, ImGui::GetItemRectMin().y}, sidebarMax, theme::Border);
                 ImGui::SameLine(0, 0);
-                ImGui::BeginChild("##settingsBody", {0, 0}, ImGuiChildFlags_NavFlattened);
+                ImGui::BeginChild("##settingsBody", {0, helpStrip_ ? -strip : 0.0F}, ImGuiChildFlags_NavFlattened);
             }
             settingsnav::BeginBody();
+            settingshelp::Begin();
+            for (const auto& problem : fusionframework::config::Problems()) {
+                ImGui::PushStyleColor(ImGuiCol_Text, theme::Error);
+                ImGui::TextWrapped("%s", problem.text.c_str());
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+            }
             // The panel draws at least once before the host decides it does not filter.
             if (settingsSearch[0] && panelProbed_ && !panelFilters_) {
                 DrawSearchResults(panels);
             } else {
+                // The page shows its own matches; the other mods' go under it.
+                const bool others = panelFilters_ && std::ranges::any_of(searchHits, [&](const auto id) { return id != openId; });
+                if (others) ImGui::BeginChild("##openMod", {0, ImGui::GetContentRegionAvail().y * (std::ranges::find(searchHits, openId) != searchHits.end() ? 0.6F : 0.3F)}, ImGuiChildFlags_NavFlattened);
                 searchRead = false;
                 client.Draw(frame);
                 panelFilters_ = searchRead;
                 panelProbed_ = true;
+                if (others) {
+                    ImGui::EndChild();
+                    DrawSearchResults(panels, openId);
+                }
                 // A page that begins and ends its own skin (F4FS) leaves it ended and with its palette. The host's
                 // chrome after the page draws in the host's skin again.
                 if (skinned) sk::Begin(fo76::theme::MenuInk());
                 if (reset_) DrawResetAll();
             }
+            const auto help = settingshelp::End();
+            const ImVec2 bodyMin = ImGui::GetWindowPos(), bodySize = ImGui::GetWindowSize();
             ImGui::EndChild();
+            if (helpStrip_) {
+                const float inset = theme::Px(24), x0 = bodyMin.x + inset, y0 = bodyMin.y + bodySize.y;
+                settingshelp::DrawStrip(help, {x0, y0}, {bodyMin.x + bodySize.x - inset, y0 + strip - theme::Px(8)});
+            }
+            helpStrip_ = helpStrip_ || help.used;
+            ReadNextPage(panels, frame);
             if (skinned) {
                 const float hintCy = std::floor((panes.hintY0 + panes.hintY1) / 2);
                 const char* key = frame.device == Device::Gamepad ? "B" : "ESC";

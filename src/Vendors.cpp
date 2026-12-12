@@ -15,10 +15,12 @@ namespace {
 constexpr std::uint32_t kSaveTag = 'FFVR';
 
 detail::Ordered<Listener> listeners;
+detail::Ordered<PurchaseBlocker> blockers;
 std::mutex installMutex, restockMutex;
 Restocks restocks;
 REL::Relocation<void (*)(RE::BarterMenu*, bool)> originalUpdate;
-bool installed{};
+REL::Relocation<void (*)(RE::BarterMenu*, std::uint32_t, std::uint32_t, bool)> originalTransfer;
+bool installed{}, transferInstalled{};
 
 void UpdateHook(RE::BarterMenu* menu, bool inContainer)
 {
@@ -60,6 +62,24 @@ void UpdateHook(RE::BarterMenu* menu, bool inContainer)
     if (changed) originalUpdate(menu, true);
     updating = false;
 }
+
+bool PurchaseBlocked(RE::BarterMenu& menu, std::uint32_t index)
+{
+    const auto* inventory = RE::BGSInventoryInterface::GetSingleton();
+    const auto* entry = menu.GetInventoryItemByListIndex(true, index);
+    // The other rows on the vendor's side are the player's own items, offered in this trade.
+    if (!inventory || !entry || std::ranges::none_of(menu.containerInv.stackedEntries, [&](const auto& row) { return &row == entry; }))
+        return false;
+    const auto* item = inventory->RequestInventoryItem(entry->invHandle.id);
+    bool blocked{};
+    if (item && item->object) blockers.ForEach([&](PurchaseBlocker blocker) { blocked = blocked || blocker(*item->object); });
+    return blocked;
+}
+
+void TransferHook(RE::BarterMenu* menu, std::uint32_t index, std::uint32_t count, bool fromContainer)
+{
+    if (!fromContainer || !PurchaseBlocked(*menu, index)) originalTransfer(menu, index, count, fromContainer);
+}
 }
 
 bool AddListener(std::int32_t order, Listener listener)
@@ -74,6 +94,21 @@ bool AddListener(std::int32_t order, Listener listener)
         }
     }
     listeners.Add(order, listener);
+    return true;
+}
+
+bool AddPurchaseBlocker(std::int32_t order, PurchaseBlocker blocker)
+{
+    {
+        const std::scoped_lock lock(installMutex);
+        if (!transferInstalled) {
+            REL::Relocation<std::uintptr_t> table{RE::VTABLE::BarterMenu[0]};
+            originalTransfer = table.write_vfunc(0x15, TransferHook);
+            transferInstalled = true;
+            spdlog::info("vendors: BarterMenu transfer chained");
+        }
+    }
+    blockers.Add(order, blocker);
     return true;
 }
 

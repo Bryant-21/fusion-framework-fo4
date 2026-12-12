@@ -41,6 +41,8 @@ constexpr std::size_t kGetTranslation = 0x0D;
 using GetTranslation = void (*)(const RE::TESCameraState*, RE::NiPoint3&);
 std::atomic<GetTranslation> originalGetTranslation{};
 std::atomic<float> viewDrop{};
+std::atomic<float> viewShiftX{};
+std::atomic<float> viewShiftY{};
 
 std::optional<std::string> IntroVideo(std::string_view id)
 {
@@ -226,6 +228,8 @@ bool CharacterStepDone(std::monostate)
 void LoweredTranslation(const RE::TESCameraState* state, RE::NiPoint3& translation)
 {
     originalGetTranslation.load()(state, translation);
+    translation.x += viewShiftX;
+    translation.y += viewShiftY;
     translation.z -= viewDrop;
 }
 
@@ -243,6 +247,15 @@ void LowerViewNative(std::monostate, float units)
         REL::Relocation<std::uintptr_t>{table}.write_vfunc(kGetTranslation, LoweredTranslation);
 }
 
+// Along the player's heading, so looking around does not swing the view.
+void MoveViewBackNative(std::monostate, float units)
+{
+    const auto* player = RE::PlayerCharacter::GetSingleton();
+    const float heading = player ? player->data.angle.z : 0.0f;
+    viewShiftX = -units * std::sin(heading);
+    viewShiftY = -units * std::cos(heading);
+}
+
 bool Bind(RE::BSScript::IVirtualMachine* vm)
 {
     vm->BindNativeMethod(kScript, "Selected", SelectedNative);
@@ -253,6 +266,7 @@ bool Bind(RE::BSScript::IVirtualMachine* vm)
     vm->BindNativeMethod(kScript, "ShowCharacterStep", ShowCharacterStepNative);
     vm->BindNativeMethod(kScript, "CharacterStepDone", CharacterStepDone);
     vm->BindNativeMethod(kScript, "LowerView", LowerViewNative);
+    vm->BindNativeMethod(kScript, "MoveViewBack", MoveViewBackNative);
     return true;
 }
 }
@@ -299,6 +313,8 @@ void InstallIntroRoute()
 void ApplySuppression()
 {
     viewDrop = 0.0f;
+    viewShiftX = 0.0f;
+    viewShiftY = 0.0f;
     const auto selected = Selected();
     const std::scoped_lock lock(registryMutex);
     for (auto* quest : suppressedQuests) quest->data.flags |= kStartGameEnabled;
@@ -366,7 +382,7 @@ void FinishCharacterStep()
 
 std::string Selected()
 {
-    return ParseStart(Store().Load().GetString("AlternateStart", "sStart", std::string{kVanilla}));
+    return ParseStart(Store().LoadShared()->GetString("AlternateStart", "sStart", std::string{kVanilla}));
 }
 
 bool IsSelected(std::string_view id)

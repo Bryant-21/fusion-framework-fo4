@@ -4,12 +4,12 @@
 #include "game/Host.h"
 #include "fusionframework/Version.h"
 #include "core/GameTasks.h"
+#include "core/MenuSound.h"
 #include "game/GameState.h"
 #include "game/InputCapture.h"
 #include "game/RenderHooks.h"
 #include "game/Tasks.h"
 #include "game/PauseSettings.h"
-#include "game/McmRuntime.h"
 #include "game/KeybindingsRuntime.h"
 #include "game/PerfRuntime.h"
 #include "perf/PerfHost.h"
@@ -127,6 +127,7 @@ namespace fusionui::game {
         // The main menu runs ~20 s before kGameDataReady, and at kInputLoaded there is no swap chain yet.
         void AdvanceMainMenu(RE::IMenu* menu, float delta, std::uint64_t time) {
             StartHost(true);
+            RenderHooks::CheckPresenting();
             advanceMainMenu(menu, delta, time);
         }
     }
@@ -158,7 +159,6 @@ namespace fusionui::game {
 
     void Host::Start() {
         if (std::exchange(started_, true)) return;
-        McmRuntime::Start();
         KeybindingsRuntime::Start();
         PerfRuntime::Start();
         GameState::RegisterMenu();
@@ -170,6 +170,8 @@ namespace fusionui::game {
             GameState::SetPauseMenu(fusionui::fo4::menurefs::IsOpen<RE::PauseMenu>());
         }
         InputCapture::Install();
+        // Screens draw on the render thread; the sound plays on the game's.
+        core::menusound::SetPlayer([](const char* id) { QueueGameTask([id] { RE::UIUtils::PlayMenuSound(id); }); });
         RenderHooks::Install();
         spdlog::info("FusionUI host started ({}.{}.{})", FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR, FUSIONFRAMEWORK_VERSION_PATCH);
     }
@@ -195,24 +197,28 @@ namespace fusionui::game {
     }
 
     bool Host::Open(FUSIONUI_ClientId id, bool over) {
-        bool settings{};
+        bool settings{}, modal{}, opensAtTitle{};
         {
             std::scoped_lock guard(mutex_);
             settings = settings_.Contains(id);
+            if (const auto* client = Find(id)) {
+                modal = client->desc.kind != FUSIONUI_KIND_OVERLAY;
+                opensAtTitle = (client->desc.flags & FUSIONUI_FLAG_OPENS_AT_TITLE) != 0;
+            }
         }
         if (settings) return OpenSettings(id);
+        // Read before mutex_: the reasons take the UI's menu lock.
+        const char* blocked = !modal ? nullptr : opensAtTitle ? GameState::SettingsBlockedReason() : GameState::ModalBlockedReason();
         FUSIONUI_ClientDesc notify{}, covered{};
         bool overlay{};
         {
             std::scoped_lock guard(mutex_);
             const auto* client = Find(id);
             overlay = client && client->desc.kind == FUSIONUI_KIND_OVERLAY;
-            if (client && !overlay)
-                if (const auto* reason = (client->desc.flags & FUSIONUI_FLAG_OPENS_AT_TITLE) ? GameState::SettingsBlockedReason()
-                                                                                              : GameState::ModalBlockedReason()) {
-                    spdlog::info("FusionUI: '{}' not opened: {}", client->name, reason);
-                    return false;
-                }
+            if (client && !overlay && blocked) {
+                spdlog::info("FusionUI: '{}' not opened: {}", client->name, blocked);
+                return false;
+            }
             const auto previous = focus_.Focused();
             // A modal the pause menu hides stays open under one opened now, such as a pause-menu row's window.
             if (previous && previous != id && !HoldsGameState()) over = true;

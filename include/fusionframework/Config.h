@@ -85,7 +85,8 @@ public:
     // Shared by every reader until the file changes.
     std::shared_ptr<const Document> LoadShared();
     std::string ReadText();
-    // Read-modify-write of the whole document, serialised and replaced atomically.
+    // Read-modify-write of the whole document, serialised and replaced atomically. `edit` runs under the store's file
+    // lock, so it must not read or update this store.
     bool Update(const std::function<void(Document&)>& edit);
     // Writes `shipped` back over the file, replaced atomically like Update(); also repairs a file that fails to parse.
     bool Reset();
@@ -108,6 +109,23 @@ private:
 // ReadFile returns nullopt when missing.
 std::optional<std::string> ReadFile(const std::filesystem::path& path);
 bool WriteFile(const std::filesystem::path& path, std::string_view text);
+
+// For messages: path::string() throws on a name the ANSI code page cannot hold (a CJK folder on a Western locale).
+inline std::string Utf8(const std::filesystem::path& path)
+{
+    const auto text = path.u8string();
+    return { reinterpret_cast<const char*>(text.data()), text.size() };
+}
+
+// A settings file a Store could not read or save, in words for the player. It stays until the file saves cleanly
+// (a TOML error also clears once the file parses again).
+struct Problem {
+    std::filesystem::path path;
+    std::string text;
+};
+std::vector<Problem> Problems();
+// The problems not handed out before, so each is shown to the player once.
+std::vector<Problem> TakeUnshownProblems();
 
 inline bool WriteFile(const std::filesystem::path& path, std::span<const std::uint8_t> bytes)
 {

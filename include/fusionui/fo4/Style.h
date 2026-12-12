@@ -39,6 +39,11 @@ namespace fusionui::fo4 {
     // centred. `dim` darkens the game.
     void BeginMenu(const char* id, float dim = 0.0F, StageSize stage = kFo4Stage);
     void EndMenu();
+    // Draws into the current ImGui window instead: FO4 stage (0, 0) at screen point `origin`, `scale` pixels a unit.
+    void BeginRegion(ImVec2 origin, float scale);
+    // The same on another stage (BeginMenu's), for code laid out on it.
+    void BeginRegion(ImVec2 origin, float scale, StageSize stage);
+    void EndRegion();
     ImDrawList* Canvas();
 
     // Palette: FO4 art is white, tinted by the engine with the HUD colour.

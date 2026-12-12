@@ -42,12 +42,12 @@ namespace fusionui {
     }
 
     bool IconAtlas::Has(std::string_view symbol) const {
-        return impl_->texture && impl_->data.icons.contains(std::string(symbol));
+        return impl_->texture && impl_->data.icons.contains(symbol);
     }
 
     bool IconAtlas::Draw(ImDrawList* list, std::string_view symbol, ImVec2 center, float size, const Palette4& palette,
                          float alpha, bool shadow, float angle, bool mirror) const {
-        const auto found = impl_->data.icons.find(std::string(symbol));
+        const auto found = impl_->data.icons.find(symbol);
         if (found == impl_->data.icons.end()) return false;
         const float aspect = found->second.aspect;
         const ImVec2 half{size * 0.5F * std::min(aspect, 1.0F), size * 0.5F / std::max(aspect, 1.0F)};
@@ -57,7 +57,7 @@ namespace fusionui {
 
     bool IconAtlas::DrawRect(ImDrawList* list, std::string_view symbol, ImVec2 min, ImVec2 max, const Palette4& palette,
                              float alpha, bool shadow, float angle, bool mirror) const {
-        const auto found = impl_->data.icons.find(std::string(symbol));
+        const auto found = impl_->data.icons.find(symbol);
         if (!impl_->texture || found == impl_->data.icons.end() || max.x <= min.x || max.y <= min.y) return false;
         const auto& icon = found->second;
         shadow = shadow && icon.shadow;

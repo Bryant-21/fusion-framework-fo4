@@ -29,6 +29,8 @@ namespace fusionui::fo76::wheel {
         constexpr float kHotkeyR = 276.4F, kHotkeyCap = 15.6F;   // hotkey label, bold 22
         constexpr float kListDim = 177.0F / 256.0F;              // wheel layers at 177 / 256 while the list is open
         constexpr ImU32 kBacker = IM_COL32(0x18, 0x1C, 0x1D, 0xFF), kGradient = IM_COL32(0x18, 0x2A, 0x40, 0xFF);
+        ImU32 Backer() { return modern::theme::SchemeFill(kBacker); }
+        ImU32 Gradient() { return modern::theme::SchemeFill(kGradient); }
         constexpr ImU32 kHighlight = IM_COL32(0xF0, 0xC6, 0x58, 0xFF);
 
         ImU32 Alpha(ImU32 color, float alpha) { return Fade(color, alpha); }
@@ -135,9 +137,9 @@ namespace fusionui::fo76::wheel {
                 if (slot.name.empty()) {
                     // The 10 px black frame at 128 / 256 under the backer at 192 / 256.
                     Outline(theta, Alpha(IM_COL32(16, 16, 16, 255), 0.5F * alpha), 10.0F);
-                    Wedge(theta, kWedgeIn, kWedgeOut, kHalfIn, kHalfOut, Alpha(kBacker, 0.75F * alpha), Alpha(kBacker, 0.75F * alpha));
+                    Wedge(theta, kWedgeIn, kWedgeOut, kHalfIn, kHalfOut, Alpha(Backer(), 0.75F * alpha), Alpha(Backer(), 0.75F * alpha));
                 } else {
-                    Wedge(theta, kWedgeIn, kWedgeOut, kHalfIn, kHalfOut, Alpha(kBacker, alpha), Alpha(kBacker, alpha));
+                    Wedge(theta, kWedgeIn, kWedgeOut, kHalfIn, kHalfOut, Alpha(Backer(), alpha), Alpha(Backer(), alpha));
                 }
                 if (const float h = cw::HighlightAlpha(selected, age) * alpha; h > 0.0F) {
                     // The gold gradient at 84 / 256, then the outline.
@@ -168,9 +170,9 @@ namespace fusionui::fo76::wheel {
             if (slot.leftHand) HandMark(1012.0F, 468.0F, 26.0F, Alpha(p.ink, alpha));
             if (slot.condition >= 0.0F) {
                 // Condition bar: dark backing, "CND", the meter frame and its fill.
-                Box(885.9F, 625.6F, 1037.3F, 648.6F, Alpha(kBacker, 0.3F * alpha));
+                Box(885.9F, 625.6F, 1037.3F, 648.6F, Alpha(Backer(), 0.3F * alpha));
                 FilteredCaps(kTextShadow, 892.4F, 633.5F, 9.5F, "CND", p.ink, alpha);
-                Box(933.7F, 630.1F, 1031.3F, 644.7F, Alpha(kBacker, 0.35F * alpha));
+                Box(933.7F, 630.1F, 1031.3F, 644.7F, Alpha(Backer(), 0.35F * alpha));
                 fo4::Canvas()->AddRect(fo4::Stage(933.7F, 630.1F), fo4::Stage(1031.3F, 644.7F), Alpha(p.ink, alpha), 0.0F, 0, fo4::Px(1.0F));
                 const auto fill = core::inventory::ConditionBar(slot.condition);
                 const float x0 = 935.7F, x1 = 1029.3F, w = x1 - x0;
@@ -219,6 +221,8 @@ namespace fusionui::fo76::wheel {
                 case cw::Hint::Category: add(FUSIONUI_PAD_LB, "Left/Right", "Category"); break;
                 case cw::Hint::Sort: add(FUSIONUI_PAD_X, "F1", "Sort"); break;
                 case cw::Hint::LeftHand: add(FUSIONUI_PAD_LS, "G", "Left Hand"); break;
+                case cw::Hint::Unequip: add(FUSIONUI_PAD_A, "Space", "Unequip"); break;
+                case cw::Hint::Remove: add(FUSIONUI_PAD_BACK, "Del", "Remove"); break;
                 }
             }
             return row;
@@ -291,7 +295,7 @@ namespace fusionui::fo76::wheel {
                 const float half = 3.14159265F / static_cast<float>(count);
                 const float halfIn = half - kGap / kIn, halfOut = half - kGap / kOut;
                 const bool shown = i == m.wheel, hovered = i == m.hoverTab;
-                Wedge(theta, kIn, kOut, halfIn, halfOut, Alpha(kBacker, 0.85F * alpha), Alpha(kBacker, 0.85F * alpha));
+                Wedge(theta, kIn, kOut, halfIn, halfOut, Alpha(Backer(), 0.85F * alpha), Alpha(Backer(), 0.85F * alpha));
                 if (const float lit = shown ? 1.0F : hovered ? 0.5F : 0.0F; lit > 0.0F) {
                     constexpr float kFill = 84.0F / 256.0F;
                     Wedge(theta, kIn, kOut, halfIn, halfOut, Alpha(theme::Hud(kHighlight), 196.0F / 255.0F * kFill * lit * alpha),
@@ -320,6 +324,7 @@ namespace fusionui::fo76::wheel {
         facts.inspect = model.inspect;
         facts.tent = model.tent;
         for (std::size_t i = 0; i < model.slots.size(); ++i) facts.toLeftHand[i] = facts.occupied[i] && model.slots[i].toLeftHand;
+        for (std::size_t i = 0; i < model.slots.size(); ++i) facts.equipped[i] = facts.occupied[i] && model.slots[i].equipped;
         facts.rows = model.rows;
         return facts;
     }
@@ -330,11 +335,11 @@ namespace fusionui::fo76::wheel {
         // The whole screen under black at 0.3.
         fo4::Canvas()->AddRectFilled({0.0F, 0.0F}, ImGui::GetIO().DisplaySize, Alpha(IM_COL32(0, 0, 0, 255), 0.3F * alpha));
         fo4::hud::Anchor(fo4::hud::Edge::Center);
-        fo4::Canvas()->AddCircleFilled(fo4::Stage(kCx, kCy), fo4::Px(kDiskR), Alpha(IM_COL32(0x24, 0x2A, 0x2B, 204), alpha), 128);
-        RadialFill(kCx, kCy, kDiskR, Alpha(kGradient, 127.0F / 255.0F * alpha), Alpha(kGradient, 25.0F / 255.0F * alpha));
+        fo4::Canvas()->AddCircleFilled(fo4::Stage(kCx, kCy), fo4::Px(kDiskR), Alpha(modern::theme::SchemeFill(IM_COL32(0x24, 0x2A, 0x2B, 204)), alpha), 128);
+        RadialFill(kCx, kCy, kDiskR, Alpha(Gradient(), 127.0F / 255.0F * alpha), Alpha(Gradient(), 25.0F / 255.0F * alpha));
         // The centre disc rolls on at frame 3 and the centre info with it.
         if (m.state.openAge >= 2.0F / 30.0F) {
-            fo4::Canvas()->AddCircleFilled(fo4::Stage(kDiscX, kDiscY), fo4::Px(kDiscR), Alpha(kBacker, 0.5F * layers), 96);
+            fo4::Canvas()->AddCircleFilled(fo4::Stage(kDiscX, kDiscY), fo4::Px(kDiscR), Alpha(Backer(), 0.5F * layers), 96);
             CenterInfo(m, p, layers);
         }
         Ring(m, p, layers * RingAlpha(m.state.openAge));

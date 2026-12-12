@@ -9,6 +9,7 @@
 
 namespace RE {
 class BarterMenu;
+class TESBoundObject;
 class TESFaction;
 class TESObjectREFR;
 }
@@ -28,6 +29,12 @@ struct Update {
 using Listener = bool (*)(const Update& update);
 // Listeners run in ascending `order`.
 bool AddListener(std::int32_t order, Listener listener);
+
+// Main thread, when the player picks an item of the vendor's stock to buy. True refuses it; the blocker tells the
+// player why. Covers every chest the vendor sells from, and every barter screen that transfers through BarterMenu.
+using PurchaseBlocker = bool (*)(const RE::TESBoundObject& object);
+// Blockers run in ascending `order` until one refuses.
+bool AddPurchaseBlocker(std::int32_t order, PurchaseBlocker blocker);
 
 // Quick trade, a second activate prompt. Looking at a vendor shows "R) Trade" (X on a pad) beside E, and Trade
 // opens barter as the dialogue Trade option does. FusionFramework.dll offers it on every actor the engine's vendor test

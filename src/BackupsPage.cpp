@@ -64,7 +64,9 @@ public:
         ImGui::SameLine(0, theme::Px(8));
         const auto clean = backups::CleanName(name_.data());
         if (w::Primary(Text("Save").c_str(), clean.has_value(), { -1, 0 })) {
-            if (std::ranges::any_of(list_, [&](const auto& backup) { return backup.name == *clean; })) {
+            // Asked of the file system, so a name differing only in case still counts as the backup it would replace.
+            std::error_code error;
+            if (fs::exists(backups::FolderFor(Folder(), *clean), error)) {
                 pending_ = *clean;
                 ImGui::OpenPopup("##replaceBackup");
             } else {
@@ -205,6 +207,6 @@ Page page;
 void RegisterPage()
 {
     fusionui::Register(page, { .name = "FusionFrameworkBackups", .settings = true, .settingsLabel = "Backups",
-                               .settingsIcon = fusionui::modern::icon::Copy, .settingsCategory = "Fusion" });
+                               .settingsIcon = fusionui::modern::icon::Copy, .settingsCategory = "Fusion Setup" });
 }
 }

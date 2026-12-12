@@ -41,6 +41,13 @@ namespace fusionui::screens::mainmenu {
     std::vector<core::mainmenu::Box> RowBoxes(const List& list);
     ListResult DrawList(const List& list);
 
+    // One pause row in the current style, for a window that lists its own rows (its buttons, focus and input) and wants
+    // them to look as the pause menu's do: drawn by the pause list's own code at the pause menu's scale, into the current
+    // window. `at` is the list's left edge at the row's top (the pause list's is the screen's), in screen pixels; the row
+    // never reaches past `width` from it. RowHeight() is its height in pixels.
+    float RowHeight();
+    void DrawRow(ImVec2 at, float width, const Row& row, bool selected);
+
     struct Setting {
         // Info: read-only, shows options[value] where a stepper shows its value (a save's play time).
         enum class Kind { Stepper, Toggle, Slider, Info };

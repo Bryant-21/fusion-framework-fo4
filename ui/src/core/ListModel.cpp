@@ -29,6 +29,19 @@ namespace fusionui::core {
 
     void ListModel::Page(int direction) { Move(direction * visible_, false); }
 
+    bool ListModel::Wheel(float notch) {
+        if (count_ == 0 || notch == 0.0F) return false;
+        const int direction = notch > 0 ? -1 : 1;
+        if (count_ <= visible_) {
+            Move(direction, false);
+            return false;
+        }
+        constexpr int kRows = 3;
+        first_ = std::clamp(first_ + direction * kRows, 0, count_ - visible_);
+        selected_ = std::clamp(selected_, first_, Last() - 1);
+        return true;
+    }
+
     int ListModel::Last() const { return std::min(count_, first_ + visible_); }
 
     void ListModel::Follow() {

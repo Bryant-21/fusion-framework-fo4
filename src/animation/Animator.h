@@ -161,7 +161,7 @@ namespace bridge::anim
     int PitchVariant(std::string_view clipName);
     int WantedPitchVariant(float aimPitch);
 
-    // TESObjectREFR::TalkingSequenceUpdate (FO4 1.10.155 PDB, as FNV): a talking sequence is posed at mouth openness (0..1,
+    // TESObjectREFR::TalkingSequenceUpdate (as FNV): a talking sequence is posed at mouth openness (0..1,
     // the loudest lip phoneme at the voice's playback position) times its length.
     float TalkTime(const kf::Clip& clip, float openness);
     // Its fallback while the voice has no lip data: openness sweeps 0 -> 1 -> 0, each sweep taking the clip's

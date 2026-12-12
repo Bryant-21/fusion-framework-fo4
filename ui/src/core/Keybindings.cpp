@@ -51,6 +51,12 @@ namespace fusionui::keys {
             if (const auto kind = Compare(bindings[i], bindings[j]); kind != Collision::None) result.push_back({i, j, kind});
         return result;
     }
+    std::vector<std::size_t> Rivals(const Snapshot& snapshot, const Binding& candidate) {
+        std::vector<std::size_t> result;
+        for (std::size_t i = 0; i < snapshot.bindings.size(); ++i)
+            if (InContext(snapshot.bindings[i], "Gameplay") && Compare(candidate, snapshot.bindings[i]) != Collision::None) result.push_back(i);
+        return result;
+    }
     nlohmann::json Encode(const std::vector<Binding>& bindings) {
         auto out = nlohmann::json::array();
         for (const auto& b : bindings) out.push_back({{"id", b.id}, {"label", b.label}, {"source", b.source},

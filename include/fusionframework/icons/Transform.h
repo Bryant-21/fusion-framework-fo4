@@ -12,7 +12,7 @@ inline RE::NiTransform ModelSpace()
 }
 
 // FO4 rotates row vectors: NiTransform::operator* maps p to (p R) s + T and a child's world is
-// local.R parent.R (1.10.155 PDB). The pinned CommonLib operators use column vectors, which turns
+// local.R parent.R. The pinned CommonLib operators use column vectors, which turns
 // every rotated node the opposite way.
 inline RE::NiPoint3 Apply(const RE::NiTransform& t, const RE::NiPoint3& p)
 {

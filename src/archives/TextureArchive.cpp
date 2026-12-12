@@ -124,7 +124,7 @@ namespace fusionframework::archives
 	}
 
 	std::vector<std::string> ListArchiveEntries(const std::filesystem::path& archive, std::string_view extension)
-	{
+	try {
 		std::ifstream file(archive, std::ios::binary | std::ios::ate);
 		if (!file) {
 			return {};
@@ -160,6 +160,9 @@ namespace fusionframework::archives
 			}
 		}
 		return matches;
+	} catch (const std::exception&) {
+		// The name table is sized from the header, as Build's is: a damaged offset asks for gigabytes.
+		return {};
 	}
 
 	void TextureArchiveIndex::Build(std::span<const std::filesystem::path> archives)

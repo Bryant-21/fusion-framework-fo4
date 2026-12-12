@@ -76,7 +76,8 @@ namespace fusionui::core::crosshairs {
 
     std::vector<std::pair<std::string, Contours>> ParseShapes(const nlohmann::json& document) {
         std::vector<std::pair<std::string, Contours>> out;
-        if (!document.is_object() || document.value("version", 0) != 1 || !document.contains("shapes") || !document["shapes"].is_object())
+        if (!document.is_object() || !document.contains("version") || document["version"] != 1 || !document.contains("shapes") ||
+            !document["shapes"].is_object())
             return out;
         for (const auto& [key, value] : document["shapes"].items()) {
             if (!ValidKey(key) || !value.is_array()) continue;

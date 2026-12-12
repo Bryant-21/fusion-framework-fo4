@@ -69,7 +69,8 @@ namespace fusionui::modern::w {
     bool Icon(const char* id, const char* glyph, const char* tooltip = nullptr, bool active = false, bool enabled = true);
     bool NavigationItem(const char* id, const char* label, const char* glyph, bool selected, bool* expanded = nullptr);
     bool Switch(const char* label, bool on, bool enabled = true);
-    // A row of joined toggle buttons; returns the index clicked or -1.
+    // A row of joined toggle buttons; returns the index clicked or -1. On a Fusion Settings page, more than three choices
+    // or a row too wide for the page is a dropdown instead.
     int Segmented(const char* id, std::span<const char* const> labels, int current);
     // A hotkey button: press it, then a key. Esc or pad B cancels, Backspace or Delete unbinds (0). `vk` is a
     // Windows virtual-key code; true on the frame it changed. `width` 0 sizes it to the key name.
@@ -88,8 +89,21 @@ namespace fusionui::modern::w {
     void SliderLimits(ImVec2 frameMin, ImVec2 frameMax, const char* minText, const char* maxText, const char* valueText);
     // "‹ 3 / 12 ›"; returns -1, 0 or +1.
     int Pager(const char* id, int page, int pageCount);
+    // On a settings control of a Fusion Settings page (Switch, Segmented, sliders), the page's description strip instead.
     void Tooltip(const char* text);
-    // Hex field with a hue-wheel picker, preset swatches, the HUD colour and Match HUD / Reset buttons; `rgb` is 0..1.
+    // One setting: its name on the left and, up to EndRow, its control on the right. `changed` marks a value that is not the
+    // default. EndRow's `help` shows in the Fusion Settings description strip (elsewhere a tooltip) while the row is
+    // pointed at or holds the controller's focus.
+    void BeginRow(std::string_view label, bool changed = false);
+    void EndRow(std::string_view help = {});
+    // Right after BeginRow: while `live`, a button at the row's right end that puts the setting back. Keeps the room for it
+    // either way, so the control does not move. True when pressed.
+    bool RowReset(bool live, const char* tooltip = nullptr);
+    // A settings page in a window of the mod's own (not a Fusion Settings panel, which the host already wraps): a scrolling
+    // child down to a description strip at the window's bottom. Rows, Segmented and Tooltip inside act as on Fusion Settings.
+    void BeginSettingsPage(const char* id);
+    void EndSettingsPage();
+    // A swatch that opens the shared color picker, preset swatches, the HUD colour and Match HUD / Reset buttons; `rgb` is 0..1.
     // True when it changed this frame. A picker drag changes it every frame: save once the mouse is up.
     bool ColorChooser(const char* id, std::array<float, 3>& rgb, const std::array<float, 3>& fallback, bool offerHud = true);
     // Background opacity and text size sliders for the shared theme::Appearance; every modern app follows

@@ -6,6 +6,8 @@
 #include "styles/common/Menus.h"
 #include "styles/common/CampBuild.h"
 
+#include <algorithm>
+#include <cfloat>
 #include <iostream>
 
 namespace fusionui::screens {
@@ -228,6 +230,31 @@ namespace fusionui::screens::mainmenu {
         if (NativeGameStyle()) return styles::menus::DrawList(list);
         Fallback("Main menu");
         return fusionui::fo76::mainmenu::DrawList(list);
+    }
+
+    namespace {
+        // The pause menu's: its 1920 x 1080 stage fitted to the screen.
+        float PauseScale() {
+            const auto& display = ImGui::GetIO().DisplaySize;
+            return std::min(display.x / fo4::kFo76Stage.w, display.y / fo4::kFo76Stage.h);
+        }
+    }
+
+    float RowHeight() {
+        return (NativeGameStyle() ? styles::menus::RowHeight() : fusionui::fo76::mainmenu::RowHeight()) * PauseScale();
+    }
+
+    void DrawRow(ImVec2 at, float width, const Row& row, bool selected) {
+        // The fo76 bar runs in from the screen edge: here it starts at the list's.
+        ImGui::GetWindowDrawList()->PushClipRect({at.x, -FLT_MAX}, {FLT_MAX, FLT_MAX}, true);
+        fo4::BeginRegion(at, PauseScale(), fo4::kFo76Stage);
+        if (NativeGameStyle()) styles::menus::DrawRow(row, selected, width);
+        else {
+            Fallback("Main menu");
+            fusionui::fo76::mainmenu::DrawRow(row, selected, width);
+        }
+        fo4::EndRegion();
+        ImGui::GetWindowDrawList()->PopClipRect();
     }
 
     SettingsResult DrawSettings(const SettingsPage& page, const fo4::Nav& nav) {

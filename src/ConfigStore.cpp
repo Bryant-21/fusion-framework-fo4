@@ -3,6 +3,9 @@
 
 #include <Windows.h>
 
+#include <algorithm>
+#include <format>
+#include <regex>
 #include <system_error>
 #include <unordered_map>
 
@@ -25,6 +28,39 @@ std::string Describe(DWORD code)
     return std::to_string(code) + ": " + std::system_category().message(static_cast<int>(code));
 }
 
+struct Reported {
+    Problem problem;
+    bool parse = false;
+    bool shown = false;
+};
+std::mutex problemsMutex;
+std::vector<Reported> problems;
+
+void Report(const std::filesystem::path& path, std::string text, bool parse)
+{
+    std::lock_guard lock(problemsMutex);
+    const auto known = std::ranges::find(problems, path, [](const Reported& entry) { return entry.problem.path; });
+    if (known != problems.end() && known->problem.text == text) return;
+    spdlog::error("config: {}", text);
+    if (known != problems.end()) problems.erase(known);
+    problems.push_back({ { path, std::move(text) }, parse, false });
+}
+
+void Clear(const std::filesystem::path& path, bool parseOnly)
+{
+    std::lock_guard lock(problemsMutex);
+    std::erase_if(problems, [&](const Reported& entry) { return entry.problem.path == path && (!parseOnly || entry.parse); });
+}
+
+// toml11 locates the error as "<line> | <text>".
+std::string ParseProblem(const std::filesystem::path& path, std::string_view action, const std::string& error, std::string_view outcome)
+{
+    std::smatch line;
+    const auto where = std::regex_search(error, line, std::regex(R"((\d+) \|)")) ? " on line " + line[1].str() : std::string{};
+    return std::format("{} couldn't {} your settings: {} has an error{}. Fix or delete the file to reset it; {}.",
+                       Utf8(path.stem()), action, Utf8(path.filename()), where, outcome);
+}
+
 // nullopt when the file is missing, and also with `unreadable` set when it is there but could not be read.
 std::optional<std::string> Read(const std::filesystem::path& path, bool& unreadable)
 {
@@ -34,7 +70,7 @@ std::optional<std::string> Read(const std::filesystem::path& path, bool& unreada
         const auto code = GetLastError();
         if (code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND) return std::nullopt;
         unreadable = true;
-        spdlog::error("config: could not open {} (error {})", path.string(), Describe(code));
+        spdlog::error("config: could not open {} (error {})", Utf8(path), Describe(code));
         return std::nullopt;
     }
     std::string text;
@@ -49,7 +85,7 @@ std::optional<std::string> Read(const std::filesystem::path& path, bool& unreada
     CloseHandle(file);
     if (!ok) {
         unreadable = true;
-        spdlog::error("config: could not read {} (error {})", path.string(), Describe(code));
+        spdlog::error("config: could not read {} (error {})", Utf8(path), Describe(code));
         return std::nullopt;
     }
     return text;
@@ -71,7 +107,7 @@ bool WriteFile(const std::filesystem::path& path, std::string_view text)
     temp += L".tmp";
     const HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
-        spdlog::error("config: could not create {} (error {})", temp.string(), Describe(GetLastError()));
+        spdlog::error("config: could not create {} (error {})", Utf8(temp), Describe(GetLastError()));
         return false;
     }
     DWORD written = 0;
@@ -79,12 +115,12 @@ bool WriteFile(const std::filesystem::path& path, std::string_view text)
     const auto code = GetLastError();
     CloseHandle(file);
     if (!ok) {
-        spdlog::error("config: could not write {} (error {})", temp.string(), Describe(code));
+        spdlog::error("config: could not write {} (error {})", Utf8(temp), Describe(code));
         DeleteFileW(temp.c_str());
         return false;
     }
     if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        spdlog::error("config: could not replace {} (error {})", path.string(), Describe(GetLastError()));
+        spdlog::error("config: could not replace {} (error {})", Utf8(path), Describe(GetLastError()));
         DeleteFileW(temp.c_str());
         return false;
     }
@@ -102,8 +138,9 @@ void Store::EnsureCurrent()
 {
     std::call_once(ensured_, [this] {
         std::lock_guard lock(fileMutex_);
-        if (!std::filesystem::exists(path_) && WriteFile(path_, shipped_))
-            spdlog::info("config: wrote default settings to {}", path_.string());
+        std::error_code error;
+        if (!std::filesystem::exists(path_, error) && !error && WriteFile(path_, shipped_))
+            spdlog::info("config: wrote default settings to {}", Utf8(path_));
     });
 }
 
@@ -140,11 +177,31 @@ std::shared_ptr<const Document> Store::LoadShared()
             return known->second.doc;
         }
     }
+    EnsureCurrent();
+    bool unreadable = false;
+    std::optional<std::string> text;
+    {
+        std::lock_guard lock(fileMutex_);
+        text = Read(path_, unreadable);
+    }
+    if (unreadable) {
+        // A file locked at this read keeps the last good parse, unstamped, so it is read again after the window
+        // instead of the defaults being cached under the file's real stamp.
+        std::scoped_lock lock(cacheMutex_, cachesMutex);
+        if (const auto known = caches.find(this); known != caches.end() && generation == cacheGeneration_) {
+            cachedAt_            = now;
+            known->second.stamp = std::nullopt;
+            return known->second.doc;
+        }
+    }
     std::string error;
-    auto doc = Document::TryParse(ReadText(), &error, path_.filename().string());
+    auto doc = Document::TryParse(text.value_or(std::string{ shipped_ }), &error, Utf8(path_.filename()));
     if (!error.empty()) {
-        spdlog::error("config: {} is not valid TOML; using defaults\n{}", path_.string(), error);
+        spdlog::error("config: {} is not valid TOML; using defaults\n{}", Utf8(path_), error);
+        Report(path_, ParseProblem(path_, "read", error, "until then the defaults are used"), true);
         doc = Document::Parse(shipped_, "shipped defaults");
+    } else {
+        Clear(path_, true);
     }
     auto shared = std::make_shared<const Document>(std::move(doc));
     std::scoped_lock lock(cacheMutex_, cachesMutex);
@@ -152,7 +209,7 @@ std::shared_ptr<const Document> Store::LoadShared()
     if (generation == cacheGeneration_) {
         cachedAt_ = now;
         // Stamped before the read, so a write that lands during it is read again next time.
-        caches[this] = { shared, path_, stampError ? std::nullopt : std::optional{ stamp } };
+        caches[this] = { shared, path_, stampError || unreadable ? std::nullopt : std::optional{ stamp } };
     }
     return shared;
 }
@@ -166,21 +223,51 @@ bool Store::Update(const std::function<void(Document&)>& edit)
     // A scanner holding the file can fail the read and let go before the rename; saving the shipped defaults plus
     // this edit then would reset every other setting.
     if (unreadable) {
-        spdlog::error("config: not saving over {}; it could not be read", path_.string());
+        spdlog::error("config: not saving over {}; it could not be read", Utf8(path_));
+        Report(path_, std::format("{} couldn't save your settings: {} could not be read. Close any program using it and check it is not blocked.",
+                                  Utf8(path_.stem()), Utf8(path_.filename())), false);
         return false;
     }
     std::string error;
-    auto doc = Document::TryParse(text.value_or(std::string{ shipped_ }), &error, path_.filename().string());
+    auto doc = Document::TryParse(text.value_or(std::string{ shipped_ }), &error, Utf8(path_.filename()));
     if (!error.empty()) {
-        spdlog::error("config: not saving over {}; fix the TOML error first\n{}", path_.string(), error);
+        spdlog::error("config: not saving over {}; fix the TOML error first\n{}", Utf8(path_), error);
+        Report(path_, ParseProblem(path_, "save", error, "changes are not kept until then"), true);
         return false;
     }
     edit(doc);
-    const bool written = WriteFile(path_, doc.Serialize());
+    std::string serialized;
+    try {
+        serialized = doc.Serialize();
+    } catch (const std::exception& what) {
+        spdlog::error("config: not saving {}; the edited settings could not be written as TOML: {}", Utf8(path_), what.what());
+        return false;
+    }
+    const bool written = WriteFile(path_, serialized);
+    if (written) Clear(path_, false);
+    else Report(path_, std::format("{} couldn't save your settings to {}. Check the file and its folder are not read-only.",
+                                   Utf8(path_.stem()), Utf8(path_)), false);
     std::scoped_lock cacheLock(cacheMutex_, cachesMutex);
     caches.erase(this);
     ++cacheGeneration_;
     return written;
+}
+
+std::vector<Problem> Problems()
+{
+    std::lock_guard lock(problemsMutex);
+    std::vector<Problem> all;
+    for (const auto& entry : problems) all.push_back(entry.problem);
+    return all;
+}
+
+std::vector<Problem> TakeUnshownProblems()
+{
+    std::lock_guard lock(problemsMutex);
+    std::vector<Problem> unshown;
+    for (auto& entry : problems)
+        if (!std::exchange(entry.shown, true)) unshown.push_back(entry.problem);
+    return unshown;
 }
 
 bool Store::Reset()
@@ -188,7 +275,10 @@ bool Store::Reset()
     EnsureCurrent();
     std::lock_guard lock(fileMutex_);
     const bool written = WriteFile(path_, shipped_);
-    if (written) spdlog::info("config: reset {} to its defaults", path_.string());
+    if (written) {
+        spdlog::info("config: reset {} to its defaults", Utf8(path_));
+        Clear(path_, false);
+    }
     std::scoped_lock cacheLock(cacheMutex_, cachesMutex);
     caches.erase(this);
     ++cacheGeneration_;

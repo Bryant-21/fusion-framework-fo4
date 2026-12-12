@@ -316,13 +316,17 @@ namespace fusionui::styles::camp {
         const float modifyX = left + std::min(TextWidth(20, m.buildLabel, true), 150.0F) + 24;
         const float keyX = modifyX + std::min(TextWidth(20, m.modifyLabel, true), 150.0F) + 16;
         Text(left, 16, 20, m.buildLabel, Fade(m.palette.accent, m.modify ? 0.55F : 1.0F), kit::Align::Left, true, 150);
-        Text(modifyX, 16, 20, m.modifyLabel, Fade(m.palette.accent, m.modify ? 1.0F : 0.55F), kit::Align::Left, true, 150);
-        if (m.gamepad && m.modePad != view::kNoPad) common::PadGlyph(kit::Canvas(), At(keyX + 15, 29), Px(11), m.modePad, m.palette.text);
-        else Text(keyX, 17, 16, m.modeKey, m.palette.text);
-        modeClick = interactive && Click({left, 10, keyX - left, 34});
+        if (!m.modifyLabel.empty()) {
+            Text(modifyX, 16, 20, m.modifyLabel, Fade(m.palette.accent, m.modify ? 1.0F : 0.55F), kit::Align::Left, true, 150);
+            if (m.gamepad && m.modePad != view::kNoPad) common::PadGlyph(kit::Canvas(), At(keyX + 15, 29), Px(11), m.modePad, m.palette.text);
+            else Text(keyX, 17, 16, m.modeKey, m.palette.text);
+            modeClick = interactive && Click({left, 10, keyX - left, 34});
+        }
         const bool blueprint = m.blueprintBudget >= 0;
-        Text(640, 15, 14, blueprint ? m.blueprintBudgetLabel : m.budgetLabel, m.palette.text, kit::Align::Center, true, 320);
-        frames::Bar(490, 39, 300, 5, blueprint ? m.blueprintBudget : m.budget, blueprint ? m.palette.blueprint : m.palette.text);
+        if (blueprint || !m.budgetLabel.empty()) {
+            Text(640, 15, 14, blueprint ? m.blueprintBudgetLabel : m.budgetLabel, m.palette.text, kit::Align::Center, true, 320);
+            frames::Bar(490, 39, 300, 5, blueprint ? m.blueprintBudget : m.budget, blueprint ? m.palette.blueprint : m.palette.text);
+        }
         if (!blueprint && m.budgetStored > 0 && m.stats.empty()) {
             const float stored = std::clamp(m.budgetStored, 0.0F, 1.0F);
             Box(790 - 300 * stored, 39, 300 * stored, 5, m.palette.stored);

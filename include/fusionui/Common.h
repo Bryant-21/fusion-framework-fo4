@@ -102,6 +102,9 @@ namespace fusionui::common {
     // is loaded it draws the button's shape: a circle for A/B/X/Y and the sticks, a stadium, a trigger tab or a box with
     // its name.
     void PadGlyph(ImDrawList* list, ImVec2 center, float radius, std::uint32_t padButton, ImU32 ink = IM_COL32(0xFF, 0xFF, 0xCB, 0xFF));
+    // One layer of a shadowed PadGlyph. The art's letter is cut out and keeps its own colours, so a shadow drawn as a second
+    // glyph would show through it: a face button's is a plain disc, the others cast none.
+    void PadGlyphLayer(ImDrawList* list, ImVec2 center, float radius, std::uint32_t padButton, ImU32 ink, bool shadow);
     float PadGlyphWidth(float radius, std::uint32_t padButton);
     bool PadPressed(std::uint32_t padButton);
 

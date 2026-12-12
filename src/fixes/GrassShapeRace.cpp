@@ -73,20 +73,15 @@ void FinishRemoval(std::size_t slot)
 void Drain()
 {
     drainWanted = false;
-    for (int done = 0;; ++done) {
-        std::optional<Book<RE::TESObjectCELL*>::Removal> removal;
-        {
-            const std::scoped_lock guard{ lock };
-            removal = book.NextDrainable();
-        }
-        if (!removal) return;
-        if (done == kRemovalsPerTick) {
-            drainWanted = true;
-            return;
-        }
-        removeOriginal(grassManager, removal->cell);
-        FinishRemoval(removal->slot);
-    }
+    const auto next = [] {
+        const std::scoped_lock guard{ lock };
+        return book.NextDrainable();
+    };
+    const auto run = [](const Book<RE::TESObjectCELL*>::Removal& removal) {
+        removeOriginal(grassManager, removal.cell);
+        FinishRemoval(removal.slot);
+    };
+    if (DrainSome(kRemovalsPerTick, next, run)) drainWanted = true;
 }
 
 // IO threads (AddCellGrassTask) and the main thread (cell attach). Waits only on a removal already running, which

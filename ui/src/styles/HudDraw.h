@@ -6,6 +6,7 @@
 #include "fusionui/fo4/Hud.h"
 #include "fusionui/fo76/Filters.h"
 #include "fusionui/modern/Theme.h"
+#include "core/LineBreak.h"
 #include "core/StyleFonts.h"
 
 #include <cmath>
@@ -161,58 +162,14 @@ namespace fusionui::styles::hudDraw {
         const float alpha = static_cast<float>(color >> IM_COL32_A_SHIFT & 0xFF) / 255;
         fusionui::icons::DrawGame(kit::Canvas(), key, At(x, y), Px(size), color | IM_COL32_A_MASK, alpha);
     }
-    // The Fallout 4 style draws through kit::Text, whose font and advances the shared font's word wrap doesn't know, so a
-    // line of Chinese measured short and ran past its box. This breaks where TextWidth (the drawn width) passes `width`:
-    // at the last space, else between CJK characters (never before their closing punctuation), else anywhere.
-    inline const char* Fo4WrapEnd(float size, float width, bool bold, const char* begin, const char* end) {
-        const auto decode = [](const char* p, const char* last) {
-            const auto byte = static_cast<unsigned char>(*p);
-            const int extra = byte >= 0xF0 ? 3 : byte >= 0xE0 ? 2 : byte >= 0xC0 ? 1 : 0;
-            char32_t code = extra ? byte & (0x3F >> extra) : byte;
-            for (int i = 1; i <= extra && p + i < last; ++i) code = code << 6 | (static_cast<unsigned char>(p[i]) & 0x3F);
-            return code;
-        };
-        const auto wide = [](char32_t code) { return code >= 0x2E80; };
-        const auto closing = [](char32_t code) {
-            return code == 0x3001 || code == 0x3002 || code == 0xFF0C || code == 0xFF0E || code == 0xFF1A || code == 0xFF1B ||
-                   code == 0xFF01 || code == 0xFF1F || code == 0xFF09 || code == 0x300D || code == 0x300F || code == 0x3011;
-        };
-        float drawn = 0;
-        const char* lastBreak = nullptr;
-        bool previousWide = false;
-        for (const char* p = begin; p < end;) {
-            const char* next = p + 1;
-            while (next < end && (static_cast<unsigned char>(*next) & 0xC0) == 0x80) ++next;
-            const char32_t code = decode(p, end);
-            if (p != begin && (*p == ' ' || *p == '\t' || ((wide(code) || previousWide) && !closing(code)))) lastBreak = p;
-            drawn += TextWidth(size, {p, static_cast<std::size_t>(next - p)}, bold);
-            if (drawn > width && p != begin) return lastBreak ? lastBreak : p;
-            previousWide = wide(code);
-            p = next;
-        }
-        return end;
-    }
+    // Measured with TextWidth, the drawn width: the Fallout 4 style draws through kit::Text, whose advances the shared
+    // font's own word wrap doesn't know.
     template <class Line>
     void WrapLines(float size, float width, std::string_view text, bool bold, Line&& line) {
-        auto* font = Font(bold);
-        const auto family = modern::theme::CurrentAppearance().family;
-        const float advance = family == modern::theme::Family::Fallout4 && !gamestyle::LondonType() ? (bold ? 7.484F / 8.038F : 7.413F / 7.892F) : 1;
-        const char* begin = text.data();
-        const char* end = begin + text.size();
-        while (begin < end) {
-            const auto newline = std::find(begin, end, '\n');
-            const char* next = family == modern::theme::Family::Fallout4
-                ? Fo4WrapEnd(size, width, bold, begin, newline)
-                : font->CalcWordWrapPosition(Px(size * core::styles::FontEm(family, bold)), begin, newline, Px(width) / advance);
-            if (next == begin && next != newline) {
-                ++next;
-                while (next < newline && (static_cast<unsigned char>(*next) & 0xC0) == 0x80) ++next;
-            }
-            line(std::string_view{begin, static_cast<std::size_t>(next - begin)});
-            begin = next;
-            while (begin < end && (*begin == ' ' || *begin == '\t' || *begin == '\r')) ++begin;
-            if (begin == newline && begin < end) ++begin;
-        }
+        for (const auto part : core::linebreak::Lines(text, width, [&](const char* a, const char* b) {
+                 return TextWidth(size, {a, static_cast<std::size_t>(b - a)}, bold);
+             }))
+            line(part);
     }
     inline float WrappedHeight(float size, float width, std::string_view text, bool bold = false) {
         int lines = 0;
@@ -252,7 +209,7 @@ namespace fusionui::styles::hudDraw {
             }
             const float glyph = common::PadGlyphWidth(Px(size * 0.6F), run.pad) / Px(1);
             const float cx = x + glyph / 2, cy = y + size * 0.6F;
-            TextShadowed(color, [&](float dx, float dy, ImU32 c) { common::PadGlyph(kit::Canvas(), At(cx + dx, cy + dy), Px(size * 0.6F), run.pad, c); });
+            TextShadowed(color, [&](float dx, float dy, ImU32 c) { common::PadGlyphLayer(kit::Canvas(), At(cx + dx, cy + dy), Px(size * 0.6F), run.pad, c, dx || dy); });
             x += glyph;
         }
     }

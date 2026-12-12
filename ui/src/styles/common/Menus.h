@@ -11,6 +11,9 @@ namespace fusionui::styles::menus {
     void PhotoMode(const screens::PhotoModeView& view);
     std::vector<core::mainmenu::Box> RowBoxes(const screens::mainmenu::List& list);
     screens::mainmenu::ListResult DrawList(const screens::mainmenu::List& list);
+    // screens::mainmenu::DrawRow's pause row: its height on the 1080-line stage, and the row in a region on that stage.
+    float RowHeight();
+    void DrawRow(const screens::mainmenu::Row& row, bool selected, float width);
     screens::mainmenu::SettingsResult DrawSettings(const screens::mainmenu::SettingsPage& page, const fo4::Nav& nav);
     void DrawLoading(const screens::mainmenu::Loading& loading);
     void DrawDeath(const screens::death::Model& model, float alpha);

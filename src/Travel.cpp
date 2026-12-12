@@ -94,12 +94,16 @@ bool Show(std::vector<Destination> found, const std::vector<RE::ObjectRefHandle>
             return;
         }
         const auto button = [&](std::size_t i) { return i < labels.size() ? labels[i].c_str() : nullptr; };
-        manager->Create("", "Where to?", new Callback, RE::WARNING_TYPES::kDefault, button(0), button(1), button(2), button(3));
+        auto* callback = new Callback;
+        manager->Create("", "Where to?", callback, RE::WARNING_TYPES::kDefault, button(0), button(1), button(2), button(3));
         // Create takes four buttons; the menu reads the queued data when it opens, so the rest are appended here.
         if (labels.size() <= 4) return;
         RE::BSAutoWriteLock lock{manager->messageRWLock};
-        if (manager->messages.empty()) return;
-        auto* data = manager->messages.back();
+        auto* data = manager->messages.empty() ? nullptr : manager->messages.back();
+        if (!data || data->callback.get() != callback) {
+            spdlog::warn("travel: the destination box is not the last queued message; only its first four buttons show");
+            return;
+        }
         for (std::size_t i = 4; i < labels.size(); ++i) {
             RE::BSString text;
             text.Set(labels[i].c_str(), 0);

@@ -12,9 +12,12 @@
 #include "archives/ArchiveSettings.h"
 #include "fixes/AutoCalcHealth.h"
 #include "fixes/BSFilePrefetch.h"
+#include "fixes/ClosestLocAlias.h"
 #include "fixes/CollisionMarkerOverlap.h"
+#include "fixes/LegacyTravelArrival.h"
 #include "fixes/CombatAttackLocationFix.h"
 #include "fixes/FixSettings.h"
+#include "fixes/InputDevice.h"
 #include "fixes/GrassShapeRace.h"
 #include "fixes/InteriorCoordinateLimit.h"
 #include "fixes/ObjectCloth.h"
@@ -36,6 +39,7 @@
 #include "origins/Origins.h"
 #include "tes/Progression.h"
 #include "tes/Tes.h"
+#include "game/MenuFramework.h"
 
 extern "C" F4SE::PluginVersionData F4SEPlugin_Version;
 
@@ -81,6 +85,11 @@ void BeforeLoad();
 void AfterLoad();
 }
 
+namespace fusionframework::lefthand {
+// kPreLoadGame / kNewGame: forgets every actor's remembered hands.
+void Reset();
+}
+
 namespace {
 const bool earlyLog = fusionframework::dll_log::Start("FusionFramework");
 const auto progression = fusionframework::tes::progression::CoSave();
@@ -118,6 +127,23 @@ void Load(const F4SE::SerializationInterface* serial)
 
 fusionfixes::Settings fixes;
 
+class DismissSettingsNotice final : public RE::IMessageBoxCallback {
+public:
+    void operator()(std::uint8_t) override {}
+};
+
+// Settings files that failed since the last notice, once each; the Fusion Settings page also lists them while they last.
+void ShowSettingsProblems()
+{
+    std::string text;
+    for (const auto& problem : fusionframework::config::TakeUnshownProblems()) text += (text.empty() ? "" : "\n\n") + problem.text;
+    if (text.empty()) return;
+    F4SE::GetTaskInterface()->AddUITask([text] {
+        if (auto* manager = RE::MessageMenuManager::GetSingleton())
+            manager->Create("", text.c_str(), new DismissSettingsNotice, RE::WARNING_TYPES::kDefault, "OK");
+    });
+}
+
 // Before Main::StartUp starts the streamer threads.
 void InstallSwitchedFixes()
 {
@@ -152,7 +178,10 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fixes.storyConditionScope && !fusionfixes::storyscope::Install())
             spdlog::error("story condition scope unavailable");
         if (fixes.grassShapeRace) fusionfixes::grassrace::Install();
+        if (fixes.inputDeviceSwitch) fusionfixes::inputdevice::Install();
         if (fixes.collisionMarkerOverlap) fusionfixes::markeroverlap::Install();
+        fusionfixes::legacytravel::Install();
+        if (fixes.closestLocAlias) fusionfixes::closestlocalias::Install();
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::alternatestart::InstallIntroRoute();
@@ -169,6 +198,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::origins::Install();
         break;
     case F4SE::MessagingInterface::kNewGame:
+        ShowSettingsProblems();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::BeforeLoad();
         fusionframework::pipboy::AfterLoad();
@@ -179,17 +209,20 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::condition::AfterLoad();
         origins.revert();
         fusionframework::origins::OnGameLoaded();
+        fusionframework::lefthand::Reset();
         break;
     case F4SE::MessagingInterface::kPreLoadGame:
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::BeforeLoad();
         fusionframework::condition::InvalidateSelections();
         fusionframework::condition::BeforeLoad();
+        fusionframework::lefthand::Reset();
         break;
     case F4SE::MessagingInterface::kPreSaveGame:
         fusionframework::networks::OnPreSave();
         break;
     case F4SE::MessagingInterface::kPostLoadGame:
+        ShowSettingsProblems();
         if (message->data) fusionframework::pipboy::AfterLoad();
         if (message->data) fusionframework::modelswap::OnGameLoaded();
         if (message->data) fusionframework::networks::OnGameLoaded();
@@ -229,6 +262,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
     info.log = false;
     F4SE::Init(a_f4se, info);
     fusionframework::dll_log::Open("FusionFramework");
+    fusionui::game::MenuFramework::Install();
     InstallSwitchedFixes();
     fusionframework::languages::Init();
     if (auto* serial = F4SE::GetSerializationInterface()) {

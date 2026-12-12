@@ -120,6 +120,7 @@ namespace fusionui::screens::camp {
         float budget = 0.0F;           // 0..1 built
         float budgetStored = 0.0F;     // 0..1 stored, the meter from the bar's right end
         float blueprintBudget = -1.0F;  // 0..1 while placing a blueprint (replaces the budget bar); < 0 hides
+        // Empty: no budget bar (a build menu with no budget). An empty modifyLabel has no Modify tab or mode key.
         std::string budgetLabel = "BUDGET", storedLabel = "STORED]", blueprintBudgetLabel = "BLUEPRINT BUDGET";
         // Variant count ({1}/{2}), no variants, and none.
         std::string variantCount = "Variants: {1}/{2}", variantNone = "Variants: None", none = "None";

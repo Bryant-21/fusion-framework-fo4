@@ -172,6 +172,7 @@ namespace fusionui::core::wheel {
         case Command::Inspect:
             return facts.inspect && Occupied(facts, state.selected) ? Intent{IntentKind::Inspect, state.selected} : Intent{};
         case Command::Tent: return facts.tent ? Intent{IntentKind::Tent} : Intent{};
+        case Command::Remove: return Occupied(facts, state.selected) ? Intent{IntentKind::Remove, state.selected} : Intent{};
         case Command::LeftHand:
             return state.selected >= 0 && state.selected < kSlots && facts.toLeftHand[static_cast<std::size_t>(state.selected)]
                        ? Intent{IntentKind::LeftHand, state.selected}
@@ -219,11 +220,13 @@ namespace fusionui::core::wheel {
             hints.push_back(Hint::Sort);
         }
         hints.push_back(Hint::Select);
-        hints.push_back(Hint::Use);
+        // Using an equipped item toggles it off (the game's ToggleEquipItem), so the prompt says so.
+        hints.push_back(!state.listOpen && Occupied(facts, state.selected) && facts.equipped[static_cast<std::size_t>(state.selected)] ? Hint::Unequip : Hint::Use);
         if (!state.listOpen && facts.change) hints.push_back(Hint::Change);
         if (!state.listOpen && facts.inspect && Occupied(facts, state.selected)) hints.push_back(repairable ? Hint::InspectRepair : Hint::Inspect);
         if (!state.listOpen && state.selected >= 0 && state.selected < kSlots && facts.toLeftHand[static_cast<std::size_t>(state.selected)])
             hints.push_back(Hint::LeftHand);
+        if (!state.listOpen && Occupied(facts, state.selected)) hints.push_back(Hint::Remove);
         // A visible way back out of the list, so a mouse alone can leave it.
         if (state.listOpen) hints.push_back(Hint::Back);
         return hints;

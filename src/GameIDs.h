@@ -4,7 +4,7 @@
 
 namespace fusionframework::ids {
 namespace LeftHand {
-    // BipedAnim::RemoveBipedWeapon(BIPED_OBJECT, bool queue3DTasks). OG exact_match (fan PDB); AE ida_names70: the callee
+    // BipedAnim::RemoveBipedWeapon(BIPED_OBJECT, bool queue3DTasks). OG exact_match; AE: the callee
     // of AE Actor::RemoveWeapon at OG's spot, with OG's buffered-object loop and RemovePart.
     inline constexpr REL::VariantID RemoveBipedWeapon{ 919473, 2194354 };
     // BGSMod::DetachParentsAddedByNode(NiPointer<NiAVObject>* part, NiNode* root): for each of the part's mod attach
@@ -32,11 +32,11 @@ namespace Explosion {
     inline constexpr REL::VariantID CheckInit3D{ 1166533, 2236681 };
 }
 namespace Origins {
-    // Actor::SetFactionRank(TESFaction*, int8) / RemoveFaction(TESFaction*): OG fan PDB names; AE by the Papyrus natives
+    // Actor::SetFactionRank(TESFaction*, int8) / RemoveFaction(TESFaction*): AE by the Papyrus natives
     // and BGSRefAlias callers (1.11.240 0xC8EE80 / 0xC8FB70, same bodies).
     inline constexpr REL::VariantID SetFactionRank{ 1545897, 2230101 };
     inline constexpr REL::VariantID RemoveFaction{ 862355, 2230115 };
-    // bool Actor::AddSpell / RemoveSpell(SpellItem*): OG fan PDB names; AE 1.11.240 0xCDDA50 / 0xCDDC10, same bodies and callers.
+    // bool Actor::AddSpell / RemoveSpell(SpellItem*): AE 1.11.240 0xCDDA50 / 0xCDDC10, same bodies and callers.
     inline constexpr REL::VariantID AddSpell{ 1433810, 2231252 };
     inline constexpr REL::VariantID RemoveSpell{ 1500183, 2231253 };
 }
@@ -79,9 +79,8 @@ namespace Damage {
     inline constexpr REL::VariantID CollectDamageType{ 308245, 2236870 };
 }
 namespace PrecombineIndex {
-    // BGSCombinedCellGeometryDB::CDX and its BPTree. OG: 1.10.155 PDB bridged to 1.10.163 by
-    // .pdata index; AE matched by callers, callees and layout on 1.11.240. Each OG id resolves only in 1.10.163,
-    // each AE id in 1.11.137-240. Evidence: docs/re/CDX_SHADOW_INDEX.md.
+    // BGSCombinedCellGeometryDB::CDX and its BPTree. AE matched by callers, callees and layout on 1.11.240. Each OG id
+    // resolves only in 1.10.163, each AE id in 1.11.137-240. Evidence: docs/re/CDX_SHADOW_INDEX.md.
     inline constexpr REL::VariantID Register{ 1255135, 2199424 };      // CDX::Register(name, index)
     inline constexpr REL::VariantID BatchRequest{ 321633, 2199283 };   // CDX::BatchRequest
     inline constexpr REL::VariantID PreloadGrid{ 733297, 2199284 };    // CDX::PreloadGrid
@@ -89,11 +88,11 @@ namespace PrecombineIndex {
 }
 // Fusion Fixes (src/fixes); each is byte-verified before patching.
 namespace InteriorCell {
-    // TESObjectCELL::CalcRefCenterPoint's calcMinMaxFunc lambda (1.10.155 PDB); docs/fixes/interior-coordinate-limit.md.
+    // TESObjectCELL::CalcRefCenterPoint's calcMinMaxFunc lambda; docs/fixes/interior-coordinate-limit.md.
     inline constexpr REL::VariantID CalcRefCenterMinMax{ 1486690, 2200549 };
 }
 namespace DenseLand {
-    // 1.10.155 PDB names (redb exact_match on 1.10.163): OG 0x1D0D8C0 / 0x3A2F70 / 0x191E10 / 0x192910 / 0x1CC3430. AE
+    // OG 0x1D0D8C0 / 0x3A2F70 / 0x191E10 / 0x192910 / 0x1CC3430. AE
     // 1.11.240: CreateIndexBuffer 0x181A7C0 (called by CreateGeometry), GetGrassParameters 0x4B9700, CreateGrass 0x33C900
     // and LoadGrassType 0x33D510 (all called by AddCellGrass, as on OG), AddInstances 0x17D6BC0 (redb match).
     inline constexpr REL::VariantID CreateIndexBuffer{ 1071944, 2276871 };
@@ -103,21 +102,27 @@ namespace DenseLand {
     inline constexpr REL::VariantID AddInstances{ 572756, 2275764 };
 }
 namespace GrassRace {
-    // BGSGrassManager / TES (1.10.155 PDB names; OG 0x18FF20 / 0x1915B0 / 0xF5D60, AE 1.11.240 0x33A690 / 0x33BFE0 /
+    // BGSGrassManager / TES (OG 0x18FF20 / 0x1915B0 / 0xF5D60, AE 1.11.240 0x33A690 / 0x33BFE0 /
     // 0x2CE0F0); docs/fixes/grass-shape-race.md.
     inline constexpr REL::VariantID AddCellGrass{ 171173, 2193854 };
     inline constexpr REL::VariantID RemoveCellGrass{ 334567, 2193857 };
     inline constexpr REL::VariantID HandleQueuedLoadedAreaShift{ 431181, 2192025 };
 }
 namespace Patrol {
-    // PatrolActorPackageData (1.10.155 PDB; NG ids by caller on 1.11.240); docs/fixes/patrol-start-at-nearest.md.
+    // PatrolActorPackageData (AE ids by caller on 1.11.240); docs/fixes/patrol-start-at-nearest.md.
     inline constexpr REL::VariantID StartAtNearestPoint{ 720250, 2235059 };
     inline constexpr REL::VariantID SetCurrentReference{ 1172305, 2235058 };
     inline constexpr REL::VariantID GetSpace{ 57718, 2201165 };                 // TESObjectREFR::GetSpace
     inline constexpr REL::VariantID GetPatrolRefCanBeUsedBy{ 17487, 2190441 };  // ExtraDataList
 }
+namespace TravelArrival {
+    // BGSProcedureTravelExecState::ProcessHigh / ProcessMiddleHigh (OG 0x702C70 / 0x703D40, AE 1.11.240 0x7478E0 /
+    // 0x748A70).
+    inline constexpr REL::VariantID ProcessHigh{ 1138895, 2211366 };
+    inline constexpr REL::VariantID ProcessMiddleHigh{ 493714, 2211368 };
+}
 namespace CollisionMarkerOverlap {
-    // vtable slot 0x85 (1.10.155 PDB names; addrlib on 1.10.163 / 1.11.221 / 1.11.240): TESObjectREFR::InitHavok OG 0x402680,
+    // vtable slot 0x85 (addrlib on 1.10.163 / 1.11.221 / 1.11.240): TESObjectREFR::InitHavok OG 0x402680,
     // AE 0x50A120; Actor::InitHavok OG 0xD76000, AE 0xC5F600. docs/fixes/collision-marker-overlap.md.
     inline constexpr REL::VariantID RefrInitHavok{ 1576827, 2201042 };
     inline constexpr REL::VariantID ActorInitHavok{ 1338178, 2229704 };
@@ -166,13 +171,21 @@ namespace ScaleformFastStrings {
     inline constexpr REL::VariantID CreateStringNode{ 1335615, 2290017 };
     inline constexpr REL::VariantID SetInteger{ 577919, 2286610 };
 }
+namespace ClosestLocAlias {
+    // TESQuest::FindLocForAlias: OG 163 0x5dc1e0, AE 221 0x670b70, AE 240 0x670e90.
+    inline constexpr REL::VariantID FindLocForAlias{ 853625, 2207806 };
+    // TESQuest::GetAliasedLoc(aliasID): OG 163 0x5dd0a0, AE 221 0x671d80, AE 240 0x6720a0.
+    inline constexpr REL::VariantID GetAliasedLoc{ 1552479, 2207812 };
+    // The "closest to" location alias lookup, `call rel32` then `mov ecx, [rax+0x70]` (capstone 163/221/240).
+    inline constexpr std::ptrdiff_t kClosestCallOffsetOg = 0x59C;
+    inline constexpr std::ptrdiff_t kClosestCallOffsetAe = 0x7B0;
+}
 namespace ScaleformFirstInit {
     // Main::Swap's first statement calls BSScaleformRenderer::Initialize while the renderer is uninitialised:
     // `call rel32` at +0x24 on 163, 221 and 240 (redb xrefs).
     inline constexpr std::ptrdiff_t kInitializeCallOffset = 0x24;
 }
-// [Archives] (src/archives): redb (1.10.155 PDB names bridged to 163; AE ids from AL, checked on
-// 1.11.221 and 1.11.240). NG 1.10.98x shares the AE ids; its bytes were not checked, the installer's byte gates cover it.
+// [Archives] (src/archives): AE ids checked on 1.11.221 and 1.11.240.
 namespace Archives {
     // BSResource::Archive2::Register: OG 163 0x1b6f6c0, AE 240 0x169c0b0.
     inline constexpr REL::VariantID Register{ 1566228, 2269272 };
@@ -201,7 +214,7 @@ namespace Archives {
 }
 namespace PipboyModel {
     // PlayerCharacter::SetAnimationGraphManagerImpl (OG 1459087, AE 2233263) releases and requests
-    // the role-4 Pip-Boy subgraph into player+0x8C8 with these two calls; same arguments on 1.10.155 and 1.11.240.
+    // the role-4 Pip-Boy subgraph into player+0x8C8 with these two calls; same arguments on AE 1.11.240.
     inline constexpr REL::VariantID RequestAnimationSubGraph{ 185117, 2236382 };  // (Actor, Manager, Role, keywords, priority, handles, ids)
     inline constexpr REL::VariantID ReleaseSubGraph{ 143557, 2236386 };           // (Actor, handles, bool)
 }
@@ -211,8 +224,8 @@ namespace BattleMusic {
     // battle music included (UpdateCombatMusic, its AE copy inlined in UpdateMainThread, LoadGame, Revert). OG 1.10.163
     // 0x2486D40, AE 1.11.240 0x1DEECD0; both are `mov rdx, rcx; lea rcx, [MESource]; jmp Notify`.
     inline constexpr REL::VariantID ProcessMusicEvent{ 1077896, 2300610 };
-    // BGSMusicType* BGSAudio::QBattleMusic(): the battle music default object (BTMS, slot 8). OG 1.10.163 0x82FD60 (PDB
-    // name), AE 1.11.240 0x828FA0 (`DefaultObject(8)`, the call in AE UpdateCombatMusic).
+    // BGSMusicType* BGSAudio::QBattleMusic(): the battle music default object (BTMS, slot 8). OG 1.10.163 0x82FD60,
+    // AE 1.11.240 0x828FA0 (`DefaultObject(8)`, the call in AE UpdateCombatMusic).
     inline constexpr REL::VariantID QBattleMusic{ 172779, 2214787 };
     // BGSAudio::QDeathMusic() (default object 9; OG 0x82FD90, AE 0x828FC0), added by BGSPlayerMusicChanger's
     // BGSActorDeathEvent sink when the player dies, and BGSAudio::QDungeonClearedMusic() (default object 10; OG 0x82FD30,
@@ -228,8 +241,7 @@ namespace LoadScreens {
     inline constexpr REL::VariantID CanDisplay{ 78520, 2204239 };
 }
 namespace ModelSwap {
-    // AE IDs for the two BGSObjectInstanceExtra functions matched by decompile against the
-    // 1.10.155 PDB (QueueData Attach3D, 8-argument LoadAndAttach3D); the rest are redb addrlib.
+    // The two BGSObjectInstanceExtra functions are the QueueData Attach3D and the 8-argument LoadAndAttach3D.
     inline constexpr REL::VariantID LoadAndAttach3D{ 1578610, 2189024 };
     inline constexpr REL::VariantID Attach3D{ 808188, 2189023 };
     inline constexpr REL::VariantID LoadAndAttachAddOn{ 243985, 2194371 };
@@ -254,7 +266,7 @@ namespace Player {
 }
 namespace AnimationBridge {
     inline constexpr REL::ID SystemTimeClock{ 689807, 2234046, 2234046 };
-    // BipedAnim::RemovePart(BIPOBJECT*, bool queue3DTasks): OG 0x1BDF50 exact_match (official PDB name), AE 1.11.240
+    // BipedAnim::RemovePart(BIPOBJECT*, bool queue3DTasks): OG 0x1BDF50 exact_match, AE 1.11.240
     // 0x358AB0 exact_match, same body. For a held WEAP whose 3D hangs from a plain node of the actor it queues a detach
     // of every child of that node (Biped3DDetach), not only the weapon. OG id only in 1.10.163, AE id only in 1.11.x.
     inline constexpr REL::VariantID RemovePart{ 575576, 2194342 };
@@ -271,12 +283,12 @@ namespace AnimationBridge {
     // call at the top of AE GetBindingForClipGeneratorImpl).
     inline constexpr REL::VariantID GetGraphFromContext{ 675502, 2256907 };
     // hkObjectResource* hkSerializeUtil::loadOnHeap(const void*, int, ErrorDetails*, LoadOptions): OG 0x1501130 exact_match
-    // (PDB name ?loadOnHeap@...PEBXH...), AE 0x12940B0 (same class; wraps the buffer in a memory reader, calls the stream form).
+    // (the buffer overload), AE 0x12940B0 (same class; wraps the buffer in a memory reader, calls the stream form).
     inline constexpr REL::VariantID LoadOnHeap{ 1467788, 2256100 };
     // hkbAnimationBindingWithTriggers::hkbAnimationBindingWithTriggers(): OG 0x1878470 exact_match, AE 0x14894E0 callgraph.
     inline constexpr REL::VariantID BindingWithTriggersCtor{ 374483, 2260595 };
     // void BShkbUtils::ConvertAnimationAnnotations(const BSTHashMap<BSFixedString,int>& eventIds, hkbAnimationBindingWithTriggers&,
-    // const char* clip, const char* graph): OG 0x1705430 exact_match (PDB name), AE 1.11.240 0x139A590 (the call after the
+    // const char* clip, const char* graph): OG 0x1705430 exact_match, AE 1.11.240 0x139A590 (the call after the
     // constructor in AE GetBindingForDynamicClipImpl 0x1368A10, same body: annotation tracks at animation +0x28, 24-byte
     // triggers, "Event.payload" split at the dot). Both callers pass BShkbAnimationGraph::pProjectDBData (+0x370) + 0xA8.
     inline constexpr REL::VariantID ConvertAnimationAnnotations{ 1225653, 2258077 };
@@ -329,7 +341,7 @@ namespace AnimationBridge {
     // 0x6AD3E0, the call in AE KillDying. KillImpl's graphless death path calls it (true) before SetMotion(DYNAMIC).
     inline constexpr REL::VariantID NotifyDynamicMovement{ 1134010, 2208695 };
 
-    // void Actor::UpdateMovement_Primary(Actor*, float): OG 0xD7CEB0 (fan_pdb/T1 match of the 1.10.155 PDB body), AE 0xC66910 (the
+    // void Actor::UpdateMovement_Primary(Actor*, float): OG 0xD7CEB0, AE 0xC66910 (the
     // call in AE Actor::UpdateMovement 2229753, same body). It runs MovementControllerNPC::UpdateSmallDelta (vtable slot 7: the
     // path follower's speed and heading) only when GetAnimationGraphManagerImpl returns a graph, so a graphless actor gets no
     // movement and no turn even while its planner has a path.
@@ -350,31 +362,30 @@ namespace AnimationBridge {
     inline constexpr REL::VariantID SetRollRotationSpeed{ 667688, 2232378 };
     inline constexpr REL::VariantID SetHeadingRotationSpeed{ 321930, 2232374 };
 
-    // void CombatBehaviorContextMelee::CalculateAnimationData(CombatBehaviorContextMelee*): OG 1.10.163 0x11665F0 (exact_match 85
-    // of the 1.10.155 PDB body); AE 1.11.240 0xF7D1B0 (AL 2243572, body identical: context +0x38/+0x3C min/max distance, +0x48
+    // void CombatBehaviorContextMelee::CalculateAnimationData(CombatBehaviorContextMelee*): OG 1.10.163 0x11665F0 (exact_match 85);
+    // AE 1.11.240 0xF7D1B0 (AL 2243572, body identical: context +0x38/+0x3C min/max distance, +0x48
     // equipment set, 0x30-byte CombatAttackData, calls 0xCD17D0 = GetAttackArray). Callers on both: StartAttack (+0x38/+0x39) and
     // GatherAttackData. AE prologue checked on the installed exe (mov rax, rsp; mov [rax+8], rcx; push rbp; push rdi).
     inline constexpr REL::VariantID CalculateAnimationData{ 891003, 2243572 };
     // bool Actor::GetAttackArray(const Actor*, BSScrapArray<InteractionUtils::InteractionCombatData>&): OG 1.10.163 0xE00340
     // (exact_match 85); AE 1.11.240 0xCD17D0 (AL 2231105, bsim 65, the call in AE CalculateAnimationData; prologue push rbx/rsi/rdi).
     inline constexpr REL::VariantID GetAttackArray{ 849116, 2231105 };
-    // bool TESIdleManager::HasAction(TESIdleManager*, const TESObjectREFR*, const BGSAction*): OG 1.10.163 0x5AB380 (exact_match 85
-    // of the 1.10.155 PDB body); AE 1.11.240 0x64C1F0 (AL 2207277, bsim 61; decompiles to the same body: GetIdleAnimRoot, then the
+    // bool TESIdleManager::HasAction(TESIdleManager*, const TESObjectREFR*, const BGSAction*): OG 1.10.163 0x5AB380 (exact_match 85);
+    // AE 1.11.240 0x64C1F0 (AL 2207277, bsim 61; decompiles to the same body: GetIdleAnimRoot, then the
     // root overrides, NiFormArray lookup at BGSAction+0x28). Callers: CombatAnimation::CanExecute (both overloads) and
     // Actor::CanUseGunState. Prologues checked on the unpacked exes (mov [rsp+18h]/[rsp+10h], rbx; ...; sub rsp, 50h).
     inline constexpr REL::VariantID HasAction{ 574403, 2207277 };
-    // bool Actor::CanRangedAttack(const Actor*, BGSEquipIndex): OG 1.10.163 0xE00F60 (AL 525124, PDB name, 64 bytes); AE 1.11.240
+    // bool Actor::CanRangedAttack(const Actor*, BGSEquipIndex): OG 1.10.163 0xE00F60 (AL 525124, 64 bytes); AE 1.11.240
     // 0xCD24F0 (AL 2231131, same body: boolFlags +0x43C bit 0x100000, GetAttackState(index) in {0, 13, 17}, IsAttackReady).
     // Callers on both: CombatBehaviorGunFire/GunBurstFire/GunFireCharge/BowAttack::Enter, BGSProcedureUseWeapon::ProcessHigh.
     inline constexpr REL::VariantID CanRangedAttack{ 525124, 2231131 };
     // bool Actor::GetFireLocationOffset(Actor*, BGSEquipIndex, const ActorStance&, const NiPoint2& aimAngles, NiPoint3& offset):
-    // OG 1.10.163 0xE045E0 (AL 210509, PDB name), AE 1.11.240 0xCD61F0 (AL 2231168, same body: EquippedWeaponData::
+    // OG 1.10.163 0xE045E0 (AL 210509), AE 1.11.240 0xCD61F0 (AL 2231168, same body: EquippedWeaponData::
     // GetFireLocationData(stance key), false + zero offset without it). Callers on both: AIProcess::UpdateGunState,
     // Actor::GetCurrentFireLocation, CombatProjectileAimController::CalculateFireLocationOffset.
     inline constexpr REL::VariantID GetFireLocationOffset{ 210509, 2231168 };
 }
-// OG ids resolve to the named 155 PDB functions (exact matches); AE ids come from decompilation and match redb's
-// cross-version class.
+// OG ids are exact matches; AE ids come from decompilation and match redb's cross-version class.
 namespace Bows {
     // STAGGER_MAGNITUDE HitData::CalculateStagger(HitData*, Actor* aggressor, Actor* target). OG exact_match;
     // AE 2236854 is the bsim match whose only caller is HitData::InitializeHitData (AE 2236843), as on OG.
@@ -430,7 +441,7 @@ namespace HandCasting {
     inline constexpr REL::VariantID PlayReleaseSound{ 1013036, 2226340 };
 }
 namespace ChildWorldLod {
-    // BGSTerrainNode::CheckIntersectsLoadedRange (1.10.155 PDB; OG 0x7C5FA0, AE 1.11.221 0x7DABA0, 1.11.240 0x7DAEB0,
+    // BGSTerrainNode::CheckIntersectsLoadedRange (OG 0x7C5FA0, AE 1.11.221 0x7DABA0, 1.11.240 0x7DAEB0,
     // 197 bytes each) clears the node's loaded-range flag 0x4000 unless pManager->pWorld == TES::GetWorldSpace(tes);
     // without that flag BGSTerrainNode::Update never runs UpdateBlockVisibility, the per-cell hide of level-4 object
     // LOD. redb xrefs: `call TES::GetWorldSpace` at +0x1B on all three. Evidence: docs/status/tes.md.
@@ -481,12 +492,12 @@ namespace ClothOffScreen {
 // Music events go through BattleMusic::ProcessMusicEvent, as vanilla's do.
 namespace MusicContinuity {
     // BGSPlayerMusicChanger's BSTEventSink<BGSActorCellEvent> vtable. CommonLib only carries AE ids;
-    // OG is the 1.10.155 PDB ??_7 RVA 0x2D33EE8 (unchanged on 163), AE resolves 1.11.137-240.
+    // OG RVA 0x2D33EE8, AE resolves 1.11.137-240.
     inline constexpr REL::VariantID PlayerMusicChangerCellSinkVtable{ 1116857, 4824099 };
-    // BGSPlayerMusicChanger::ProcessEvent(const BGSActorCellEvent&, ...), that vtable's slot 1: OG 1.10.163 0xE8FF20
-    // (1.10.155 PDB 0xE8FF10), AE 1.11.221 0xD4CC70 / 1.11.240 0xD4D000.
+    // BGSPlayerMusicChanger::ProcessEvent(const BGSActorCellEvent&, ...), that vtable's slot 1: OG 1.10.163 0xE8FF20,
+    // AE 1.11.221 0xD4CC70 / 1.11.240 0xD4D000.
     inline constexpr REL::VariantID ProcessCellEvent{ 683186, 2232681 };
-    // ?GetMusicType@TESObjectCELL@@: OG 1.10.155 0x3B50E0 bridged +0x10; AE 1.11.221 0x4CAEA0.
+    // TESObjectCELL::GetMusicType: OG 1.10.163 0x3B50F0; AE 1.11.221 0x4CAEA0.
     inline constexpr REL::VariantID CellGetMusicType{ 445431, 2200270 };
 }
 namespace CombatInventory {
@@ -498,10 +509,33 @@ namespace CombatInventory {
     inline constexpr REL::VariantID AddRangedWeapon{ 179476, 2238360 };
 }
 namespace Workbench {
-    // ?BuildSharedContainer@WorkbenchMenuBase@@IEAAXXZ; OG from the 1.10.155 PDB (+0x10 on 163), AE by call-sequence match.
+    // WorkbenchMenuBase::BuildSharedContainer(); AE by call-sequence match.
     inline constexpr REL::VariantID BuildSharedContainer{ 589226, 2224943 };
-    // ?AddItem@BGSInventoryList@@QEAAXAEBVBGSInventoryItem@@@Z, CopyInventoryList's per-item call. OG 155 PDB
-    // 0x1AB9F0 (163 0x1ABA00); AE by bsim, 1.11.240 0x34DAF0, same body and called by CopyInventoryList.
+    // BGSInventoryList::AddItem(const BGSInventoryItem&), CopyInventoryList's per-item call. OG 1.10.163
+    // 0x1ABA00; AE by bsim, 1.11.240 0x34DAF0, same body and called by CopyInventoryList.
     inline constexpr REL::VariantID AddInventoryItem{ 29892, 2194161 };
+}
+namespace InventoryPreview {
+// Inventory3DManager's constructor/destructor.
+inline constexpr REL::VariantID Construct{ 544927, 2249082 };
+inline constexpr REL::VariantID Destroy{ 1035292, 2249083 };
+// Inventory3DManager::RotateModel(const NiPoint2&).
+inline constexpr REL::VariantID RotateModel{ 1210026, 2249111 };
+// nsInventory3DManager::CalcWorldBound(NiAVObject*, NiBound&).
+inline constexpr REL::VariantID CalcWorldBound{ 780608, 2249129 };
+// Inventory3DManager::SetupItemForDisplay's bound pass: the lambda it hands BSVisit::TraverseScenegraphGeometries
+// (OG 1.10.163 0x128F200, AE 1.11.240 0x1062410).
+inline constexpr REL::VariantID SetupBoundGeometry{ 591076, 2249154 };
+// The node walks of CalcWorldBound and SetupItemForDisplay, each with two BSstristr calls on the node's name.
+// OG 1.10.163 0x128EC60 / 0x128F020 are the walks' lambdas; AE 1.11.240 0x1061C80 / 0x1061B20 inline them.
+inline constexpr REL::VariantID CalcWorldBoundNodes{ 659887, 2249135 };
+inline constexpr REL::VariantID SetupNodes{ 86370, 2249134 };
+inline constexpr std::array<std::ptrdiff_t, 2> kNameSearchOg{ 0x66, 0x83 }, kNameSearchAe{ 0x79, 0x96 };
+inline constexpr REL::VariantID BSstristr{ 543589, 2189280 };
+// VatsEffectControl::AddTarget(const BSTSmartPointer<VatsEffectTarget>&), VatsEffectTarget's destructor and the
+// control's targets (a BSTArray).
+inline constexpr REL::VariantID VatsAddTarget{ 126855, 2194806 };
+inline constexpr REL::VariantID VatsTargetDestroy{ 1073050, 2194797 };
+inline constexpr REL::VariantID VatsTargets{ 385501, 0, 4797095 };
 }
 }

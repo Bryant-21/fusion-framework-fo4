@@ -1,5 +1,6 @@
 #pragma once
 #include "styles/Controls.h"
+#include "fusionui/UiColors.h"
 #include "styles/HudDraw.h"
 #include "core/FrameBacking.h"
 #include "fusionui/fo76/Theme.h"
@@ -21,7 +22,7 @@ namespace fusionui::styles::frames {
 
     // FO4's shaded background (core::framebacking::Fo4Shade) of `ink`; nothing in the other families.
     inline void Fo4Shaded(float x, float y, float width, float height, ImU32 ink) {
-        if (modern::theme::CurrentAppearance().family == Family::Fallout4) Box(x, y, width, height, core::framebacking::Fo4Shade(ink));
+        if (modern::theme::CurrentAppearance().family == Family::Fallout4) Box(x, y, width, height, modern::theme::SchemeFill(core::framebacking::Fo4Shade(ink)));
     }
 
     // FO3 / FNV menus sit on Interface\Shared\Background\solid_black.dds stretched past their brackets: a dark backing whose
@@ -64,25 +65,28 @@ namespace fusionui::styles::frames {
         }
     }
 
-    // Panel's backing alone, without its frame. `fo4Shade`: the vanilla clip has the shaded background behind this panel
-    // (FO4 only).
-    inline void PanelBacking(float x, float y, float width, float height, ImU32 ink, bool fo4Shade = false) {
-        // A backing casts no halo: haloed, a box drawn inside Shadowed came out far darker than the same box in a menu.
-        if (CurrentHaloPass() == HaloPass::Halo) return;
+    // Panel's backing colour. `fo4Shade`: the vanilla clip has the shaded background behind this panel (FO4 only).
+    inline ImU32 PanelFill(ImU32 ink, bool fo4Shade = false) {
         const auto family = modern::theme::CurrentAppearance().family;
-        if (family == Family::Fallout76) {
-            Box(x, y, width, height, Fade(modern::theme::Backdrop(fo76::theme::MenuPanel), static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255));
-            return;
-        }
+        const float alpha = static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255;
+        if (family == Family::Fallout76) return Fade(modern::theme::Backdrop(fo76::theme::MenuPanel), alpha);
         const bool skyrim = family == Family::Skyrim, classic = ClassicFrame();
         // FO3 / FNV: a neutral dark grey whatever the HUD colour, as dark as measured under a vanilla dialogue list.
         const int glassAlpha = family == Family::Starfield ? 225 : skyrim ? 190 : classic ? 170 : 115;
-        const int fillAlpha = core::framebacking::PanelFillAlpha(family, glassAlpha);
-        if (fo4Shade) Fo4Shaded(x, y, width, height, ink);
+        const bool picked = uicolors::Picked(uicolors::Role::Background) != 0;
+        const int fillAlpha = picked ? glassAlpha : core::framebacking::PanelFillAlpha(family, glassAlpha);
+        if (fillAlpha == 0) return fo4Shade ? modern::theme::SchemeFill(core::framebacking::Fo4Shade(ink)) : 0;
         const auto glass = family == Family::Starfield ? IM_COL32(16, 27, 39, fillAlpha) : classic ? IM_COL32(13, 13, 13, fillAlpha) : IM_COL32(0, 0, 0, fillAlpha);
-        const auto backing = Fade(modern::theme::Backdrop(glass), static_cast<float>(ink >> IM_COL32_A_SHIFT) / 255);
-        if (fillAlpha > 0 && classic) core::framebacking::ClassicBacking(kit::Canvas(), At(x, y), At(x + width, y + height), backing, Px(1));
-        else if (fillAlpha > 0) Box(x, y, width, height, backing);
+        return Fade(modern::theme::Backdrop(glass), alpha);
+    }
+
+    // Panel's backing alone, without its frame.
+    inline void PanelBacking(float x, float y, float width, float height, ImU32 ink, bool fo4Shade = false) {
+        // A backing casts no halo: haloed, a box drawn inside Shadowed came out far darker than the same box in a menu.
+        if (CurrentHaloPass() == HaloPass::Halo) return;
+        const auto backing = PanelFill(ink, fo4Shade);
+        if (ClassicFrame()) core::framebacking::ClassicBacking(kit::Canvas(), At(x, y), At(x + width, y + height), backing, Px(1));
+        else Box(x, y, width, height, backing);
     }
 
     inline void Panel(float x, float y, float width, float height, ImU32 ink, bool fo4Shade = false) {
@@ -117,7 +121,8 @@ namespace fusionui::styles::frames {
     inline std::string Caption(std::string text) {
         const auto family = modern::theme::CurrentAppearance().family;
         if (family == Family::Starfield || family == Family::Fallout76)
-            std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            for (auto& c : text)  // ASCII only: std::toupper follows a C locale another plugin may set to a code page
+                if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
         return text;
     }
 
@@ -170,6 +175,7 @@ namespace fusionui::styles::frames {
     // A selected row's highlight in the current family; draw its text in OnHighlight(ink). A faded ink (a hover, a dim
     // row) fades the highlight.
     inline void Highlight(controls::Rect box, ImU32 ink) {
+        ink = uicolors::HighlightInk(ink);
         const auto family = modern::theme::CurrentAppearance().family;
         if (family == Family::Fallout4) Box(box.x, box.y, box.width, box.height, ink);
         else if (family == Family::Fallout76) {
@@ -195,7 +201,9 @@ namespace fusionui::styles::frames {
     // dark text-on-gold. Other families keep the ink.
     inline ImU32 OnHighlight(ImU32 ink) {
         const auto family = modern::theme::CurrentAppearance().family;
-        return family == Family::Fallout4 ? IM_COL32_BLACK : family == Family::Fallout76 ? fo76::theme::DarkOnGold : ink;
+        if (family != Family::Fallout4 && family != Family::Fallout76) return ink;
+        const ImU32 dark = family == Family::Fallout4 ? IM_COL32_BLACK : fo76::theme::DarkOnGold;
+        return family == Family::Fallout4 && uicolors::HighlightInk(ink) == ink ? dark : uicolors::OnHighlight(dark);
     }
 
     inline void Bar(float x, float y, float width, float height, float fill, ImU32 ink) {

@@ -41,7 +41,7 @@ namespace fusionui::fo76 {
                std::string_view rightKey = "C)", const screens::TabKeys& keys = {});
     float ItemCard(const Item& item, float centerX, float bottom, CardLook look = CardLook::Trade);
     // Lines longer than `maxWidth` wrap.
-    void EffectLines(std::span<const Effect> effects, float centerX, float bottom, float maxWidth = 100000.0F);
+    float EffectLines(std::span<const Effect> effects, float centerX, float bottom, float maxWidth = 100000.0F);
     TradeResult TradeMenu(const TradeView& view, const Nav& nav);
     int InspectCard(const Item& item, std::span<const Hint> hints);
     void WorkbenchItems(const fusionui::screens::WorkbenchList& list);

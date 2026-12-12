@@ -22,6 +22,9 @@ namespace fusionui::fo76::mainmenu {
     using fusionui::screens::mainmenu::Loading;
     std::vector<core::mainmenu::Box> RowBoxes(const List& list);
     ListResult DrawList(const List& list);
+    // screens::mainmenu::DrawRow's pause row, in stage units from the list's left edge.
+    float RowHeight();
+    void DrawRow(const Row& row, bool selected, float width);
     SettingsResult DrawSettings(const SettingsPage& page, const fo4::Nav& nav);
     void DrawLoading(const Loading& loading);
 }

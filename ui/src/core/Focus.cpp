@@ -33,6 +33,7 @@ namespace fusionui::core {
     bool FocusArbiter::OpenOver(std::uint32_t id) {
         auto* e = Find(id);
         if (!e || e->kind == ClientKind::Overlay || focused_ == 0 || focused_ == id) return Open(id);
+        std::erase(below_, id);
         below_.push_back(focused_);
         e->open = true;
         focused_ = id;

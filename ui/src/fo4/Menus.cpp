@@ -1,4 +1,5 @@
 #include "fusionui/fo4/Style.h"
+#include "fusionui/UiColors.h"
 
 #include <algorithm>
 #include <format>
@@ -48,11 +49,11 @@ namespace fusionui::fo4 {
             const float edge = g.pointsRight ? g.bodyX1 : g.bodyX0;
             const float farEnd = g.pointsRight ? g.bodyX0 : g.bodyX1;
             auto* list = Canvas();
-            list->AddRectFilled(Stage(std::min(edge, farEnd), top), Stage(std::max(edge, farEnd), bottom), Fg());
-            list->AddTriangleFilled(Stage(edge, top), Stage(edge + dir * core::selection::kPoint, mid), Stage(edge, bottom), Fg());
+            list->AddRectFilled(Stage(std::min(edge, farEnd), top), Stage(std::max(edge, farEnd), bottom), uicolors::HighlightInk(Fg()));
+            list->AddTriangleFilled(Stage(edge, top), Stage(edge + dir * core::selection::kPoint, mid), Stage(edge, bottom), uicolors::HighlightInk(Fg()));
             const auto chevron = core::selection::ChevronStroke(edge, dir, top, bottom);
             for (const auto& p : chevron.points) list->PathLineTo(Stage(p.x, p.y));
-            list->PathStroke(Fg(), ImDrawFlags_None, Px(chevron.thickness));
+            list->PathStroke(uicolors::HighlightInk(Fg()), ImDrawFlags_None, Px(chevron.thickness));
         }
 
         std::string ItemText(const Item& item) {
@@ -88,14 +89,11 @@ namespace fusionui::fo4 {
             if (nav.dy != 0) model.Move(nav.dy, false);
             if (nav.accept && model.Selected() >= 0) result.activated = model.Selected();
         }
-        if (Hovered(g.frameX0, g.topBar, g.frameX1, g.bottomBar)) {
-            const float wheel = ImGui::GetIO().MouseWheel;
-            if (wheel != 0.0F) model.Move(wheel > 0 ? -1 : 1, false);
-        }
+        const bool scrolled = Hovered(g.frameX0, g.topBar, g.frameX1, g.bottomBar) && model.Wheel(ImGui::GetIO().MouseWheel);
         for (int i = model.First(); i < model.Last(); ++i) {
             const float rowY = g.firstRow + static_cast<float>(i - model.First()) * g.pitch;
             if (Hovered(g.bodyX0, rowY + g.bodyDy, g.bodyX1, rowY + g.bodyDy + g.bodyH)) {
-                if (MouseMoved()) model.Select(i);
+                if (scrolled || MouseMoved()) model.Select(i);
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
                     model.Select(i);
                     result.activated = i;
@@ -108,7 +106,7 @@ namespace fusionui::fo4 {
             // Only the focused panel shows its selection, as in FO4.
             const bool selected = focused && i == model.Selected();
             if (selected) SelectionBar(g, rowY);
-            const ImU32 ink = selected ? Black : Fg(item.disabled ? 0.5F : 1.0F);
+            const ImU32 ink = selected ? uicolors::OnHighlight(Black) : Fg(item.disabled ? 0.5F : 1.0F);
             const auto text = ItemText(item);
             Text(g.textX, rowY + g.textDy, 18.0F, text, ink, false, 0.5F);
             if (item.equipped) Rect(g.textX - 17.25F, rowY + g.bodyDy + 9.25F, g.textX - 9.25F, rowY + g.bodyDy + 17.25F, ink);
@@ -165,8 +163,8 @@ namespace fusionui::fo4 {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) activated = i;
             }
             const bool selected = i == model.Selected();
-            if (selected) Rect(kX, y, kX + kW, y + kH, Fg());
-            Text(kX + 14.0F, y + 4.6F, 19.0F, options[static_cast<std::size_t>(i)], selected ? Black : Fg(), false, 0.1F);
+            if (selected) Rect(kX, y, kX + kW, y + kH, uicolors::HighlightInk(Fg()));
+            Text(kX + 14.0F, y + 4.6F, 19.0F, options[static_cast<std::size_t>(i)], selected ? uicolors::OnHighlight(Black) : Fg(), false, 0.1F);
         }
         return activated;
     }
@@ -178,8 +176,8 @@ namespace fusionui::fo4 {
         // Returns the control origin (row x + 210, row y - 1).
         ImVec2 SettingRow(int row, std::string_view label, bool selected) {
             const float y = RowTop(row);
-            if (selected) Rect(kRowX, y, kRowX + kRowW, y + kRowH, Fg());
-            Text(kRowX + 14.0F, y + 3.0F, 19.0F, label, selected ? Black : Fg(), false, 0.2F);
+            if (selected) Rect(kRowX, y, kRowX + kRowW, y + kRowH, uicolors::HighlightInk(Fg()));
+            Text(kRowX + 14.0F, y + 3.0F, 19.0F, label, selected ? uicolors::OnHighlight(Black) : Fg(), false, 0.2F);
             return {kRowX + 210.0F, y - 1.0F};
         }
 
@@ -198,7 +196,7 @@ namespace fusionui::fo4 {
 
     bool SettingSlider(int row, std::string_view label, float& value, bool selected, const Nav& nav, float step) {
         const auto c = SettingRow(row, label, selected);
-        const ImU32 ink = selected ? Black : Fg();
+        const ImU32 ink = selected ? uicolors::OnHighlight(Black) : Fg();
         const float trackX = c.x + 3.0F, trackY = c.y + 9.05F, trackW = 108.7F, trackH = 11.5F;
         const float before = value;
         if (selected && nav.dx != 0) value += static_cast<float>(nav.dx) * step;
@@ -222,7 +220,7 @@ namespace fusionui::fo4 {
         const float y = RowTop(row);
         bool changed = (selected && (nav.dx != 0 || nav.accept)) || Clicked(kRowX, y, kRowX + kRowW, y + kRowH);
         if (changed) on = !on;
-        Text(c.x + 56.25F, c.y + 5.85F, 19.0F, on ? "ON" : "OFF", selected ? Black : Fg(), false, -0.5F, Align::Center);
+        Text(c.x + 56.25F, c.y + 5.85F, 19.0F, on ? "ON" : "OFF", selected ? uicolors::OnHighlight(Black) : Fg(), false, -0.5F, Align::Center);
         return changed;
     }
 
@@ -230,7 +228,7 @@ namespace fusionui::fo4 {
                         const Nav& nav) {
         if (values.empty()) return false;
         const auto c = SettingRow(row, label, selected);
-        const ImU32 ink = selected ? Black : Fg();
+        const ImU32 ink = selected ? uicolors::OnHighlight(Black) : Fg();
         const int count = static_cast<int>(values.size());
         const int before = index;
         const std::string_view text = values[static_cast<std::size_t>(std::clamp(index, 0, count - 1))];

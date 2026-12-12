@@ -62,6 +62,9 @@ struct Pool {
 
     std::vector<std::uint32_t> pending;
     bool                       reconcile_queued = false;
+
+    // False until this load seeded the home: diffing a member against an unseeded (empty) shared state empties it.
+    bool live = false;
 };
 
 class Context {
@@ -134,6 +137,9 @@ Pool* pool_for_base(const RE::TESBoundObject* base, bool player_built)
         return nullptr;
     }
     for (auto& pool : Context::get().pools) {
+        if (!pool.live) {
+            continue;
+        }
         if (contains(pool.anywhere, cont) || contains(pool.workshops, cont)) {
             return &pool;
         }
@@ -155,7 +161,7 @@ Pool* pool_for_ref(const RE::TESObjectREFR* ref)
     }
     // A home reference is matched by id, not base: a catalog may name any reference as a home.
     for (auto& pool : Context::get().pools) {
-        if (pool.home_id && ref->GetFormID() == pool.home_id) {
+        if (pool.live && ref->GetFormID() == pool.home_id) {
             return &pool;
         }
     }
@@ -387,36 +393,60 @@ bool bounce_over_limit(const Pool& pool, RE::TESObjectREFR* ref, const StackMap&
         return false;
     }
 
-    WeightMap weights;
-    snapshot(ref, &weights);
-    double weight = network_weight(pool, ref, weights);
+    WeightMap      weights;
+    const auto     live   = snapshot(ref, &weights);
+    double         weight = network_weight(pool, ref, weights);
 
     // Withdrawals made in the same pass free their room before any deposit is weighed.
-    std::vector<Deposit>       deposits;
-    std::vector<std::uint32_t> bases;
+    std::vector<Deposit>  deposits;
+    std::vector<StackKey> keys;
     for (const auto& [key, count] : delta) {
         const double unit = unit_weight(weights, key);
         if (count < 0) {
             weight += static_cast<double>(count) * unit;
         } else {
             deposits.push_back({ unit, count });
-            bases.push_back(key.base);
+            keys.push_back(key);
         }
     }
     const auto fit = FitDeposits(weight, limit, deposits);
+
+    StackMap refused;
+    for (std::size_t i = 0; i < deposits.size(); ++i) {
+        if (deposits[i].count > fit[i]) {
+            refused[keys[i]] += deposits[i].count - fit[i];
+        }
+    }
 
     auto* player  = RE::PlayerCharacter::GetSingleton();
     bool  bounced = false;
 
     SyncGuard guard;
-    for (std::size_t i = 0; i < deposits.size(); ++i) {
-        const auto refused = deposits[i].count - fit[i];
-        auto*      form    = refused > 0 ? RE::TESForm::GetFormByID(bases[i]) : nullptr;
-        auto*      bound   = form ? form->As<RE::TESBoundObject>() : nullptr;
+    std::uint32_t done = 0;
+    for (const auto& [key, count] : refused) {
+        if (key.base == done) {
+            continue;
+        }
+        done        = key.base;
+        auto* form  = RE::TESForm::GetFormByID(key.base);
+        auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
         if (!bound) {
             continue;
         }
-        remove_count(ref, bound, refused, player);
+        // The refusal was weighed per variant, but RemoveItem takes whichever stack of the base it reaches first; with
+        // several variants here the base is torn down and replayed, and the refused variants go back as themselves.
+        if (variant_count(live, key.base) > 1) {
+            remove_count(ref, bound, base_total(live, key.base));
+            for (const auto& [kept, held] : entries_for_base(live, key.base)) {
+                const auto it = refused.find(kept);
+                add_stack(ref, bound, kept.extra, static_cast<std::int32_t>(held - (it != refused.end() ? it->second : 0)));
+            }
+            for (const auto& [back, returned] : entries_for_base(refused, key.base)) {
+                add_stack(player, bound, back.extra, static_cast<std::int32_t>(returned));
+            }
+        } else {
+            remove_count(ref, bound, count, player);
+        }
         bounced = true;
     }
     if (bounced) {
@@ -486,7 +516,7 @@ struct EngineWorld {
 
 void run_reconcile(Pool& pool, std::span<const std::uint32_t> triggers)
 {
-    if (!Context::get().seeded) {
+    if (!Context::get().seeded || !pool.live) {
         return;
     }
     EngineWorld world{ pool };
@@ -822,6 +852,10 @@ std::optional<std::uint32_t> Add(Network network)
         spdlog::error("networks: {} has no home; network off", network.name ? network.name : "(unnamed)");
         return std::nullopt;
     }
+    if (!RE::TESForm::GetFormByID<RE::TESObjectREFR>(network.home)) {
+        spdlog::error("networks[{}]: home {:08X} is not a loaded reference; network off", network.name, network.home);
+        return std::nullopt;
+    }
     if (!install_sinks()) {
         return std::nullopt;
     }
@@ -857,6 +891,7 @@ void OnGameLoaded()
         pool.mirror = {};
         pool.pending.clear();
         pool.reconcile_queued = false;
+        pool.live             = false;
 
         auto* home = RE::TESForm::GetFormByID<RE::TESObjectREFR>(pool.home_id);
         if (!home) {
@@ -870,6 +905,7 @@ void OnGameLoaded()
         pool.mirror.shared                 = snapshot(home);
         pool.mirror.last_known[pool.home_id] = pool.mirror.shared;
         pool.mirror.mirrored[pool.home_id]   = pool.mirror.version;
+        pool.live                            = true;
 
         spdlog::info("networks[{}]: seeded {} stack(s) from home {:08X}", pool.name,
                      pool.mirror.shared.size(), pool.home_id);

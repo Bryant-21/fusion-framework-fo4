@@ -28,6 +28,9 @@ namespace fusionui::client {
             context_->HSGetShader(&hull_.shader, hull_.classes.data(), &hull_.count);
             context_->DSGetShader(&domain_.shader, domain_.classes.data(), &domain_.count);
             context_->CSGetShader(&compute_.shader, compute_.classes.data(), &compute_.count);
+            context_->PSGetConstantBuffers(0, 1, &pixelConstants_);
+            context_->PSGetShaderResources(1, 1, &pixelView_);
+            context_->PSGetSamplers(1, 1, &pixelSampler_);
         }
 
         D3D11State(const D3D11State&) = delete;
@@ -43,9 +46,16 @@ namespace fusionui::client {
             context_->HSSetShader(hull_.shader, hull_.classes.data(), hull_.count);
             context_->DSSetShader(domain_.shader, domain_.classes.data(), domain_.count);
             context_->CSSetShader(compute_.shader, compute_.classes.data(), compute_.count);
+            // Our draw callbacks (kit/ImageModes) bind these and ImGui's own backup leaves them out.
+            context_->PSSetConstantBuffers(0, 1, &pixelConstants_);
+            context_->PSSetShaderResources(1, 1, &pixelView_);
+            context_->PSSetSamplers(1, 1, &pixelSampler_);
             for (auto* target : targets_) if (target) target->Release();
             for (auto* unordered : unordered_) if (unordered) unordered->Release();
             if (depth_) depth_->Release();
+            if (pixelConstants_) pixelConstants_->Release();
+            if (pixelView_) pixelView_->Release();
+            if (pixelSampler_) pixelSampler_->Release();
         }
 
     private:
@@ -53,6 +63,9 @@ namespace fusionui::client {
         std::array<ID3D11RenderTargetView*, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT> targets_{};
         std::array<ID3D11UnorderedAccessView*, D3D11_1_UAV_SLOT_COUNT> unordered_{};
         ID3D11DepthStencilView* depth_{};
+        ID3D11Buffer* pixelConstants_{};
+        ID3D11ShaderResourceView* pixelView_{};
+        ID3D11SamplerState* pixelSampler_{};
         UINT targetCount_{}, unorderedCount_{};
         ShaderBinding<ID3D11HullShader> hull_;
         ShaderBinding<ID3D11DomainShader> domain_;

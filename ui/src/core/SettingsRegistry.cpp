@@ -1,6 +1,7 @@
 #include "core/SettingsRegistry.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <tuple>
 #include <cstddef>
@@ -47,7 +48,8 @@ namespace fusionui::core {
             return text;
         };
         const auto rank = [](const Panel& panel) {
-            return panel.category == "BACUP" ? 0 : panel.category == "Fusion" ? 1 : panel.category == "Bryant21" ? 2 : panel.category == "Script Extender" ? 3 : 4;
+            return panel.category == "BACUP" ? 0 : panel.category == "Fusion" ? 1 : panel.category == "Fusion Setup" ? 2 :
+                   panel.category == "Bryant21" ? 3 : panel.category == "Script Extender" ? 4 : 5;
         };
         const auto first = std::ranges::min_element(panels_, [&](const Panel& a, const Panel& b) {
             return std::tuple(rank(a), lower(a.category), lower(a.label)) < std::tuple(rank(b), lower(b.category), lower(b.label));
@@ -95,6 +97,12 @@ namespace fusionui::core {
             return words;
         }
 
+        bool Filler(std::string_view word) {
+            static constexpr std::array<std::string_view, 18> kWords{"hide", "show", "turn", "off", "on", "disable", "enable", "remove", "change",
+                                                                     "set", "how", "to", "the", "my", "in", "of", "a", "option"};
+            return std::ranges::any_of(kWords, [&](std::string_view w) { return w.size() == word.size() && ContainsFolded(word, w); });
+        }
+
         void Copy(char (&out)[128], std::string_view text) {
             const auto size = std::min(text.size(), sizeof(out) - 1);
             std::ranges::copy(text.substr(0, size), out);
@@ -112,7 +120,7 @@ namespace fusionui::core {
     }
 
     std::uint32_t SettingsRegistry::Search(std::string_view query, FUSIONUI_SettingsHit* out, std::uint32_t capacity) const {
-        const auto words = Words(query);
+        auto words = Words(query);
         if (words.empty()) return 0;
         struct Ranked {
             int rank;
@@ -126,11 +134,16 @@ namespace fusionui::core {
         const auto rank = [&](std::string_view label) {
             return StartsFolded(label, words.front()) ? 1 : ContainsFolded(label, query) ? 2 : all(label) ? 3 : 4;
         };
-        for (const auto& panel : panels_)
-            if (all(panel.label)) ranked.push_back({0, panel.id, panel.label, {}, {}});
-        for (const auto& entry : index_)
-            if (all(entry.label + ' ' + entry.section + ' ' + entry.help))
-                ranked.push_back({rank(entry.label), entry.id, entry.label, entry.section, entry.page});
+        const auto find = [&] {
+            for (const auto& panel : panels_)
+                if (all(panel.label)) ranked.push_back({0, panel.id, panel.label, {}, {}});
+            for (const auto& entry : index_)
+                if (all(entry.label + ' ' + entry.section + ' ' + entry.help))
+                    ranked.push_back({rank(entry.label), entry.id, entry.label, entry.section, entry.page});
+        };
+        find();
+        // "turn off the music" names one thing and five words no setting carries.
+        if (ranked.empty() && std::erase_if(words, Filler) && !words.empty()) find();
         std::ranges::stable_sort(ranked, {}, &Ranked::rank);
         const auto count = static_cast<std::uint32_t>(std::min<std::size_t>(capacity, ranked.size()));
         for (std::uint32_t i = 0; out && i < count; ++i) {

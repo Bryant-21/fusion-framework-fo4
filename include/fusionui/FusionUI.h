@@ -103,6 +103,11 @@ namespace fusionui {
     // Call from Draw while a text field is active: the controller's on-screen keyboard then sends B to it as Escape
     // (cancel) instead of Enter. Applies to the client's next frame; render thread.
     void PadKeyboardBackCancels();
+    // A Pip-Boy screen look (scanlines, glow, a rolling bar, a gentle flicker) over what HUD clients draw: FusionHUD.toml
+    // [General] bCrtEffect. It never moves a pixel, so crosshairs and markers stay on target. Any thread.
+    void SetHudCrt(bool on);
+    // Call from Draw on each frame the client draws HUD pieces, so they get the look above while it is on. Render thread.
+    void DrawsHud();
 
     // F4SE plugin message (no data) asking the receiving mod to open its main FusionUI window, as its
     // hotkey would. Sent on the game thread, e.g. by the Dev Tools launcher.

@@ -192,11 +192,12 @@ void Load(const nlohmann::json& section, std::string_view file)
     using bows::Resolve;
     const auto values = section.value("settings", nlohmann::json::object());
     const auto setting = [&](const char* name, float fallback) { return Number(values, name, fallback); };
-    auto profile = std::make_unique<StaggerSettings>(StaggerSettings{ setting("fStaggerMassBase", 0.0F),
+    // Owned before any row points at it: a malformed row throws out of this function.
+    auto* profile = profiles.emplace_back(std::make_unique<StaggerSettings>(StaggerSettings{ setting("fStaggerMassBase", 0.0F),
         setting("fStaggerMassMult", 1.0F), setting("fStaggerPlayerMassMult", 2.0F), setting("fStaggerMassOffsetBase", 3.0F),
         setting("fStaggerMassOffsetMult", 0.15F), setting("fStaggerBlockAttackShieldBase", 1.0F), setting("fStaggerBlockAttackShieldMult", -0.005F),
         setting("fStaggerBlockBase", 0.5F), setting("fStaggerBlockMult", 0.005F), setting("fStagger1WeapAR", 10.0F), setting("fStagger2WeapAR", 15.0F),
-        setting("fStaggerBowAR", 5.0F), setting("fStaggerDaggerAR", 5.0F) });
+        setting("fStaggerBowAR", 5.0F), setting("fStaggerDaggerAR", 5.0F) })).get();
     std::size_t skipped = 0;
     for (const auto& row : section.value("weapons", nlohmann::json::array())) {
         auto* weapon = Resolve<RE::TESObjectWEAP>(row.value("weapon", nlohmann::json{}));
@@ -205,7 +206,7 @@ void Load(const nlohmann::json& section, std::string_view file)
             ++skipped;
             continue;
         }
-        weapons[weapon] = {static_cast<std::uint8_t>(type), Number(row, "stagger"), profile.get()};
+        weapons[weapon] = {static_cast<std::uint8_t>(type), Number(row, "stagger"), profile};
     }
     for (const auto& row : section.value("armor", nlohmann::json::array()))
         if (auto* item = Resolve<RE::TESObjectARMO>(row.value("armor", nlohmann::json{}))) armor[item] = Number(row, "armor_rating");
@@ -221,7 +222,6 @@ void Load(const nlohmann::json& section, std::string_view file)
             if (attack.contains("event")) entry.attacks[attack.value("event", std::string{})] = Number(attack, "stagger");
         races[race] = std::move(entry);
     }
-    profiles.push_back(std::move(profile));
     spdlog::info("Bow stagger {}: {} weapons, {} races, {} armors, {} unresolved rows skipped", file, weapons.size(), races.size(), armor.size(),
         skipped);
 }
