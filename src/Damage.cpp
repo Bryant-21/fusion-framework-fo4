@@ -44,14 +44,12 @@ void HealthHook(RE::Actor* target, RE::HitData* hit)
     if (target && hit && std::isfinite(hit->healthDamage) && hit->healthDamage > 0.0F &&
         hit->flags.none(kPredictDamage, kPredictBaseDamage)) {
         const auto aggressor = hit->aggressor.get();
-        std::uint32_t limb;
-        // The limb, as IIF reads it; CommonLib names this slot differently.
-        std::memcpy(&limb, reinterpret_cast<const std::byte*>(hit) + 0xD0, sizeof(limb));
+        const auto limb = static_cast<std::uint32_t>(hit->damageLimb.get());
         HealthHit context{
             *target, aggressor.get(),
             hit->weapon.object ? hit->weapon.object->As<RE::TESObjectWEAP>() : nullptr,
             hit->weapon.instanceData.get(), hit->ammo, static_cast<std::uint32_t>(hit->flags.get()),
-            limb, hit->healthDamage
+            limb, hit->healthDamage, hit
         };
         healthModifiers.ForEach([&](HealthModifier modifier) {
             const auto result = modifier(context);
@@ -187,4 +185,9 @@ bool AddResistanceListener(std::int32_t order, ResistanceListener listener)
     resistanceListeners.Add(order, listener);
     return true;
 }
+}
+
+extern "C" __declspec(dllexport) std::uint32_t FusionFramework_HealthHitLayout() noexcept
+{
+    return sizeof(fusionframework::damage::HealthHit);
 }

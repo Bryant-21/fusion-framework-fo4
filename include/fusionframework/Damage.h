@@ -41,8 +41,9 @@ struct HealthHit {
     const RE::TBO_InstanceData* weaponInstance;
     const RE::TESAmmo* ammo;
     std::uint32_t flags;
-    std::uint32_t limb;  // OG task payload at +0xD0; may be unknown.
+    std::uint32_t limb;  // RE::HitData::damageLimb.
     float amount;
+    const RE::HitData* source;
 };
 
 // Returns the replacement amount. Negative and non-finite results are ignored.
