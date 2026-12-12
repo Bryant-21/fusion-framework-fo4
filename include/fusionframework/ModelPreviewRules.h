@@ -24,4 +24,12 @@ constexpr const char* SearchName(const char* name, const char* text, Search sear
 {
     return name ? search(name, text) : nullptr;
 }
+
+// HUDGlassFlat.nif is a 16:9 plane that just fills the UI camera's view on a 16:9 screen. The preview is drawn at the
+// screen's aspect, and that camera keeps its height while its width follows the aspect, so the plane has to as well:
+// left at 16:9 it squeezed the model, and moved it towards the centre, on a wider screen.
+constexpr float PlaneWidthScale(float viewHalfWidth, float viewHalfHeight)
+{
+    return viewHalfWidth / viewHalfHeight / (16.0F / 9.0F);
+}
 }

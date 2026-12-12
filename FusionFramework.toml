@@ -51,6 +51,9 @@ bGrassShapeRace = true
 # bCollisionMarkerOverlap: An actor that loads inside a collision marker stays where it was placed instead of being pushed
 # out (FO76 turrets and bosses); the marker still blocks everyone else. Requires restart.
 bCollisionMarkerOverlap = true
+# bContactSearch: Stop a rare freeze when many small loose objects touch (Fallout 4 1.11 only). On whatever this says while
+# a mod that needs it is installed, such as Destructible World. Requires restart.
+bContactSearch = false
 
 [Precombines]
 # bOverflowIndex: Experimental. A mod whose <plugin>.cdx would overflow the game's precombine index (a startup crash in

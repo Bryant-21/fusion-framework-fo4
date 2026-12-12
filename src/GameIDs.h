@@ -25,6 +25,12 @@ namespace Condition {
     inline constexpr REL::VariantID CalculateItemHealthArmorBonus{ 518806, 2209088 };
     inline constexpr REL::VariantID PowerArmorDamageExternalLimb{ 1031548, 2219520 };
 }
+namespace Components {
+    // WorkbenchMenuBase::GenerateBestRecipe(costs, const BGSInventoryList&, scrap out); nsWorkbenchUtils::GiveSpareChangeToPlayer
+    // (costs, scrap, destination, bool applyWorkshopMultiplier).
+    inline constexpr REL::VariantID GenerateBestRecipe{ 271108, 2224941 };
+    inline constexpr REL::VariantID GiveSpareChangeToPlayer{ 1266109, 2223089 };
+}
 namespace Explosion {
     inline constexpr REL::VariantID SpawnExplosion{ 1013178, 2236642 };
     // Explosion::CheckInit3D(this): starts sounds, then ShakeCamera(strength, pos, 0, 1). OG 0xFB0A60 (exact_match, call
@@ -514,6 +520,10 @@ namespace Workbench {
     // BGSInventoryList::AddItem(const BGSInventoryItem&), CopyInventoryList's per-item call. OG 1.10.163
     // 0x1ABA00; AE by bsim, 1.11.240 0x34DAF0, same body and called by CopyInventoryList.
     inline constexpr REL::VariantID AddInventoryItem{ 29892, 2194161 };
+}
+namespace Physics {
+// Chooses which contact points two touching convex shapes keep, among them last step's. Not in 1.10.163.
+inline constexpr REL::VariantID ReduceManifold{ 0, 2261811 };
 }
 namespace InventoryPreview {
 // Inventory3DManager's constructor/destructor.

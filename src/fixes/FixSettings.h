@@ -26,6 +26,7 @@ namespace fusionfixes {
         bool grassShapeRace = true;
         bool inputDeviceSwitch = true;
         bool collisionMarkerOverlap = true;
+        bool contactSearch = false;
         bool precombineOverflowIndex = true;
     };
 
@@ -51,6 +52,7 @@ namespace fusionfixes {
         s.grassShapeRace = a_doc.GetBool("Fixes", "bGrassShapeRace", s.grassShapeRace);
         s.inputDeviceSwitch = a_doc.GetBool("Fixes", "bInputDeviceSwitch", s.inputDeviceSwitch);
         s.collisionMarkerOverlap = a_doc.GetBool("Fixes", "bCollisionMarkerOverlap", s.collisionMarkerOverlap);
+        s.contactSearch = a_doc.GetBool("Fixes", "bContactSearch", s.contactSearch);
         s.precombineOverflowIndex = a_doc.GetBool("Precombines", "bOverflowIndex", s.precombineOverflowIndex);
         return s;
     }

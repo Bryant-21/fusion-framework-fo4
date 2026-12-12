@@ -16,6 +16,7 @@
 #include "fixes/CollisionMarkerOverlap.h"
 #include "fixes/LegacyTravelArrival.h"
 #include "fixes/CombatAttackLocationFix.h"
+#include "fixes/ContactSearch.h"
 #include "fixes/FixSettings.h"
 #include "fixes/InputDevice.h"
 #include "fixes/GrassShapeRace.h"
@@ -182,6 +183,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fixes.collisionMarkerOverlap) fusionfixes::markeroverlap::Install();
         fusionfixes::legacytravel::Install();
         if (fixes.closestLocAlias) fusionfixes::closestlocalias::Install();
+        if (fixes.contactSearch || !fusionfixes::contactsearch::RequiredBy().empty()) fusionfixes::contactsearch::Install();
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::alternatestart::InstallIntroRoute();

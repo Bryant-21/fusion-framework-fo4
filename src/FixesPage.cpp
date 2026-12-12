@@ -1,6 +1,7 @@
 #include "fusionframework/Game.h"
 #include "FrameworkToml.h"
 #include "archives/ArchiveSettings.h"
+#include "fixes/ContactSearch.h"
 #include "fixes/FixSettings.h"
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Origins.h"
@@ -57,6 +58,21 @@ bool Toggle(bool value, const char* key, const std::string& label, const std::st
     return changed;
 }
 
+// On and locked, with the mods that need it, while there are any.
+void ContactSearch(bool value)
+{
+    const auto label = Text("Physics freeze with many loose objects");
+    const auto& mods = fusionfixes::contactsearch::RequiredBy();
+    if (mods.empty()) {
+        Toggle(value, "bContactSearch", label, Text("Stops a rare freeze when many loose objects pile up. Only Fallout 4 1.11 has it."));
+        return;
+    }
+    w::Switch(label.c_str(), true, false);
+    w::Tooltip(Text("A mod needs this, so it stays on.").c_str());
+    ImGui::SameLine(0, theme::Px(8));
+    w::Badge(mods);
+}
+
 // An unknown value shows as the first option, the default.
 void GamepadChoice(const char* id, const char* key, const std::string& tip,
                    std::initializer_list<std::pair<const char*, std::string>> options)
@@ -110,6 +126,7 @@ public:
         Toggle(fixes.patrolStartAtNearest, "bPatrolStartAtNearest", Text("Patrol \"Start At Nearest\""), Text("Guards on patrol start walking from the nearest spot."));
         Toggle(fixes.storyConditionScope, "bStoryConditionScope", Text("Story Manager alias conditions"), Text("Fixes some mod quests that never start."));
         Toggle(fixes.closestLocAlias, "bClosestLocAlias", Text("Quest locations \"closest to\" nowhere"), Text("Test feature. Stops a crash when a mod quest such as Sim Settlements 2 starts where you have no location."));
+        ContactSearch(fixes.contactSearch);
         w::Heading(Text("Precombines"));
         Toggle(fixes.precombineOverflowIndex, "bOverflowIndex", Text("Large precombine mods"), Text("Test feature. Stops a crash at startup with some very big mods."), "Precombines");
         w::Heading(Text("Diagnostics"));

@@ -208,14 +208,17 @@ struct ModelPreview::Impl {
         source->ProcessClone(cloning);
         auto* root = clone ? clone->IsNode() : nullptr;
         if (!root) return;
-        root->local.translate = {0, 350, 0};
-        RE::NiUpdateData update;
-        root->Update(update);
         const RE::BSFixedString name{rendererName};
         using namespace RE::Interface3D;
         // Keep the movie in its own layer so preview post-effects cannot tint the UI.
         renderer = Renderer::Create(name, depth, 0, true);
         if (!renderer) return;
+        const auto& view = renderer->nativeAspect->viewFrustum;
+        root->local.translate = {0, 350, 0};
+        // A NiTransform's scale is uniform; its matrix reaches the shader as it is.
+        root->local.rotate.entry[0].x = modelpreview::PlaneWidthScale(view.right, view.top);
+        RE::NiUpdateData update;
+        root->Update(update);
         renderer->MainScreen_SetBackgroundMode(BackgroundMode::kLive);
         renderer->MainScreen_SetScreenAttached3D(root);
         renderer->Offscreen_Set3D(root);

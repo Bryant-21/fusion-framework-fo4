@@ -80,7 +80,8 @@ struct OffhandRule {
     // hand holds, or empties a hand that holds it. Null: the Rule picks above equip it.
     void (*toggle)(RE::Actor& player, const RE::TESForm* item);
 };
-// kGameDataReady or later. Also registers the Pip-Boy hint and the favorites action with Fusion HUD once.
+// kGameDataReady or later. Also sets up the Pip-Boy hint once: with Fusion HUD (and the favorites
+// action), else on the game's own Pip-Boy.
 void AddOffhandRule(const OffhandRule& rule);
 bool Takes(const RE::TESForm* item);
 const RE::TESForm* Offhand();
