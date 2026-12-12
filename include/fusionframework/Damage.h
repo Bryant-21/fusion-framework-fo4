@@ -33,7 +33,7 @@ bool AddTypedModifier(std::int32_t order, TypedModifier modifier);
 using ResistanceListener = void (*)(RE::Actor& actor);
 bool AddResistanceListener(std::int32_t order, ResistanceListener listener);
 
-// What the OG 1.10.163 damage task passes to Actor::DoHitMe, before the engine works out the Health change.
+// What the supported damage-task call sites pass to Actor::DoHitMe, before the engine works out the Health change.
 struct HealthHit {
     RE::Actor& target;
     RE::Actor* aggressor;

@@ -38,6 +38,9 @@ Fusion Framework, shared F4SE tooling for all Fusion family mods, shipped as one
 | `fusionframework/StackExtra.h` | save an item stack's extra data (attached mods incl. legendary effects, custom name, condition) as bytes and put it back on another stack: `stackextra::EncodeLive(list, ModKeys::kPlugin)` for storage that survives load-order changes, `ModKeys::kRuntime` for an in-session stack identity, `Encode` / `Decode`, `Apply`, `RebuildInstanceData`, `Dependencies` |
 | `fusion-framework-minhook` | MinHook static library target |
 
+In addition to OG 1.10.163, `damage::AddHealthModifier` checks the hit-task call site on NG 1.10.984 and AE 1.11.221 and 1.11.240.
+Registration returns false on other versions or when the expected bytes do not match.
+
 ## Use
 
 ```lua

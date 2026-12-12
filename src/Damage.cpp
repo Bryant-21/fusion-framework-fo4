@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <span>
 
 namespace fusionframework::damage {
 namespace {
@@ -146,20 +147,48 @@ bool AddHealthModifier(std::int32_t order, HealthModifier modifier)
     const std::scoped_lock lock(installMutex);
     if (!originalHealth) {
         constexpr auto feature = "health damage";
-        if (REX::FModule::GetExecutingModule().GetFileVersion() != REL::Version(1, 10, 163, 0)) {
-            spdlog::warn("{} unchanged: only OG 1.10.163 is verified", feature);
+        constexpr std::array<std::uint8_t, 14> expectedOg{
+            0xE8, 0xCA, 0x08, 0x0A, 0x00, 0x48, 0x85, 0xFF, 0x74, 0x36, 0x48, 0x8B, 0xCF, 0xE8
+        };
+        constexpr std::array<std::uint8_t, 14> expectedNgAe{
+            0xE8, 0x84, 0x50, 0x08, 0x00, 0x48, 0x85, 0xFF, 0x0F, 0x84, 0xD8, 0xFC, 0xFF, 0xFF
+        };
+        constexpr std::array<std::uint8_t, 14> expectedNg{
+            0xE8, 0xB4, 0x50, 0x08, 0x00, 0x48, 0x85, 0xFF, 0x0F, 0x84, 0xD8, 0xFC, 0xFF, 0xFF
+        };
+
+        const auto version = REX::FModule::GetExecutingModule().GetFileVersion();
+        std::uintptr_t siteOffset = 0;
+        std::uintptr_t originalOffset = 0;
+        std::span<const std::uint8_t> expected;
+        if (version == REL::Version(1, 10, 163, 0)) {
+            siteOffset = 0xD60D61;
+            originalOffset = 0xE01630;
+            expected = expectedOg;
+        } else if (version == REL::Version(1, 10, 984, 0)) {
+            siteOffset = 0xBC7C17;
+            originalOffset = 0xC4CCD0;
+            expected = expectedNg;
+        } else if (version == REL::Version(1, 11, 221, 0)) {
+            siteOffset = 0xC4D887;
+            originalOffset = 0xCD2910;
+            expected = expectedNgAe;
+        } else if (version == REL::Version(1, 11, 240, 0)) {
+            siteOffset = 0xC4DC17;
+            originalOffset = 0xCD2CA0;
+            expected = expectedNgAe;
+        } else {
+            spdlog::warn("{} unchanged: unsupported runtime {}", feature, version.string());
             return false;
         }
-        constexpr std::array<std::uint8_t, 13> expected{
-            0xE8, 0xCA, 0x08, 0x0A, 0x00, 0x48, 0x85, 0xFF, 0x74, 0x36, 0x48, 0x8B, 0xCF
-        };
+
         const auto base = reinterpret_cast<std::uintptr_t>(::GetModuleHandleW(nullptr));
-        const auto site = base + 0xD60D61;
+        const auto site = base + siteOffset;
         if (!base || !fusionfixes::VerifySite(feature, site, expected)) return false;
         healthTrampoline.create(16);
-        originalHealth = reinterpret_cast<HealthFn>(base + 0xE01630);
+        originalHealth = reinterpret_cast<HealthFn>(base + originalOffset);
         healthTrampoline.write_call<5>(site, &HealthHook);
-        spdlog::info("{}: OG task call installed", feature);
+        spdlog::info("{}: task call installed for {}", feature, version.string());
     }
     healthModifiers.Add(order, modifier);
     return true;
