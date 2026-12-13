@@ -120,6 +120,14 @@ namespace fusionui::game::GameState {
     bool AtTitle() { return atTitle; }
     void SetPauseMenu(bool open) { pauseMenu = open; }
     bool PauseMenu() { return pauseMenu; }
+    const char* InputSwapper() {
+        static const char* const name = [] -> const char* {
+            for (const char* dll : {"Addictol.dll", "WIO-InputSwapper.dll"})
+                if (REX::W32::GetModuleHandleA(dll)) return dll;
+            return nullptr;
+        }();
+        return name;
+    }
 
     bool StopsHeldInput() {
         const auto* ui = RE::UI::GetSingleton();

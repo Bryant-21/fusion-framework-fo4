@@ -97,7 +97,8 @@ void Init()
         chosen = code;
     }
     fusionui::localization::Install({
-        .text = [](std::string_view english) { return translations::Text(english); },
+        // A label another mod registered may be a "$Key" of its own table.
+        .text = [](std::string_view english) { return english.starts_with('$') ? translations::Text(english, english) : translations::Text(english); },
         .languages = Available,
         .chosen = Chosen,
         .choose = Choose,

@@ -14,6 +14,7 @@
 #include <RE/N/NiUpdateData.h>
 #include <chrono>
 #include <cmath>
+#include <mutex>
 #include <span>
 
 #undef near
@@ -122,6 +123,33 @@ void GuardBoundPass()
     (void)installed;
 }
 
+std::mutex previewsMutex;
+std::vector<const RE::Interface3D::Renderer*> previews;
+using RenderOffscreen = void (*)(RE::Interface3D::Renderer*);
+RenderOffscreen originalRenderOffscreen{};
+
+bool IsPreview(const RE::Interface3D::Renderer* renderer)
+{
+    const std::scoped_lock lock(previewsMutex);
+    return std::ranges::find(previews, renderer) != previews.end();
+}
+
+void RenderPreviewFullSize(RE::Interface3D::Renderer* renderer)
+{
+    if (!IsPreview(renderer)) return originalRenderOffscreen(renderer);
+    const modelpreview::FullSize full{*RE::BSGraphics::RenderTargetManager::GetSingleton()};
+    originalRenderOffscreen(renderer);
+}
+
+void InstallFullSizeDraw()
+{
+    static const bool installed = fusionframework::hooks::Install(
+        fusionframework::hooks::Hook{RE::ID::Interface3D::RenderPrepassesAndMenus, reinterpret_cast<void*>(&RenderPreviewFullSize),
+            reinterpret_cast<void**>(&originalRenderOffscreen)},
+        "model previews: full-size draw (an upscaler shrinks them towards the top left)");
+    (void)installed;
+}
+
 const char* SearchNodeName(const char* name, const char* text)
 {
     static REL::Relocation<const char* (*)(const char*, const char*)> search{ids::InventoryPreview::BSstristr};
@@ -197,6 +225,7 @@ struct ModelPreview::Impl {
     {
         GuardBoundPass();
         GuardNameSearches();
+        InstallFullSizeDraw();
         RE::BSModelDB::DBTraits::ArgsType args{};
         args.prepareAfterLoad = args.performProcess = args.createFadeNode = args.loadTextures = true;
         RE::NiPointer<RE::NiNode> source;
@@ -213,6 +242,10 @@ struct ModelPreview::Impl {
         // Keep the movie in its own layer so preview post-effects cannot tint the UI.
         renderer = Renderer::Create(name, depth, 0, true);
         if (!renderer) return;
+        {
+            const std::scoped_lock lock(previewsMutex);
+            previews.push_back(renderer);
+        }
         const auto& view = renderer->nativeAspect->viewFrustum;
         root->local.translate = {0, 350, 0};
         // A NiTransform's scale is uniform; its matrix reaches the shader as it is.
@@ -246,7 +279,14 @@ struct ModelPreview::Impl {
             static REL::Relocation<Destroy> destroy{ids::InventoryPreview::Destroy};
             destroy(manager);
         }
-        if (renderer) { renderer->Disable(); renderer->Release(); }
+        if (renderer) {
+            {
+                const std::scoped_lock lock(previewsMutex);
+                std::erase(previews, renderer);
+            }
+            renderer->Disable();
+            renderer->Release();
+        }
     }
     // Scales the model about its bound centre, which the manager has put on the screen point.
     static void Scale(LoadedModel& entry, float ratio)

@@ -3,6 +3,7 @@
 // A plugin built against these headers requires an installed DLL with the same major version and at least
 // this minor.patch (fusionframework/Require.h). Bump the minor for additions only (every new export bumps it, or an
 // old DLL crashes at the delay-loaded call). Bump the major for removed or changed exports or shared struct layouts.
-#define FUSIONFRAMEWORK_VERSION_MAJOR 1
-#define FUSIONFRAMEWORK_VERSION_MINOR 9
+// 2.0.0 was neither: plugins built on 1.x headers still load (FusionFramework_Version in Plugin.cpp).
+#define FUSIONFRAMEWORK_VERSION_MAJOR 2
+#define FUSIONFRAMEWORK_VERSION_MINOR 0
 #define FUSIONFRAMEWORK_VERSION_PATCH 0

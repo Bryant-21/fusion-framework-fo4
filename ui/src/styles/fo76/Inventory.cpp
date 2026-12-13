@@ -580,14 +580,7 @@ namespace fusionui::fo76 {
                 Rect(kRight - kW, top, kRight, top + 33.4F, Tint(tint, 0.2F));
                 Text(kRight - kW + 5.5F, top + 2.0F, 28.0F, r.label, ink);
                 if (r.kind == 1) {
-                    Rect(kRight - 166.4F + 0.0F, top + 4.7F, kRight - 6.4F, top + 28.7F, kBlack);
-                    const auto fill = inv::ConditionBar(item.condition);
-                    const float x0 = kRight - 165.6F, x1 = kRight - 6.7F;
-                    if (fill.dim <= 0.0F) Rect(x0, top + 5.1F, x1, top + 28.3F, ink);
-                    else {
-                        Rect(x1 - (x1 - x0) * fill.dim, top + 9.5F, x1, top + 24.0F, ink);
-                        if (fill.bright > 0.0F) Rect(x1 - (x1 - x0) * fill.bright, top + 14.0F, x1, top + 19.5F, Tint(tint, 0.5F));
-                    }
+                    ConditionMeter(kRight - 166.4F, top + 4.7F, item.condition, 1.0F, {kBlack, Tint(tint, item.condition > 1 ? 0.6F : 0.9F), ink});
                 } else if (r.kind == 2) {
                     const float w = StarsWidth(item.legendaryStars, 18.0F, 20.0F);
                     Stars(item.legendaryStars, kRight - 5.7F - w, top + 16.7F, 18.0F, 20.0F, ink, false);

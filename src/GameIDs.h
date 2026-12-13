@@ -16,6 +16,9 @@ namespace LeftHand {
     // biped's whole root (redb: OG 1.10.163 0x1BE2C6, AE 1.11.240 0x358DA9; AE checked on disk).
     inline constexpr std::ptrdiff_t kRemovePartDetachCallOg = 0x376;
     inline constexpr std::ptrdiff_t kRemovePartDetachCallAe = 0x2F9;
+    // bool ExtraDataList::CompareListForUI(const ExtraDataList*): true when the two stacks are two rows in an item list. OG
+    // 0x828D0, AE 1.11.240 0x276290. Neither list may be null.
+    inline constexpr REL::VariantID CompareListForUI{ 744864, 2190100 };
 }
 namespace Condition {
     inline constexpr REL::VariantID ActorEquipObject{ 837942, 2230478 };

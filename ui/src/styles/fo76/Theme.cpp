@@ -376,16 +376,19 @@ namespace fusionui::fo76 {
     }
 
     void ConditionMeter(float x0, float y0, float condition) {
-        Rect(x0, y0, x0 + 160.0F, y0 + 24.0F, theme::MeterBack);
+        ConditionMeter(x0, y0, condition, 1.0F, {theme::MeterBack, theme::Hud(theme::Gold), theme::Hud(theme::Ink)});
+    }
+
+    void ConditionMeter(float x0, float y0, float condition, float scale, const MeterInks& inks) {
+        const auto at = [&](float x, float y) { return Stage(x0 + x * scale, y0 + y * scale); };
+        auto* list = Canvas();
+        list->AddRectFilled(at(0, 0), at(160, 24), inks.back);
         const auto fill = core::inventory::ConditionBar(condition);
-        const ImU32 over = theme::Hud(theme::Ink);
-        if (fill.dim <= 0.0F) {
-            Rect(x0 + 0.8F, y0 + 0.5F, x0 + 159.8F, y0 + 23.7F, over);
-            return;
-        }
         constexpr float kL = 7.1F, kR = 154.4F;
-        Rect(x0 + kR - (kR - kL) * fill.dim, y0 + 4.7F, x0 + kR, y0 + 19.5F, theme::Hud(theme::Gold));
-        if (fill.bright > 0.0F) Rect(x0 + kR - (kR - kL) * fill.bright, y0 + 9.2F, x0 + kR, y0 + 15.0F, over);
+        if (fill.dim <= 0.0F) list->AddQuadFilled(at(129, 1.5F), at(157, 1.5F), at(31.5F, 22.5F), at(3, 22.5F), inks.ink);
+        else list->AddRectFilled(at(kR - (kR - kL) * fill.dim, 4.7F), at(kR, 19.5F), inks.fill);
+        if (fill.bright > 0.0F) list->AddRectFilled(at(kR - (kR - kL) * fill.bright, 9.2F), at(kR, 15), inks.ink);
+        list->AddRect(at(0, 0), at(160, 24), inks.ink, 0.0F, 0, Px(1.0F));
     }
 
     RepairPress ConfirmPanel(const RepairModal& m, int& selected, const fo4::Nav& nav) {

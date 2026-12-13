@@ -3,7 +3,6 @@
 #include "styles/common/Menus.h"
 #include "styles/fo76/Inventory.h"
 #include "core/IconRuns.h"
-#include "core/InventoryRows.h"
 #include "fusionui/fo76/Theme.h"
 #include "styles/fo76/HudDraw.h"
 #include "kit/Localization.h"
@@ -169,15 +168,9 @@ namespace fusionui::fo76::wheel {
             ItemArt(slot, 959.8F, 540.9F, slot.runs.empty() ? 92.0F : 118.0F, slot.tint ? slot.tint : p.ink, p.accent, 0.0F, alpha);
             if (slot.leftHand) HandMark(1012.0F, 468.0F, 26.0F, Alpha(p.ink, alpha));
             if (slot.condition >= 0.0F) {
-                // Condition bar: dark backing, "CND", the meter frame and its fill.
                 Box(885.9F, 625.6F, 1037.3F, 648.6F, Alpha(Backer(), 0.3F * alpha));
                 FilteredCaps(kTextShadow, 892.4F, 633.5F, 9.5F, "CND", p.ink, alpha);
-                Box(933.7F, 630.1F, 1031.3F, 644.7F, Alpha(Backer(), 0.35F * alpha));
-                fo4::Canvas()->AddRect(fo4::Stage(933.7F, 630.1F), fo4::Stage(1031.3F, 644.7F), Alpha(p.ink, alpha), 0.0F, 0, fo4::Px(1.0F));
-                const auto fill = core::inventory::ConditionBar(slot.condition);
-                const float x0 = 935.7F, x1 = 1029.3F, w = x1 - x0;
-                if (fill.dim > 0.0F) Box(x0, 632.1F, x0 + w * fill.dim - 1, 642.7F, Alpha(p.ink, 0.45F * alpha));
-                if (fill.bright > 0.0F) Box(x0, 632.1F, x0 + w * fill.bright - 1, 642.7F, Alpha(p.ink, alpha));
+                ConditionMeter(933.7F, 630.1F, slot.condition, 0.61F, {Alpha(Backer(), 0.35F * alpha), Alpha(p.accent, alpha), Alpha(p.ink, alpha)});
             }
             const auto title = screens::wheel::Title(slot);
             // The bottom wheel tab's name sits at the item name's place, so several wheels push it down.

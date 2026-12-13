@@ -1,6 +1,8 @@
 #pragma once
 // Pure left-hand rules (no engine includes), doctested in tests/services_tests.cpp.
 #include <cstdint>
+#include <optional>
+#include <span>
 
 namespace fusionframework::lefthand {
 // FO4 culls both weapon bones on every equip (bit 0x2 of MiddleHighProcessData::weaponCullCounter); only
@@ -28,5 +30,33 @@ constexpr bool RedirectsUnequip(bool leftHolds, bool rightHolds, bool namesLeftS
 constexpr bool PressClears(bool designated, bool held)
 {
     return designated && held;
+}
+
+// A stack of the offhand weapon's form, against the copy the player picked.
+struct OffhandStackFacts {
+    bool free{};      // not the right hand's only one
+    bool sameCopy{};  // the very copy
+    bool sameMods{};  // or one row with it in an item list
+};
+
+// Which stack goes in the left hand. Two guns of one form with different mods are two choices: never the other one in the
+// picked one's place. A loaded save rebuilds every copy, so the same mods count too. A copy that was modded since the
+// pick is only known for certain when it is the one left.
+constexpr std::optional<std::uint32_t> OffhandStack(std::span<const OffhandStackFacts> stacks)
+{
+    std::optional<std::uint32_t> mods, only;
+    std::uint32_t free{};
+    bool seen{};
+    for (std::uint32_t i = 0; i < stacks.size(); ++i) {
+        const auto& stack = stacks[i];
+        seen = seen || stack.sameCopy || stack.sameMods;
+        if (!stack.free) continue;
+        if (stack.sameCopy) return i;
+        if (stack.sameMods && !mods) mods = i;
+        only = i;
+        ++free;
+    }
+    if (mods) return mods;
+    return !seen && free == 1 ? only : std::nullopt;
 }
 }

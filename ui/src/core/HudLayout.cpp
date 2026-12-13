@@ -32,6 +32,25 @@ namespace fusionui::core::hudlayout {
                 slot->comments().push_back("# " + std::string(comment));
         }
 
+        Transform ReadTransform(const cfg::Document& document, const std::string& table) {
+            const auto finite = [](double v, float fallback) { return std::isfinite(v) ? static_cast<float>(v) : fallback; };
+            Transform t;
+            t.x = finite(document.GetFloat(table, "x", 0), 0);
+            t.y = finite(document.GetFloat(table, "y", 0), 0);
+            t.scale = std::clamp(finite(document.GetFloat(table, "scale", 1), 1), kMinScale, kMaxScale);
+            t.visible = document.GetBool(table, "visible", true);
+            return t;
+        }
+
+        void WriteTransform(cfg::Document& document, const std::string& table, const Transform& t, std::string_view label) {
+            SetCommented(document, table, "visible", t.visible, std::string(label) + ": false hides it");
+            SetCommented(document, table, "x", t.x, "Offset right from the default place, in HUD stage units (1080 to the screen height)");
+            SetCommented(document, table, "y", t.y, "Offset down from the default place, in HUD stage units");
+            SetCommented(document, table, "scale", t.scale, "Size, 0.5 to 2.0");
+        }
+
+        constexpr std::string_view kExt = "ext";
+
         std::mutex& FileMutex() {
             static std::mutex mutex;
             return mutex;
@@ -136,13 +155,7 @@ namespace fusionui::core::hudlayout {
             auto table = Table(family, preset, info.key);
             for (auto from = info.from; from != Id::None && !document.Table(table); from = InfoOf(from).from)
                 table = Table(family, preset, InfoOf(from).key);
-            Transform t;
-            const auto finite = [](double v, float fallback) { return std::isfinite(v) ? static_cast<float>(v) : fallback; };
-            t.x = finite(document.GetFloat(table, "x", 0), 0);
-            t.y = finite(document.GetFloat(table, "y", 0), 0);
-            t.scale = std::clamp(finite(document.GetFloat(table, "scale", 1), 1), kMinScale, kMaxScale);
-            t.visible = document.GetBool(table, "visible", true);
-            layout[info.id] = Migrated(family, info.id, t, version);
+            layout[info.id] = Migrated(family, info.id, ReadTransform(document, table), version);
         }
         return layout;
     }
@@ -151,14 +164,39 @@ namespace fusionui::core::hudlayout {
         SetCommented(document, Table(family, preset), "version", kLayoutVersion, "Layout format; Fusion HUD updates it");
         for (const auto& info : kComponents) {
             if (!Editable(family, info.id)) continue;
-            const auto table = Table(family, preset, info.key);
-            const auto& t = layout[info.id];
-            SetCommented(document, table, "visible", t.visible, std::string(info.label) + ": false hides it");
-            SetCommented(document, table, "x", t.x, "Offset right from the default place, in HUD stage units (1080 to the screen height)");
-            SetCommented(document, table, "y", t.y, "Offset down from the default place, in HUD stage units");
-            SetCommented(document, table, "scale", t.scale, "Size, 0.5 to 2.0");
+            WriteTransform(document, Table(family, preset, info.key), layout[info.id], info.label);
         }
     }
+
+    bool ValidExtKey(std::string_view key) {
+        const auto part = [](std::string_view text) {
+            return !text.empty() && text.size() <= 48 && std::ranges::all_of(text, [](unsigned char c) {
+                return (c < 0x80 && std::isalnum(c)) || c == '_' || c == '-';
+            });
+        };
+        const auto dot = key.find('.');
+        return dot != std::string_view::npos && part(key.substr(0, dot)) && part(key.substr(dot + 1));
+    }
+
+    ExtLayout ReadExt(const cfg::Document& document, Family family, std::string_view preset) {
+        ExtLayout layout;
+        const auto root = Table(family, preset, kExt);
+        const auto* mods = document.Table(root);
+        if (!mods) return layout;
+        for (const auto& [mod, elements] : mods->as_table()) {
+            if (!elements.is_table()) continue;
+            for (const auto& [element, value] : elements.as_table())
+                if (const auto key = mod + '.' + element; value.is_table() && ValidExtKey(key)) layout[key] = ReadTransform(document, root + '.' + key);
+        }
+        return layout;
+    }
+
+    void WriteExt(cfg::Document& document, Family family, const ExtLayout& layout, std::string_view preset) {
+        const auto root = Table(family, preset, kExt) + '.';
+        for (const auto& [key, transform] : layout) WriteTransform(document, root + key, transform, key);
+    }
+
+    void ClearExt(cfg::Document& document, Family family) { document.Remove(Table(family, {}), kExt); }
 
     void RemovePreset(cfg::Document& document, std::string_view preset) {
         auto& root = document.Root();

@@ -9,9 +9,8 @@
 namespace fusionui::client {
     class SettingsHost {
     public:
-        static std::string Title(const char* label, const char* version);
-        explicit SettingsHost(std::string title = {}, std::string label = {}, void (*reset)() = nullptr)
-            : title_(std::move(title)), label_(std::move(label)), reset_(reset) {}
+        explicit SettingsHost(std::string version = {}, std::string label = {}, void (*reset)() = nullptr)
+            : version_(std::move(version)), label_(std::move(label)), reset_(reset) {}
         void Draw(Client& client, const FrameContext& frame, bool familyControlled = false);
         // The category logos every host shares; reloaded on the next draw.
         static void ReleaseDeviceObjects();
@@ -24,7 +23,7 @@ namespace fusionui::client {
         bool OtherHasPages(FUSIONUI_ClientId id, const FrameContext& frame);
         void DrawOtherPages(FUSIONUI_ClientId id, const FrameContext& frame, float indent);
 
-        std::string title_;
+        std::string version_;
         std::string label_;
         void (*reset_)() = nullptr;
         bool closeArmed_{};

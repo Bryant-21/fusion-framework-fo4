@@ -324,25 +324,14 @@ namespace fusionui::styles::camp {
         }
         const bool blueprint = m.blueprintBudget >= 0;
         if (blueprint || !m.budgetLabel.empty()) {
-            Text(640, 15, 14, blueprint ? m.blueprintBudgetLabel : m.budgetLabel, m.palette.text, kit::Align::Center, true, 320);
-            frames::Bar(490, 39, 300, 5, blueprint ? m.blueprintBudget : m.budget, blueprint ? m.palette.blueprint : m.palette.text);
+            const float lift = m.stats.empty() ? 0.0F : 8.0F;  // the ratings under the bar end above the expanded card
+            Text(640, 15 - lift, 14, blueprint ? m.blueprintBudgetLabel : m.budgetLabel, m.palette.text, kit::Align::Center, true, 320);
+            frames::Bar(490, 39 - lift, 300, 5, blueprint ? m.blueprintBudget : m.budget, blueprint ? m.palette.blueprint : m.palette.text);
         }
         if (!blueprint && m.budgetStored > 0 && m.stats.empty()) {
             const float stored = std::clamp(m.budgetStored, 0.0F, 1.0F);
             Box(790 - 300 * stored, 39, 300 * stored, 5, m.palette.stored);
             Text(800, 29, 12, m.storedLabel, m.palette.stored, kit::Align::Left, false, 220);
-        }
-        // FO4's settlement bar: one evenly spaced slot per rating under the budget.
-        constexpr float kStatSlot = 95;
-        const float statsLeft = 640 - kStatSlot * static_cast<float>(m.stats.size()) / 2;
-        for (std::size_t i = 0; i < m.stats.size(); ++i) {
-            const auto& stat = m.stats[i];
-            const auto text = stat.label + " " + stat.value + (stat.trend > 0 ? " +" : stat.trend < 0 ? " -" : "");
-            const auto ink = stat.warning ? m.palette.hostile : m.palette.text;
-            const float center = statsLeft + kStatSlot * (static_cast<float>(i) + 0.5F), icon = stat.icon.empty() ? 0.0F : 16;
-            const float width = std::min(TextWidth(12, text, true), kStatSlot - 4 - icon);
-            if (icon > 0) Icon(stat.icon, center - (width + icon) / 2 + 6, 56, 13, ink);
-            Text(center + icon / 2, 48, 12, text, ink, kit::Align::Center, true, kStatSlot - 4 - icon);
         }
         const bool showCategories = !Fo4() && !Starfield() ? true : categories || m.keepExpanded;
         if (showCategories) {
@@ -397,6 +386,18 @@ namespace fusionui::styles::camp {
         }
         Card(m, layout);
         CameraHelp(m, layout);
+        // FO4's settlement bar: one evenly spaced slot per rating under the budget, over the card's soft edge.
+        constexpr float kStatSlot = 95;
+        const float statsLeft = 640 - kStatSlot * static_cast<float>(m.stats.size()) / 2;
+        for (std::size_t i = 0; i < m.stats.size(); ++i) {
+            const auto& stat = m.stats[i];
+            const auto text = stat.label + " " + stat.value + (stat.trend > 0 ? " +" : stat.trend < 0 ? " -" : "");
+            const auto ink = stat.warning ? m.palette.hostile : m.palette.text;
+            const float center = statsLeft + kStatSlot * (static_cast<float>(i) + 0.5F), icon = stat.icon.empty() ? 0.0F : 16;
+            const float width = std::min(TextWidth(12, text, true), kStatSlot - 4 - icon);
+            if (icon > 0) Icon(stat.icon, center - (width + icon) / 2 + 6, 48, 13, ink);
+            Text(center + icon / 2, 40, 12, text, ink, kit::Align::Center, true, kStatSlot - 4 - icon);
+        }
         // Camp hint keys carry "M)"; the hint bar adds its own ')'.
         std::vector<std::string> keys;
         keys.reserve(m.hints.size());

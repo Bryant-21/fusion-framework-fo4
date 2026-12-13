@@ -7,11 +7,13 @@
 #include "fusionui/fo76/Theme.h"
 #include "styles/Controls.h"
 #include "core/LineBreak.h"
+#include "core/SettlementBar.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <format>
+#include <ranges>
 
 namespace fusionui::fo76::camp {
     namespace {
@@ -257,6 +259,19 @@ namespace fusionui::fo76::camp {
                      tile.entitled ? p.accent : p.hostile);
         }
 
+        // A long name takes another line; a word wider than `width` shrinks the name to it.
+        void TileName(float x, float y, float width, std::string_view name, ImU32 color) {
+            float widest = width;
+            for (const auto word : std::views::split(name, ' ')) widest = std::max(widest, fo4::TextWidthIn(Wide(), kTileLabelEm, std::string_view(word)));
+            const float em = kTileLabelEm * width / widest;
+            for (const auto line : core::linebreak::Lines(name, widest + 0.5F, [](const char* a, const char* b) {
+                     return fo4::TextWidthIn(Wide(), kTileLabelEm, {a, static_cast<std::size_t>(b - a)});
+                 })) {
+                WideText(x, y, em, line, color);
+                y += em * 1.2F;
+            }
+        }
+
         // `gray`: while the variant grid has focus.
         void DrawTile(const Tile& tile, float x0, float y, bool selected, bool gray, bool label, const Palette& p) {
             const float cx = x0 + kTileSize / 2, x1 = x0 + kTileSize, y1 = y + kTileSize;
@@ -273,7 +288,8 @@ namespace fusionui::fo76::camp {
             }
             if (label) {
                 fo4::Canvas()->PushClipRect(fo4::Stage(x0, y), fo4::Stage(x1, y1), true);
-                WideText(x0 + 3, y + 6, kTileLabelEm, tile.name, Fade(IM_COL32(254, 254, 254, 255), dim));
+                const float nameX = x0 + (tile.hasVariants ? 20.0F : 3.0F);  // right of the variant indicator
+                TileName(nameX, y + 6, x1 - 3 - nameX, tile.name, Fade(IM_COL32(254, 254, 254, 255), dim));
                 fo4::Canvas()->PopClipRect();
             }
             Adornments(tile, x0, y, p);
@@ -342,54 +358,58 @@ namespace fusionui::fo76::camp {
             return clicked;
         }
 
-        constexpr float kSettlementTop = 40, kSettlementCap = 18;
-        void SettlementBar(const Model& m) {
-            constexpr float kTop = kSettlementTop, kCap = kSettlementCap, kGap = 30, kArrow = 14, kIcon = 20, kIconGap = 4;
+        void SettlementBar(const Model& m, const Layout& layout) {
+            constexpr float kTop = 40, kRow = 32, kCap = 18, kGap = 30, kArrow = 14, kIcon = 20, kIconGap = 4;
             constexpr float kMeterW = 120, kMeterH = 10, kMeterGap = 8;
             const auto& p = m.palette;
             const bool blueprint = m.blueprintBudget >= 0;
             const auto budgetLabel = Upper(blueprint ? m.blueprintBudgetLabel : m.budgetLabel);
             const auto iconWidth = [](const auto& stat) { return stat.icon.empty() ? 0.0F : kIcon + kIconGap; };
-            float total = CapsWidth(kCap, budgetLabel, true) + kMeterGap + kMeterW;
+            float ratings = -kGap;
             for (const auto& stat : m.stats)
-                total += kGap + iconWidth(stat) + CapsWidth(kCap, Upper(stat.label) + " " + stat.value, true) + (stat.trend ? kArrow + 4 : 0.0F);
-            float x = 960 - total / 2;
-            Caps(x, kTop, kCap, budgetLabel, p.accent, true);
-            x += CapsWidth(kCap, budgetLabel, true) + kMeterGap;
-            const float my = kTop + (kCap - kMeterH) / 2;
-            Box(x + 2, my + 2, x + kMeterW + 2, my + kMeterH + 2, kShadowInk);
-            Box(x, my, x + kMeterW, my + kMeterH, blueprint ? p.blueprint : Mix(IM_COL32(30, 30, 30, 255), p.accent, 0.6F));
-            Box(x + 1, my + 1, x + kMeterW - 1, my + kMeterH - 1, IM_COL32(30, 30, 30, 255));
+                ratings += kGap + iconWidth(stat) + CapsWidth(kCap, Upper(stat.label) + " " + stat.value, true) + (stat.trend ? kArrow + 4 : 0.0F);
+            // The room is the one beside the info box and the expanded card, so the bar stays put while they come and go.
+            const auto place = core::camp::PlaceSettlementBar(CapsWidth(kCap, budgetLabel, true) + kMeterGap + kMeterW, ratings, kGap,
+                                                              kVariantsX + kVariantsW + layout.left + kGap, kCardX0 + kCardExpandedDx + layout.card - kGap, 960);
+            const float scale = place.scale, cap = kCap * scale, meterW = kMeterW * scale, meterH = kMeterH * scale, icon = kIcon * scale, arrow = kArrow * scale;
+            float x = place.budgetX, top = kTop;
+            Caps(x, top, cap, budgetLabel, p.accent, true);
+            x += CapsWidth(cap, budgetLabel, true) + kMeterGap * scale;
+            const float my = top + (cap - meterH) / 2;
+            Box(x + 2, my + 2, x + meterW + 2, my + meterH + 2, kShadowInk);
+            Box(x, my, x + meterW, my + meterH, blueprint ? p.blueprint : Mix(IM_COL32(30, 30, 30, 255), p.accent, 0.6F));
+            Box(x + 1, my + 1, x + meterW - 1, my + meterH - 1, IM_COL32(30, 30, 30, 255));
             const float fill = std::clamp(blueprint ? m.blueprintBudget : m.budget, 0.0F, 1.0F);
-            if (fill > 0) Box(x + 2, my + 2, x + 2 + (kMeterW - 4) * fill, my + kMeterH - 2, p.text);
-            x += kMeterW + kGap;
+            if (fill > 0) Box(x + 2, my + 2, x + 2 + (meterW - 4) * fill, my + meterH - 2, p.text);
+            x = place.ratingsX;
+            if (place.stacked) top += kRow;
             for (const auto& stat : m.stats) {
                 const auto text = Upper(stat.label) + " " + stat.value;
                 if (!stat.icon.empty()) {
                     // A settlement is FO4's: its bar keeps FO4's icons in this style too, shadowed like the label beside it.
                     const auto mapped = icons::GameKey("fo4", stat.icon);
                     const std::string_view art = mapped.empty() ? std::string_view(stat.icon) : mapped;
-                    ShadowIcon(art, x + kIcon / 2, kTop + kCap / 2, kIcon, stat.warning ? p.hostile : p.text, kTextShadow);
-                    x += kIcon + kIconGap;
+                    ShadowIcon(art, x + icon / 2, top + cap / 2, icon, stat.warning ? p.hostile : p.text, kTextShadow);
+                    x += icon + kIconGap * scale;
                 }
-                Caps(x, kTop, kCap, text, stat.warning ? p.hostile : p.text, true);
-                x += CapsWidth(kCap, text, true);
+                Caps(x, top, cap, text, stat.warning ? p.hostile : p.text, true);
+                x += CapsWidth(cap, text, true);
                 if (stat.trend) {
-                    const float cx = x + 4 + kArrow / 2, tip = stat.trend > 0 ? kTop : kTop + kCap, base = stat.trend > 0 ? kTop + kCap : kTop;
-                    fo4::Canvas()->AddTriangleFilled(fo4::Stage(cx - kArrow / 2, base), fo4::Stage(cx + kArrow / 2, base), fo4::Stage(cx, tip),
+                    const float cx = x + 4 * scale + arrow / 2, tip = stat.trend > 0 ? top : top + cap, base = stat.trend > 0 ? top + cap : top;
+                    fo4::Canvas()->AddTriangleFilled(fo4::Stage(cx - arrow / 2, base), fo4::Stage(cx + arrow / 2, base), fo4::Stage(cx, tip),
                                                      stat.trend > 0 ? p.text : p.hostile);
-                    x += kArrow + 4;
+                    x += arrow + 4 * scale;
                 }
-                x += kGap;
+                x += kGap * scale;
             }
         }
 
         // Built fill from the left, the stored meter from the right end, "[n% STORED]".
         // The blueprint budget replaces it while a blueprint is being placed.
-        void Budget(const Model& m) {
+        void Budget(const Model& m, const Layout& layout) {
             const auto& p = m.palette;
             if (!m.stats.empty()) {
-                SettlementBar(m);
+                SettlementBar(m, layout);
                 return;
             }
             const bool blueprint = m.blueprintBudget >= 0;
@@ -697,7 +717,7 @@ namespace fusionui::fo76::camp {
         if (!closedParent)
             clickedTile = Tiles(m, (expanded ? 333.0F : 99.0F) + layout.left, listFocus, m.nav.focus == Focus::Variants);
         if (listFocus && !expanded) clickedVariant = Variants(m, layout.left);
-        Budget(m);
+        Budget(m, layout);
         std::vector<std::string> keys;
         std::vector<fo4::Hint> hints;
         for (const auto& hint : m.hints) keys.push_back(hint.key.ends_with(')') ? hint.key.substr(0, hint.key.size() - 1) : hint.key);

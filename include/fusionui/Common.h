@@ -12,6 +12,15 @@
 #include <span>
 #include <unordered_map>
 
+namespace fusionui {
+    // Whether this plugin was compiled with the ImGui headers FusionFramework.dll was built with. Call it once, after
+    // require::Check passes and before Register; when it is false, register nothing: its ImGui structs differ from the DLL's.
+    inline bool ImGuiMatches() {
+        return ImGui::DebugCheckVersionAndDataLayout(IMGUI_VERSION, sizeof(ImGuiIO), sizeof(ImGuiStyle), sizeof(ImVec2),
+                                                     sizeof(ImVec4), sizeof(ImDrawVert), sizeof(ImDrawIdx));
+    }
+}
+
 namespace fusionui::common {
     // Per-ImGui-context storage: ImFont pointers belong to one context's atlas, and one DLL may own
     // several clients. One slot per type.
@@ -63,7 +72,7 @@ namespace fusionui::common {
     // Re-reads the effective DPI of the game window's monitor. The client runtime calls it when a context
     // is created and when a client gains focus; never per frame.
     void RefreshMonitorDpi();
-    // Device the host last saw input from (FUSIONUI_DEVICE_*); the client runtime sets it each frame.
+    // Device whose buttons to show (FUSIONUI_DEVICE_*), by the Button prompts setting; FrameContext::device is the one in use.
     std::uint32_t ActiveDevice();
     void SetActiveDevice(std::uint32_t device);
     // The player's HUD color from the game (FO4 default green until the host sends one); the client

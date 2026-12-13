@@ -30,7 +30,7 @@ inline bool LayoutMatches(const Dll& dll, std::uint32_t (*installedLayout)())
     return !dll.layoutExport || (installedLayout && installedLayout() == dll.layout);
 }
 
-inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Version", "Fusion Framework",
+inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Release", "Fusion Framework",
     FUSION_PACK_VERSION(FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR, FUSIONFRAMEWORK_VERSION_PATCH)};
 
 // Loads each DLL in order and checks it has the built-against major version, at least its minor.patch, and every

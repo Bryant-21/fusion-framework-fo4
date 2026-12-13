@@ -65,6 +65,8 @@ xmake downloads these from xmake-repo; their licenses apply to the built binarie
 | doctest (`doctest`, tests only) | MIT |
 | zlib (`zlib`, icon tests only) | zlib |
 
+The SDK zip for plugin authors carries the headers of Dear ImGui, nlohmann/json and toml11 in `third_party/`, each with its license.
+
 ## Supplied by the consuming project
 
 fusionui does not include CommonLibF4 or spdlog; the plugin that uses fusionui provides them (both MIT).

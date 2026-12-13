@@ -81,6 +81,10 @@ namespace fusionui::core::mainmenu {
         return std::clamp(value + dx, 0, options - 1);
     }
 
+    // A slider's position with the pointer at `x` over a bar from x0 to x1: whole percents, the number shown beside it.
+    inline float SliderAt(float x, float x0, float x1) { return std::round(std::clamp((x - x0) / (x1 - x0), 0.0F, 1.0F) * 100.0F) / 100.0F; }
+    inline std::string SliderText(float fraction) { return std::to_string(std::lround(std::clamp(fraction, 0.0F, 1.0F) * 100.0F)); }
+
     struct Cover {
         float x = 0, y = 0, scale = 0;
     };

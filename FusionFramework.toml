@@ -44,7 +44,7 @@ bStoryConditionScope = true
 # (Sim Settlements 2 started where the player has no location). Experimental. Requires restart.
 bClosestLocAlias = false
 # bInputDeviceSwitch: The game follows the device in use. Without it, a connected controller turns off the keyboard and
-# mouse. Stands down when Addictol is loaded (its own bInputSwitch does this). Requires restart.
+# mouse. Stands down when Addictol (its own bInputSwitch does this) or WattzIO - Input Swapper is loaded. Requires restart.
 bInputDeviceSwitch = true
 # bGrassShapeRace: Keep a shared grass shape alive while a fast grid shift builds and removes its cells' grass. Requires restart.
 bGrassShapeRace = true

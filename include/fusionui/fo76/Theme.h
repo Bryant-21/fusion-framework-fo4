@@ -192,8 +192,10 @@ namespace fusionui::fo76 {
     int HintBar(std::span<const fo4::Hint> hints, float y, float centerX = 960.0F, ImU32 ink = theme::Hud(theme::Ink), float scale = 1.0F,
                 bool boldLabels = true, bool interactive = true);
 
-    // The condition meter at (x0, y0): 160 x 24 backing at 35 %, a gold bar inset 7 shrinking toward
-    // the right end, a cream overcharge line over it above 100 %, a full cream block when broken. `condition` 0..2.
+    // The condition meter at (x0, y0): 160 x 24 backing at 35 % in a cream outline, a gold bar inset 6 shrinking toward
+    // the right end, a cream overcharge line over it above 100 %, a cream slash when broken. `condition` 0..2.
     void ConditionMeter(float x0, float y0, float condition);
+    struct MeterInks { ImU32 back, fill, ink; };
+    void ConditionMeter(float x0, float y0, float condition, float scale, const MeterInks& inks);
 
 }

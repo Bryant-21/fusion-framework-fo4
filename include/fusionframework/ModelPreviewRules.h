@@ -32,4 +32,29 @@ constexpr float PlaneWidthScale(float viewHalfWidth, float viewHalfHeight)
 {
     return viewHalfWidth / viewHalfHeight / (16.0F / 9.0F);
 }
+
+// An upscaler's dynamic resolution, on from DrawWorld::Begin to Imagespace, kept an off-screen picture to its target's top left.
+template <class Targets>
+class FullSize {
+public:
+    explicit FullSize(Targets& targets) :
+        targets_(targets), width_(targets.GetDynamicWidthRatio()), height_(targets.GetDynamicHeightRatio()),
+        active_(targets.IsDynamicResolutionCurrentlyActivated()), viewport_(targets.IsUsingDynamicResolutionViewportAsDefaultViewport())
+    {
+        targets_.SetDynamicResolutionState(1, 1, false);
+        targets_.SetUseDynamicResolutionViewportAsDefaultViewport(false);
+    }
+    ~FullSize()
+    {
+        targets_.SetDynamicResolutionState(width_, height_, active_);
+        targets_.SetUseDynamicResolutionViewportAsDefaultViewport(viewport_);
+    }
+    FullSize(const FullSize&) = delete;
+    FullSize& operator=(const FullSize&) = delete;
+
+private:
+    Targets& targets_;
+    float width_, height_;
+    bool active_, viewport_;
+};
 }

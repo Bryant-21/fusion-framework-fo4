@@ -5,6 +5,7 @@
 #include "fusionui/Tasks.h"
 #include "fusionui/Settings.h"
 #include "fusionui/Keybindings.h"
+#include "core/ButtonPrompts.h"
 #include "core/Keybindings.h"
 #include "core/StartGate.h"
 #include "../../../src/FrameworkToml.h"
@@ -18,6 +19,7 @@
 #include "game/KeybindingsRuntime.h"
 #include "game/McmRuntime.h"
 #include "game/MenuFramework.h"
+#include "kit/Settings.h"
 
 #include <spdlog/spdlog.h>
 
@@ -25,6 +27,7 @@
 
 #include <memory>
 #include <algorithm>
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -53,6 +56,20 @@ namespace fusionui {
         bool OnGameThread() {
             const auto* main = RE::Main::GetSingleton();
             return !main || ::GetCurrentThreadId() == main->threadID;
+        }
+        // Called by id, as the engine does: CommonLib's own version asks the pad itself and misses what a swapper mod redirects.
+        bool GameShowsPad() {
+            static std::atomic_bool shown{};
+            static std::atomic<ULONGLONG> next{};
+            // WattzIO reads its settings file on every call.
+            if (const auto now = ::GetTickCount64(); now >= next.load(std::memory_order_relaxed)) {
+                next = now + 100;
+                using UsingGamepadFn = bool(const RE::BSInputDeviceManager*);
+                static REL::Relocation<UsingGamepadFn> usingGamepad{RE::ID::BSInputDeviceManager::QUsingGamepad};
+                const auto* devices = RE::BSInputDeviceManager::GetSingleton();
+                shown = devices && usingGamepad(devices);
+            }
+            return shown;
         }
         struct KeyProvider {
             std::string id, label, json;
@@ -173,8 +190,7 @@ namespace fusionui {
             r->options.name = nullptr;
             r->runtime = std::make_unique<client::ClientRuntime>(client, r->name, options.padPointer,
                                                                       options.scaleWithResolution, options.settings,
-                                                                      client::SettingsHost::Title(r->settingsLabel.c_str(),
-                                                                                                  options.settingsVersion),
+                                                                      options.settingsVersion ? options.settingsVersion : "",
                                                                       r->settingsLabel, options.settingsReset);
             RegisterWithHost(*r);
             clients.push_back(std::move(r));
@@ -337,6 +353,7 @@ namespace fusionui {
             std::scoped_lock guard(mutex);
             return std::ranges::any_of(clients, [&](const auto& r) { return r->id == id && !r->settingsIndex.empty(); });
         }
+        std::filesystem::path SettingsSectionLogo(std::string_view category) { return game::Host::Get().SettingsSectionLogo(category); }
     }
     std::vector<FUSIONUI_SettingsHit> SearchSettings(std::string_view query, std::uint32_t limit) {
         if (!FUSIONUI_HOST_HAS(host, settingsSearch)) return {};
@@ -363,6 +380,12 @@ namespace fusionui {
             host->settingsCategory ? host->settingsCategory(id) : "Script Extender";
     }
     Device ActiveDevice() { return host ? static_cast<Device>(host->activeDevice()) : Device::KeyboardMouse; }
+    Device PromptDevice(Device inUse) {
+        std::optional<bool> swapperShowsPad;
+        if (game::GameState::InputSwapper()) swapperShowsPad = GameShowsPad();
+        const auto choice = settings::Shared().LoadShared()->GetString("Gamepad", "sButtonPrompts", "auto");
+        return static_cast<Device>(core::PromptDevice(choice, static_cast<std::uint32_t>(inUse), swapperShowsPad));
+    }
     void SetCursor(float x, float y) { if (host) host->setCursor(x, y); }
 
     void game::OnF4SEMessage(const void* raw) {

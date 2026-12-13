@@ -13,6 +13,7 @@
 #include "game/KeybindingsRuntime.h"
 #include "game/PerfRuntime.h"
 #include "perf/PerfHost.h"
+#include "fusionui/Paths.h"
 #include "fusionui/Tasks.h"
 #include "fusionui/fo4/MenuRefs.h"
 #include "fusionui/modern/Theme.h"
@@ -152,6 +153,9 @@ namespace fusionui::game {
         rawY = height > 0 ? y * clientHeight / height : y;
     }
 
+    // Built by the first client to register, so every panel finds its section.
+    Host::Host() { settings_.SetSections(core::ReadSettingsSections(AssetDir() / "Sections")); }
+
     Host& Host::Get() {
         static Host host;
         return host;
@@ -244,6 +248,10 @@ namespace fusionui::game {
     const char* Host::SettingsCategory(FUSIONUI_ClientId id) {
         std::scoped_lock guard(mutex_);
         return settings_.Category(id);
+    }
+    std::filesystem::path Host::SettingsSectionLogo(std::string_view category) {
+        std::scoped_lock guard(mutex_);
+        return settings_.SectionLogo(category);
     }
     void Host::SetSettingsIndex(FUSIONUI_ClientId id, const FUSIONUI_SettingsEntry* entries, std::uint32_t count) {
         std::scoped_lock guard(mutex_);

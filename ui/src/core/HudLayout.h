@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -224,6 +225,14 @@ namespace fusionui::core::hudlayout {
     void Write(cfg::Document& document, Family family, const Layout& layout, std::string_view preset = {});
     void RemovePreset(cfg::Document& document, std::string_view preset);
     std::vector<std::string> PresetNames(const cfg::Document& document);
+    // Other mods' elements (fusionui/HudElements.h) by id, "<Mod>.<element>", in [<family>.ext.<Mod>.<element>]: the id's
+    // dot is a level of the table. Write leaves these tables alone, and WriteExt those of elements `layout` does not name,
+    // so a mod that is not installed keeps its place.
+    using ExtLayout = std::map<std::string, Transform, std::less<>>;
+    bool ValidExtKey(std::string_view key);
+    ExtLayout ReadExt(const cfg::Document& document, Family family, std::string_view preset = {});
+    void WriteExt(cfg::Document& document, Family family, const ExtLayout& layout, std::string_view preset = {});
+    void ClearExt(cfg::Document& document, Family family);
     // Dots split TOML table paths, so preset names keep letters, digits, spaces, '-' and '_'.
     std::string PresetName(std::string_view typed);
 

@@ -113,7 +113,7 @@ public:
         w::Heading(Text("Interface"));
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster."));
         Toggle(fixes.scaleformFirstInit, "bScaleformFirstInit", Text("Scaleform first-frame render target"), Text("Stops a crash when the game starts. Leave it on."));
-        Toggle(fixes.inputDeviceSwitch, "bInputDeviceSwitch", Text("Keyboard and controller together"), Text("Use your keyboard, mouse or controller at any time. Without it, turning on a controller switches off the keyboard and mouse. Does nothing with Addictol, which has its own switch."));
+        Toggle(fixes.inputDeviceSwitch, "bInputDeviceSwitch", Text("Keyboard and controller together"), Text("Use your keyboard, mouse or controller at any time. Without it, turning on a controller switches off the keyboard and mouse. Does nothing with Addictol or WattzIO, which have their own."));
         w::Heading(Text("World and actors"));
         Toggle(fixes.autoCalcHealth, "bAutoCalcHealth", Text("Auto-calculated health above 32767"), Text("Very tough enemies keep their full health instead of glitching."));
         Toggle(fixes.collisionMarkerOverlap, "bCollisionMarkerOverlap", Text("Actors placed inside collision markers stay put"), Text("Turrets and bosses stay where they belong instead of being pushed away."));
@@ -217,6 +217,8 @@ public:
         editing = ImGui::IsItemActive();
         if (ImGui::IsItemDeactivatedAfterEdit()) fusionui::common::SetPointerMultiplier(percent / 100.0F * 1.5F);
         w::Tooltip(Text("How fast the controller moves the cursor in Fusion menus. The mouse follows your Windows pointer speed.").c_str());
+        w::Heading(Text("Button prompts"));
+        GamepadChoice("##buttonPrompts", "sButtonPrompts", Text("Show controller or keyboard buttons in every Fusion menu and hint. Automatic shows the device you used last, or what WattzIO or Addictol picks. Your controller, keyboard and mouse all keep working. Menus Fallout 4 draws itself ignore this choice."), { { "auto", Text("Automatic") }, { "controller", Text("Controller") }, { "keyboard", Text("Keyboard and mouse") } });
         w::Heading(Text("Button icons"));
         w::Muted(Text("Button icons in Fusion menus and hints. The game's own menus always show Xbox buttons."));
         GamepadChoice("##padGlyphs", "sPadGlyphs", Text("Pick which controller buttons are shown."), { { "auto", Text("Match the connected controller") }, { "xbox", Text("Xbox") }, { "playstation", Text("PlayStation") } });

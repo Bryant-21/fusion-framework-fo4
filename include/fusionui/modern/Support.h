@@ -9,7 +9,7 @@
 namespace fusionui::modern {
     struct SupportLink {
         const char* glyph;  // Font Awesome Brands
-        const char* name;
+        const char* name;   // or a "$Key" of your translations
         const char* url;
         std::uint32_t color;  // logo colour, IM_COL32
     };
@@ -20,4 +20,6 @@ namespace fusionui::modern {
 
     // Fills the current window's content region.
     void SupportPage();
+    // The same page with your own links.
+    void SupportPage(std::span<const SupportLink> links);
 }

@@ -211,8 +211,7 @@ namespace fusionui::fo76::mainmenu {
             const float y0 = s.top + s.rowHeight * static_cast<float>(i - result.scroll), y1 = y0 + s.rowHeight;
             const bool selected = i == result.selected;
             if (ImGui::IsMouseHoveringRect(Stage(s.x0, y0), Stage(s.x1, y1)) && !row.disabled) {
-                const auto delta = ImGui::GetIO().MouseDelta;
-                if (delta.x != 0.0F || delta.y != 0.0F) result.selected = i;
+                if (styles::controls::PointerSelects()) result.selected = i;
                 if (row.kind == Setting::Kind::Info && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) result.pressed = i;
             }
             if (selected) {
@@ -236,7 +235,13 @@ namespace fusionui::fo76::mainmenu {
 
             const float cy = (y0 + y1) / 2;
             if (row.kind == Setting::Kind::Slider) {
-                const float x0 = s.valueX - 90.0F, x1 = s.valueX + 90.0F;
+                const float x0 = s.valueX - 90.0F, x1 = s.valueX + 14.0F;
+                const auto text = layout::SliderText(row.fraction);
+                if (selected) fo4::Text(s.valueX + 90.0F, TextTop(y0, s.rowHeight, valueSize), valueSize, text, color, false, 0.0F, fo4::Align::Right);
+                else ShadowText(s.valueX + 90.0F, TextTop(y0, s.rowHeight, valueSize), valueSize, text, color, false, 0.0F, fo4::Align::Right);
+                if (!row.disabled)
+                    if (const auto to = styles::controls::DragSlider(i, Stage(x0, y0).x, Stage(x1, y0).x, Stage(x0, y0).y, Stage(x0, y1).y); to && *to != row.fraction)
+                        result.slid = i, result.fraction = *to;
                 Canvas()->AddRectFilled(Stage(x0, cy - 2.0F), Stage(x1, cy + 2.0F), color);
                 const float knob = x0 + (x1 - x0) * std::clamp(row.fraction, 0.0F, 1.0F);
                 Canvas()->AddRectFilled(Stage(knob - 3.0F, cy - 10.0F), Stage(knob + 3.0F, cy + 10.0F), color);

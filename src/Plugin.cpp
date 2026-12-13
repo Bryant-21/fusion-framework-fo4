@@ -242,9 +242,16 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
 }
 }
 
-extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Version()
+extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Release()
 {
     return fusionframework::require::kFramework.version;
+}
+
+// Plugins built on 1.x headers refuse another major version, and 2.0.0 took nothing away from them: for them this DLL stays the
+// newest 1.x. Drop it with the first release that breaks them.
+extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Version()
+{
+    return FUSION_PACK_VERSION(1, 99, 0);
 }
 
 // The pre-NG F4SE on 1.10.163 reads only this classic export; NG/AE F4SE read F4SEPlugin_Version.

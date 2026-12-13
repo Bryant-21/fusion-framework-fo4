@@ -39,6 +39,7 @@ namespace fusionui {
         bool scaleWithResolution = true;
         // Draw this client's content inside MOD SETTINGS, with a shared mod selector on the left.
         bool settings = false;
+        // Label and category: plain text, or a "$Key" of your translations.
         const char* settingsLabel = "";
         const char* settingsIcon = "";
         const char* settingsCategory = "Script Extender";
@@ -97,7 +98,10 @@ namespace fusionui {
     void SetPausesGame(Client& client, bool pausesGame);
     bool IsOpen(const Client& client);
     bool Available();
+    // The device in use: the one the last input came from. Focus, cursor and navigation go by it.
     Device ActiveDevice();
+    // Whose buttons to show while `inUse` is in use, by the player's Button prompts setting; in Draw, common::ActiveDevice().
+    Device PromptDevice(Device inUse);
     // Moves the shared game cursor (render-target pixels).
     void SetCursor(float x, float y);
     // Call from Draw while a text field is active: the controller's on-screen keyboard then sends B to it as Escape

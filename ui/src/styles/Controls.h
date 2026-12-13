@@ -2,6 +2,7 @@
 #include "styles/HudDraw.h"
 #include "fusionui/screens/Keypad.h"
 #include "core/FrameBacking.h"
+#include "core/MainMenuLayout.h"
 #include "fusionui/fo76/Theme.h"
 #include <span>
 #include <optional>
@@ -13,6 +14,24 @@ namespace fusionui::styles::controls {
     struct Rect { float x, y, width, height; };
     inline bool Hover(Rect rect) { return ImGui::IsMouseHoveringRect(At(rect.x, rect.y), At(rect.x + rect.width, rect.y + rect.height)); }
     inline bool Click(Rect rect) { return Hover(rect) && ImGui::IsMouseClicked(ImGuiMouseButton_Left); }
+    // Whether the moving pointer selects the row under it: not while a button is held, or a slider's drag would leave its row.
+    inline bool PointerSelects() {
+        const auto delta = ImGui::GetIO().MouseDelta;
+        return (delta.x != 0.0F || delta.y != 0.0F) && !ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    }
+    // Where the mouse drags row `row`'s slider, whose bar runs from x0 to x1 (pixels) in the row between y0 and y1. The press
+    // must land on the bar; the drag then goes on wherever the pointer is.
+    inline std::optional<float> DragSlider(int row, float x0, float x1, float y0, float y1) {
+        static int held = -1;
+        const float reach = Px(8);
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            if (ImGui::IsMouseHoveringRect({x0 - reach, y0}, {x1 + reach, y1})) held = row;
+            else if (held == row) held = -1;
+        }
+        if (held != row) return std::nullopt;
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) return held = -1, std::nullopt;
+        return core::mainmenu::SliderAt(ImGui::GetIO().MousePos.x, x0, x1);
+    }
     inline bool HoverHint(Rect rect) {
         if (!Hover(rect)) return false;
         common::ClaimPointer(At(rect.x, rect.y), At(rect.x + rect.width, rect.y + rect.height));

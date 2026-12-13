@@ -16,6 +16,8 @@ namespace fusionui::game::GameState {
     // The pause menu is open (kept the same way): clients that do not opt in hide and give up input under it.
     void SetPauseMenu(bool open);
     bool PauseMenu();
+    // The loaded mod that makes the game follow the device in use and picks its button prompts, or nullptr.
+    const char* InputSwapper();
     // A game menu under FusionUI reads held input raw, so it must be stopped, not only disabled (core/InputHold.h).
     bool StopsHeldInput();
     // kPreLoadGame sets it, kPostLoadGame clears it (main thread); read from any thread.
