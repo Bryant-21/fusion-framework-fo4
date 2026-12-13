@@ -1,3 +1,4 @@
+#include "styles/ConditionLabel.h"
 #include "styles/fo76/Wheel.h"
 #include "styles/Controls.h"
 #include "styles/common/Menus.h"
@@ -169,7 +170,7 @@ namespace fusionui::fo76::wheel {
             if (slot.leftHand) HandMark(1012.0F, 468.0F, 26.0F, Alpha(p.ink, alpha));
             if (slot.condition >= 0.0F) {
                 Box(885.9F, 625.6F, 1037.3F, 648.6F, Alpha(Backer(), 0.3F * alpha));
-                FilteredCaps(kTextShadow, 892.4F, 633.5F, 9.5F, "CND", p.ink, alpha);
+                FilteredCaps(kTextShadow, 892.4F, 633.5F, 9.5F, fusionui::styles::ConditionLabel(), p.ink, alpha);
                 ConditionMeter(933.7F, 630.1F, slot.condition, 0.61F, {Alpha(Backer(), 0.35F * alpha), Alpha(p.accent, alpha), Alpha(p.ink, alpha)});
             }
             const auto title = screens::wheel::Title(slot);

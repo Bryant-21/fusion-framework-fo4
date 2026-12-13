@@ -1,3 +1,4 @@
+#include "styles/ConditionLabel.h"
 #include "styles/fo76/InventoryModals.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/fo76/Theme.h"
@@ -406,7 +407,9 @@ namespace fusionui::fo76 {
         constexpr float kSourcesWidth = 676.9F, kNameField = 284.2F, kEntryWidth = 621.45F, kBandX = 16.25F, kBandW = 321.2F;
         constexpr float kTextX = 42.0F, kIconX = 31.65F, kIconY = 17.3F, kNameFit = 280.0F, kArrowX = 607.8F;
         constexpr float kBarGap = 20.0F, kBar = 55.0F;  // 5 down to the hint strip, 50 tall
-        constexpr float kRowH = 35.0F, kPitch = 41.5F, kMeterW = 160.0F, kCndArrow = 34.0F, kCnd = 50.0F;
+        constexpr float kRowH = 35.0F, kPitch = 41.5F, kMeterW = 160.0F, kCndArrow = 34.0F;
+        const auto conditionLabel = fusionui::styles::ConditionLabel();
+        const float kCnd = std::max(50.0F, TextWidth(22.0F, conditionLabel, true) + 12.0F);
         const auto header = Upper(m.header);
         const int count = static_cast<int>(m.options.size());
         const auto usable = [&](int i) { return m.options[static_cast<std::size_t>(i)].enabled; };
@@ -498,7 +501,7 @@ namespace fusionui::fo76 {
         if (condition) {
             y += kAfterQuestion;
             const float meterX = mid - (kCnd + kMeterW * 2 + kCndArrow) / 2;
-            ShadowText(meterX, y - 1.0F, 22.0F, "CND", ink, true);
+            ShadowText(meterX, y - 1.0F, 22.0F, conditionLabel, ink, true);
             ConditionMeter(meterX + kCnd, y, m.before);
             ShadowText(meterX + kCnd + kMeterW + kCndArrow / 2, y - 3.0F, 24.0F, ">", ink, true, 0.0F, Align::Center);
             ConditionMeter(meterX + kCnd + kMeterW + kCndArrow, y, current && current->enabled ? current->after : m.before);

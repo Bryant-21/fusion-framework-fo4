@@ -1,3 +1,4 @@
+#include "styles/ConditionLabel.h"
 #include "styles/common/Inventory.h"
 #include "styles/common/InventoryParts.h"
 #include "styles/Frames.h"
@@ -130,7 +131,7 @@ namespace fusionui::styles::inventory {
             y = Wrapped(left + 12, y, 12, inner, item.typeLine, Fade(ink, 0.7F), false, Align::Left);
             y = Wrapped(left + 12, y, 14, inner, item.description, ink, false, Align::Left);
             if (item.condition >= 0) {
-                Text(left + 12, y, 14, "CND", ink, Align::Left, false);
+                Text(left + 12, y, 14, fusionui::styles::ConditionLabel(), ink, Align::Left, false);
                 Condition(left + 75, y + 8, inner - 63, item.condition, ink);
                 y += pitch;
             }

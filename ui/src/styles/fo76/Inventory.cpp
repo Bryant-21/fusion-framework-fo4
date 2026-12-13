@@ -1,3 +1,4 @@
+#include "styles/ConditionLabel.h"
 #include "styles/fo76/Inventory.h"
 #include "fusionui/Icons.h"
 #include "fusionui/modern/Theme.h"
@@ -567,7 +568,7 @@ namespace fusionui::fo76 {
             };
             std::vector<Row> rows;
             if (item.legendaryStars > 0) rows.push_back({localization::Text("Legendary"), {}, {}, 0, 2});
-            if (item.condition >= 0.0F) rows.push_back({"CND", {}, {}, 0, 1});
+            if (item.condition >= 0.0F) rows.push_back({fusionui::styles::ConditionLabel(), {}, {}, 0, 1});
             for (const auto& s : item.stats) rows.push_back({s.label, s.value, s.valueIcon, s.compare, 0});
             if (item.weight >= 0.0F) rows.push_back({localization::Text("Weight"), inv::FormatNumber(item.weight), {}, 0, 0});
             if (item.value >= 0) rows.push_back({localization::Text("Value"), std::to_string(item.value), item.currency, 0, 0});
@@ -732,7 +733,7 @@ namespace fusionui::fo76 {
         }
         if (condition) {
             const float top = box.RowTop(r++);
-            ShadowText(box.left + 6.1F, top + 2.5F, kCardText, "CND", theme::Hud(theme::Ink));
+            ShadowText(box.left + 6.1F, top + 2.5F, kCardText, fusionui::styles::ConditionLabel(), theme::Hud(theme::Ink));
             ConditionMeter(box.left + 108.2F, top + 4.2F, item.condition);
         }
         for (const auto& stat : item.stats) StatLine(box, box.RowTop(r++), stat);

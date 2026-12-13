@@ -1,3 +1,4 @@
+#include "styles/ConditionLabel.h"
 #include "styles/common/Menus.h"
 #include "fusionui/UiColors.h"
 #include "styles/Controls.h"
@@ -47,7 +48,7 @@ namespace fusionui::styles::menus {
             if (slot.leftHand) { HandMark(center - 8, y + 2, 16, ink); y += 24; }
             else if (slot.equipped) { Icon("item.equipped", center - 12, y + 10, 16, ink); y += 24; }
             if (!slot.ammo.empty()) { Text(center, y, 16, std::format("{} ({})", slot.ammo, slot.ammoCount), ink, kit::Align::Center); y += 25; }
-            if (slot.condition >= 0) { Text(center - 105, y, 13, "CND", ink, kit::Align::Right, false); Condition(center - 90, y + 8, 190, slot.condition, ink); }
+            if (slot.condition >= 0) { Text(center - 105, y, 13, fusionui::styles::ConditionLabel(), ink, kit::Align::Right, false); Condition(center - 90, y + 8, 190, slot.condition, ink); }
         }
 
         std::vector<fo4::Hint> HintsFor(const wheel::Model& model, bool gamepad, std::vector<std::string>& labels) {
