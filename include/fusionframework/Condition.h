@@ -46,6 +46,8 @@ std::optional<EquipmentSelection> SelectEquippedWeapon(RE::Actor& actor, const R
     std::uint32_t equipIndex = 0);
 // Writes `health` (0..2) to the selected stack. Game thread.
 WriteResult WriteCondition(const EquipmentSelection& selected, float health);
+// Applies to the entire selected stack without splitting it. Same validation and receipt as WriteCondition.
+WriteResult WriteStackCondition(const EquipmentSelection& selected, float health);
 // Unequips the stack when it is broken (health 0), with the break sound for the player. Game thread.
 bool UnequipBroken(const EquipmentSelection& selected);
 bool UnequipBroken(const WriteResult& written);

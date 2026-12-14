@@ -120,7 +120,7 @@ std::optional<EquipmentSelection> RefreshSelection(const EquipmentSelection& sel
     return std::nullopt;
 }
 
-WriteResult WriteCondition(const EquipmentSelection& selected, float health)
+static WriteResult ApplyCondition(const EquipmentSelection& selected, float health, bool split)
 {
     if (!std::isfinite(health) || health < 0 || health > 2 || !selected.object || !selected.stack)
         return {};
@@ -130,6 +130,7 @@ WriteResult WriteCondition(const EquipmentSelection& selected, float health)
     const bool wasEquipped = selected.stack->IsEquipped();
     MatchSelection match(selected);
     WriteHealth write(health);
+    write.shouldSplitStacks = split;
     owner->FindAndWriteStackDataForInventoryItem(selected.object, match, write);
     if (!write.written) return {};
     NotifyChanged();
@@ -146,6 +147,16 @@ WriteResult WriteCondition(const EquipmentSelection& selected, float health)
         }
     }
     return {true, std::nullopt};
+}
+
+WriteResult WriteCondition(const EquipmentSelection& selected, float health)
+{
+    return ApplyCondition(selected, health, true);
+}
+
+WriteResult WriteStackCondition(const EquipmentSelection& selected, float health)
+{
+    return ApplyCondition(selected, health, false);
 }
 
 bool SelectionIsCurrent(const EquipmentSelection& selected)
