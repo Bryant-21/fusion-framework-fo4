@@ -13,5 +13,6 @@ namespace fusionui::fo76 {
     ModalResult Quantity(const QuantityModal& modal, core::inventory::Quantity& quantity, const fo4::Nav& nav);
     int Confirm(const ConfirmModal& modal, int& selected, const fo4::Nav& nav);
     RepairPress ConfirmPanel(const RepairModal& modal, int& selected, const fo4::Nav& nav);
+    RepairPress ConfirmPanel(const RepairModal& modal, int& selected, const fo4::Nav& nav, float threshold);
 
 }

@@ -26,7 +26,13 @@ namespace fusionui::fo76 {
     namespace inv = core::inventory;
 
     namespace {
-        struct TradeInput { bool enabled{true}, wide{}; };
+        struct TradeInput {
+            bool enabled{true}, wide{};
+            float singleWidth{};
+            std::string_view meterLabel;
+            std::span<const float> thresholds;
+            std::string_view priceLabel;
+        };
         constexpr ImU32 kBlack = IM_COL32(0, 0, 0, 255);
 
         void Rect(float x0, float y0, float x1, float y1, ImU32 color) { Canvas()->AddRectFilled(Stage(x0, y0), Stage(x1, y1), color); }
@@ -122,7 +128,10 @@ namespace fusionui::fo76 {
         constexpr float kPanelTop = 227.0F, kPanelBottom = 909.3F, kPanelW = 473.4F;
 
         // The wide panels reach the tab bar's ends.
-        float PanelWidth() { return common::ContextSlot<TradeInput>().wide ? 664.0F : kPanelW; }
+        float PanelWidth() {
+            const auto& state = common::ContextSlot<TradeInput>();
+            return state.singleWidth > 0 ? state.singleWidth : state.wide ? 664.0F : kPanelW;
+        }
         float PanelX(Side side) {
             if (common::ContextSlot<TradeInput>().wide) return side == Side::Player ? 59.2F : 1857.7F - PanelWidth();
             return side == Side::Player ? 131.2F : 1314.7F;
@@ -143,7 +152,11 @@ namespace fusionui::fo76 {
 
         // Three cells right-aligned at the row's end, left of a barter price.
         constexpr float kCellW = 52.0F;
-        float CellsRight(float listX, float width, bool prices) { return listX + width - (prices ? 107.9F : 7.9F); }
+        float CellWidth(const Panel& panel) {
+            const auto count = panel.headings.size();
+            return count <= 3 ? kCellW : std::clamp(220.0F / static_cast<float>(count), 38.0F, 46.0F);
+        }
+        float CellsRight(float listX, float width, bool prices) { return listX + width - (prices ? 77.9F : 7.9F); }
 
         // The list text shrinks to fit before it is cut with "...".
         struct Fitted {
@@ -166,7 +179,7 @@ namespace fusionui::fo76 {
         }
 
         void TradeRow(float listX, float top, const Item& item, bool selected, bool prices, float width = 445.9F, float cellW = kCellW,
-                      float rowH = kTradeRowH, float iconSize = 28.0F, std::string_view subtitle = {}) {
+                      float rowH = kTradeRowH, float iconSize = 28.0F, std::string_view subtitle = {}, float threshold = 0.0F) {
             constexpr float kSubtitleH = 14.0F;
             const float y0 = subtitle.empty() ? top + (rowH - kTradeRowH) / 2 : top + std::max(0.0F, rowH - kTradeRowH - kSubtitleH) / 2 - 2.0F;
             const float cy = subtitle.empty() ? top + rowH / 2 : y0 + kTradeRowH / 2;
@@ -191,19 +204,22 @@ namespace fusionui::fo76 {
             float meterRight = listX + width - 27.9F;
             if (prices && item.value >= 0) {
                 const auto price = std::to_string(item.value);
-                text(listX + width - 27.9F, 24.0F, price, true, Align::Right);
+                const auto fitted = Fit(price, 24.0F, 45.0F, true);
+                text(listX + width - 27.9F, fitted.size, fitted.text, true, Align::Right);
                 icon(item.currency, listX + width - 14.2F, 17.0F, ink);
-                meterRight -= TextWidth(24.0F, price, true, -0.1F);
+                meterRight -= TextWidth(fitted.size, fitted.text, true, -0.1F);
                 right = meterRight - 10.0F;
             }
             if (!item.cells.empty()) {
                 float cellRight = CellsRight(listX, width, prices);
                 for (std::size_t c = item.cells.size(); c-- > 0; cellRight -= cellW) {
-                    const auto cell = Fit(item.cells[c], 20.0F, cellW - 6.0F, false);
+                    const auto cell = Fit(item.cells[c], std::min(20.0F, cellW * 0.45F), cellW - 5.0F, false);
                     text(cellRight, cell.size, cell.text, false, Align::Right);
                 }
                 right = meterRight = std::min(right, cellRight - 4.0F);
             }
+            const bool meterColumn = !common::ContextSlot<TradeInput>().meterLabel.empty();
+            if (meterColumn) right -= 116.0F;
 
             const auto label = inv::MakeRowLabel(item.name, item.count, item.legendaryStars);
             float x = listX + 19.7F;
@@ -257,7 +273,12 @@ namespace fusionui::fo76 {
                 }
             }
             // The condition bar sits 6 left of the price. shortcut: without a price the bar right-aligns to the price column.
-            if (item.rowMeter >= 0.0F) ConditionMeter(meterRight - 6.0F - 160.0F, cy - 12.0F, item.rowMeter);
+            if (item.rowMeter >= 0.0F) {
+                if (meterColumn)
+                    ConditionMeter(meterRight - 109, cy - 7.5F, item.rowMeter, 0.625F,
+                                   {theme::MeterBack, selected ? ink : theme::Hud(theme::Gold), ink}, threshold);
+                else ConditionMeter(meterRight - 6.0F - 160.0F, cy - 12.0F, item.rowMeter);
+            }
         }
 
         void TradeHeader(Side side, const Panel& panel, bool prices, ListResult& result) {
@@ -265,23 +286,33 @@ namespace fusionui::fo76 {
             const ImU32 ink = theme::Hud(theme::Ink);
             const bool input = common::ContextSlot<TradeInput>().enabled;
             float searchRight = listX + RowWidth() - 7.9F;
-            if (!panel.headings.empty()) {
-                float right = CellsRight(listX, RowWidth(), prices);
-                for (std::size_t c = panel.headings.size(); c-- > 0; right -= kCellW) {
-                    const bool sorted = static_cast<int>(c) == panel.sortedHeading;
-                    const bool hover = input && Hovered(right - kCellW, y0, right, y0 + kTradeRowH);
-                    const auto label = Fit(panel.headings[c], 18.0F, kCellW - (sorted ? 16.0F : 4.0F), true);
-                    const ImU32 color = hover || sorted ? theme::Hud(theme::Gold) : ink;
-                    // Tracked like the tab bar so the T's bar clears the W of "WT" at this size.
-                    constexpr float kTrack = 0.7F;
-                    ShadowText(right, cy - label.size * 0.6F, label.size, label.text, color, true, kTrack, Align::Right);
-                    if (sorted) {
-                        const float ax = right - TextWidth(label.size, label.text, true, kTrack) - 9.0F, h = panel.descending ? 4.0F : -4.0F;
-                        Canvas()->AddTriangleFilled(Stage(ax - 5.0F, cy - h), Stage(ax + 5.0F, cy - h), Stage(ax, cy + h), color);
-                    }
-                    if (hover && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) result.heading = static_cast<int>(c);
+            const auto heading = [&](int index, std::string_view text, float right, float width, bool center) {
+                const bool sorted = index == panel.sortedHeading;
+                const bool hover = input && Hovered(right - width, y0, right, y0 + kTradeRowH);
+                const auto label = Fit(text, 18.0F, width - (sorted ? 16.0F : 4.0F), true);
+                const ImU32 color = hover || sorted ? theme::Hud(theme::Gold) : ink;
+                constexpr float track = 0.7F;
+                const float length = TextWidth(label.size, label.text, true, track);
+                const float edge = center ? right - (width - length - (sorted ? 12.0F : 0.0F)) / 2 : right;
+                ShadowText(edge, cy - label.size * 0.6F, label.size, label.text, color, true, track, Align::Right);
+                if (sorted) {
+                    const float ax = edge - length - 9.0F, h = panel.descending ? 4.0F : -4.0F;
+                    Canvas()->AddTriangleFilled(Stage(ax - 5.0F, cy - h), Stage(ax + 5.0F, cy - h), Stage(ax, cy + h), color);
                 }
-                searchRight = right - 4.0F;
+                if (hover && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) result.heading = index;
+            };
+            const auto& context = common::ContextSlot<TradeInput>();
+            float right = CellsRight(listX, RowWidth(), prices);
+            if (prices && (!panel.headings.empty() || !context.meterLabel.empty())) {
+                if (context.priceLabel.empty()) heading(kPriceHeading, localization::Text("Value"), right + 70, 66, false);
+                else heading(kPriceHeading, context.priceLabel, right + 70, 66, false);
+            }
+            for (std::size_t c = panel.headings.size(); c-- > 0; right -= CellWidth(panel))
+                heading(static_cast<int>(c), panel.headings[c], right, CellWidth(panel), false);
+            if (!panel.headings.empty() || !context.meterLabel.empty()) searchRight = right - 4.0F;
+            if (!context.meterLabel.empty()) {
+                heading(kConditionHeading, context.meterLabel, searchRight - 9, 100, true);
+                searchRight -= 116;
             }
             if (!panel.pager.empty()) {
                 const float w = TextWidth(18.0F, panel.pager, true) + 8.0F;
@@ -330,11 +361,11 @@ namespace fusionui::fo76 {
             return {parts.begin(), parts.end()};
         }
 
-        CardBox DrawCardBox(float centerX, float bottom, int rows, float extra = 0.0F) {
+        CardBox DrawCardBox(float centerX, float bottom, int rows, float extra, std::string_view title) {
             const float top = bottom - kCardPad - static_cast<float>(rows) * kCardRowH - kCardHeader - 1.0F - extra;
             Window(centerX - kCardW / 2, top, centerX + kCardW / 2, bottom);
             Rect(centerX - kCardW / 2 + 1.9F, top + 1.0F, centerX + kCardW / 2 - 1.9F, top + 1.0F + kCardHeader, modern::theme::SchemeFill(theme::CardHeader));
-            ShadowText(centerX, top + 1.0F + 6.0F, 24.0F, localization::Text("ITEM STATS"), theme::Hud(theme::Gold), true, -0.4F, Align::Center);
+            ShadowText(centerX, top + 1.0F + 6.0F, 24.0F, title.empty() ? std::string_view(localization::Text("ITEM STATS")) : title, theme::Hud(theme::Gold), true, -0.4F, Align::Center);
             const CardBox box{centerX - kRowW / 2, centerX + kRowW / 2, top + 1.0F + kCardHeader + extra};
             for (int i = 0; i < rows; ++i) Rect(box.left, box.RowTop(i), box.right, box.RowTop(i) + kCardRowH - 2.0F, theme::CardRow);
             return box;
@@ -614,6 +645,21 @@ namespace fusionui::fo76 {
         return -1;
     }
 
+    ListResult SingleInventoryPanel(const Panel& panel, std::span<const Item> items, ListModel& model, const Nav& nav,
+                                    float width, std::string_view meterLabel, std::span<const float> thresholds, bool interactive) {
+        return SingleInventoryPanel(panel, items, model, nav, width, meterLabel, thresholds, interactive, {});
+    }
+
+    ListResult SingleInventoryPanel(const Panel& panel, std::span<const Item> items, ListModel& model, const Nav& nav,
+                                    float width, std::string_view meterLabel, std::span<const float> thresholds, bool interactive, std::string_view priceLabel) {
+        auto& input = common::ContextSlot<TradeInput>();
+        const auto saved = input;
+        input = {interactive, true, std::clamp(width, 664.0F, 1000.0F), meterLabel, thresholds, priceLabel};
+        const auto result = fusionui::fo76::InventoryPanel(Side::Player, panel, items, model, true, nav, true);
+        input = saved;
+        return result;
+    }
+
     ListResult InventoryPanel(Side side, const Panel& panel, std::span<const Item> items, ListModel& model, bool focused,
                               const Nav& nav, bool prices) {
         const float x0 = PanelX(side);
@@ -635,8 +681,9 @@ namespace fusionui::fo76 {
         result.pager = header_.pager;
         for (int i = model.First(); i < model.Last(); ++i) {
             const float top = box.top + static_cast<float>(i - model.First()) * box.pitch;
-            TradeRow(x0 + kListDx, top, items[static_cast<std::size_t>(i)], focused && i == model.Selected(), prices, RowWidth(), kCellW, box.rowH,
-                     28.0F * panel.iconScale);
+            TradeRow(x0 + kListDx, top, items[static_cast<std::size_t>(i)], focused && i == model.Selected(), prices, RowWidth(), CellWidth(panel), box.rowH,
+                     28.0F * panel.iconScale, {}, static_cast<std::size_t>(i) < common::ContextSlot<TradeInput>().thresholds.size()
+                         ? common::ContextSlot<TradeInput>().thresholds[static_cast<std::size_t>(i)] : 0.0F);
             if (!focused && i == model.Selected())
                 Canvas()->AddRect(Stage(box.x0, top), Stage(box.x1, top + box.rowH), Tint(theme::Hud(theme::Gold), 1.0F, 0.5F), 0.0F, 0, std::max(1.0F, Px(1.5F)));
         }
@@ -644,7 +691,7 @@ namespace fusionui::fo76 {
             panel.columnDividers && columns > 0) {
             const float bottom = box.top + static_cast<float>(box.rows - 1) * box.pitch + box.rowH;
             for (std::size_t c = 1; c <= columns; ++c) {
-                const float x = CellsRight(x0 + kListDx, RowWidth(), prices) - static_cast<float>(c) * kCellW;
+                const float x = CellsRight(x0 + kListDx, RowWidth(), prices) - static_cast<float>(c) * CellWidth(panel);
                 Rect(x, header ? headerTop : box.top, x + 1.0F, bottom, Tint(theme::Hud(theme::Ink), 1.0F, 0.25F));
             }
         }
@@ -709,7 +756,15 @@ namespace fusionui::fo76 {
         return chosen == selected ? -1 : chosen;
     }
 
-    float ItemCard(const Item& item, float centerX, float bottom, CardLook) {
+    float ItemCard(const Item& item, float centerX, float bottom, CardLook look) {
+        return fusionui::fo76::ItemCard(item, centerX, bottom, look, 0.0F);
+    }
+
+    float ItemCard(const Item& item, float centerX, float bottom, CardLook, float threshold) {
+        return TitledItemCard(item, centerX, bottom, threshold, {});
+    }
+
+    float TitledItemCard(const Item& item, float centerX, float bottom, float threshold, std::string_view title) {
         const bool legendary = item.legendaryStars > 0, condition = item.condition >= 0.0F;
         const bool weight = item.weight >= 0.0F, value = item.value >= 0;
         const int rows = (legendary ? 1 : 0) + (condition ? 1 : 0) + static_cast<int>(item.stats.size()) + (weight ? 1 : 0) + (value ? 1 : 0);
@@ -717,7 +772,7 @@ namespace fusionui::fo76 {
         constexpr float kLine = kCardText * 1.15F;
         const auto lines = item.description.empty() ? std::vector<std::string>{} : Wrap(item.description, kCardText, kRowW - 12.2F);
         const float extra = lines.empty() ? 0.0F : static_cast<float>(lines.size()) * kLine + 5.0F;
-        const auto box = DrawCardBox(centerX, bottom, rows, extra);
+        const auto box = DrawCardBox(centerX, bottom, rows, extra, title);
         if (!lines.empty()) {
             const float top = box.firstRow - extra;
             Rect(box.left, top, box.right, box.firstRow, theme::CardRow);
@@ -734,7 +789,7 @@ namespace fusionui::fo76 {
         if (condition) {
             const float top = box.RowTop(r++);
             ShadowText(box.left + 6.1F, top + 2.5F, kCardText, fusionui::styles::ConditionLabel(), theme::Hud(theme::Ink));
-            ConditionMeter(box.left + 108.2F, top + 4.2F, item.condition);
+ConditionMeter(box.left + 108.2F, top + 4.2F, item.condition, threshold);
         }
         for (const auto& stat : item.stats) StatLine(box, box.RowTop(r++), stat);
         if (weight) StatLine(box, box.RowTop(r++), {localization::Text("Weight"), inv::FormatNumber(item.weight), {}, {}, 0, item.weightDelta});
@@ -772,6 +827,10 @@ namespace fusionui::fo76 {
     }
 
     TradeResult TradeMenu(const TradeView& v, const Nav& navIn) {
+        return fusionui::fo76::TradeMenu(v, navIn, nullptr, 0.0F);
+    }
+
+    TradeResult TradeMenu(const TradeView& v, const Nav& navIn, const Item* card, float threshold) {
         auto& input = common::ContextSlot<TradeInput>();
         const bool wasEnabled = input.enabled;
         input.enabled = input.enabled && v.interactive;
@@ -795,7 +854,7 @@ namespace fusionui::fo76 {
         const int selected = (result.column == 0 ? playerList : otherList).Selected();
         if (selected >= 0 && selected < static_cast<int>(items.size())) {
             const auto& item = items[static_cast<std::size_t>(selected)];
-            const float top = fusionui::fo76::ItemCard(item, 960.4F, 909.6F);
+            const float top = fusionui::fo76::ItemCard(item, 960.4F, 909.6F, CardLook::Trade, &item == card ? threshold : 0.0F);
             const float left = PanelX(Side::Player) + PanelWidth(), right = PanelX(Side::Other);
             const float textTop = fusionui::fo76::EffectLines(item.effects, 957.1F, top - 12.0F, right - left - 30.0F);
             // One size for every item; only a card tall enough to reach the model shrinks it.
@@ -815,6 +874,10 @@ namespace fusionui::fo76 {
     }
 
     int InspectCard(const Item& item, std::span<const Hint> hints) {
+        return fusionui::fo76::InspectCard(item, hints, 0.0F);
+    }
+
+    int InspectCard(const Item& item, std::span<const Hint> hints, float threshold) {
         // Card (#181C1D box) centred on 457 down to 929.8; CURRENT MODS panel on the right.
         TitleBlock(item.name, item.legendaryStars, item.unique, item.effects);
         if (item.iconKey == screens::kInspectVaultBoy) {
@@ -828,7 +891,7 @@ namespace fusionui::fo76 {
             card.description.clear();
             card.typeLine.clear();
         }
-        fusionui::fo76::ItemCard(card, 457.2F, 929.8F, CardLook::Inspect);
+        fusionui::fo76::ItemCard(card, 457.2F, 929.8F, CardLook::Inspect, threshold);
         if (!item.mods.empty()) ModsPanel(item.mods);
         else if (about) AboutPanel(item.typeLine, item.description);
         CornerPlate(localization::Text("Inspect"), kTradeCorner);

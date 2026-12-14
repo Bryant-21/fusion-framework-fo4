@@ -1,4 +1,5 @@
 #include "styles/ConditionLabel.h"
+#include "styles/ConditionFill.h"
 #include "styles/common/Inventory.h"
 #include "styles/common/InventoryParts.h"
 #include "styles/Frames.h"
@@ -20,6 +21,12 @@ namespace fusionui::styles::inventory {
         namespace rules = core::inventory;
 
         using namespace parts;
+        void EquipmentCondition(float x, float y, float width, float value, ImU32 ink, float threshold) {
+            if (threshold <= 0 && value <= 1) return Condition(x, y, width, value, ink);
+            Box(x, y - 1, width, 6, Fade(ink, .15F));
+            ConditionFill(kit::Canvas(), At(x, y - 1), At(x + width, y + 5), value, threshold, ink, Fade(ink, .35F));
+        }
+
         float Width() { return kit::CurrentStage().w / Scale(); }
         ImU32 Ink(ImU32 tint = 0) { return tint ? tint : fo76::theme::MenuInk(); }
 
@@ -86,7 +93,7 @@ namespace fusionui::styles::inventory {
         }
 
         enum class CardMode { Details, Stats, Interactive, Trade };
-        float DrawCard(const view::Item& item, float center, float bottom, ImU32 ink, float maximum = 450, bool interactive = true, float widthLimit = FLT_MAX, CardMode mode = CardMode::Details) {
+        float DrawCard(const view::Item& item, float center, float bottom, ImU32 ink, float maximum = 450, bool interactive = true, float widthLimit = FLT_MAX, CardMode mode = CardMode::Details, float threshold = 0) {
             if (item.disabled) ink = Fade(ink, 0.5F);
             const float width = std::min(CardWidth(center), widthLimit), left = center - width / 2, inner = width - 24;
             const std::string title = mode == CardMode::Stats ? localization::Text("ITEM STATS") : item.name + (item.count == 1 ? "" : std::format(" ({})", item.count));
@@ -132,7 +139,7 @@ namespace fusionui::styles::inventory {
             y = Wrapped(left + 12, y, 14, inner, item.description, ink, false, Align::Left);
             if (item.condition >= 0) {
                 Text(left + 12, y, 14, fusionui::styles::ConditionLabel(), ink, Align::Left, false);
-                Condition(left + 75, y + 8, inner - 63, item.condition, ink);
+EquipmentCondition(left + 75, y + 8, inner - 63, item.condition, ink, threshold);
                 y += pitch;
             }
             for (const auto& stat : item.stats) if (HasStat(stat)) { Stat(stat, left + 12, y, inner, ink); y += pitch; }
@@ -734,7 +741,7 @@ namespace fusionui::styles::inventory {
         Text(start + icon, middle - 8, 20, balance.amount, ink, Align::Left, true, 2 * kHalf - 48);
     }
 
-    view::TradeResult TradeMenu(const view::TradeView& model, const view::Nav& nav) {
+    view::TradeResult TradeMenu(const view::TradeView& model, const view::Nav& nav, const view::Item* card, float threshold) {
         const TradeScope scope(WideLists(model));
         view::TradeResult result;
         result.column = std::clamp(model.column, 0, 1);
@@ -786,7 +793,7 @@ namespace fusionui::styles::inventory {
             const float kCardBottom = model.balance.label.empty() ? 638.0F : kBalanceTop - 12;
             const float modelTop = single ? 88.0F : 100.0F, modelBottom = single ? 205.0F : 250.0F;  // the card stops under the model
             const float effects = item.effects.empty() ? 0 : std::min(120.0F, EffectsHeight(item.effects, width)) + 9;
-            const float top = DrawCard(item, center, kCardBottom, ink, kCardBottom - modelBottom - effects, model.interactive, width, CardMode::Trade);
+            const float top = DrawCard(item, center, kCardBottom, ink, kCardBottom - modelBottom - effects, model.interactive, width, CardMode::Trade, &item == card ? threshold : 0.F);
             Effects(item.effects, center, top - 9, ink, width, 120, model.interactive);
             result.preview = Preview(center, modelTop, single ? std::clamp(top - effects, modelBottom, modelTop + 150) : modelBottom);
         }
@@ -796,7 +803,7 @@ namespace fusionui::styles::inventory {
         return result;
     }
 
-    int InspectCard(const view::Item& item, std::span<const view::Hint> hints) {
+    int InspectCard(const view::Item& item, std::span<const view::Hint> hints, float threshold) {
         const auto ink = Ink();
         const int titleStars = std::max(0, item.legendaryStars);
         const float starWidth = item.name.empty() ? 0 : titleStars * 19.0F + (item.unique ? 24.0F : 0.0F);
@@ -819,7 +826,7 @@ namespace fusionui::styles::inventory {
             card.typeLine.clear();
         }
         const float center = std::min(190.0F, Width() / 4);
-        const float top = DrawCard(card, center, 625, ink, 420, true, FLT_MAX, CardMode::Stats);
+        const float top = DrawCard(card, center, 625, ink, 420, true, FLT_MAX, CardMode::Stats, threshold);
         Effects(item.effects, center, top - 12, ink);
         const float x = Width() - 365, width = 335;
         if (about) {
@@ -945,7 +952,7 @@ namespace fusionui::styles::inventory {
         return -1;
     }
 
-    view::RepairPress ConfirmPanel(const view::RepairModal& modal, int& selected, const view::Nav& nav) {
+    view::RepairPress ConfirmPanel(const view::RepairModal& modal, int& selected, const view::Nav& nav, float threshold) {
         const int count = static_cast<int>(modal.options.size());
         const auto available = [&](int i) { return modal.options[static_cast<std::size_t>(i)].enabled; };
         selected = MoveOption(selected, nav.dy, count, available);
@@ -966,7 +973,7 @@ namespace fusionui::styles::inventory {
         float y = box.y + 51;
         if (subtitle > 0) y = Wrapped(Width() / 2, y, 15, width - 40, modal.subtitle, ink, false, Align::Center) + 4;
         if (condition) {
-            Condition(box.x + 30, y + 17, (width - 110) / 2, modal.before, ink);
+            EquipmentCondition(box.x + 30, y + 17, (width - 110) / 2, modal.before, ink, threshold);
             Text(Width() / 2, y, 22, ">", ink, Align::Center);
             y += 40;
         }
@@ -984,7 +991,7 @@ namespace fusionui::styles::inventory {
             y += 32;
         }
         option = selected >= 0 ? &modal.options[static_cast<std::size_t>(selected)] : nullptr;
-        if (condition) Condition(Width() / 2 + 25, box.y + 51 + subtitle + 17, (width - 110) / 2, option && option->enabled ? option->after : modal.before, ink);
+        if (condition) EquipmentCondition(Width() / 2 + 25, box.y + 51 + subtitle + 17, (width - 110) / 2, option && option->enabled ? option->after : modal.before, ink, threshold);
 
         const Rect content{box.x + 20, y, width - 40, std::max(1.0F, box.y + box.height - 12 - y)};
         const float full = (option ? static_cast<float>(option->components.size() + option->costs.size()) * kLine : 0) + sources + 7 + WrappedHeight(14, width - 50, modal.notice);
@@ -1062,8 +1069,8 @@ namespace fusionui::styles::inventory {
         return moved;
     }
 
-    float ItemCard(const view::Item& item, float centerX, float bottom, view::CardLook look) {
-        return DrawCard(item, centerX / hudDraw::Scale(), bottom / hudDraw::Scale(), Ink(), look == view::CardLook::Inspect ? 480.0F : 450.0F) * hudDraw::Scale();
+    float ItemCard(const view::Item& item, float centerX, float bottom, view::CardLook look, float threshold) {
+        return DrawCard(item, centerX / hudDraw::Scale(), bottom / hudDraw::Scale(), Ink(), look == view::CardLook::Inspect ? 480.0F : 450.0F, true, FLT_MAX, CardMode::Details, threshold) * hudDraw::Scale();
     }
 
     void EffectLines(std::span<const view::Effect> effects, float centerX, float bottom) {

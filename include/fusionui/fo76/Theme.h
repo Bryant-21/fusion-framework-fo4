@@ -195,7 +195,9 @@ namespace fusionui::fo76 {
     // The condition meter at (x0, y0): 160 x 24 backing at 35 % in a cream outline, a gold bar inset 6 shrinking toward
     // the right end, a cream overcharge line over it above 100 %, a cream slash when broken. `condition` 0..2.
     void ConditionMeter(float x0, float y0, float condition);
+    void ConditionMeter(float x0, float y0, float condition, float threshold);
     struct MeterInks { ImU32 back, fill, ink; };
     void ConditionMeter(float x0, float y0, float condition, float scale, const MeterInks& inks);
+    void ConditionMeter(float x0, float y0, float condition, float scale, const MeterInks& inks, float threshold);
 
 }
