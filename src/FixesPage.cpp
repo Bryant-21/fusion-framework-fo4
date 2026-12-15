@@ -73,6 +73,22 @@ void ContactSearch(bool value)
     w::Badge(mods);
 }
 
+void PhysicsThreads(std::uint32_t value)
+{
+    const auto tip = Text("May run smoother where very many loose objects move at once, on a processor with 8 or more cores. The game uses 4.");
+    ImGui::TextUnformatted(Text("Physics threads").c_str());
+    static const auto atLaunch = value;
+    ImGui::SameLine(0, theme::Px(8));
+    w::Badge((value != atLaunch ? Text("Restart pending") : Text("Restart")).c_str(), value != atLaunch ? w::Tone::Warn : w::Tone::Neutral);
+    w::Tooltip(Text("Restart the game for this to work.").c_str());
+    float threads = static_cast<float>(std::max(value, 4U));
+    if (w::SliderFloat("##iHavokWorkers", threads, 4, 6, "%.0f")) {
+        const int chosen = static_cast<int>(std::lround(threads));
+        FrameworkToml().Update([&](Document& d) { d.Set("Physics", "iHavokWorkers", chosen > 4 ? chosen : 0); });
+    }
+    w::Tooltip(tip.c_str());
+}
+
 // An unknown value shows as the first option, the default.
 void GamepadChoice(const char* id, const char* key, const std::string& tip,
                    std::initializer_list<std::pair<const char*, std::string>> options)
@@ -127,6 +143,7 @@ public:
         Toggle(fixes.storyConditionScope, "bStoryConditionScope", Text("Story Manager alias conditions"), Text("Fixes some mod quests that never start."));
         Toggle(fixes.closestLocAlias, "bClosestLocAlias", Text("Quest locations \"closest to\" nowhere"), Text("Test feature. Stops a crash when a mod quest such as Sim Settlements 2 starts where you have no location."));
         ContactSearch(fixes.contactSearch);
+        PhysicsThreads(fixes.havokWorkers);
         w::Heading(Text("Precombines"));
         Toggle(fixes.precombineOverflowIndex, "bOverflowIndex", Text("Large precombine mods"), Text("Test feature. Stops a crash at startup with some very big mods."), "Precombines");
         w::Heading(Text("Diagnostics"));

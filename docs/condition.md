@@ -68,7 +68,53 @@ void OnGameDataReady()
 - Repairs are yours: read `selected.health`, then `WriteCondition(selected, newHealth)`. Refresh a selection you kept
   across frames with `RefreshSelection` first; a stale one writes nothing. Charging components at a workbench, and a
   Repair button there: [components.md](components.md).
+- `WriteCondition` splits one item off a stack of several. When the player paid for the whole stack, use
+  `WriteStackCondition`.
 - `Revision()` goes up on every write and equip, so a HUD can cache its reads on it.
+
+## Repair kits
+
+Framework keeps one list of repair kits for every condition mod: misc items that repair to 100% (1.0) or to 150% (1.5).
+Other levels are refused for now. B21_CND lists its Basic and Improved Repair Kits here, Tales its Fallout 76 ones, and any
+mod can add its own. Nothing is hooked.
+
+**Adding a kit without code.** Ship `Data/F4SE/Plugins/FusionFramework/RepairKits/<your plugin>.json`, named like the other
+per-plugin files (`MyMod.esp.json`); it is read only while that plugin is active:
+
+```json
+{
+  "repair_kits": [
+    { "item": "MyMod.esp:000805", "repairs_to": 100 },
+    { "item": "My Other Mod.esl:000806", "repairs_to": 150 }
+  ]
+}
+```
+
+`item` is `Plugin.esp:HEX` without the load order digits; light plugins and names with spaces work. A wrong row (not a
+misc item, a level other than 100 or 150, a badly written FormID) is logged in `FusionFramework.log` and skipped.
+
+**Adding a kit from a plugin**, at kGameDataReady or later:
+
+```cpp
+#include "fusionframework/RepairKits.h"
+
+fusionframework::condition::AddRepairKit(kit, 1.5F);  // an RE::TESObjectMISC*
+```
+
+An item is listed once. Adding it again at the same level does nothing; at another level it keeps the first and logs a warning.
+
+**Using the kits in a condition mod.** Read the list each time you need it, not once at start: plugins add kits at their
+own kGameDataReady, in any order.
+
+```cpp
+for (const auto& kit : fusionframework::condition::RepairKits()) {
+    // kit.item, kit.repairsTo
+}
+```
+
+To use one up, remove one `kit.item` from the player (`RemoveItem`), then `WriteCondition(selected, kit.repairsTo)` when the
+item is below that. Give the kit back if the write fails. The list only says what counts as a kit: selling kits, and how a
+repair looks, are up to your mod.
 
 ## Other hooks for any mod
 

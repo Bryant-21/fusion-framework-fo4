@@ -30,7 +30,8 @@ inline std::string LowerAscii(std::string_view text)
     return out;
 }
 
-// "Plugin.ext:HEX" only. Hex is 1-8 digits, either case, no 0x, non-zero.
+// "Plugin.ext:HEX" only. Hex is 1-8 digits, either case, no 0x, non-zero. The plugin name may hold spaces, as plugin
+// file names do, but not start or end with one.
 inline std::optional<FormKey> ParseFormKey(std::string_view text)
 {
     const auto colon = text.find(':');
@@ -40,8 +41,9 @@ inline std::optional<FormKey> ParseFormKey(std::string_view text)
     if (plugin.empty() || hex.empty() || hex.size() > 8) return std::nullopt;
     const auto dot = plugin.rfind('.');
     if (dot == std::string_view::npos || dot == 0 || dot + 1 == plugin.size()) return std::nullopt;
+    if (plugin.front() == ' ' || plugin.back() == ' ') return std::nullopt;
     for (const char c : plugin)
-        if (std::isspace(static_cast<unsigned char>(c))) return std::nullopt;
+        if (c != ' ' && std::isspace(static_cast<unsigned char>(c))) return std::nullopt;
     std::uint32_t id = 0;
     for (const char c : hex) {
         if (!std::isxdigit(static_cast<unsigned char>(c))) return std::nullopt;

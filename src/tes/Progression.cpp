@@ -7,6 +7,7 @@
 #include "Progression.h"
 #include "fusionframework/CoSave.h"
 #include "fusionframework/Hooks.h"
+#include "fusionui/fo4/MenuRefs.h"
 
 #include <array>
 #include <atomic>
@@ -174,16 +175,14 @@ float Value(const RE::TESForm* item, std::int32_t count)
 
 bool MenuOpen(const char* name)
 {
-    auto* ui = RE::UI::GetSingleton();
-    return ui && ui->GetMenuOpen(name);
+    return fusionui::fo4::menurefs::IsOpen(name);
 }
 
 // ContainerMenuMode STEALING_FROM_CONTAINER: FO4's pickpocket mode on a living actor.
 bool Stealing()
 {
     constexpr std::uint32_t kStealingFromContainer = 1;
-    auto* ui = RE::UI::GetSingleton();
-    const auto menu = ui ? ui->GetMenu<RE::ContainerMenu>() : nullptr;
+    const auto menu = fusionui::fo4::menurefs::Get<RE::ContainerMenu>();
     return menu && menu->menuMode.underlying() == kStealingFromContainer;
 }
 

@@ -25,6 +25,10 @@ namespace fusionui::keys {
     bool RegisterHandledHotkey(const char* provider, const char* label, Hotkey hotkey, std::function<void(Binding&)> describe);
     // A hotkey's current key and modifiers, in Hotkey codes; {0, 0} is unbound. Any thread.
     std::pair<int, int> CurrentHotkey(const char* provider, const char* id);
+    // Draws a registered hotkey's key button with Clear, as on the Keybindings page, for a page of your own; the player's
+    // choice is saved as the same setting. `button` draws each button in your page's look (default: the modern one).
+    // True while it waits for the new key: leave your own shortcuts alone in that frame.
+    bool HotkeyEditor(const char* provider, const char* id, const std::function<bool(const char* label)>& button = {});
     int FromVirtualKey(unsigned int key);
     // Hotkey and MCM codes to macro codes.
     int FromKeyCode(int code);

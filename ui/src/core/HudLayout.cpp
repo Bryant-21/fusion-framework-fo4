@@ -156,6 +156,7 @@ namespace fusionui::core::hudlayout {
             for (auto from = info.from; from != Id::None && !document.Table(table); from = InfoOf(from).from)
                 table = Table(family, preset, InfoOf(from).key);
             layout[info.id] = Migrated(family, info.id, ReadTransform(document, table), version);
+            if (!Hideable(info.id)) layout[info.id].visible = true;
         }
         return layout;
     }

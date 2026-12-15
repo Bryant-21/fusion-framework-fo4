@@ -6,8 +6,9 @@
 #include <format>
 
 namespace fusionui::keys {
-    std::optional<Chord> ChordEditor::Draw(Chord current, const Binding& self, const Editing* editing, Chord fallback, bool handled) {
-        namespace w = modern::w;
+    std::optional<Chord> ChordEditor::Draw(Chord current, const Binding& self, const Editing* editing, Chord fallback, bool handled,
+                                           const std::function<bool(const char* label)>& button) {
+        const auto press = [&](const std::string& label) { return button ? button(label.c_str()) : modern::w::Button(label.c_str()); };
         ImGui::PushID("chord");
         std::optional<Chord> result;
         const auto id = ImGui::GetID("##editor");
@@ -17,7 +18,7 @@ namespace fusionui::keys {
         const bool capturing = active_ == id && capture_ != client::KeyCapture::Idle;
         const auto label = capturing ? localization::Text("Press a key (Esc cancels, Backspace clears)") :
             current.key ? ChordName(shown) : localization::Text("Unbound");
-        if (w::Button(std::format("{}###key", label).c_str())) {
+        if (press(std::format("{}###key", label))) {
             if (capturing) Cancel();
             else { active_ = id; capture_ = client::KeyCapture::Waiting; }
         }
@@ -31,11 +32,11 @@ namespace fusionui::keys {
         }
         if (current.key && !capturing) {
             ImGui::SameLine();
-            if (w::Button(localization::Text("Clear").c_str())) result = Chord{};
+            if (press(localization::Text("Clear"))) result = Chord{};
         }
         if (fallback.key && fallback != current && !capturing) {
             ImGui::SameLine();
-            if (w::Button(localization::Text("Reset").c_str())) result = fallback;
+            if (press(localization::Text("Reset"))) result = fallback;
         }
         if (ImGui::BeginPopup("rivals")) {
             ImGui::TextUnformatted(localization::Text("This key is already used by:").c_str());
@@ -48,10 +49,10 @@ namespace fusionui::keys {
             }
             if (rivals_.size() > listed) ImGui::TextDisabled("+%d", static_cast<int>(rivals_.size() - listed));
             ImGui::Spacing();
-            if (w::Button((handled ? localization::Text("Use it anyway") : localization::Text("Use for both")).c_str())) { result = picked_; ImGui::CloseCurrentPopup(); }
+            if (press(handled ? localization::Text("Use it anyway") : localization::Text("Use for both"))) { result = picked_; ImGui::CloseCurrentPopup(); }
             ImGui::SameLine();
             if (replaceable) {
-                if (w::Button(localization::Text("Replace").c_str())) {
+                if (press(localization::Text("Replace"))) {
                     for (const auto rival : rivals_)
                         if (const auto found = against_->editable.find(rival); found != against_->editable.end()) editing->set(found->second, {});
                     result = picked_;
@@ -59,7 +60,7 @@ namespace fusionui::keys {
                 }
                 ImGui::SameLine();
             }
-            if (w::Button(localization::Text("Cancel").c_str())) ImGui::CloseCurrentPopup();
+            if (press(localization::Text("Cancel"))) ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }
         ImGui::PopID();

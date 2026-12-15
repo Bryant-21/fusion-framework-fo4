@@ -44,8 +44,10 @@ bool SelectionIsCurrent(const EquipmentSelection& selected);
 // The worn stack behind an equipped weapon. `equipIndex` (0 right hand, 1 left) tells two like weapons apart.
 std::optional<EquipmentSelection> SelectEquippedWeapon(RE::Actor& actor, const RE::BGSObjectInstance& equipped,
     std::uint32_t equipIndex = 0);
-// Writes `health` (0..2) to the selected stack. Game thread.
+// Writes `health` (0..2) to one item of the selected stack; the engine splits it off. Game thread.
 WriteResult WriteCondition(const EquipmentSelection& selected, float health);
+// The same for the whole stack.
+WriteResult WriteStackCondition(const EquipmentSelection& selected, float health);
 // Unequips the stack when it is broken (health 0), with the break sound for the player. Game thread.
 bool UnequipBroken(const EquipmentSelection& selected);
 bool UnequipBroken(const WriteResult& written);

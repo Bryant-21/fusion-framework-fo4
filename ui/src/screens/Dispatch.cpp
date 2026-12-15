@@ -1,4 +1,5 @@
 #include <atomic>
+#include "fusionui/screens/ConditionCards.h"
 #include "fusionui/screens/Layout.h"
 #include "fusionui/screens/Style.h"
 #include "screens/Fallback.h"
@@ -64,9 +65,13 @@ namespace fusionui::screens {
     }
 
     float ItemCard(const Item& item, float centerX, float bottom, CardLook look) {
-        if (NativeGameStyle()) return styles::inventory::ItemCard(item, centerX, bottom, look);
+        return fusionui::screens::ItemCard(item, centerX, bottom, look, 0.0F);
+    }
+
+    float ItemCard(const Item& item, float centerX, float bottom, CardLook look, float threshold) {
+        if (NativeGameStyle()) return styles::inventory::ItemCard(item, centerX, bottom, look, threshold);
         Fallback("Item card");
-        return fusionui::fo76::ItemCard(item, centerX, bottom, look);
+        return fusionui::fo76::ItemCard(item, centerX, bottom, look, threshold);
     }
 
     void EffectLines(std::span<const Effect> effects, float centerX, float bottom) {
@@ -76,15 +81,25 @@ namespace fusionui::screens {
     }
 
     TradeResult TradeMenu(const TradeView& view, const Nav& nav) {
-        if (NativeGameStyle()) return styles::inventory::TradeMenu(view, nav);
+        if (NativeGameStyle()) return styles::inventory::TradeMenu(view, nav, nullptr, 0.0F, false);
         Fallback("Trade");
         return fusionui::fo76::TradeMenu(view, nav);
     }
 
+    TradeResult TradeMenu(const TradeView& view, const Nav& nav, const Item* card, float threshold) {
+        if (NativeGameStyle()) return styles::inventory::TradeMenu(view, nav, card, threshold, true);
+        Fallback("Trade");
+        return fusionui::fo76::TradeMenu(view, nav, card, threshold, true);
+    }
+
     int InspectCard(const Item& item, std::span<const Hint> hints) {
-        if (NativeGameStyle()) return styles::inventory::InspectCard(item, hints);
+        return fusionui::screens::InspectCard(item, hints, 0.0F);
+    }
+
+    int InspectCard(const Item& item, std::span<const Hint> hints, float threshold) {
+        if (NativeGameStyle()) return styles::inventory::InspectCard(item, hints, threshold);
         Fallback("Inspect");
-        return fusionui::fo76::InspectCard(item, hints);
+        return fusionui::fo76::InspectCard(item, hints, threshold);
     }
 
     void WorkbenchItems(const WorkbenchList& list) {
@@ -130,9 +145,13 @@ namespace fusionui::screens {
     }
 
     RepairPress ConfirmPanel(const RepairModal& modal, int& selected, const fo4::Nav& nav) {
-        if (NativeGameStyle()) return styles::inventory::ConfirmPanel(modal, selected, nav);
+        return fusionui::screens::ConfirmPanel(modal, selected, nav, 0.0F);
+    }
+
+    RepairPress ConfirmPanel(const RepairModal& modal, int& selected, const fo4::Nav& nav, float threshold) {
+        if (NativeGameStyle()) return styles::inventory::ConfirmPanel(modal, selected, nav, threshold);
         Fallback("Modals");
-        return fusionui::fo76::ConfirmPanel(modal, selected, nav);
+        return fusionui::fo76::ConfirmPanel(modal, selected, nav, threshold);
     }
 }
 
@@ -204,7 +223,14 @@ namespace fusionui::screens::hud {
     }
 }
 
+#include "styles/WheelCondition.h"
+
 namespace fusionui::screens::wheel {
+    void Draw(const Model& model, float alpha, const Thresholds& thresholds) {
+        const MeterScope scope(model, thresholds);
+        Draw(model, alpha);
+    }
+
     core::wheel::Facts FactsOf(const Model& model) {
         return fusionui::fo76::wheel::FactsOf(model);
     }

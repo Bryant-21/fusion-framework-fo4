@@ -7,6 +7,7 @@
 #include "GameIDs.h"
 #include "Ordered.h"
 #include "fusionframework/InputHandlers.h"
+#include "fusionui/fo4/MenuRefs.h"
 
 #include <Windows.h>
 
@@ -329,8 +330,7 @@ public:
     {
         const auto* button = event && event->eventType == RE::INPUT_EVENT_TYPE::kButton ? event->As<RE::ButtonEvent>() : nullptr;
         static const RE::BSFixedString pipboy("PipboyMenu");
-        const auto* ui = RE::UI::GetSingleton();
-        if (!button || event->device != RE::INPUT_DEVICE::kKeyboard || !ui || !ui->GetMenuOpen(pipboy)) return false;
+        if (!button || event->device != RE::INPUT_DEVICE::kKeyboard || !fusionui::fo4::menurefs::IsOpen(pipboy)) return false;
         std::scoped_lock guard(keysLock);
         return std::ranges::find(keys, static_cast<std::uint32_t>(button->GetBSButtonCode())) != keys.end();
     }

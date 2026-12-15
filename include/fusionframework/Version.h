@@ -5,5 +5,5 @@
 // old DLL crashes at the delay-loaded call). Bump the major for removed or changed exports or shared struct layouts.
 // 2.0.0 was neither: plugins built on 1.x headers still load (FusionFramework_Version in Plugin.cpp).
 #define FUSIONFRAMEWORK_VERSION_MAJOR 2
-#define FUSIONFRAMEWORK_VERSION_MINOR 0
+#define FUSIONFRAMEWORK_VERSION_MINOR 1
 #define FUSIONFRAMEWORK_VERSION_PATCH 0

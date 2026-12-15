@@ -1,9 +1,12 @@
+#include "styles/ConditionLabel.h"
+#include "styles/ConditionFill.h"
 #include "styles/common/Inventory.h"
 #include "styles/common/InventoryParts.h"
 #include "styles/Frames.h"
 #include "styles/Controls.h"
 #include "kit/Localization.h"
 #include "fusionui/fo76/Theme.h"
+#include "fusionui/screens/ConditionCards.h"
 #include "core/IconRuns.h"
 #include "core/InventoryStyles.h"
 
@@ -19,6 +22,12 @@ namespace fusionui::styles::inventory {
         namespace rules = core::inventory;
 
         using namespace parts;
+        void EquipmentCondition(float x, float y, float width, float value, ImU32 ink, float threshold) {
+            if (threshold <= 0 || value > 1) return Condition(x, y, width, value, ink);
+            Box(x, y - 1, width, 6, Fade(ink, .15F));
+            ConditionFill(kit::Canvas(), At(x, y - 1), At(x + width, y + 5), value, threshold, ink, Fade(ink, .35F));
+        }
+
         float Width() { return kit::CurrentStage().w / Scale(); }
         ImU32 Ink(ImU32 tint = 0) { return tint ? tint : fo76::theme::MenuInk(); }
 
@@ -84,8 +93,10 @@ namespace fusionui::styles::inventory {
             return !stat.label.empty() || !stat.value.empty() || !stat.labelIcon.empty() || !stat.valueIcon.empty() || stat.compare != 0;
         }
 
-        enum class CardMode { Details, Stats, Interactive, Trade };
-        float DrawCard(const view::Item& item, float center, float bottom, ImU32 ink, float maximum = 450, bool interactive = true, float widthLimit = FLT_MAX, CardMode mode = CardMode::Details) {
+        enum class CardMode { Details, Stats, Interactive, Trade, Bench };
+        // FO4's bench list rows; the card beside it keeps their lines, its last one 12 (the card's margin) over `bottom`.
+        constexpr float kBenchPitch = 28;
+        float DrawCard(const view::Item& item, float center, float bottom, ImU32 ink, float maximum = 450, bool interactive = true, float widthLimit = FLT_MAX, CardMode mode = CardMode::Details, float threshold = 0) {
             if (item.disabled) ink = Fade(ink, 0.5F);
             const float width = std::min(CardWidth(center), widthLimit), left = center - width / 2, inner = width - 24;
             const std::string title = mode == CardMode::Stats ? localization::Text("ITEM STATS") : item.name + (item.count == 1 ? "" : std::format(" ({})", item.count));
@@ -93,7 +104,7 @@ namespace fusionui::styles::inventory {
             const auto lead = rules::LeadIcon(flags);
             const auto trailing = rules::TrailingIcons(flags);
             const bool badges = item.legendaryStars > 0 || item.unique || !lead.empty() || !trailing.empty();
-            const float pitch = mode == CardMode::Trade ? 20.0F : 23.0F;
+            const float pitch = mode == CardMode::Trade ? 20.0F : mode == CardMode::Bench ? kBenchPitch : 23.0F;
             float full = 24 + WrappedHeight(20, inner - (item.iconKey.empty() ? 0 : 27), title, true) + WrappedHeight(12, inner, item.typeLine) + WrappedHeight(14, inner, item.description);
             if (badges) full += 22;
             if (item.condition >= 0) full += pitch;
@@ -129,9 +140,11 @@ namespace fusionui::styles::inventory {
             }
             y = Wrapped(left + 12, y, 12, inner, item.typeLine, Fade(ink, 0.7F), false, Align::Left);
             y = Wrapped(left + 12, y, 14, inner, item.description, ink, false, Align::Left);
+            // As the list's rows place their text.
+            if (mode == CardMode::Bench) y += (kBenchPitch - 14) / 2 - 1.4F;
             if (item.condition >= 0) {
-                Text(left + 12, y, 14, "CND", ink, Align::Left, false);
-                Condition(left + 75, y + 8, inner - 63, item.condition, ink);
+                Text(left + 12, y, 14, fusionui::styles::ConditionLabel(), ink, Align::Left, false);
+                EquipmentCondition(left + 75, y + 8, inner - 63, item.condition, ink, threshold);
                 y += pitch;
             }
             for (const auto& stat : item.stats) if (HasStat(stat)) { Stat(stat, left + 12, y, inner, ink); y += pitch; }
@@ -169,11 +182,11 @@ namespace fusionui::styles::inventory {
             kit::Canvas()->PopClipRect();
         }
 
-        struct TradeLayout { bool open{}, wide{}; };
+        struct TradeLayout { bool open{}, wide{}, priceHeading{}; };
         bool Wide() { return common::ContextSlot<TradeLayout>().wide; }
         bool ClassicTrade() { return Classic() && common::ContextSlot<TradeLayout>().open; }
         struct TradeScope {
-            explicit TradeScope(bool wide) { common::ContextSlot<TradeLayout>() = {true, wide}; }
+            explicit TradeScope(bool wide, bool priceHeading = false) { common::ContextSlot<TradeLayout>() = {true, wide, priceHeading}; }
             ~TradeScope() { common::ContextSlot<TradeLayout>() = {}; }
         };
 
@@ -306,18 +319,24 @@ namespace fusionui::styles::inventory {
                         view::ListResult& result) {
             const float y = box.y - kHeaderHeight - 2;
             float right = cellsRight;
-            for (std::size_t c = panel.headings.size(); c-- > 0; right -= cellWidth) {
-                const Rect target{right - cellWidth + 2, y, cellWidth, kHeaderHeight};
-                const bool sorted = static_cast<int>(c) == panel.sortedHeading, lit = sorted || (interactive && Hover(target));
+            const auto heading = [&](int index, const std::string& label, float edge, float width) {
+                const Rect target{edge - width + 2, y, width, kHeaderHeight};
+                const bool sorted = index == panel.sortedHeading, lit = sorted || (interactive && Hover(target));
                 const auto color = Fade(ink, lit ? 1.0F : 0.7F);
-                const float fit = cellWidth - (sorted ? 12.0F : 4.0F);
-                Text(right, TextTop(y, kHeaderHeight, 12, sorted), 12, panel.headings[c], color, Align::Right, sorted, fit);
+                const float fit = width - (sorted ? 12.0F : 4.0F);
+                Text(edge, TextTop(y, kHeaderHeight, 12, sorted), 12, label, color, Align::Right, sorted, fit);
                 if (sorted) {
-                    const float x = right - std::min(fit, TextWidth(12, panel.headings[c], true)) - 6, cy = y + kHeaderHeight / 2, h = panel.descending ? 2.5F : -2.5F;
+                    const float x = edge - std::min(fit, TextWidth(12, label, true)) - 6, cy = y + kHeaderHeight / 2, h = panel.descending ? 2.5F : -2.5F;
                     kit::Canvas()->AddTriangleFilled(At(x - 3.5F, cy - h), At(x + 3.5F, cy - h), At(x, cy + h), color);
                 }
+                if (interactive && Click(target)) result.heading = index;
+            };
+            const float priceRight = box.x + box.width - 10;
+            if (common::ContextSlot<TradeLayout>().priceHeading && !panel.headings.empty() && cellsRight < priceRight)
+                heading(view::kPriceHeading, localization::Text("Value"), priceRight, priceRight - cellsRight);
+            for (std::size_t c = panel.headings.size(); c-- > 0; right -= cellWidth) {
+                heading(static_cast<int>(c), panel.headings[c], right, cellWidth);
                 if (panel.columnDividers) Line(right - cellWidth + 1, y, right - cellWidth + 1, box.y, Fade(ink, 0.3F));
-                if (interactive && Click(target)) result.heading = static_cast<int>(c);
             }
             right -= 8;
             if (!panel.pager.empty()) {
@@ -733,8 +752,8 @@ namespace fusionui::styles::inventory {
         Text(start + icon, middle - 8, 20, balance.amount, ink, Align::Left, true, 2 * kHalf - 48);
     }
 
-    view::TradeResult TradeMenu(const view::TradeView& model, const view::Nav& nav) {
-        const TradeScope scope(WideLists(model));
+    view::TradeResult TradeMenu(const view::TradeView& model, const view::Nav& nav, const view::Item* card, float threshold, bool priceHeading) {
+        const TradeScope scope(WideLists(model), priceHeading);
         view::TradeResult result;
         result.column = std::clamp(model.column, 0, 1);
         if (model.interactive && nav.dx) result.column = nav.dx < 0 ? 0 : 1;
@@ -785,7 +804,7 @@ namespace fusionui::styles::inventory {
             const float kCardBottom = model.balance.label.empty() ? 638.0F : kBalanceTop - 12;
             const float modelTop = single ? 88.0F : 100.0F, modelBottom = single ? 205.0F : 250.0F;  // the card stops under the model
             const float effects = item.effects.empty() ? 0 : std::min(120.0F, EffectsHeight(item.effects, width)) + 9;
-            const float top = DrawCard(item, center, kCardBottom, ink, kCardBottom - modelBottom - effects, model.interactive, width, CardMode::Trade);
+            const float top = DrawCard(item, center, kCardBottom, ink, kCardBottom - modelBottom - effects, model.interactive, width, CardMode::Trade, &item == card ? threshold : 0.F);
             Effects(item.effects, center, top - 9, ink, width, 120, model.interactive);
             result.preview = Preview(center, modelTop, single ? std::clamp(top - effects, modelBottom, modelTop + 150) : modelBottom);
         }
@@ -795,7 +814,7 @@ namespace fusionui::styles::inventory {
         return result;
     }
 
-    int InspectCard(const view::Item& item, std::span<const view::Hint> hints) {
+    int InspectCard(const view::Item& item, std::span<const view::Hint> hints, float threshold) {
         const auto ink = Ink();
         const int titleStars = std::max(0, item.legendaryStars);
         const float starWidth = item.name.empty() ? 0 : titleStars * 19.0F + (item.unique ? 24.0F : 0.0F);
@@ -818,7 +837,7 @@ namespace fusionui::styles::inventory {
             card.typeLine.clear();
         }
         const float center = std::min(190.0F, Width() / 4);
-        const float top = DrawCard(card, center, 625, ink, 420, true, FLT_MAX, CardMode::Stats);
+        const float top = DrawCard(card, center, 625, ink, 420, true, FLT_MAX, CardMode::Stats, threshold);
         Effects(item.effects, center, top - 12, ink);
         const float x = Width() - 365, width = 335;
         if (about) {
@@ -944,7 +963,7 @@ namespace fusionui::styles::inventory {
         return -1;
     }
 
-    view::RepairPress ConfirmPanel(const view::RepairModal& modal, int& selected, const view::Nav& nav) {
+    view::RepairPress ConfirmPanel(const view::RepairModal& modal, int& selected, const view::Nav& nav, float threshold) {
         const int count = static_cast<int>(modal.options.size());
         const auto available = [&](int i) { return modal.options[static_cast<std::size_t>(i)].enabled; };
         selected = MoveOption(selected, nav.dy, count, available);
@@ -965,7 +984,7 @@ namespace fusionui::styles::inventory {
         float y = box.y + 51;
         if (subtitle > 0) y = Wrapped(Width() / 2, y, 15, width - 40, modal.subtitle, ink, false, Align::Center) + 4;
         if (condition) {
-            Condition(box.x + 30, y + 17, (width - 110) / 2, modal.before, ink);
+            EquipmentCondition(box.x + 30, y + 17, (width - 110) / 2, modal.before, ink, threshold);
             Text(Width() / 2, y, 22, ">", ink, Align::Center);
             y += 40;
         }
@@ -983,7 +1002,7 @@ namespace fusionui::styles::inventory {
             y += 32;
         }
         option = selected >= 0 ? &modal.options[static_cast<std::size_t>(selected)] : nullptr;
-        if (condition) Condition(Width() / 2 + 25, box.y + 51 + subtitle + 17, (width - 110) / 2, option && option->enabled ? option->after : modal.before, ink);
+        if (condition) EquipmentCondition(Width() / 2 + 25, box.y + 51 + subtitle + 17, (width - 110) / 2, option && option->enabled ? option->after : modal.before, ink, threshold);
 
         const Rect content{box.x + 20, y, width - 40, std::max(1.0F, box.y + box.height - 12 - y)};
         const float full = (option ? static_cast<float>(option->components.size() + option->costs.size()) * kLine : 0) + sources + 7 + WrappedHeight(14, width - 50, modal.notice);
@@ -1061,8 +1080,9 @@ namespace fusionui::styles::inventory {
         return moved;
     }
 
-    float ItemCard(const view::Item& item, float centerX, float bottom, view::CardLook look) {
-        return DrawCard(item, centerX / hudDraw::Scale(), bottom / hudDraw::Scale(), Ink(), look == view::CardLook::Inspect ? 480.0F : 450.0F) * hudDraw::Scale();
+    float ItemCard(const view::Item& item, float centerX, float bottom, view::CardLook look, float threshold) {
+        return DrawCard(item, centerX / hudDraw::Scale(), bottom / hudDraw::Scale(), Ink(), look == view::CardLook::Inspect ? 520.0F : 450.0F, true, FLT_MAX,
+                        look == view::CardLook::Inspect ? CardMode::Bench : CardMode::Details, threshold) * hudDraw::Scale();
     }
 
     void EffectLines(std::span<const view::Effect> effects, float centerX, float bottom) {

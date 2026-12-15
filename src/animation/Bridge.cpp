@@ -2980,7 +2980,9 @@ namespace bridge
                     : action == rightInterrupt ? "attack interrupted" : action == rightRelease ? "attack released" : "block released", std::nullopt);
                 return true;
             }
-            auto role = anim::RoleForEvent(event);
+            // A named IDLE (AIProcess::SetupSpecialIdle) plays the clip the catalog tags with its event, whatever action carries it.
+            const auto tagged = data->output.animObjIdle ? profile->clips->ForEvent(Role::SpecialIdle, event) : std::nullopt;
+            auto role = tagged ? std::optional(profile->clips->Info(*tagged).role) : anim::RoleForEvent(event);
             if (!role || !profile->clips->Has(*role)) {
                 role = anim::RoleForAction(action);
                 // What HasAction answered for (CombatBehaviorContextBlock sends START_BLOCK as ActionLeftAttack).
@@ -3078,6 +3080,38 @@ namespace bridge
             after(data, true);
             log(*role == Role::AttackRanged ? std::format("playing, equip index {}", data->data).c_str() : "playing", role);
             return true;
+        }
+
+        using RunActionGetFileFn = bool (*)(RE::Actor*, ActionData*, RE::BSFixedString*, bool);
+        RunActionGetFileFn originalRunActionGetFile{};
+
+        // AIProcess::SetupSpecialIdle (Papyrus PlayIdle, scenes, dialogue, packages) starts a named IDLE here, and this gives up at once
+        // without a graph manager. A bridged actor's IDLE is run through DoAction instead of tested and sent to a graph, so the bridge
+        // plays its clip and SetupSpecialIdle still sees it start (the script gets true). An IDLE no clip answers keeps the engine path.
+        bool RunActionGetFile(RE::Actor* actor, ActionData* data, RE::BSFixedString* file, bool allowReleased)
+        {
+            const auto* idle = data ? data->output.animObjIdle : nullptr;
+            const auto* profile = idle ? Find(actor) : nullptr;
+            const std::string_view event = profile && data->output.animEvent.c_str() ? data->output.animEvent.c_str() : "";
+            RE::BSTSmartPointer<RE::BSAnimationGraphManager> graph;
+            if (event.empty() || actor->GetAnimationGraphManagerImpl(graph)) {
+                return originalRunActionGetFile(actor, data, file, allowReleased);
+            }
+            if (!profile->clips->ForEvent(Role::SpecialIdle, event)) {
+                bool first{};
+                {
+                    const std::lock_guard lock(queryMutex);
+                    first = actionLogCounts.emplace((static_cast<std::uint64_t>(actor->GetFormID()) << 32) ^ (static_cast<std::uint64_t>(idle->GetFormID()) << 8) ^ 0x5A, 1).second;
+                }
+                if (first) {
+                    spdlog::info("AnimationBridge: {:08X}: IDLE {:08X} event '{}' names no clip (a catalog written before IDLE events needs a regen)",
+                        actor->GetFormID(), idle->GetFormID(), event);
+                }
+                return originalRunActionGetFile(actor, data, file, allowReleased);
+            }
+            data->flags = 0;
+            using DoIt = bool (*)(ActionData*);  // TESActionData::DoIt, vtable slot 5 on both runtimes
+            return reinterpret_cast<DoIt>(static_cast<void**>(data->vtable)[5])(data);
         }
 
         // Knock explosions reach here through the task queue (AIProcess::KnockExplosion); for an actor without a graph ragdoll the engine only pushes the char
@@ -3607,6 +3641,9 @@ namespace bridge
                 "AIProcess::DoKnockExplosion");
             // Not fatal: without it bridged creatures never block, dodge or flip-throw.
             Hook(ids::HasAction, reinterpret_cast<void*>(HasAction), reinterpret_cast<void**>(&originalHasAction), "TESIdleManager::HasAction");
+            // Not fatal: without it scripts, scenes and packages never play a named IDLE on a bridged actor.
+            Hook(ids::RunActionOnActorGetFile, reinterpret_cast<void*>(RunActionGetFile), reinterpret_cast<void**>(&originalRunActionGetFile),
+                "BGSAnimationSystemUtils::RunActionOnActorGetFile");
             // Not fatal: without it a creature's second gun only fires between the first gun's clips.
             Hook(ids::CanRangedAttack, reinterpret_cast<void*>(CanRangedAttack), reinterpret_cast<void**>(&originalCanRangedAttack),
                 "Actor::CanRangedAttack");

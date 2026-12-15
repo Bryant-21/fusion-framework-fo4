@@ -6,6 +6,7 @@
 #include "fusionframework/PluginCatalog.h"
 #include "GameIDs.h"
 #include "fusionui/GameStyle.h"
+#include "fusionui/fo4/MenuRefs.h"
 
 #include <atomic>
 #include <chrono>
@@ -281,8 +282,7 @@ void SetKeyword(RE::PlayerCharacter& player, RE::BGSKeyword* keyword, bool prese
 
 bool MenuOpen(std::string_view name)
 {
-    auto* ui = RE::UI::GetSingleton();
-    return ui && ui->GetMenuOpen(name);
+    return fusionui::fo4::menurefs::IsOpen(name);
 }
 
 bool Check(RE::PlayerCharacter& player)

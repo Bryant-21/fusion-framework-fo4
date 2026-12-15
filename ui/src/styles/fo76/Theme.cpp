@@ -1,3 +1,5 @@
+#include "styles/ConditionLabel.h"
+#include "styles/ConditionFill.h"
 #include "styles/fo76/InventoryModals.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/fo76/Theme.h"
@@ -380,18 +382,34 @@ namespace fusionui::fo76 {
     }
 
     void ConditionMeter(float x0, float y0, float condition, float scale, const MeterInks& inks) {
+        ConditionMeter(x0, y0, condition, scale, inks, 0.0F);
+    }
+
+    void ConditionMeter(float x0, float y0, float condition, float threshold) {
+        ConditionMeter(x0, y0, condition, 1.0F, {theme::MeterBack, theme::Hud(theme::Gold), theme::Hud(theme::Ink)}, threshold);
+    }
+
+    void ConditionMeter(float x0, float y0, float condition, float scale, const MeterInks& inks, float threshold) {
         const auto at = [&](float x, float y) { return Stage(x0 + x * scale, y0 + y * scale); };
         auto* list = Canvas();
         list->AddRectFilled(at(0, 0), at(160, 24), inks.back);
         const auto fill = core::inventory::ConditionBar(condition);
         constexpr float kL = 7.1F, kR = 154.4F;
         if (fill.dim <= 0.0F) list->AddQuadFilled(at(129, 1.5F), at(157, 1.5F), at(31.5F, 22.5F), at(3, 22.5F), inks.ink);
-        else list->AddRectFilled(at(kR - (kR - kL) * fill.dim, 4.7F), at(kR, 19.5F), inks.fill);
+        else if (threshold > 0 && threshold < 1 && condition <= 1) {
+            list->PushClipRect(at(kR - (kR - kL) * fill.dim, 4.7F), at(kR, 19.5F), true);
+            styles::ConditionFill(list, at(kL, 4.7F), at(kR, 19.5F), 1, 1.0F - threshold, inks.fill, inks.fill);
+            list->PopClipRect();
+        } else list->AddRectFilled(at(kR - (kR - kL) * fill.dim, 4.7F), at(kR, 19.5F), inks.fill);
         if (fill.bright > 0.0F) list->AddRectFilled(at(kR - (kR - kL) * fill.bright, 9.2F), at(kR, 15), inks.ink);
         list->AddRect(at(0, 0), at(160, 24), inks.ink, 0.0F, 0, Px(1.0F));
     }
 
-    RepairPress ConfirmPanel(const RepairModal& m, int& selected, const fo4::Nav& nav) {
+    RepairPress ConfirmPanel(const RepairModal& modal, int& selected, const fo4::Nav& nav) {
+        return fusionui::fo76::ConfirmPanel(modal, selected, nav, 0.0F);
+    }
+
+    RepairPress ConfirmPanel(const RepairModal& m, int& selected, const fo4::Nav& nav, float threshold) {
         // Repair confirm panel: box #111414 at 244 with a 1-px gold edge at 191,
         // no screen dim; the question 28 bold gold from y 7.45, the subtitle 28 under it; 20, the up arrow's 8.75 and 10
         // before the sources; each source a 284-wide name field right-aligned at its origin and its components 17.25 past
@@ -406,7 +424,9 @@ namespace fusionui::fo76 {
         constexpr float kSourcesWidth = 676.9F, kNameField = 284.2F, kEntryWidth = 621.45F, kBandX = 16.25F, kBandW = 321.2F;
         constexpr float kTextX = 42.0F, kIconX = 31.65F, kIconY = 17.3F, kNameFit = 280.0F, kArrowX = 607.8F;
         constexpr float kBarGap = 20.0F, kBar = 55.0F;  // 5 down to the hint strip, 50 tall
-        constexpr float kRowH = 35.0F, kPitch = 41.5F, kMeterW = 160.0F, kCndArrow = 34.0F, kCnd = 50.0F;
+        constexpr float kRowH = 35.0F, kPitch = 41.5F, kMeterW = 160.0F, kCndArrow = 34.0F;
+        const auto conditionLabel = fusionui::styles::ConditionLabel();
+        const float kCnd = std::max(50.0F, TextWidth(22.0F, conditionLabel, true) + 12.0F);
         const auto header = Upper(m.header);
         const int count = static_cast<int>(m.options.size());
         const auto usable = [&](int i) { return m.options[static_cast<std::size_t>(i)].enabled; };
@@ -498,10 +518,10 @@ namespace fusionui::fo76 {
         if (condition) {
             y += kAfterQuestion;
             const float meterX = mid - (kCnd + kMeterW * 2 + kCndArrow) / 2;
-            ShadowText(meterX, y - 1.0F, 22.0F, "CND", ink, true);
-            ConditionMeter(meterX + kCnd, y, m.before);
+            ShadowText(meterX, y - 1.0F, 22.0F, conditionLabel, ink, true);
+            ConditionMeter(meterX + kCnd, y, m.before, threshold);
             ShadowText(meterX + kCnd + kMeterW + kCndArrow / 2, y - 3.0F, 24.0F, ">", ink, true, 0.0F, Align::Center);
-            ConditionMeter(meterX + kCnd + kMeterW + kCndArrow, y, current && current->enabled ? current->after : m.before);
+            ConditionMeter(meterX + kCnd + kMeterW + kCndArrow, y, current && current->enabled ? current->after : m.before, threshold);
             y += 24.0F;
         }
 

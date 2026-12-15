@@ -86,6 +86,11 @@ namespace Damage {
     // HitData::CollectDamage's per-damage-type lambda: (capture*, TESForm* type, uint32 value), capture =
     // {NiPointer<Actor>* target, float* damageMult, HitData*, NiPointer<Actor>* aggressor}.
     inline constexpr REL::VariantID CollectDamageType{ 308245, 2236870 };
+    // TaskQueueInterface::TaskUnpackFunc(BSPackedTask&): its hit task makes the only direct call of Actor::DoHitMe(HitData&).
+    // Offset checked on OG 1.10.163 and AE 1.11.221/240.
+    inline constexpr REL::VariantID TaskUnpackFunc{ 1546751, 2229323 };
+    inline constexpr REL::Offset DoHitMeCall{ 0x921, 0x8F7 };
+    inline constexpr REL::VariantID DoHitMe{ 881215, 2231148 };
 }
 namespace PrecombineIndex {
     // BGSCombinedCellGeometryDB::CDX and its BPTree. AE matched by callers, callees and layout on 1.11.240. Each OG id
@@ -129,6 +134,28 @@ namespace TravelArrival {
     // 0x748A70).
     inline constexpr REL::VariantID ProcessHigh{ 1138895, 2211366 };
     inline constexpr REL::VariantID ProcessMiddleHigh{ 493714, 2211368 };
+    // BGSAIWorldLocationRefRadius::IsRefAt (OG 0xB6F0, AE 1.11.240 0x21EE20), compared with a location's vtable slot 5.
+    inline constexpr REL::VariantID RefRadiusIsRefAt{ 1016218, 2188382 };
+}
+namespace LegacyForceGreet {
+    // TaskQueueInterface::QueueActorGreetPlayer(queue, actor, info): OG 163 0xD59B70, AE 221 0xC46710, AE 240 0xC46AA0.
+    // Its only caller is BGSProcedureDialogueExecState::ProcessHigh.
+    inline constexpr REL::VariantID QueueActorGreetPlayer{ 1509889, 2229206 };
+    // Actor::StartGreetingPlayer(info, activated): OG 163 0xD7E0E0, AE 221 0xC67B90, AE 240 0xC67F20.
+    inline constexpr REL::VariantID StartGreetingPlayer{ 993108, 2229774 };
+}
+namespace LegacyLoadDoors {
+    // TESObjectDOOR::Activate: OG 163 0x33b860, AE 221 0x4690f0, AE 240 0x469410.
+    inline constexpr REL::VariantID DoorActivate{ 1278339, 2198689 };
+    // BGSOpenCloseForm::HandleActivate: OG 163 0x142c10, AE 221 0x304820, AE 240 0x304b40.
+    inline constexpr REL::VariantID OpenCloseHandleActivate{ 767629, 2192791 };
+    // Activate's only call to it, `call rel32` (redb xrefs on 163, original bytes on 221/240).
+    inline constexpr std::ptrdiff_t kHandleActivateCallOffsetOg = 0x3F6;
+    inline constexpr std::ptrdiff_t kHandleActivateCallOffsetAe = 0x42D;
+}
+namespace RaceSwitchTints {
+    // BGSCharacterTint::Entries::MakeContiguous(const Template::Groups*): OG 163 0x2A48E0, AE 221 0x3FE650, AE 240 0x3FE970.
+    inline constexpr REL::VariantID MakeContiguous{ 1452043, 2196510 };
 }
 namespace CollisionMarkerOverlap {
     // vtable slot 0x85 (addrlib on 1.10.163 / 1.11.221 / 1.11.240): TESObjectREFR::InitHavok OG 0x402680,
@@ -305,6 +332,10 @@ namespace AnimationBridge {
     // CommonLib's PlayIdle calls: OG 0xE35510, AE 1.11.240 0xCFB0D0 (redb function class 169626). CommonLib 98f464a's AE
     // id 2231705 is StopCurrentIdle, so its PlayIdle starts nothing on AE.
     inline constexpr REL::VariantID SetupSpecialIdle{ 1446774, 2231704 };
+    // bool BGSAnimationSystemUtils::RunActionOnActorGetFile(Actor&, TESActionData&, BSFixedString& file, bool): OG 0xF921F0
+    // exact_match 85, AE 1.11.240 0xE13DD0 bsim 65 (T0 to 1.11.221's ida_names, called by AE SetupSpecialIdle; same body: graph
+    // manager or false, uiFlags +0x58 = 1, DoIt vtable slot 5, AnimEvent +0x28, idle +0x48).
+    inline constexpr REL::VariantID RunActionOnActorGetFile{ 1073018, 2236389 };
     // void EquippedWeaponData::StopLoopingFireSounds(EquippedWeaponData*): stops hAttackSound/hReverbSound when looping.
     // OG 0xE6F5D0 (exact_match 85, AL 815659), AE 0xD30A80 (bsim 65, AL 2232277, same body). Actor::SetAttackState calls it
     // when the state leaves 16; a graphless gun creature never leaves it, so its loop played on after the burst and death.
@@ -461,6 +492,12 @@ namespace ChildWorldLod {
     // function. OG 1.10.163's BGSTerrainNode::Update (0x7C51B0) calls CheckIntersectsLoadedRange instead.
     inline constexpr REL::ID TerrainNodeUpdateAE{ 2213650 };
     inline constexpr std::ptrdiff_t kNodeUpdateGetWorldSpaceCallOffsetAE = 0x3B;
+    // BGSTerrainManager::Update (OG 0x7C1800, AE 1.11.221 0x7D6A40, 1.11.240 0x7D6D50) places the LOD root, object LOD
+    // and the LOD view position at minus the current exterior world's map offset. Its `call TES::GetWorldSpace` at +0x20B
+    // OG / +0x25B AE is only read at 0x1C0-0x1C8 (the offset) before rax is reused, on all three.
+    inline constexpr REL::VariantID TerrainManagerUpdate{ 1011681, 2213602 };
+    inline constexpr std::ptrdiff_t kMapOffsetCallOg = 0x20B;
+    inline constexpr std::ptrdiff_t kMapOffsetCallAe = 0x25B;
     // TES::GetWorldSpace (OG 0xF7A80, AE 1.11.221 0x2D0100, 1.11.240 0x2D0420), the call the gate checks.
     inline constexpr REL::VariantID GetWorldSpace{ 778800, 2192045 };
 }
@@ -527,6 +564,10 @@ namespace Workbench {
 namespace Physics {
 // Chooses which contact points two touching convex shapes keep, among them last step's. Not in 1.10.163.
 inline constexpr REL::VariantID ReduceManifold{ 0, 2261811 };
+// bhkMultithreadedSystem::InitMTSystem, and where it gives its new thread pool four workers.
+inline constexpr REL::VariantID InitMTSystem{ 1189995, 2278447 };
+inline constexpr std::ptrdiff_t kWorkersOg = 0x15A;
+inline constexpr std::ptrdiff_t kWorkersAe = 0x13E;
 }
 namespace InventoryPreview {
 // Inventory3DManager's constructor/destructor.

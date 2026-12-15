@@ -1,3 +1,4 @@
+#include "ConfigText.h"
 #include "FrameworkToml.h"
 #include "fusionframework/Game.h"
 #include "fusionframework/Paths.h"
@@ -104,6 +105,7 @@ void Init()
         .choose = Choose,
         .active = [] { return translations::ActiveLanguage(); },
     });
+    configtext::SetTranslator([](std::string_view english) { return translations::Text(english); });
 }
 }
 

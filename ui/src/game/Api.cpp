@@ -315,6 +315,9 @@ namespace fusionui {
         const auto chord = game::KeybindingsRuntime::HotkeyChord(provider, id);
         return {chord.key, chord.modifiers};
     }
+    bool keys::HotkeyEditor(const char* provider, const char* id, const std::function<bool(const char*)>& button) {
+        return provider && id && game::KeybindingsRuntime::DrawHotkey(provider, id, button);
+    }
     std::vector<FUSIONUI_SettingsPanel> SettingsPanels() {
         if (!host || host->size < offsetof(FUSIONUI_HostApi, settingsPanels) + sizeof(host->settingsPanels) ||
             !host->settingsPanels) return {};

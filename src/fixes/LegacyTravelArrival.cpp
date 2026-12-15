@@ -1,12 +1,15 @@
 #include "fusionframework/Game.h"
-#include "fusionframework/WorldStyle.h"
 
+#include "LegacyFalloutFiles.h"
 #include "LegacyTravelArrival.h"
+#include "LegacyTravelRules.h"
 #include "PatchRuntime.h"
 #include "../GameIDs.h"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -28,9 +31,26 @@ namespace fusionfixes::legacytravel {
             const Vtbl* vtbl;
         };
 
+        // A radius-0 destination is 100 units wide in FO3 (a setting FNV keeps), and an actor who has stopped inside it has arrived,
+        // whatever stopped him. FO4 gives a marker or furniture 25: with the player standing on Dad's mark for the
+        // birthday picture (FO3 CG02), Dad is stopped, waits and tries the same spot again for ever.
+        // shortcut: a source radius of 1-25 reads 25 here too and gets the same 100; the package data would tell.
+        constexpr float kFo4MarkRadius = 25.0F;
+        constexpr float kLegacyMarkRadius = 100.0F;
+
+        // BGSAIWorldLocationRefRadius; the exec state owns its copy.
+        struct RefRadiusLocation : IAIWorldLocation {
+            RE::ObjectRefHandle ref;
+            float radius;
+        };
+        static_assert(offsetof(RefRadiusLocation, radius) == 0xC);
+
+        std::uintptr_t g_refRadiusIsRefAt = 0;
+        StalledActors g_stalled;
+
         struct TravelExecState {
             void* vtable;
-            const IAIWorldLocation* destination;
+            IAIWorldLocation* destination;
             void* packageLocation;
             void* request;
             bool newPackage;
@@ -64,6 +84,27 @@ namespace fusionfixes::legacytravel {
         // Filled once at kGameDataReady, before any package runs; read-only afterwards (AI runs on several threads).
         std::vector<const RE::TESFile*> g_legacyFiles;
 
+        bool StoppedNearMark(IAIWorldLocation* a_destination, const RE::Actor* a_actor, const RE::TESForm* a_package)
+        {
+            if (reinterpret_cast<std::uintptr_t>(a_destination->vtbl->isRefAt) != g_refRadiusIsRefAt)
+                return false;
+            auto* mark = static_cast<RefRadiusLocation*>(a_destination);
+            const auto ref = mark->radius <= kFo4MarkRadius ? mark->ref.get() : nullptr;
+            if (!ref)
+                return false;
+            const auto left = ref->GetPosition() - a_actor->GetPosition();
+            const float distance = std::hypot(left.x, left.y);
+            if (distance > kLegacyMarkRadius ||
+                !g_stalled.Stalled(a_actor->GetFormID(), a_package->GetFormID(), distance, StalledActors::Clock::now()))
+                return false;
+            mark->radius = kLegacyMarkRadius;  // the engine asks IsRefAt again before it finishes the node
+            static std::atomic<RE::TESFormID> logged = 0;
+            if (logged.exchange(a_package->GetFormID()) != a_package->GetFormID())
+                spdlog::info("legacy travel arrival: {:08X} stopped {:.0f} units from its mark and has arrived, package {:08X}",
+                    a_actor->GetFormID(), distance, a_package->GetFormID());
+            return true;
+        }
+
         void ArriveInsideRadius(TravelExecState* a_state, ProcessContext* a_context)
         {
             if (a_state->atDestination || !a_state->destination || !a_context || !a_context->params)
@@ -73,7 +114,9 @@ namespace fusionfixes::legacytravel {
             const auto* file = package ? package->GetFile(0) : nullptr;
             if (!file || !params->actor || std::ranges::find(g_legacyFiles, file) == g_legacyFiles.end())
                 return;
-            if (a_state->destination->vtbl->isRefAt(a_state->destination, params->actor))
+            if (a_state->destination->vtbl->isRefAt(a_state->destination, params->actor) ||
+                (StoppedNearMark(a_state->destination, params->actor, package) &&
+                    a_state->destination->vtbl->isRefAt(a_state->destination, params->actor)))
                 a_state->atDestination = true;
         }
 
@@ -88,28 +131,11 @@ namespace fusionfixes::legacytravel {
             ArriveInsideRadius(a_state, a_context);
             return g_middleHigh(a_state, a_context, a_rideHorse);
         }
-
-        bool IsFalloutLegacyFile(const RE::TESFile& a_file)
-        {
-            std::vector<std::string_view> masters;
-            for (std::uint32_t i = 0; i < a_file.masterCount && a_file.masterPtrs; ++i)
-                if (const auto* master = a_file.masterPtrs[i]) masters.push_back(master->GetFilename());
-            return fusionui::gamestyle::WorldStyleOf(a_file.GetFilename(), masters) == "fnv";
-        }
     }
 
     void Install()
     {
-        const auto* data = RE::TESDataHandler::GetSingleton();
-        if (!data)
-            return;
-        const auto collect = [](const RE::BSTArray<RE::TESFile*>& a_files) {
-            for (const auto* file : a_files)
-                if (file && IsFalloutLegacyFile(*file))
-                    g_legacyFiles.push_back(file);
-        };
-        collect(data->compiledFileCollection.files);
-        collect(data->compiledFileCollection.smallFiles);
+        g_legacyFiles = LoadedFiles(IsLegacyFallout);
         if (g_legacyFiles.empty())
             return;
 
@@ -123,6 +149,7 @@ namespace fusionfixes::legacytravel {
                                     : VerifySite("legacy travel arrival", high, kHighEntryAe);
         if (!sites || !VerifySite("legacy travel arrival", middleHigh, kEntryOg))
             return;
+        g_refRadiusIsRefAt = REL::Relocation<std::uintptr_t>{ ids::RefRadiusIsRefAt }.address();
         const std::array hooks{
             fusionframework::hooks::Hook{ high, reinterpret_cast<void*>(&ProcessHigh), reinterpret_cast<void**>(&g_high) },
             fusionframework::hooks::Hook{ middleHigh, reinterpret_cast<void*>(&ProcessMiddleHigh),

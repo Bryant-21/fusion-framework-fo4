@@ -69,7 +69,7 @@ The SDK zip for plugin authors carries the headers of Dear ImGui, nlohmann/json 
 
 ## Supplied by the consuming project
 
-fusionui does not include CommonLibF4 or spdlog; the plugin that uses fusionui provides them (both MIT).
+fusionui does not include CommonLibF4 (GPL-3.0) or spdlog (MIT); the plugin that uses fusionui provides them.
 F4SE and Fallout 4 are not part of this project.
 
 Fusion UI CJK KR uses the original Noto Sans KR Regular and Bold from

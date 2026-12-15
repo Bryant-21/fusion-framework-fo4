@@ -4,6 +4,7 @@
 #include "fusionframework/Hooks.h"
 #include "fusionframework/InputHandlers.h"
 #include "fusionframework/Paths.h"
+#include "fusionui/fo4/MenuRefs.h"
 #include "FrameworkToml.h"
 #include "GameIDs.h"
 
@@ -84,9 +85,8 @@ public:
     {
         const auto* button = event ? event->As<RE::ButtonEvent>() : nullptr;
         if (!button || !button->disabled || button->strUserEvent != "YButton") return false;
-        const auto* ui = RE::UI::GetSingleton();
         const auto* map = RE::ControlMap::GetSingleton();
-        if (ui && ui->GetMenuOpen<RE::PlayBinkMenu>() && map && !map->byTextEntryCount)
+        if (fusionui::fo4::menurefs::IsOpen<RE::PlayBinkMenu>() && map && !map->byTextEntryCount)
             const_cast<RE::ButtonEvent*>(button)->disabled = false;
         return false;
     }
@@ -173,8 +173,7 @@ std::int32_t SexChoice(std::monostate)
 void ChangeSexNative(std::monostate, std::int32_t sex)
 {
     if (auto* tasks = F4SE::GetTaskInterface()) tasks->AddUITask([sex] {
-        auto* ui = RE::UI::GetSingleton();
-        const auto menu = ui ? ui->GetMenu("LooksMenu") : nullptr;
+        const auto menu = fusionui::fo4::menurefs::Get("LooksMenu");
         if (!menu || !ChangeLooksMenuSex(*menu, static_cast<std::uint32_t>(sex)))
             spdlog::warn("alternate start: sex change to {} needs LooksMenu open in character creation", sex);
     });

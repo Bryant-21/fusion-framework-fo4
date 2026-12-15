@@ -4,6 +4,7 @@
 #include "game/KeybindingsRuntime.h"
 #include "game/McmRuntime.h"
 #include "game/MenuFramework.h"
+#include "fusionui/Common.h"
 #include "fusionui/FusionUI.h"
 #include "fusionui/Tasks.h"
 #include "fusionui/modern/Widgets.h"
@@ -82,6 +83,12 @@ namespace fusionui::game::KeybindingsRuntime {
             std::function<void(keys::Binding&)> describe;
             std::string Key() const { return provider + "." + hotkey.id; }
         };
+        keys::Editable EditableOf(const OwnHotkey& own) {
+            return {"",own.provider,own.hotkey.id,own.chord,{own.hotkey.key,own.hotkey.modifiers},static_cast<bool>(own.describe)};
+        }
+        keys::Binding BindingOf(const OwnHotkey& own) {
+            return {own.hotkey.id,own.hotkey.label,own.source,keys::FromKeyCode(own.chord.key),own.chord.modifiers,true,{"Gameplay"},"press"};
+        }
         std::mutex hotkeyMutex;
         std::vector<OwnHotkey> hotkeys;
 
@@ -119,8 +126,8 @@ namespace fusionui::game::KeybindingsRuntime {
                 {
                     std::scoped_lock lock(hotkeyMutex);
                     for (const auto& own : hotkeys) {
-                        next.editable[next.bindings.size()]={"",own.provider,own.hotkey.id,own.chord,{own.hotkey.key,own.hotkey.modifiers},static_cast<bool>(own.describe)};
-                        next.bindings.push_back({own.hotkey.id,own.hotkey.label,own.source,keys::FromKeyCode(own.chord.key),own.chord.modifiers,true,{"Gameplay"},"press"});
+                        next.editable[next.bindings.size()]=EditableOf(own);
+                        next.bindings.push_back(BindingOf(own));
                         if (own.describe) own.describe(next.bindings.back());
                         auto source=std::ranges::find(next.sources,own.provider,&keys::Source::id);
                         if (source==next.sources.end()) next.sources.push_back({own.provider,own.source,"Published",1});
@@ -181,6 +188,29 @@ namespace fusionui::game::KeybindingsRuntime {
         std::scoped_lock lock(hotkeyMutex);
         for (const auto& own : hotkeys) if (own.provider==provider && own.hotkey.id==id) return own.chord;
         return {};
+    }
+    bool DrawHotkey(std::string_view provider, const char* id, const std::function<bool(const char*)>& button) {
+        keys::Editable target;
+        keys::Binding self;
+        {
+            std::scoped_lock lock(hotkeyMutex);
+            const auto own=std::ranges::find_if(hotkeys,[&](const auto& other) { return other.provider==provider && other.hotkey.id==id; });
+            if (own==hotkeys.end()) return false;
+            target=EditableOf(*own);
+            self=BindingOf(*own);
+        }
+        struct Page { keys::ChordEditor chords; int drawn=-2; };
+        auto& page=common::ContextSlot<Page>();
+        const int frame=ImGui::GetFrameCount();
+        // The page was away: drop a capture it left open and read the other keys again.
+        if (frame!=page.drawn && frame!=page.drawn+1) { page.chords.Cancel(); QueueGameTask([] { Refresh(); }); }
+        page.drawn=frame;
+        const bool capturing=page.chords.Capturing();
+        const auto editing=Edit();
+        ImGui::PushID(id);
+        if (const auto chord=page.chords.Draw(target.chord,self,&editing,target.fallback,target.handled,button)) editing.set(target,*chord);
+        ImGui::PopID();
+        return capturing;
     }
     void SetHotkey(const char* provider, const char* id, keys::Chord chord) { Set({"",provider,id},chord); }
     void Refresh() { client.Refresh(); }

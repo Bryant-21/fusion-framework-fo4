@@ -2,10 +2,11 @@
 
 #include "fusionframework/Config.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace fusionfixes {
-    // FusionFramework.toml [Fixes] and [Precombines], read once at plugin load (every key requires a restart).
+    // FusionFramework.toml [Fixes], [Physics] and [Precombines], read once at plugin load (every key requires a restart).
     struct Settings {
         bool scaleformFastStrings = false;
         bool streamerTombstoneRebuild = false;
@@ -28,6 +29,8 @@ namespace fusionfixes {
         bool collisionMarkerOverlap = true;
         bool contactSearch = false;
         bool precombineOverflowIndex = true;
+        // 0 = the game's four.
+        std::uint32_t havokWorkers = 0;
     };
 
     inline Settings ReadSettings(const fusionframework::config::Document& a_doc)
@@ -54,6 +57,7 @@ namespace fusionfixes {
         s.collisionMarkerOverlap = a_doc.GetBool("Fixes", "bCollisionMarkerOverlap", s.collisionMarkerOverlap);
         s.contactSearch = a_doc.GetBool("Fixes", "bContactSearch", s.contactSearch);
         s.precombineOverflowIndex = a_doc.GetBool("Precombines", "bOverflowIndex", s.precombineOverflowIndex);
+        s.havokWorkers = static_cast<std::uint32_t>(std::clamp<std::int64_t>(a_doc.GetInt("Physics", "iHavokWorkers", s.havokWorkers), 0, 6));
         return s;
     }
 }

@@ -55,6 +55,11 @@ bCollisionMarkerOverlap = true
 # a mod that needs it is installed, such as Destructible World. Requires restart.
 bContactSearch = false
 
+[Physics]
+# iHavokWorkers: Threads for physics, animation and cloth: 5 or 6; 0 = the game's 4. May help where very many loose objects
+# move at once, on a processor with 8 or more cores; never uses the last two cores. Requires restart.
+iHavokWorkers = 0
+
 [Precombines]
 # bOverflowIndex: Experimental. A mod whose <plugin>.cdx would overflow the game's precombine index (a startup crash in
 # CDX::Register) gets a separate index instead; its rows for Fallout4.esm CELLs are dropped. Every plugin's

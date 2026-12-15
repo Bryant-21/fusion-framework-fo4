@@ -3,6 +3,7 @@
 #include <spdlog/spdlog.h>
 #include "fusionframework/InputHandlers.h"
 #include "fusionframework/LeftHand.h"
+#include "fusionui/fo4/MenuRefs.h"
 
 #include <array>
 #include <atomic>
@@ -201,8 +202,8 @@ private:
 OffhandRow StockSelection()
 {
     static const RE::BSFixedString pipboy("PipboyMenu"), examine("ExamineMenu"), message("MessageBoxMenu");
-    const auto* ui = RE::UI::GetSingleton();
-    if (!ui || !ui->GetMenuOpen(pipboy) || ui->GetMenuOpen(examine) || ui->GetMenuOpen(message)) return {};
+    namespace menurefs = fusionui::fo4::menurefs;
+    if (!menurefs::IsOpen(pipboy) || menurefs::IsOpen(examine) || menurefs::IsOpen(message)) return {};
     // A search field (FallUI) is being typed into.
     const auto* controls = RE::ControlMap::GetSingleton();
     return controls && controls->byTextEntryCount > 0 ? OffhandRow{} : selected.load();

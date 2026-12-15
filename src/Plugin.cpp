@@ -1,6 +1,7 @@
 #include "fusionframework/DllLog.h"
 #include "fusionframework/Game.h"
 #include "fusionframework/PluginToml.h"
+#include "fusionframework/RepairKits.h"
 #include "fusionframework/Require.h"
 #include "fusionframework/Translations.h"
 #include "fusionframework/Travel.h"
@@ -14,9 +15,14 @@
 #include "fixes/BSFilePrefetch.h"
 #include "fixes/ClosestLocAlias.h"
 #include "fixes/CollisionMarkerOverlap.h"
+#include "fixes/LegacyCellNames.h"
+#include "fixes/LegacyLoadDoors.h"
+#include "fixes/RaceSwitchTints.h"
+#include "fixes/LegacyForceGreet.h"
 #include "fixes/LegacyTravelArrival.h"
 #include "fixes/CombatAttackLocationFix.h"
 #include "fixes/ContactSearch.h"
+#include "fixes/HavokWorkers.h"
 #include "fixes/FixSettings.h"
 #include "fixes/InputDevice.h"
 #include "fixes/GrassShapeRace.h"
@@ -155,6 +161,7 @@ void InstallSwitchedFixes()
     fusionfixes::atomicsignal::Install(fixes.streamerAtomicSignal);
     fusionfixes::prefetch::Install(fixes.bsFilePrefetchLifetime);
     fusionfixes::faststrings::Install(fixes.scaleformFastStrings);
+    fusionfixes::havokworkers::Install(fixes.havokWorkers);
     fusionframework::archives::Install(fusionframework::archives::ReadSettings(toml));
     // The engine registers every plugin's CDX during data init, long before kGameDataReady.
     fusionfixes::precombineindex::Install(fixes.precombineOverflowIndex);
@@ -182,6 +189,10 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fixes.inputDeviceSwitch) fusionfixes::inputdevice::Install();
         if (fixes.collisionMarkerOverlap) fusionfixes::markeroverlap::Install();
         fusionfixes::legacytravel::Install();
+        fusionfixes::legacyforcegreet::Install();
+        fusionfixes::legacyloaddoors::Install();
+        fusionfixes::legacycellnames::Install();
+        fusionfixes::raceswitchtints::Install();
         if (fixes.closestLocAlias) fusionfixes::closestlocalias::Install();
         if (fixes.contactSearch || !fusionfixes::contactsearch::RequiredBy().empty()) fusionfixes::contactsearch::Install();
         fusionframework::alternatestart::CheckSelection();
@@ -198,6 +209,8 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::denseland::Install();
         fusionframework::vendors::quicktrade::Install();
         fusionframework::origins::Install();
+        // Reads the RepairKits files now, so their mistakes reach the log without a condition mod.
+        fusionframework::condition::RepairKits();
         break;
     case F4SE::MessagingInterface::kNewGame:
         ShowSettingsProblems();
