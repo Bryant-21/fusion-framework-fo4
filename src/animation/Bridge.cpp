@@ -3878,6 +3878,14 @@ namespace bridge
                     flightHolds.clear();
                     releases.clear();
                 }
+                {
+                    // Keyed by FormID too: another save's actor with the same ID would take the old root motion.
+                    const std::lock_guard lock(moveMutex);
+                    pendingMotion.clear();
+                    descents.clear();
+                    flightSteers.clear();
+                }
+                beasttail::Reset();
                 const std::unique_lock lock(graphMutex);
                 graphStates.clear();
             }

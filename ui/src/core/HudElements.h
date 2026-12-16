@@ -30,10 +30,17 @@ namespace fusionui::core::hudelements {
     // style of FusionUI.toml and the player's HUD colour. Any thread.
     void SetLook(hl::Family family, std::uint32_t color);
 
-    // What the engine side answers. Previews and tests have none: the HUD is up and labels stay as they are.
+    // The style place() answers in right now. Any thread.
+    hl::Family CurrentFamily();
+    // The element's key in hudlayout::ExtLayout; empty for an unknown id or one that only shows and hides. Any thread.
+    std::string MovableKey(FUSIONUI_HudElementId id);
+
+    // What the engine side answers. Previews and tests have none: the HUD is up and labels stay as they are, and
+    // move() is refused.
     struct Engine {
         bool (*hudVisible)(){};
         std::string (*translate)(std::string_view key){};
+        bool (*move)(FUSIONUI_HudElementId id){};
     };
     void Install(const Engine& engine);
     const FUSIONUI_HudElementsApi* Api();

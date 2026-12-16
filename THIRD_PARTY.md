@@ -10,6 +10,7 @@
 | `ui/assets/fonts/ChakraPetch-Light.ttf` | Chakra Petch 1.000, Copyright 2018 The Chakra Petch Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/ChakraPetch-OFL.txt` |
 | `ui/assets/fonts/Barlow-SemiBold.ttf` | Barlow 1.408, Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/Barlow-OFL.txt` |
 | `ui/assets/fonts/ShareTechMono-Regular.ttf` | Share Tech Mono 1.003, Copyright 2012 Carrois Type Design, Ralph du Carrois; Reserved Font Name: Share | SIL Open Font License 1.1 | `ui/assets/fonts/ShareTechMono-OFL.txt` |
+| `ui/assets/fonts/PTMono-Regular.ttf` | PT Mono 1.001W (unmodified; the Cyrillic Share Tech Mono lacks), Copyright 2011 ParaType Ltd.; Reserved Font Names "PT Sans", "PT Serif", "PT Mono" and "ParaType" | SIL Open Font License 1.1 | `ui/assets/fonts/PTMono-OFL.txt` |
 | `ui/assets/fonts/DejaVuSansMono.ttf` | DejaVu Sans Mono 2.35 (unmodified; the letters the monospace faces lack), Copyright 2003 Bitstream, Inc. and 2006 Tavmjong Bah; DejaVu changes are in the public domain | Bitstream Vera and Arev font licenses | `ui/assets/fonts/DejaVu-LICENSE.txt` |
 | `ui/assets/fonts/BreeSerif-Regular.ttf` | Bree Serif, Copyright 2011 TypeTogether; Reserved Font Names "Bree" and "Bree Serif" | SIL Open Font License 1.1 | `ui/assets/fonts/BreeSerif-OFL.txt` |
 | `ui/assets/fonts/Railway.otf` | Railway 1.000, Copyright (c) 2012 Greg Fleming, with Reserved Font Name Railway (digitised by Justin Howes, 1994) | SIL Open Font License 1.1 | `ui/assets/fonts/Railway-OFL.txt` |
@@ -33,6 +34,7 @@ Game-style font provenance (unmodified upstream static TrueType files):
 - Chakra Petch Light: [google/fonts, revision e7db6ca603fd4862010383ff17ffd6cc4ffac1c0](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/chakrapetch).
 - Barlow SemiBold: [google/fonts, same revision](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/barlow).
 - Share Tech Mono Regular: [google/fonts, same revision](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/sharetechmono).
+- PT Mono Regular: [google/fonts, same revision](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/ptmono).
 - Bree Serif Regular (FO76 perk-card text, standing in for Chowderhead): [google/fonts, revision 7e3be94aca03febf473611cd5eb99a526086e3c4](https://github.com/google/fonts/tree/7e3be94aca03febf473611cd5eb99a526086e3c4/ofl/breeserif).
 - Railway Regular (the london style's text, standing in for Fallout: London's Johnston face): [Font Squirrel's Railway download](https://www.fontsquirrel.com/fonts/railway),
   an OpenType (CFF) file kept unchanged; its OFL is the download's `SIL Open Font License.txt`. The font's own name table still

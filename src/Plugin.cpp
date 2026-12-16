@@ -1,3 +1,4 @@
+#include "ItemRenderInternal.h"
 #include "fusionframework/DllLog.h"
 #include "fusionframework/Game.h"
 #include "fusionframework/PluginToml.h"
@@ -7,6 +8,7 @@
 #include "fusionframework/Travel.h"
 #include "fusionframework/WorldStyle.h"
 #include "FrameworkToml.h"
+#include "PrecombinedInternal.h"
 #include "ContainerNetworks.h"
 #include "game/Host.h"
 #include "animation/AnimationBridge.h"
@@ -23,9 +25,11 @@
 #include "fixes/CombatAttackLocationFix.h"
 #include "fixes/ContactSearch.h"
 #include "fixes/HavokWorkers.h"
+#include "fixes/JointAngleWrap.h"
 #include "fixes/FixSettings.h"
 #include "fixes/InputDevice.h"
 #include "fixes/GrassShapeRace.h"
+#include "fixes/WorldStreaming.h"
 #include "fixes/InteriorCoordinateLimit.h"
 #include "fixes/ObjectCloth.h"
 #include "fixes/ClothOffScreen.h"
@@ -44,6 +48,9 @@
 #include "music/BattleMusic.h"
 #include "terrain/DenseLand.h"
 #include "origins/Origins.h"
+#include "WorkshopJournal.h"
+#include "WorkshopSession.h"
+#include "WorkshopLayers.h"
 #include "tes/Progression.h"
 #include "tes/Tes.h"
 #include "game/MenuFramework.h"
@@ -77,6 +84,10 @@ namespace fusionframework::languages {
 void Init();
 }
 
+namespace fusionframework::saverefusal {
+void Install();
+}
+
 namespace fusionframework::condition {
 void InvalidateSelections();
 void BeforeLoad();
@@ -95,6 +106,12 @@ void AfterLoad();
 namespace fusionframework::lefthand {
 // kPreLoadGame / kNewGame: forgets every actor's remembered hands.
 void Reset();
+// kPreSaveGame / kPostSaveGame: left weapons are not worn while the game writes its save, or they load into the right hand.
+void BeforeSave();
+void AfterSave();
+void Save(const F4SE::SerializationInterface* serial);
+bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length);
+void Revert();
 }
 
 namespace {
@@ -107,6 +124,9 @@ void Save(const F4SE::SerializationInterface* serial)
     fusionframework::vendors::Save(serial);
     fusionframework::perksystem::Save(serial);
     fusionframework::condition::Save(serial);
+    fusionframework::lefthand::Save(serial);
+    fusionframework::precombined::internal::Save(serial);
+    fusionframework::workshop::layers::Save(serial);
     progression.save(serial);
     origins.save(serial);
 }
@@ -116,6 +136,9 @@ void Revert(const F4SE::SerializationInterface*)
     fusionframework::vendors::Revert();
     fusionframework::perksystem::Revert();
     fusionframework::condition::Revert();
+    fusionframework::lefthand::Revert();
+    fusionframework::precombined::internal::Revert();
+    fusionframework::workshop::layers::Revert();
     progression.revert();
     origins.revert();
 }
@@ -128,6 +151,9 @@ void Load(const F4SE::SerializationInterface* serial)
         if (!fusionframework::vendors::Load(serial, type, version, length) &&
             !fusionframework::perksystem::Load(serial, type, version, length) &&
             !fusionframework::condition::Load(serial, type, version, length) &&
+            !fusionframework::lefthand::Load(serial, type, version, length) &&
+            !fusionframework::precombined::internal::Load(serial, type, version, length) &&
+            !fusionframework::workshop::layers::Load(serial, type, version, length) &&
             !origins.load(serial, type, version, length))
             progression.load(serial, type, version, length);
 }
@@ -162,6 +188,7 @@ void InstallSwitchedFixes()
     fusionfixes::prefetch::Install(fixes.bsFilePrefetchLifetime);
     fusionfixes::faststrings::Install(fixes.scaleformFastStrings);
     fusionfixes::havokworkers::Install(fixes.havokWorkers);
+    if (fixes.jointAngleWrap) fusionfixes::anglewrap::Install();
     fusionframework::archives::Install(fusionframework::archives::ReadSettings(toml));
     // The engine registers every plugin's CDX during data init, long before kGameDataReady.
     fusionfixes::precombineindex::Install(fixes.precombineOverflowIndex);
@@ -186,6 +213,8 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fixes.storyConditionScope && !fusionfixes::storyscope::Install())
             spdlog::error("story condition scope unavailable");
         if (fixes.grassShapeRace) fusionfixes::grassrace::Install();
+        if (fixes.directionalLoadingPriority || fixes.predictiveCellLoading)
+            fusionfixes::streaming::Install(fixes.directionalLoadingPriority, fixes.predictiveCellLoading);
         if (fixes.inputDeviceSwitch) fusionfixes::inputdevice::Install();
         if (fixes.collisionMarkerOverlap) fusionfixes::markeroverlap::Install();
         fusionfixes::legacytravel::Install();
@@ -195,6 +224,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionfixes::raceswitchtints::Install();
         if (fixes.closestLocAlias) fusionfixes::closestlocalias::Install();
         if (fixes.contactSearch || !fusionfixes::contactsearch::RequiredBy().empty()) fusionfixes::contactsearch::Install();
+        fusionframework::saverefusal::Install();
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::alternatestart::InstallIntroRoute();
@@ -211,9 +241,12 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::origins::Install();
         // Reads the RepairKits files now, so their mistakes reach the log without a condition mod.
         fusionframework::condition::RepairKits();
+        fusionframework::itemrender::Install();
         break;
     case F4SE::MessagingInterface::kNewGame:
+        fusionfixes::streaming::Reset();
         ShowSettingsProblems();
+        fusionframework::itemrender::BeforeLoad();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::pipboy::BeforeLoad();
         fusionframework::pipboy::AfterLoad();
@@ -225,16 +258,32 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         origins.revert();
         fusionframework::origins::OnGameLoaded();
         fusionframework::lefthand::Reset();
+        fusionframework::workshop::journal::Revert();
+        fusionframework::workshop::session::Revert();
         break;
     case F4SE::MessagingInterface::kPreLoadGame:
+        fusionfixes::streaming::Reset();
+        fusionfixes::anglewrap::LogCaught();
         fusionframework::alternatestart::ApplySuppression();
+        fusionframework::itemrender::BeforeLoad();
         fusionframework::pipboy::BeforeLoad();
         fusionframework::condition::InvalidateSelections();
         fusionframework::condition::BeforeLoad();
         fusionframework::lefthand::Reset();
+        fusionframework::workshop::journal::Revert();
+        fusionframework::workshop::session::Revert();
         break;
     case F4SE::MessagingInterface::kPreSaveGame:
         fusionframework::networks::OnPreSave();
+        fusionframework::lefthand::BeforeSave();
+        fusionframework::workshop::session::BeforeSave();
+        fusionframework::workshop::layers::BeforeSave();
+        break;
+    case F4SE::MessagingInterface::kPostSaveGame:
+        fusionfixes::anglewrap::LogCaught();
+        fusionframework::lefthand::AfterSave();
+        fusionframework::workshop::session::AfterSave();
+        fusionframework::workshop::layers::AfterSave();
         break;
     case F4SE::MessagingInterface::kPostLoadGame:
         ShowSettingsProblems();

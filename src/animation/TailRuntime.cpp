@@ -415,11 +415,16 @@ namespace bridge::beasttail
             spdlog::info("AnimationBridge: Beast tails: ticking non-bridged actors ({:08X} first)", actor->GetFormID());
         }
         const auto* root = actor->Get3D(false);
-        if (!root) {
-            return;
-        }
         const auto id = actor->GetFormID();
-        {
+        if (!root) {
+            // A live entry holds the unloaded 3D; its task finds no root and drops it on the main thread.
+            const std::lock_guard lock(mutex);
+            const auto found = entries.find(id);
+            if (found == entries.end() || !found->second.live || found->second.queued) {
+                return;
+            }
+            found->second.queued = true;
+        } else {
             const std::lock_guard lock(mutex);
             // shortcut: entries of tail-less actors that unloaded linger until the map grows; then they are dropped.
             if (entries.size() > 4096) {
@@ -433,5 +438,13 @@ namespace bridge::beasttail
             entry.queued = true;
         }
         F4SE::GetTaskInterface()->AddTask([id, handle = actor->GetHandle()] { RunTask(id, handle); });
+    }
+
+    void Reset()
+    {
+        // A task queued before the reset finds no entry and does nothing; the old 3D is released outside the lock.
+        decltype(entries) old;
+        const std::lock_guard lock(mutex);
+        old.swap(entries);
     }
 }

@@ -26,7 +26,10 @@ namespace fusionui::game::InputCapture {
         public:
             bool ShouldHandleEvent(const RE::InputEvent* e) override {
                 if (!e) return false;
-                if (Host::Get().WantsGameState()) return true;
+                if (Host::Get().WantsGameState()) {
+                    if (const auto* press = e->As<RE::ButtonEvent>(); press && press->value == 0) KeybindingsRuntime::OnButton(*press);
+                    return true;
+                }
                 // The game keeps this input, but overlays and screens over game menus draw glyphs for its device.
                 if (const auto* stick = e->As<RE::ThumbstickEvent>())
                     Host::Get().OnRawInput({core::RawKind::Thumbstick, core::RawDevice::Gamepad, static_cast<std::uint32_t>(stick->idCode), 0, 0, stick->xValue, stick->yValue, 0}, false);

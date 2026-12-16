@@ -13,6 +13,8 @@ namespace fusionfixes {
         bool streamerColdListFix = false;
         bool streamerAtomicSignal = false;
         bool bsFilePrefetchLifetime = false;
+        bool directionalLoadingPriority = false;
+        bool predictiveCellLoading = false;
         bool scaleformFirstInit = true;
         bool autoCalcHealth = true;
         bool combatAttackLocation = true;
@@ -28,6 +30,7 @@ namespace fusionfixes {
         bool inputDeviceSwitch = true;
         bool collisionMarkerOverlap = true;
         bool contactSearch = false;
+        bool jointAngleWrap = true;
         bool precombineOverflowIndex = true;
         // 0 = the game's four.
         std::uint32_t havokWorkers = 0;
@@ -41,6 +44,8 @@ namespace fusionfixes {
         s.streamerColdListFix = a_doc.GetBool("Fixes", "bStreamerColdListFix", s.streamerColdListFix);
         s.streamerAtomicSignal = a_doc.GetBool("Fixes", "bStreamerAtomicSignal", s.streamerAtomicSignal);
         s.bsFilePrefetchLifetime = a_doc.GetBool("Fixes", "bBSFilePrefetchLifetime", s.bsFilePrefetchLifetime);
+        s.directionalLoadingPriority = a_doc.GetBool("Fixes", "devDirectionalLoadingPriority", s.directionalLoadingPriority);
+        s.predictiveCellLoading = a_doc.GetBool("Fixes", "devPredictiveCellLoading", s.predictiveCellLoading);
         s.scaleformFirstInit = a_doc.GetBool("Fixes", "bScaleformFirstInit", s.scaleformFirstInit);
         s.autoCalcHealth = a_doc.GetBool("Fixes", "bAutoCalcHealth", s.autoCalcHealth);
         s.combatAttackLocation = a_doc.GetBool("Fixes", "bCombatAttackLocation", s.combatAttackLocation);
@@ -56,6 +61,7 @@ namespace fusionfixes {
         s.inputDeviceSwitch = a_doc.GetBool("Fixes", "bInputDeviceSwitch", s.inputDeviceSwitch);
         s.collisionMarkerOverlap = a_doc.GetBool("Fixes", "bCollisionMarkerOverlap", s.collisionMarkerOverlap);
         s.contactSearch = a_doc.GetBool("Fixes", "bContactSearch", s.contactSearch);
+        s.jointAngleWrap = a_doc.GetBool("Fixes", "bJointAngleWrap", s.jointAngleWrap);
         s.precombineOverflowIndex = a_doc.GetBool("Precombines", "bOverflowIndex", s.precombineOverflowIndex);
         s.havokWorkers = static_cast<std::uint32_t>(std::clamp<std::int64_t>(a_doc.GetInt("Physics", "iHavokWorkers", s.havokWorkers), 0, 6));
         return s;

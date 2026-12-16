@@ -469,6 +469,16 @@ namespace fusionui::fo4 {
         Canvas()->AddText(font, Px(size * kEmToImGui), Stage(x, y), color, text.data(), text.data() + text.size());
     }
 
+    namespace {
+        ImGuiKey (*g_acceptKey)() = nullptr;
+    }
+    void SetAcceptKeyResolver(ImGuiKey (*resolve)()) { g_acceptKey = resolve; }
+    ImGuiKey AcceptKey() {
+        const auto key = g_acceptKey ? g_acceptKey() : ImGuiKey_None;
+        return key == ImGuiKey_None ? ImGuiKey_E : key;
+    }
+    const char* AcceptKeyName() { return ImGui::GetKeyName(AcceptKey()); }
+
     Nav ReadNav() {
         const auto held = [](std::initializer_list<ImGuiKey> keys) {
             return std::ranges::any_of(keys, [](ImGuiKey k) { return ImGui::IsKeyPressed(k, true); });
@@ -481,7 +491,7 @@ namespace fusionui::fo4 {
         if (held({ImGuiKey_DownArrow, ImGuiKey_S, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickDown})) nav.dy += 1;
         if (held({ImGuiKey_LeftArrow, ImGuiKey_A, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft})) nav.dx -= 1;
         if (held({ImGuiKey_RightArrow, ImGuiKey_D, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight})) nav.dx += 1;
-        nav.accept = once({ImGuiKey_Enter, ImGuiKey_KeypadEnter, ImGuiKey_E, ImGuiKey_GamepadFaceDown});
+        nav.accept = once({ImGuiKey_Enter, ImGuiKey_KeypadEnter, AcceptKey(), ImGuiKey_GamepadFaceDown});
         nav.cancel = once({ImGuiKey_Escape, ImGuiKey_Tab, ImGuiKey_GamepadFaceRight});
         return nav;
     }

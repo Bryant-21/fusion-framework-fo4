@@ -48,6 +48,23 @@ namespace fusionui::core::fontoverride {
         return names;
     }
 
+    std::vector<Font> Available(const std::filesystem::path& shippedDir, const std::filesystem::path& playerDir, bool mono) {
+        std::vector<Font> fonts;
+        std::error_code ec;
+        for (const auto& shipped : kShipped)
+            if (shipped.mono == mono && std::filesystem::is_regular_file(shippedDir / shipped.file, ec))
+                fonts.push_back({std::string(kShippedPrefix) + std::string(shipped.file), std::string(shipped.label)});
+        for (auto& name : List(playerDir)) fonts.push_back({name, name});
+        return fonts;
+    }
+
+    std::string Label(std::string_view value) {
+        if (value.starts_with(kShippedPrefix))
+            if (const auto shipped = std::ranges::find(kShipped, value.substr(kShippedPrefix.size()), &ShippedFont::file); shipped != kShipped.end())
+                return std::string(shipped->label);
+        return std::string(value);
+    }
+
     bool WellFormed(std::span<const char> bytes) {
         // ImGui asserts on anything under 101 bytes and takes the size as an int.
         if (bytes.size() <= 100 || bytes.size() > (std::size_t{256} << 20)) return false;
@@ -110,12 +127,20 @@ namespace fusionui::core::fontoverride {
         return font && CoversLatin([&](char32_t c) { return font->IsGlyphInFont(static_cast<ImWchar>(c)); });
     }
 
-    Choice Resolve(std::string_view name, double scale, const std::filesystem::path& dir) {
+    Choice Resolve(std::string_view name, double scale, const std::filesystem::path& playerDir, const std::filesystem::path& shippedDir) {
         Choice choice{.name = std::string(name), .scale = ClampScale(scale)};
         if (name.empty()) return choice;
         choice.status = Status::Missing;
-        if (!IsFontName(name)) return choice;
-        const auto file = dir / Utf8Path(name);
+        std::filesystem::path file;
+        if (name.starts_with(kShippedPrefix)) {
+            // Only the listed files: the rest of that folder is icons and CJK subsets.
+            const auto shipped = std::ranges::find(kShipped, name.substr(kShippedPrefix.size()), &ShippedFont::file);
+            if (shipped == kShipped.end()) return choice;
+            file = shippedDir / shipped->file;
+        } else {
+            if (!IsFontName(name)) return choice;
+            file = playerDir / Utf8Path(name);
+        }
         std::ifstream stream(file, std::ios::binary);
         if (!stream) return choice;
         const std::vector<char> bytes{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};

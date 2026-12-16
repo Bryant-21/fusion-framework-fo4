@@ -67,6 +67,19 @@ std::mutex keysLock;
 std::vector<std::uint32_t> keys;
 std::atomic<bool> notices{ true };
 std::atomic<PadButton> padButton{ PadButton{ static_cast<std::uint32_t>(RE::BS_BUTTON_CODE::kLShoulder) } };
+// The game saves no left hand: a weapon worn there loads into the right hand. The offhand goes in the co-save and back
+// into the left hand once the loaded game settles.
+constexpr std::uint32_t kSaveTag = 'LHND', kSaveVersion = 1;
+bool drawAfterLoad{};
+std::optional<Clock::time_point> loadSettling;
+// Left weapons whose worn flag is off while the game writes its save (BeforeSave).
+struct Unworn {
+    RE::Actor* actor{};
+    const RE::TESForm* form{};
+    RE::BGSInventoryItem::Stack* stack{};
+    std::uint16_t flags{};
+};
+std::vector<Unworn> unworn;
 
 bool IsPlayer(const RE::Actor& actor)
 {
@@ -577,6 +590,14 @@ void Maintain(RE::Actor& actor)
     if (!Available()) return;
     const auto id = actor.GetFormID();
     const auto now = Clock::now();
+    if (drawAfterLoad && IsPlayer(actor)) {
+        if (!loadSettling) loadSettling = now;
+        else if (now - *loadSettling >= 2 * kSettle) {
+            drawAfterLoad = false;
+            loadSettling.reset();
+            if (const auto* item = offhand.load(); item && Equipped(actor, kLeftIndex).object != item) Draw(actor, item);
+        }
+    }
     const auto leftHand = HandOf(actor, kLeftIndex), rightHand = HandOf(actor, kRightIndex);
     const auto *left = leftHand.form, *right = rightHand.form;
     const bool has3D = Has3D(actor);
@@ -804,5 +825,106 @@ std::uint32_t Key()
 {
     std::scoped_lock guard(keysLock);
     return keys.empty() ? 0 : keys.front();
+}
+
+namespace {
+struct TakeWorn final : RE::BGSInventoryItem::StackDataWriteFunctor {
+    TakeWorn() { shouldSplitStacks = false; }
+    void WriteDataImpl(RE::TESBoundObject&, RE::BGSInventoryItem::Stack& found) override
+    {
+        stack = &found;
+        flags = found.flags.underlying() & std::to_underlying(RE::BGSInventoryItem::Stack::Flag::kSlotMask);
+        found.flags.reset(RE::BGSInventoryItem::Stack::Flag::kSlotMask);
+    }
+    RE::BGSInventoryItem::Stack* stack{};
+    std::uint16_t flags{};
+};
+
+struct IsStack final : RE::BGSInventoryItem::StackDataCompareFunctor {
+    explicit IsStack(const RE::BGSInventoryItem::Stack* stack) : stack_(stack) {}
+    bool CompareData(const RE::BGSInventoryItem::Stack& stack) override { return &stack == stack_; }
+    const RE::BGSInventoryItem::Stack* stack_;
+};
+
+struct GiveWorn final : RE::BGSInventoryItem::StackDataWriteFunctor {
+    explicit GiveWorn(std::uint16_t flags) : flags_(flags) { shouldSplitStacks = false; }
+    void WriteDataImpl(RE::TESBoundObject&, RE::BGSInventoryItem::Stack& stack) override
+    {
+        stack.flags.set(static_cast<RE::BGSInventoryItem::Stack::Flag>(flags_));
+    }
+    std::uint16_t flags_;
+};
+}  // namespace
+
+void BeforeSave()
+{
+    unworn.clear();
+    for (const auto& [id, hand] : lastLeft) {
+        auto* actor = RE::TESForm::GetFormByID<RE::Actor>(id);
+        // A copy both hands share (one stack of two) keeps its flag: the right hand needs it.
+        if (!actor || HandOf(*actor, kLeftIndex) != hand || HandOf(*actor, kRightIndex) == hand) continue;
+        FindWornCopy worn{ hand.instance.get() };
+        TakeWorn take;
+        actor->FindAndWriteStackDataForInventoryItem(static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(hand.form)), worn, take);
+        if (take.stack) unworn.push_back({ actor, hand.form, take.stack, take.flags });
+    }
+}
+
+void AfterSave()
+{
+    for (const auto& one : unworn) {
+        IsStack same{ one.stack };
+        GiveWorn give{ one.flags };
+        one.actor->FindAndWriteStackDataForInventoryItem(static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(one.form)), same, give);
+    }
+    unworn.clear();
+}
+
+void Save(const F4SE::SerializationInterface* serial)
+{
+    auto* player = RE::PlayerCharacter::GetSingleton();
+    const auto* item = offhand.load();
+    if (!player || !item) return;
+    OffhandCopy copy;
+    {
+        std::scoped_lock guard(copyLock);
+        copy = offhandCopy;
+    }
+    std::vector<std::uint32_t> words{ item->GetFormID(), Equipped(*player, kLeftIndex).object == item, copy.known };
+    for (const auto mod : copy.mods) words.push_back(static_cast<std::uint32_t>(mod >> 24)), words.push_back(static_cast<std::uint32_t>(mod & 0xFFFFFF));
+    if (!serial->OpenRecord(kSaveTag, kSaveVersion) || !serial->WriteRecordData(words.data(), static_cast<std::uint32_t>(words.size() * sizeof(std::uint32_t))))
+        spdlog::error("left hand: offhand save failed");
+}
+
+bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length)
+{
+    if (type != kSaveTag) return false;
+    std::vector<std::uint32_t> words(length / sizeof(std::uint32_t));
+    if (version != kSaveVersion || words.size() < 3 || words.size() % 2 == 0 || length % sizeof(std::uint32_t) ||
+        serial->ReadRecordData(words.data(), length) != length)
+        return true;
+    const auto id = serial->ResolveFormID(words[0]);
+    const auto* item = id ? RE::TESForm::GetFormByID(*id) : nullptr;
+    if (!item) return true;
+    OffhandCopy copy{ .known = words[2] != 0 };
+    for (std::size_t i = 3; i + 1 < words.size(); i += 2)
+        if (const auto mod = serial->ResolveFormID(words[i])) copy.mods.push_back(std::uint64_t{ *mod } << 24 | words[i + 1]);
+    std::ranges::sort(copy.mods);
+    {
+        std::scoped_lock guard(copyLock);
+        offhandCopy = std::move(copy);
+    }
+    offhand = item;
+    drawAfterLoad = words[1] != 0;
+    return true;
+}
+
+void Revert()
+{
+    offhand = nullptr;
+    drawAfterLoad = false;
+    loadSettling.reset();
+    std::scoped_lock guard(copyLock);
+    offhandCopy = {};
 }
 }  // namespace fusionframework::lefthand

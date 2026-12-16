@@ -178,6 +178,7 @@ namespace fusionui::client {
         if (!focused) resetInput_ = true;
         else {
             common::RefreshPointerMultiplier();
+            common::RefreshCursorScale();
             common::RefreshMonitorDpi();
         }
         client_.OnFocusChanged(focused);

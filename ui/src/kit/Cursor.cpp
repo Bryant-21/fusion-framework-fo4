@@ -4,6 +4,8 @@
 #include "fusionui/modern/GameArt.h"
 #include "fusionui/modern/SkinWidgets.h"
 #include "fusionui/modern/Theme.h"
+#include "fusionui/GameStyle.h"
+#include "kit/Settings.h"
 
 #include <imgui_internal.h>
 
@@ -21,13 +23,31 @@ namespace fusionui::common {
         };
         // Set from plugin load, read by the render thread.
         std::atomic<std::shared_ptr<const CursorKeys>> cursorKeys{std::make_shared<const CursorKeys>()};
+        std::atomic<float> cursorScale{0.0F};
+    }
+
+    float CursorScale() {
+        if (cursorScale.load() == 0.0F) RefreshCursorScale();
+        return cursorScale.load();
+    }
+
+    void RefreshCursorScale() {
+        const auto saved = settings::Shared().Load().GetFloat(gamestyle::kSection, "fCursorScale", 1.0);
+        cursorScale = std::clamp(static_cast<float>(saved), kMinCursorScale, kMaxCursorScale);
+    }
+
+    void SetCursorScale(float scale, bool save) {
+        scale = std::clamp(scale, kMinCursorScale, kMaxCursorScale);
+        cursorScale = scale;
+        if (!save) return;
+        settings::Shared().Update([&](auto& document) { document.Set(gamestyle::kSection, "fCursorScale", std::round(scale * 100.0) / 100.0); });
     }
 
     void SetCursorIcon(std::string_view key) {
         cursorKeys = std::make_shared<const CursorKeys>(CursorKeys{std::string(key), key.empty() ? std::string{} : std::string(key) + ".outline"});
     }
 
-    void DrawGameCursor(ImDrawList* list, ImVec2 tip, ImU32 color, float scale) {
+    static void DrawArrow(ImDrawList* list, ImVec2 tip, ImU32 color, float scale) {
         // A menu skin drawn this frame brings its own arrow.
         if (modern::w::skin::DrawCursor(list, ImGuiMouseCursor_Arrow, tip, color, scale)) return;
         const auto& appearance = modern::theme::CurrentAppearance();
@@ -68,6 +88,8 @@ namespace fusionui::common {
         list->AddPolyline(p.data(), static_cast<int>(p.size()), IM_COL32(0, 0, 0, 200), ImDrawFlags_Closed, scale);
     }
 
+    void DrawGameCursor(ImDrawList* list, ImVec2 tip, ImU32 color, float scale) { DrawArrow(list, tip, color, scale * CursorScale()); }
+
     bool DrawShapeCursor(ImDrawList* list, ImGuiMouseCursor shape, ImVec2 pos, ImU32 color, float scale) {
         struct Shape {
             ImWchar glyph;
@@ -76,6 +98,7 @@ namespace fusionui::common {
         };
         constexpr ImVec2 kCentre{0.5F, 0.5F};
         constexpr float kDiagonal = 0.78539816F;
+        scale *= CursorScale();
         // A menu skin drawn this frame brings its own text I-beam.
         if (shape == ImGuiMouseCursor_TextInput && modern::w::skin::DrawCursor(list, shape, pos, color, scale)) return true;
         Shape s{};
@@ -90,7 +113,7 @@ namespace fusionui::common {
         case ImGuiMouseCursor_NotAllowed: s = {0xF05E, 0.0F, kCentre}; break;   // ban
         case ImGuiMouseCursor_Wait:
         case ImGuiMouseCursor_Progress: {
-            DrawGameCursor(list, pos, color, scale);
+            DrawArrow(list, pos, color, scale);
             const ImVec2 centre{pos.x + 19.0F * scale, pos.y + 21.0F * scale};
             const float start = static_cast<float>(ImGui::GetTime()) * 6.0F, radius = 4.5F * scale;
             list->PathArcTo(centre, radius, start, start + 4.7F, 24);

@@ -25,6 +25,7 @@
 #include <chrono>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <thread>
 
@@ -477,7 +478,12 @@ namespace fusionui::game::McmRuntime {
         if (!enabled) return;
         for (auto& match : keys.Handle(code, modifiers, down)) {
             QueueGameTask([binding = std::move(match), down, held] {
-                if (!HotkeysAllowed()) return;
+                // Game thread only. A release completes the press that was delivered, even in a menu that blocks new
+                // presses, and never one that was blocked.
+                static std::set<std::pair<std::string, std::string>> delivered;
+                const auto key = std::pair{binding.mod, binding.id};
+                if (down ? !HotkeysAllowed() : !delivered.erase(key)) return;
+                if (down) delivered.insert(key);
                 if (binding.action.value("type", "") == "SendEvent") {
                     if (auto object = Script(binding.action); object && VM()) {
                         const Json args = down ? Json::array({binding.id}) : Json::array({binding.id, held});

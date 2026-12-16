@@ -61,6 +61,9 @@ struct B21Teams_Api
     // For a move that failed to start.
     void (*cancelArrival)();
     void (*registerHooks)(const B21Teams_Hooks* hooks);
+    // Any thread: ranks of this perk form a member lends the player now (0 or 1). A mode that refunds removed perks
+    // (a skill reset) refunds none for these; B21_Teams lends them again.
+    std::uint8_t (*lentRanks)(std::uint32_t perkFormID);
 };
 
 inline constexpr const char* kB21TeamsApi = "B21_Teams";

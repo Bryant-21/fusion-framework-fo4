@@ -15,7 +15,6 @@
 #include "fusionui/modern/Widgets.h"
 #include "kit/Settings.h"
 #include "kit/Localization.h"
-#include "kit/TextFonts.h"
 
 #include <algorithm>
 #include <cmath>
@@ -125,6 +124,9 @@ public:
         Toggle(fixes.streamerAtomicSignal, "bStreamerAtomicSignal", Text("Atomic read counters"), Text("Stops the game from sometimes freezing while it loads."));
         Toggle(fixes.streamerTombstoneRebuild, "bStreamerTombstoneRebuild", Text("Rebuild page-cache table"), Text("Keeps loading fast in long play sessions."));
         Toggle(fixes.bsFilePrefetchLifetime, "bBSFilePrefetchLifetime", Text("Prefetch lifetime fix"), Text("Stops a rare crash while the game loads."));
+        w::Heading(Text("World streaming"));
+        Toggle(fixes.directionalLoadingPriority, "devDirectionalLoadingPriority", Text("Directional loading priority"), Text("Give scenery ahead of you higher priority when you move quickly outdoors."));
+        Toggle(fixes.predictiveCellLoading, "devPredictiveCellLoading", Text("Predictive cell loading"), Text("Read data for upcoming areas early, based on your speed and direction."));
         Toggle(fixes.grassShapeRace, "bGrassShapeRace", Text("Grass shape race on fast grid shifts"), Text("Stops a crash when you move fast or fast travel. Leave it on."));
         w::Heading(Text("Interface"));
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster."));
@@ -142,6 +144,7 @@ public:
         Toggle(fixes.patrolStartAtNearest, "bPatrolStartAtNearest", Text("Patrol \"Start At Nearest\""), Text("Guards on patrol start walking from the nearest spot."));
         Toggle(fixes.storyConditionScope, "bStoryConditionScope", Text("Story Manager alias conditions"), Text("Fixes some mod quests that never start."));
         Toggle(fixes.closestLocAlias, "bClosestLocAlias", Text("Quest locations \"closest to\" nowhere"), Text("Test feature. Stops a crash when a mod quest such as Sim Settlements 2 starts where you have no location."));
+        Toggle(fixes.jointAngleWrap, "bJointAngleWrap", Text("Physics freeze on a broken joint"), Text("Stops a freeze when the physics of a ragdoll or a jointed object breaks down. Only Fallout 4 1.11 has it."));
         ContactSearch(fixes.contactSearch);
         PhysicsThreads(fixes.havokWorkers);
         w::Heading(Text("Precombines"));
@@ -304,70 +307,22 @@ public:
                 choice.highlight = std::format("{:02X}{:02X}{:02X}", std::lround(rgb[0] * 255), std::lround(rgb[1] * 255), std::lround(rgb[2] * 255));
         }
         if (choice != before) gs::Save(choice);
-        FontChoice();
+        w::Heading(Text("Cursor size"));
+        static float cursorPercent = 0;
+        static bool cursorEditing = false;
+        if (!cursorEditing) cursorPercent = fusionui::common::CursorScale() * 100.0F;
+        ImGui::SetNextItemWidth(-1);
+        if (w::SliderFloat("##cursorSize", cursorPercent, fusionui::common::kMinCursorScale * 100.0F, fusionui::common::kMaxCursorScale * 100.0F, "%.0f%%"))
+            fusionui::common::SetCursorScale(cursorPercent / 100.0F, false);
+        cursorEditing = ImGui::IsItemActive();
+        if (ImGui::IsItemDeactivatedAfterEdit()) fusionui::common::SetCursorScale(cursorPercent / 100.0F);
+        w::Tooltip(Text("Size of the mouse and controller cursor in every Fusion menu: the HUD, the map, the tools and these settings. Menus Fallout 4 draws itself keep the game's cursor.").c_str());
+        fusionui::common::FontPicker();
         SettingsWindowTheme();
         ImGui::EndChild();
     }
 
 private:
-    // Read once per launch (common::LaunchFont): windows keep the fonts they were built with.
-    static void FontChoice()
-    {
-        namespace fo = fusionui::core::fontoverride;
-        using fusionui::localization::Format;
-        const std::string section{ fusionui::gamestyle::kSection };
-        auto& store = fusionui::settings::Shared();
-        const auto shared = store.LoadShared();
-        const auto& doc = *shared;
-        const auto saved = doc.GetString(section, fo::kFileKey, "");
-        const auto savedScale = fo::ClampScale(doc.GetFloat(section, fo::kScaleKey, 1.0));
-        w::Heading(Text("Font"));
-        w::Muted(Text("Put .ttf or .otf font files in Data/Interface/Fusion/Fonts to pick them here. Letters a font lacks come from the style's own fonts."));
-        const auto styleFonts = Text("Style's own fonts");
-        ImGui::SetNextItemWidth(-1);
-        const bool open = ImGui::BeginCombo("##font", saved.empty() ? styleFonts.c_str() : saved.c_str());
-        w::Tooltip(Text("Pick the font of every Fusion window: the HUD, the map, the menus and these settings.").c_str());
-        if (open) {
-            if (ImGui::Selectable(styleFonts.c_str(), saved.empty()) && !saved.empty())
-                store.Update([&](Document& d) { d.Set(section, fo::kFileKey, std::string()); });
-            for (const auto& name : fo::List(fo::FontDir(fusionui::AssetDir())))
-                if (ImGui::Selectable(name.c_str(), name == saved) && name != saved)
-                    store.Update([&](Document& d) { d.Set(section, fo::kFileKey, name); });
-            ImGui::EndCombo();
-        }
-        if (!saved.empty()) {
-            ImGui::TextUnformatted(Text("Font size").c_str());
-            // Saved when the drag ends, not on every frame of it.
-            static std::optional<float> dragging;
-            float percent = dragging.value_or(savedScale * 100.0F);
-            if (w::SliderFloat("##fontScale", percent, fo::kMinScale * 100.0F, fo::kMaxScale * 100.0F, "%.0f%%")) dragging = percent;
-            if (ImGui::IsItemDeactivatedAfterEdit() && dragging) {
-                store.Update([&](Document& d) { d.Set(section, fo::kScaleKey, static_cast<double>(std::round(*dragging) / 100.0F)); });
-                dragging.reset();
-            }
-            w::Tooltip(Text("Makes your font bigger or smaller. Letters from the style's own fonts keep their size.").c_str());
-        }
-        const auto& atLaunch = fusionui::common::LaunchFont();
-        if (saved != atLaunch.name || std::abs(savedScale - atLaunch.scale) > 0.001F) {
-            w::Badge(Text("Restart pending"), w::Tone::Warn);
-            w::Tooltip(Text("Restart the game for this to work.").c_str());
-        } else {
-            switch (atLaunch.status) {
-            case fo::Status::Missing:
-                w::Callout(Format("{} is not in Data/Interface/Fusion/Fonts. Fusion windows use the style's own fonts.", atLaunch.name));
-                break;
-            case fo::Status::Unreadable:
-                w::Callout(Format("{} could not be read as a font. Fusion windows use the style's own fonts.", atLaunch.name));
-                break;
-            case fo::Status::NoLatin:
-                w::Callout(Format("{} has no Latin letters or digits. Fusion windows use the style's own fonts.", atLaunch.name));
-                break;
-            default: break;
-            }
-        }
-        w::Muted(Text("The font takes effect on the next game launch."));
-    }
-
     // The same key as the Fusion Settings window's quick-settings theme, so the two pickers always agree.
     static void SettingsWindowTheme()
     {

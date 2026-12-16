@@ -187,6 +187,7 @@ namespace fusionui::game::RenderHooks {
             return;
         reported = true;
         Host::Get().SetRenderAvailable(false);
+        Host::Get().CloseFocusedModal("rendering stopped");
         auto* chain = GameChain();
         const void* owner = chain ? (*reinterpret_cast<void***>(chain))[8] : nullptr;
         WarnPlayer(std::format(

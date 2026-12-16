@@ -51,6 +51,8 @@ struct Mirror {
     // The version each member was last pushed at.
     std::map<std::uint32_t, std::uint64_t> mirrored;
     std::vector<std::uint32_t>             members;
+    // Items moved out of a member before its first pull; that pull counts them as withdrawn.
+    std::map<std::uint32_t, StackMap> unseen_withdrawals;
 };
 
 inline bool current(const Mirror& mirror, std::uint32_t form_id)
@@ -204,9 +206,18 @@ void pull_member(Mirror& mirror, World& world, std::uint32_t form_id, StackMap l
     auto it = mirror.last_known.find(form_id);
     if (it == mirror.last_known.end()) {
         // First sighting this session: mirror into it, never read out of it. A container that reset while unloaded would
-        // report its whole mirrored inventory as a withdrawal.
-        mirror.last_known.emplace(form_id, std::move(live));
-        return;
+        // report its whole mirrored inventory as a withdrawal. Only a transfer seen leaving it is read out.
+        auto baseline = live;
+        if (auto pending = mirror.unseen_withdrawals.extract(form_id)) {
+            for (const auto& [key, count] : pending.mapped()) {
+                baseline[key] += count;
+            }
+        }
+        const bool withdrew = baseline != live;
+        it = mirror.last_known.emplace(form_id, std::move(baseline)).first;
+        if (!withdrew) {
+            return;
+        }
     }
 
     auto delta = diff(live, it->second);
@@ -282,6 +293,7 @@ void reconcile(Mirror& mirror, World& world, std::span<const std::uint32_t> trig
         if (!live) {
             mirror.last_known.erase(form_id);
             mirror.mirrored.erase(form_id);
+            mirror.unseen_withdrawals.erase(form_id);
             continue;
         }
         pull_member(mirror, world, form_id, std::move(*live));

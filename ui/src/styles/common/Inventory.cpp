@@ -523,7 +523,7 @@ namespace fusionui::styles::inventory {
             const int clicked = Categories(tabs, state.selected, enabled, interactive && !returning, tint);
             int back = -1;
             for (std::size_t i = 0; i < hints.size(); ++i) if (hints[i].padButton == FUSIONUI_PAD_B) back = static_cast<int>(i);
-            std::vector<view::Hint> actions{{FUSIONUI_PAD_A, "E", "SELECT", !tabs.empty() && Enabled(enabled, state.selected)}};
+            std::vector<view::Hint> actions{{FUSIONUI_PAD_A, fo4::AcceptKeyName(), "SELECT", !tabs.empty() && Enabled(enabled, state.selected)}};
             if (back >= 0) actions.push_back(hints[static_cast<std::size_t>(back)]);
             const int hint = ScreenHints(actions, Ink(tint), interactive && !returning);
             if (interactive && !returning && (clicked >= 0 || nav.accept || hint == 0)) {
@@ -693,7 +693,7 @@ namespace fusionui::styles::inventory {
             Text(track.x - 16, track.y - 2, 23, "<", ink, Align::Center);
             Text(track.x + track.width + 16, track.y - 2, 23, ">", ink, Align::Center);
             const bool max = modal.maxValue > 0;
-            std::array<view::Hint, 3> hints{{{FUSIONUI_PAD_A, "E", modal.accept}, {FUSIONUI_PAD_LS, "Q", modal.max}, {FUSIONUI_PAD_B, "Tab", modal.cancel}}};
+            std::array<view::Hint, 3> hints{{{FUSIONUI_PAD_A, fo4::AcceptKeyName(), modal.accept}, {FUSIONUI_PAD_LS, "Q", modal.max}, {FUSIONUI_PAD_B, "Tab", modal.cancel}}};
             if (!max) hints[1] = hints[2];
             const int clicked = ScreenHints(std::span(hints.data(), max ? 3U : 2U), ink);
             if (max && (clicked == 1 || ImGui::IsKeyPressed(ImGuiKey_Q, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadL3, false)))

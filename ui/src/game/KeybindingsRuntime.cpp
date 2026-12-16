@@ -216,8 +216,9 @@ namespace fusionui::game::KeybindingsRuntime {
     void Refresh() { client.Refresh(); }
     keys::Editing Edit() { return client.Edit(); }
     void OnButton(const RE::ButtonEvent& event) {
-        if (Host::Get().WantsGameState()) return;
         const bool down=event.value>0;
+        // A release still passes, so a press made before a FusionUI modal opened gets its release.
+        if (down && Host::Get().WantsGameState()) return;
         if (!(down && event.heldDownSecs==0) && !(event.value==0 && event.heldDownSecs>0)) return;
         int code=static_cast<int>(event.idCode);
         if (event.device==RE::INPUT_DEVICE::kMouse) {

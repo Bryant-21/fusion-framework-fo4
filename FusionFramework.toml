@@ -16,6 +16,10 @@ bStreamerColdListFix = false
 bStreamerAtomicSignal = false
 # bBSFilePrefetchLifetime: Wait for page-cache prefetches before file/cache destruction; skip uncached prefetch. Requires restart.
 bBSFilePrefetchLifetime = false
+# Give scenery ahead of a fast-moving player higher loading priority outdoors. Requires restart.
+devDirectionalLoadingPriority = false
+# Ask the engine to read exterior cell data ahead of travel. Requires restart.
+devPredictiveCellLoading = false
 # bScaleformFirstInit: Bind the frame buffer when the first frame starts the Scaleform renderer with no render target
 # (a crash before the main menu). Requires restart.
 bScaleformFirstInit = true
@@ -54,6 +58,9 @@ bCollisionMarkerOverlap = true
 # bContactSearch: Stop a rare freeze when many small loose objects touch (Fallout 4 1.11 only). On whatever this says while
 # a mod that needs it is installed, such as Destructible World. Requires restart.
 bContactSearch = false
+# bJointAngleWrap: Stop a freeze when the physics of a ragdoll or a jointed object breaks down and a joint angle becomes
+# infinite or NaN (Fallout 4 1.11 only); that angle becomes 0. Requires restart.
+bJointAngleWrap = true
 
 [Physics]
 # iHavokWorkers: Threads for physics, animation and cloth: 5 or 6; 0 = the game's 4. May help where very many loose objects

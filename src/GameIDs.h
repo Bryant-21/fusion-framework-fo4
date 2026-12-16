@@ -3,6 +3,15 @@
 #include <REL/Relocation.h>
 
 namespace fusionframework::ids {
+namespace Precombined {
+    // hknpMaskedShape(const hknpShape*): 112 bytes. It leaves m_properties null, so impact materials need lending.
+    inline constexpr REL::VariantID MaskedShapeConstruct{ 236588, 2280866 };
+    // hknpWorld::setBodyShape(hknpBodyId, const hknpShape*): same body on AE 1.11.240.
+    inline constexpr REL::VariantID WorldSetBodyShape{ 531033, 2255625 };
+    // TESObjectCELL::IsCombinedObjectRef(const TESObjectREFR&) -> bool: the reference is drawn and collides as part of the
+    // cell's precombined meshes. OG 0x3B34C0 (AL 350700), AE 0x4C9520 (AL 2200244).
+    inline constexpr REL::VariantID IsCombinedObjectRef{ 350700, 2200244 };
+}
 namespace LeftHand {
     // BipedAnim::RemoveBipedWeapon(BIPED_OBJECT, bool queue3DTasks). OG exact_match; AE: the callee
     // of AE Actor::RemoveWeapon at OG's spot, with OG's buffered-object loop and RemovePart.
@@ -19,6 +28,12 @@ namespace LeftHand {
     // bool ExtraDataList::CompareListForUI(const ExtraDataList*): true when the two stacks are two rows in an item list. OG
     // 0x828D0, AE 1.11.240 0x276290. Neither list may be null.
     inline constexpr REL::VariantID CompareListForUI{ 744864, 2190100 };
+}
+namespace WorkshopJournal {
+    // Workshop::UpdateAttachedSplines(const ContextData&, TESObjectREFR*): the wires of a moved object follow it, as
+    // CancelActiveEdit calls it after putting a held object back (OG 1.10.163 0x20D930; AE 1.11.240 0x399C90, the call at
+    // the same spot in AE CancelActiveEdit).
+    inline constexpr REL::VariantID UpdateAttachedSplines{ 43126, 2195157 };
 }
 namespace Condition {
     inline constexpr REL::VariantID ActorEquipObject{ 837942, 2230478 };
@@ -115,6 +130,11 @@ namespace DenseLand {
     inline constexpr REL::VariantID LoadGrassType{ 273529, 2193866 };
     inline constexpr REL::VariantID AddInstances{ 572756, 2275764 };
 }
+namespace WorldStreaming {
+    // TES::GetCellPriority and TESWorldSpace::PrefetchCellData, the latter called by ExteriorCellLoader::QueueCellLoad.
+    inline constexpr REL::VariantID GetCellPriority{ 665767, 2192052 };
+    inline constexpr REL::VariantID PrefetchCellData{ 719753, 2202848 };
+}
 namespace GrassRace {
     // BGSGrassManager / TES (OG 0x18FF20 / 0x1915B0 / 0xF5D60, AE 1.11.240 0x33A690 / 0x33BFE0 /
     // 0x2CE0F0); docs/fixes/grass-shape-race.md.
@@ -152,6 +172,24 @@ namespace LegacyLoadDoors {
     // Activate's only call to it, `call rel32` (redb xrefs on 163, original bytes on 221/240).
     inline constexpr std::ptrdiff_t kHandleActivateCallOffsetOg = 0x3F6;
     inline constexpr std::ptrdiff_t kHandleActivateCallOffsetAe = 0x42D;
+    // TESObjectDOOR::HandleOpenFinish: OG 163 0x33d320, AE 221 0x46ad70, AE 240 0x46b090.
+    inline constexpr REL::VariantID DoorHandleOpenFinish{ 775690, 2198694 };
+    // Its only call to HandleActivate, the one that closes a load door again: `call rel32` at the same offset on
+    // all three (redb xrefs on 163, capstone on 221/240).
+    inline constexpr std::ptrdiff_t kCloseCallOffset = 0x71;
+}
+namespace SaveRefusal {
+    // BGSSaveLoadManager::IsSavingAllowed: OG 163 0xCEE3D0, AE 240 0xBFB3A0 (AE SaveGame's first call). The rest are its
+    // callees on both (redb decomp).
+    inline constexpr REL::VariantID IsSavingAllowed{ 735045, 2228045 };
+    // PlayerCharacter::CheckInBorderRegion(bool* outsideAhead): OG 163 0xEB0450, AE 240 0xD6D3B0.
+    inline constexpr REL::VariantID CheckInBorderRegion{ 73143, 2233055 };
+    // PlayerCharacter::QIsBusyActivatingTeleportDoor: OG 163 0xEB1D80, AE 240 0xD6F140.
+    inline constexpr REL::VariantID IsBusyActivatingTeleportDoor{ 1259575, 2233085 };
+    // PlayerCharacter::GetUnderAIControl: OG 163 0xEAD9F0, AE 240 0xD6A3D0.
+    inline constexpr REL::VariantID GetUnderAIControl{ 63719, 2233042 };
+    // ExtraDataList::GetPowerArmorState: OG 163 0x99C90, AE 240 0x2909C0.
+    inline constexpr REL::VariantID GetPowerArmorState{ 1297723, 2190605 };
 }
 namespace RaceSwitchTints {
     // BGSCharacterTint::Entries::MakeContiguous(const Template::Groups*): OG 163 0x2A48E0, AE 221 0x3FE650, AE 240 0x3FE970.
@@ -568,6 +606,10 @@ inline constexpr REL::VariantID ReduceManifold{ 0, 2261811 };
 inline constexpr REL::VariantID InitMTSystem{ 1189995, 2278447 };
 inline constexpr std::ptrdiff_t kWorkersOg = 0x15A;
 inline constexpr std::ptrdiff_t kWorkersAe = 0x13E;
+// hknpSolverBuildJacobianFromAtomsNotContact (joints, ragdolls, motors). Its two joint-angle 2pi loops end in a `jb loop`
+// at these offsets, the same on 1.11.221 and 1.11.240. 1.10.163's copy (1425267) leaves the loop on a NaN.
+inline constexpr REL::VariantID BuildJacobiansNotContact{ 0, 2263389 };
+inline constexpr std::array<std::ptrdiff_t, 2> kAngleWrapBranches{ 0x2376, 0x3045 };
 }
 namespace InventoryPreview {
 // Inventory3DManager's constructor/destructor.

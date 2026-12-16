@@ -82,8 +82,8 @@ void Toggle();
 
 // The player's offhand item: one designation for every mod, any form a rule takes (a weapon, a shield, a Northern
 // Fables spell). The Pip-Boy's Set Offhand hint (the left-hand key, or the pad button) and the favorites wheel's Left Hand
-// set it and put it in the hand at once. Toggle (scripts, console) draws it or puts it away. Not saved: a new session
-// starts with none.
+// set it and put it in the hand at once. Toggle (scripts, console) draws it or puts it away. Saved with the game; a
+// load puts it back in the left hand if it was there.
 struct OffhandRule {
     // The rule's mod can put `item` in the player's left hand.
     bool (*takes)(RE::Actor& player, const RE::TESForm* item);

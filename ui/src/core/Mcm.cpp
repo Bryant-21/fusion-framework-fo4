@@ -349,7 +349,7 @@ namespace fusionui::mcm {
                 if (const auto mod = name(entry.path().filename())) ReadIni(*mod, entry.path() / "settings.ini");
         error.clear();
         for (const auto& entry : std::filesystem::directory_iterator(root / "Settings", error))
-            if (entry.path().extension() == ".ini")
+            if (_wcsicmp(entry.path().extension().c_str(), L".ini") == 0)
                 if (const auto mod = name(entry.path().stem())) ReadIni(*mod, entry.path(), true);
     }
     Json SettingsStore::Get(std::string_view mod, std::string_view id) const {

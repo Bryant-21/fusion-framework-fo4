@@ -140,18 +140,27 @@ namespace fusionui::common {
         return font;
     }
 
-    const core::fontoverride::Choice& LaunchFont() {
-        static const auto choice = [] {
-            namespace fo = core::fontoverride;
+    const core::fontoverride::Choice& LaunchFont(core::fontoverride::Area area) {
+        namespace fo = core::fontoverride;
+        static const auto choices = [] {
             const auto doc = settings::Shared().Load();
-            return fo::Resolve(doc.GetString(gamestyle::kSection, fo::kFileKey, ""), doc.GetFloat(gamestyle::kSection, fo::kScaleKey, 1.0),
-                               fo::FontDir(AssetDir()));
+            std::array<fo::Choice, fo::kAreas.size()> resolved;
+            for (std::size_t i = 0; i < resolved.size(); ++i)
+                resolved[i] = fo::Resolve(doc.GetString(gamestyle::kSection, fo::kAreas[i].file, ""), doc.GetFloat(gamestyle::kSection, fo::kAreas[i].scale, 1.0),
+                                          fo::FontDir(AssetDir()), AssetDir() / "fonts");
+            return resolved;
         }();
+        const auto& choice = choices[static_cast<std::size_t>(area)];
+        if (area == fo::Area::Headings && choice.name.empty()) return choices[static_cast<std::size_t>(fo::Area::Text)];
         return choice;
     }
 
-    ImFont* LoadTextFont(const std::filesystem::path& file, std::span<const FontMerge> merge, float sizeScale) {
-        const auto& custom = LaunchFont();
+    const core::fontoverride::Choice& LaunchFont() { return LaunchFont(core::fontoverride::Area::Text); }
+
+    ImFont* LoadTextFont(const std::filesystem::path& file, std::span<const FontMerge> merge, float sizeScale) { return LoadTextFont(file, merge, sizeScale, false); }
+
+    ImFont* LoadTextFont(const std::filesystem::path& file, std::span<const FontMerge> merge, float sizeScale, bool heading) {
+        const auto& custom = LaunchFont(heading ? core::fontoverride::Area::Headings : core::fontoverride::Area::Text);
         if (custom.status != core::fontoverride::Status::Applied) return LoadFont(file, merge, sizeScale);
         ImFontConfig main;
         main.ExtraSizeScale = custom.scale;
@@ -171,6 +180,24 @@ namespace fusionui::common {
         static constexpr ImWchar kSymbols[]{0x2190, 0xFFFF, 0};
         ImFontConfig under;
         under.MergeMode = true;
+        under.ExtraSizeScale = lettersScale;
+        under.GlyphExcludeRanges = kSymbols;
+        AddFont(letters, under);
+        MergeFonts(merge);
+        return font;
+    }
+
+    ImFont* LoadTerminalFont(const std::filesystem::path& file, const std::filesystem::path& letters, float lettersScale, std::span<const FontMerge> merge) {
+        const auto& custom = LaunchFont(core::fontoverride::Area::Terminal);
+        if (custom.status != core::fontoverride::Status::Applied) return LoadMonoFont(file, letters, lettersScale, merge);
+        ImFontConfig main;
+        main.ExtraSizeScale = custom.scale;
+        auto* font = AddFont(custom.file, main);
+        if (!font) return LoadMonoFont(file, letters, lettersScale, merge);
+        ImFontConfig under;
+        under.MergeMode = true;
+        AddFont(file, under);
+        static constexpr ImWchar kSymbols[]{0x2190, 0xFFFF, 0};
         under.ExtraSizeScale = lettersScale;
         under.GlyphExcludeRanges = kSymbols;
         AddFont(letters, under);
@@ -198,7 +225,7 @@ namespace fusionui::common {
         const auto symbolsRegular = symbols(false), symbolsBold = symbols(true);
         auto& fonts = Current().fonts;
         fonts.regular = LoadTextFont(fontDir / "RobotoCondensed-Regular.ttf", symbolsRegular);
-        fonts.bold = LoadTextFont(fontDir / "RobotoCondensed-Bold.ttf", symbolsBold);
+        fonts.bold = LoadTextFont(fontDir / "RobotoCondensed-Bold.ttf", symbolsBold, 1.0F, true);
         if (!fonts.regular) fonts.regular = io.Fonts->AddFontDefault();
         if (!fonts.bold) fonts.bold = fonts.regular;
         fonts.wide = LoadTextFont(fontDir / "Roboto-Regular.ttf", symbolsRegular);
@@ -214,7 +241,7 @@ namespace fusionui::common {
         auto& london = Current().london;
         london = fonts;
         if (auto* regular = LoadTextFont(fontDir / "Railway.otf", londonMerge(false), core::styles::kRailwayScale)) london.regular = regular;
-        if (auto* bold = LoadTextFont(fontDir / "Cabin-Bold.ttf", londonMerge(true), core::styles::kCabinBoldScale)) london.bold = bold;
+        if (auto* bold = LoadTextFont(fontDir / "Cabin-Bold.ttf", londonMerge(true), core::styles::kCabinBoldScale, true)) london.bold = bold;
         return fonts;
     }
 

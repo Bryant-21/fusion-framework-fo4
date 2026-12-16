@@ -169,6 +169,13 @@ namespace fusionui::core::hudelements {
                     return 0;
                 }
             },
+            .move = [](FUSIONUI_HudElementId id) -> std::uint32_t {
+                try {
+                    return installed.move && !MovableKey(id).empty() && installed.move(id) ? 1 : 0;
+                } catch (...) {
+                    return 0;
+                }
+            },
         };
         return &api;
     }
@@ -176,6 +183,13 @@ namespace fusionui::core::hudelements {
     void Install(const Engine& engine) { installed = engine; }
 
     void SetLook(hl::Family family, std::uint32_t color) { FusionHudLook() = Look{family, color}; }
+
+    hl::Family CurrentFamily() { return CurrentLook().family; }
+
+    std::string MovableKey(FUSIONUI_HudElementId id) {
+        const auto entry = Find(id);
+        return entry && entry->Movable() ? entry->key : std::string{};
+    }
 
     std::vector<Element> List() {
         std::vector<Element> list;

@@ -62,6 +62,21 @@ void DrawSpeed(FUSIONUI_HudElementId id, int kmh)
 Something that follows a point in the world takes the flag `FUSIONUI_HUD_ELEMENT_SHOW_HIDE_ONLY`: the player can show or hide
 it, and `place` gives only scale, colour and alpha.
 
+## A move button for players without Fusion HUD
+
+Players without Fusion HUD have no layout editor. Give them a button on your settings page:
+
+```cpp
+const auto* api = FUSIONUI_HudElements();
+if (FUSIONUI_HUD_ELEMENTS_HAS(api, move) && w::Button("Move speedometer")) api->move(speed);
+```
+
+The settings page hides and the screen shows your `preview`. The player drags it, or moves it with the arrow keys, D-pad or
+left stick, resizes it (0.5 to 2 times) with the mouse wheel, + and -, or LB and RB, then saves or cancels, and the settings
+page comes back. The place and size are saved for the HUD style in use, as the
+editor saves it. `move` returns 0 for an unknown id or one with `FUSIONUI_HUD_ELEMENT_SHOW_HIDE_ONLY`. An older Fusion
+Framework has no `move`: `FUSIONUI_HUD_ELEMENTS_HAS` is then false, so hide the button.
+
 ## Good to know
 
 - `add` and `remove` work from any thread, and at any time. An element added late shows up in the editor at once.

@@ -92,6 +92,13 @@ typedef struct FUSIONUI_HudElementsApi {
        stage units; 0 takes the box's. Fills `out`. Returns 0 when there is nothing to draw: the player hid it, the
        game's HUD is down, or the layout editor is open. */
     uint32_t (*place)(FUSIONUI_HudElementId id, float width, float height, FUSIONUI_HudPlacement* out);
+    /* Any thread. For players without Fusion HUD's layout editor: a "move" button on your settings page calls it. The
+       screen then shows the element's preview, which the player drags (or moves with the arrow keys, D-pad or left
+       stick) and resizes (mouse wheel, + and -, LB and RB), then saves or cancels; the settings page hides meanwhile.
+       The place and size are saved for the HUD style in use,
+       as the editor saves it. 0 when it is refused: an unknown id, one with FUSIONUI_HUD_ELEMENT_SHOW_HIDE_ONLY, or
+       another window that holds the screen. Check FUSIONUI_HUD_ELEMENTS_HAS(api, move) first. */
+    uint32_t (*move)(FUSIONUI_HudElementId id);
 } FUSIONUI_HudElementsApi;
 
 /* Exported by FusionFramework.dll since 2.0. A plugin that links FusionFramework.lib calls it after

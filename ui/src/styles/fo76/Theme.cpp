@@ -309,7 +309,7 @@ namespace fusionui::fo76 {
         int clicked = -1, cancelAt = 1;
         bool max = false;
         if (bench) {
-            const std::array<fo4::Hint, 2> hints{{{FUSIONUI_PAD_A, "E", m.accept}, {FUSIONUI_PAD_B, "TAB", m.cancel}}};
+            const std::array<fo4::Hint, 2> hints{{{FUSIONUI_PAD_A, fo4::AcceptKeyName(), m.accept}, {FUSIONUI_PAD_B, "TAB", m.cancel}}};
             clicked = styles::controls::ScreenHints(hints, theme::Hud(theme::Ink));
         } else {
             max = m.maxValue > 0;

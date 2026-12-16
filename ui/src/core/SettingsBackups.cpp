@@ -183,15 +183,29 @@ namespace fusionui::core::backups {
             if (!live) return {LoadError::Unreadable, {}};
             for (const auto& relative : *live) {
                 const auto path = LivePath(roots, relative);
-                if (std::ranges::none_of(files, [&](const File& file) { return file.live == path; })) added.push_back(path);
+                // Windows paths match without regard to case: an exact match would delete a file this load restores.
+                if (std::ranges::none_of(files, [&](const File& file) { return SameText(Utf8(file.live), Utf8(path)); })) added.push_back(path);
             }
         }
-        if (!Save(roots, undo)) return {LoadError::UndoFailed, {}};
+        // Undoing snapshots into a side folder, so a failed undo keeps the only copy of the settings it restores.
+        auto snapshot = undo;
+        if (backup == undo) snapshot += L".next";
+        if (!Save(roots, snapshot)) return {LoadError::UndoFailed, {}};
         LoadResult result;
         for (const auto& file : files)
             if (!cfg::WriteFile(file.live, file.text) && result.error == LoadError::None) result = {LoadError::WriteFailed, Utf8(file.live.filename())};
         for (const auto& path : added)
             if (!fs::remove(path, error) && error && result.error == LoadError::None) result = {LoadError::WriteFailed, Utf8(path.filename())};
+        if (snapshot != undo) {
+            std::error_code swapError;
+            if (result.error != LoadError::None) {
+                fs::remove_all(snapshot, swapError);
+                return result;
+            }
+            fs::remove_all(undo, swapError);
+            if (!swapError) fs::rename(snapshot, undo, swapError);
+            if (swapError) spdlog::error("settings backup: undone, but the copy for undoing that could not be kept ({})", swapError.message());
+        }
         return result;
     }
 }

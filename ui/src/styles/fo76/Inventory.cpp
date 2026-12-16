@@ -949,7 +949,7 @@ namespace fusionui::fo76 {
         }
         if (delta != 0) result.changed = q.Adjust(delta);
         const QuantityModal labels;
-        const std::array<fo4::Hint, 2> hints{{{FUSIONUI_PAD_A, "E", labels.accept}, {FUSIONUI_PAD_B, "TAB", labels.cancel}}};
+        const std::array<fo4::Hint, 2> hints{{{FUSIONUI_PAD_A, fo4::AcceptKeyName(), labels.accept}, {FUSIONUI_PAD_B, "TAB", labels.cancel}}};
         const int clicked = fo76::HintBar(hints, 580.0F, 285.0F, ink, 0.6F);
         if (nav.accept || clicked == 0) result.choice = 0;
         else if (nav.cancel || clicked == 1) result.choice = 1;

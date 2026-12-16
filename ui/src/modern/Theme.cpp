@@ -58,7 +58,7 @@ namespace fusionui::modern::theme {
         // A text face, under the player's font when one applied. `sizeScale` is as in common::LoadFont.
         ImFont* Load(const std::filesystem::path& file, const std::filesystem::path& iconDir, bool bold = false,
                      const std::filesystem::path& under = {}, float sizeScale = 1.0F) {
-            return common::LoadTextFont(file, Merge(iconDir, bold, under), sizeScale);
+            return common::LoadTextFont(file, Merge(iconDir, bold, under), sizeScale, bold);
         }
 
         // Monospace faces keep their own shape: aligned columns and the terminal look depend on it. `advance` is the face's
@@ -396,14 +396,11 @@ namespace fusionui::modern::theme {
         if (!condensed.bold) condensed.bold = fonts.bold;
         condensed.card = Load(dir / "BreeSerif-Regular.ttf", dir);
         if (!condensed.card) condensed.card = condensed.body;
-        // Share Tech Mono (FO4's $Terminal_Font) has no Cyrillic. Consolas, FO4's fontconfig $DebugTextFont, fills those
-        // letters nearer its narrow, light look than DejaVu Sans Mono does; DejaVu stays for systems without it (Proton).
+        // Share Tech Mono (FO4's $Terminal_Font) has no Cyrillic; PT Mono's letters keep the terminal look closer than a
+        // plain console face, and ship with us so Proton draws the same.
         constexpr float kShareTech = 540.0F / 1127;
-        const auto consolas = common::WindowsFont(L"consola.ttf");
-        std::error_code missing;
-        auto* terminal = std::filesystem::exists(consolas, missing)
-                             ? common::LoadMonoFont(dir / "ShareTechMono-Regular.ttf", consolas, kShareTech / (1126.0F / 2048), Merge(dir, false, {}))
-                             : LoadMono(dir / "ShareTechMono-Regular.ttf", dir, kShareTech);
+        auto* terminal = common::LoadTerminalFont(dir / "ShareTechMono-Regular.ttf", dir / "PTMono-Regular.ttf", kShareTech / (600.0F / 1120),
+                                              Merge(dir, false, {}));
         if (!terminal) terminal = fonts.mono;
         condensed.mono = terminal;
         current.terminal = {terminal, terminal, terminal};

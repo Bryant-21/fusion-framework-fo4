@@ -64,6 +64,8 @@ namespace fusionui::game {
                            float deltaSeconds, std::uint32_t frameFlags);
         void DeviceLost();
         void SetRenderAvailable(bool available) { available_ = available; }
+        // While set, the modals under the focused one are not drawn: the HUD element mover shows the game under it.
+        void SetCoveredHidden(bool hidden) { coveredHidden_ = hidden; }
 
     private:
         struct Client {
@@ -91,6 +93,7 @@ namespace fusionui::game {
         bool started_{};
         std::atomic<bool> wantsGameState_{};
         std::atomic<bool> anyOpen_{};
+        std::atomic<bool> coveredHidden_{};
         float lastWidth_{};
         float lastHeight_{};
     };

@@ -103,7 +103,12 @@ namespace fusionui {
 
         void RenderThunk(void* user, const FUSIONUI_Frame* frame) noexcept {
             auto* r = static_cast<Registered*>(user);
-            if (r->failed || !frame) return;
+            if (!frame) return;
+            // Drawn again means opened again, as MOD SETTINGS does with the panel it last showed.
+            if (r->failed) {
+                try { CloseFailed(*r); } catch (...) {}
+                return;
+            }
             try {
                 r->runtime->Render(*frame);
                 if (const auto& claim = r->runtime->PointerClaim(); claim && !r->options.modal && FUSIONUI_HOST_HAS(host, claimPointer))
