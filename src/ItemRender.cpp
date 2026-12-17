@@ -37,22 +37,52 @@ struct Request {
     std::uint32_t formID;
     bool side{}, powerArmor{};
 };
+using Clock = std::chrono::steady_clock;
+std::optional<Clock::time_point> firstPoll;
+struct RasterResult {
+    std::size_t runs;
+    Clock::time_point begin, end, finished;
+    bool published;
+};
 struct RasterJob {
     std::string key;
     std::uint32_t formID;
     bool side;
     std::size_t triangles;
-    std::chrono::steady_clock::time_point started;
-    std::future<icons::Icon> result;
+    Clock::time_point front, poll, submitted;
+    std::future<RasterResult> result;
 };
 std::optional<ModelPreview> models;
 std::deque<Request> pending;
-std::optional<RasterJob> rasterJob;
 std::chrono::steady_clock::time_point started;
 std::atomic<std::uint64_t> loadEpoch{};
 std::uint64_t revision{};
 icons::RenderedIcons rendered;
 icons::IconCache sideRendered{8};
+std::uint64_t cacheEpoch{};
+// Destroy the future before the cache and mutex used by the worker.
+std::optional<RasterJob> rasterJob;
+
+bool Publish(std::uint64_t epoch, bool side, const std::string& key, icons::Icon icon)
+{
+    const std::lock_guard lock(mutex);
+    if (cacheEpoch != epoch) return false;
+    if (side) sideRendered.Insert(key, std::move(icon));
+    else rendered.Done(key, std::move(icon));
+    ++revision;
+    return true;
+}
+
+RasterResult RenderAndPublish(std::vector<icons::Triangle> triangles, icons::View view,
+                              std::string key, bool side, std::uint64_t epoch)
+{
+    const auto begin = Clock::now();
+    auto icon = icons::Rasterize(triangles, view);
+    const auto end = Clock::now();
+    const auto runs = icon.size();
+    const bool published = Publish(epoch, side, key, std::move(icon));
+    return {runs, begin, end, Clock::now(), published};
+}
 
 // Created form IDs can name different forms after loading another save.
 std::string RenderKey(RE::TESBoundObject& item, const RE::ExtraDataList* extra, bool powerArmor)
@@ -88,6 +118,20 @@ void Queue(RE::TESBoundObject& item, const RE::ExtraDataList* extra, const std::
 // Under `tickMutex` only. `started` is steady meanwhile: it moves only on a push to an empty queue or a pop.
 bool Generate(const Request& request)
 {
+    if (rasterJob) {
+        if (rasterJob->result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
+        auto job = std::move(*rasterJob);
+        rasterJob.reset();
+        auto result = job.result.get();
+        const auto collected = Clock::now();
+        const auto us = [](Clock::duration delta) {
+            return std::chrono::duration_cast<std::chrono::microseconds>(delta).count();
+        };
+        spdlog::info("item render: {:08X} triangles={} runs={} {}us{} frontWaitUs={} modelUs={} dispatchUs={} rasterUs={} publishUs={} collectUs={} side={} published={}",
+            job.formID, job.triangles, result.runs, us(result.finished - job.submitted), result.runs ? "" : " (empty)",
+            us(job.poll - job.front), us(job.submitted - job.poll), us(result.begin - job.submitted),
+            us(result.end - result.begin), us(result.finished - result.end), us(collected - result.end), job.side, result.published);
+    }
     if (!models) models.emplace();
     if (RE::TESForm::GetFormByID<RE::TESBoundObject>(request.formID) != request.item ||
         RenderKey(*request.item, request.extra.get(), request.powerArmor) != request.key) {
@@ -98,27 +142,13 @@ bool Generate(const Request& request)
         ++revision;
         return true;
     }
-    const auto keep = [](bool side, const std::string& key, icons::Icon icon) {
-        const std::lock_guard lock(mutex);
-        if (side) sideRendered.Insert(key, std::move(icon));
-        else rendered.Done(key, std::move(icon));
-        ++revision;
-    };
+    std::uint64_t epoch;
     {
         const std::lock_guard lock(mutex);
+        epoch = cacheEpoch;
         if (request.side ? sideRendered.Find(request.key) != nullptr : !rendered.Wanted(request.key)) return true;
     }
-    if (rasterJob) {
-        if (rasterJob->result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
-        auto job = std::move(*rasterJob);
-        rasterJob.reset();
-        auto icon = job.result.get();
-        spdlog::info("item render: {:08X} triangles={} runs={} {}us{}", job.formID, job.triangles, icon.size(),
-            std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - job.started).count(),
-            icon.empty() ? " (empty)" : "");
-        keep(job.side, job.key, std::move(icon));
-        return job.key == request.key && job.side == request.side;
-    }
+    if (!firstPoll) firstPoll = Clock::now();
     auto* model = models->PollModel(request.item, request.extra.get(), kRenderer);
     const bool waiting = std::chrono::steady_clock::now() - started < std::chrono::seconds(3);
     if (!model && waiting) return false;
@@ -133,12 +163,12 @@ bool Generate(const Request& request)
         const auto view = request.side ? icons::View::Side
                           : request.item->As<RE::TESObjectWEAP>() ? icons::View::Diagonal : icons::View::Front;
         if (view == icons::View::Front && icons::LiesFlat(triangles)) icons::TopForFront(triangles);
-        rasterJob.emplace(RasterJob{request.key, request.formID, request.side, triangles.size(), std::chrono::steady_clock::now(),
-            std::async(std::launch::async, [triangles = std::move(triangles), view] { return icons::Rasterize(triangles, view); })});
+        rasterJob.emplace(RasterJob{request.key, request.formID, request.side, triangles.size(), started, *firstPoll, Clock::now(),
+            std::async(std::launch::async, RenderAndPublish, std::move(triangles), view, request.key, request.side, epoch)});
         return false;
     }
     spdlog::info("item render: {:08X} has no readable static model ({})", request.formID, model ? "no shapes" : "model did not load");
-    keep(request.side, request.key, {});
+    Publish(epoch, request.side, request.key, {});
     return true;
 }
 }
@@ -188,6 +218,7 @@ bool Rendering()
 void Rebuild()
 {
     const std::lock_guard lock(mutex);
+    ++cacheEpoch;
     rendered = {};
     sideRendered = icons::IconCache{8};
     ++revision;
@@ -196,7 +227,7 @@ void Rebuild()
 void Tick()
 {
     const std::lock_guard working(tickMutex);
-    if (icons::StepFront(mutex, pending, Generate, [] { started = std::chrono::steady_clock::now(); }) && models) models->Close();
+    if (icons::StepFront(mutex, pending, Generate, [] { firstPoll.reset(); started = Clock::now(); }) && models) models->Close();
 }
 
 void Install()
@@ -211,7 +242,9 @@ void BeforeLoad()
     const std::lock_guard working(tickMutex);
     if (models) models->Close();
     const std::lock_guard lock(mutex);
+    firstPoll.reset();
     pending.clear();
+    ++cacheEpoch;
     ++loadEpoch;
 }
 }
