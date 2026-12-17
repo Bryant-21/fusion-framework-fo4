@@ -850,6 +850,7 @@ namespace bridge::anim
             const bool ownVariant = style.variant != "normal" && !candidates.empty() && set->Info(candidates.front()).variant == style.variant;
             clip = clip || ownVariant ? clip : set->ForEvent(role, event);
         }
+        const bool named = clip.has_value();
         if (!clip) {
             const auto picked = Pick(set->Candidates(role, style));
             if (picked == none) {
@@ -862,6 +863,7 @@ namespace bridge::anim
         actionWeight = 0;
         deathStopSeen = false;
         cancelling = false;
+        anchored = role == Role::SpecialIdle && named;
         return true;
     }
 
@@ -977,7 +979,7 @@ namespace bridge::anim
             deathStopSeen |= std::any_of(output.cues.begin() + static_cast<std::ptrdiff_t>(first), output.cues.end(),
                 [](const Cue& cue) { return cue.kind == Cue::Kind::DeathStop; });
             // A special idle is a standing fidget: moving fades it out, or its in-place legs slide over the ground.
-            cancelling |= actionRole == Role::SpecialIdle && baseRole != Role::Idle && baseRole != Role::Hover;
+            cancelling |= !anchored && actionRole == Role::SpecialIdle && baseRole != Role::Idle && baseRole != Role::Hover;
             actionWeight = cancelling ? actionWeight - seconds / blendOut : std::min(1.0F, actionWeight + seconds / blendIn);
             // A held loop that runs to the clip's end (AttackLoop) wraps there instead of fading out and ending every cycle.
             const bool heldToEnd = region && region->second >= clip.stop;

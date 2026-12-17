@@ -213,8 +213,13 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fixes.storyConditionScope && !fusionfixes::storyscope::Install())
             spdlog::error("story condition scope unavailable");
         if (fixes.grassShapeRace) fusionfixes::grassrace::Install();
-        if (fixes.directionalLoadingPriority || fixes.predictiveCellLoading)
-            fusionfixes::streaming::Install(fixes.directionalLoadingPriority, fixes.predictiveCellLoading);
+        if (fixes.directionalLoadingPriority || fixes.predictiveCellLoading || fixes.predictiveGeometryLoading)
+            fusionfixes::streaming::Install(fixes.directionalLoadingPriority, fixes.predictiveCellLoading, fixes.predictiveGeometryLoading);
+        if (fixes.resourceWorkerWake) fusionfixes::streaming::InstallResourceWake();
+        if (fixes.deferGeometryRetries || fixes.adaptiveReferenceBudget)
+            fusionfixes::streaming::InstallReferenceProcessing(fixes.deferGeometryRetries, fixes.adaptiveReferenceBudget);
+        if (fixes.resourceBatch) fusionfixes::streaming::InstallResourceBatch();
+        if (fixes.shapeBatch) fusionfixes::streaming::InstallShapeBatch();
         if (fixes.inputDeviceSwitch) fusionfixes::inputdevice::Install();
         if (fixes.collisionMarkerOverlap) fusionfixes::markeroverlap::Install();
         fusionfixes::legacytravel::Install();

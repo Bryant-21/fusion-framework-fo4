@@ -74,9 +74,13 @@ std::string RenderKey(RE::TESBoundObject& item, const RE::ExtraDataList* extra, 
 // Locked. Bounded so a huge container doesn't queue a minute of renders.
 void Queue(RE::TESBoundObject& item, const RE::ExtraDataList* extra, const std::string& key, bool side, bool powerArmor)
 {
-    if ((side ? sideRendered.Find(key) != nullptr : !rendered.Wanted(key)) || pending.size() >= 48 ||
+    if ((side ? sideRendered.Find(key) != nullptr : !rendered.Wanted(key)) ||
         std::ranges::any_of(pending, [&](const Request& request) { return request.key == key && request.side == side; }))
         return;
+    if (pending.size() >= 48) {
+        if (static bool logged{}; !std::exchange(logged, true)) spdlog::info("item render: {:08X} not queued: 48 renders already wait", item.formID);
+        return;
+    }
     if (pending.empty()) started = std::chrono::steady_clock::now();
     pending.push_back({&item, RE::BSTSmartPointer<RE::ExtraDataList>{const_cast<RE::ExtraDataList*>(extra)}, key, item.formID, side, powerArmor});
 }
@@ -88,6 +92,10 @@ bool Generate(const Request& request)
     if (RE::TESForm::GetFormByID<RE::TESBoundObject>(request.formID) != request.item ||
         RenderKey(*request.item, request.extra.get(), request.powerArmor) != request.key) {
         models->Unload();
+        spdlog::info("item render: {:08X} dropped: its form or key changed while it waited", request.formID);
+        // A list waiting on the old key asks again only when the revision moves.
+        const std::lock_guard lock(mutex);
+        ++revision;
         return true;
     }
     const auto keep = [](bool side, const std::string& key, icons::Icon icon) {

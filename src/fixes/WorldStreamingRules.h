@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 
 namespace fusionfixes::streaming {
@@ -10,6 +11,12 @@ struct Cell {
     int x, y;
     bool operator==(const Cell&) const = default;
 };
+
+constexpr std::uint64_t VisibilityKey(std::uint32_t world, Cell cell)
+{
+    if (!world || cell.x < -32768 || cell.x > 32767 || cell.y < -32768 || cell.y > 32767) return 0;
+    return (std::uint64_t{ world } << 32) | (static_cast<unsigned>(cell.x) << 16) | static_cast<std::uint16_t>(cell.y);
+}
 
 struct Point {
     float x{}, y{};
@@ -75,6 +82,18 @@ struct Motion {
             }
         }
         return {};
+    }
+
+    std::optional<Cell> GeometryTarget(Cell centre, Cell queued, int radius, std::optional<Cell> active = {}) const
+    {
+        // File reads may cover a strip. Geometry follows only its centre, independent of the file history.
+        Motion ray{ .position = position, .velocity = velocity };
+        const auto cell = ray.Next(centre, centre, radius, true);
+        // Never start inside a queued strip. Keep an existing prediction through the loader's handoff.
+        if (cell && cell != active && std::abs(cell->x - queued.x) <= radius && std::abs(cell->y - queued.y) <= radius) return {};
+        // CDX packs each axis into 12 bits. A larger coordinate would request a different cell.
+        if (cell && (cell->x < -2048 || cell->x > 2047 || cell->y < -2048 || cell->y > 2047)) return {};
+        return cell;
     }
 };
 }

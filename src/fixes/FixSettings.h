@@ -15,6 +15,12 @@ namespace fusionfixes {
         bool bsFilePrefetchLifetime = false;
         bool directionalLoadingPriority = false;
         bool predictiveCellLoading = false;
+        bool resourceWorkerWake = false;
+        bool deferGeometryRetries = false;
+        bool adaptiveReferenceBudget = false;
+        bool predictiveGeometryLoading = false;
+        bool resourceBatch = false;
+        bool shapeBatch = false;
         bool scaleformFirstInit = true;
         bool autoCalcHealth = true;
         bool combatAttackLocation = true;
@@ -46,6 +52,12 @@ namespace fusionfixes {
         s.bsFilePrefetchLifetime = a_doc.GetBool("Fixes", "bBSFilePrefetchLifetime", s.bsFilePrefetchLifetime);
         s.directionalLoadingPriority = a_doc.GetBool("Fixes", "devDirectionalLoadingPriority", s.directionalLoadingPriority);
         s.predictiveCellLoading = a_doc.GetBool("Fixes", "devPredictiveCellLoading", s.predictiveCellLoading);
+        s.resourceWorkerWake = a_doc.GetBool("Fixes", "devResourceWorkerWake", s.resourceWorkerWake);
+        s.deferGeometryRetries = a_doc.GetBool("Fixes", "devDeferGeometryRetries", s.deferGeometryRetries);
+        s.adaptiveReferenceBudget = a_doc.GetBool("Fixes", "devAdaptiveReferenceBudget", s.adaptiveReferenceBudget);
+        s.predictiveGeometryLoading = a_doc.GetBool("Fixes", "devPredictiveGeometryLoading", s.predictiveGeometryLoading);
+        s.resourceBatch = a_doc.GetBool("Fixes", "devResourceBatch", s.resourceBatch);
+        s.shapeBatch = a_doc.GetBool("Fixes", "devShapeBatch", s.shapeBatch);
         s.scaleformFirstInit = a_doc.GetBool("Fixes", "bScaleformFirstInit", s.scaleformFirstInit);
         s.autoCalcHealth = a_doc.GetBool("Fixes", "bAutoCalcHealth", s.autoCalcHealth);
         s.combatAttackLocation = a_doc.GetBool("Fixes", "bCombatAttackLocation", s.combatAttackLocation);

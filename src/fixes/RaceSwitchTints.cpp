@@ -51,13 +51,24 @@ namespace fusionfixes::raceswitchtints {
             });
         }
 
+        // Only the switched player's face needs this: an NPC's tints match its own race, and LooksMenu tint templates
+        // reuse ids across types, so checking every face wiped NPC makeup.
+        bool IsSwitchedPlayerRace(const Groups* a_groups)
+        {
+            const auto* player = RE::PlayerCharacter::GetSingleton();
+            const auto* race = player ? player->race : nullptr;
+            return race && player->charGenRace && race != player->charGenRace && std::ranges::any_of(race->faceRelatedData, [&](const auto* a_face) {
+                return a_face && a_face->tintingTemplate == a_groups;
+            });
+        }
+
         // The player keeps the tints of the race the face was made with, and the game looks them up in the current race's
         // templates by number alone. Races use the same numbers for other things: the human skin tones are a child's brows
         // and scars, and reading a texture template as a palette crashes. Callers that build a face pass a copy, so the
         // player's own tints are back with the race they belong to.
         void MakeContiguous(Tint::Entries* a_tints, const Groups* a_groups)
         {
-            if (a_tints && a_groups && FromAnotherRace(*a_tints, *a_groups)) {
+            if (a_tints && a_groups && IsSwitchedPlayerRace(a_groups) && FromAnotherRace(*a_tints, *a_groups)) {
                 auto& tints = a_tints->entriesA;
                 const auto* skin = SkinTone(*a_groups);
                 const auto worn = std::ranges::find_if(tints, [](auto* a_tint) {

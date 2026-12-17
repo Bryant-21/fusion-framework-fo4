@@ -186,6 +186,7 @@ namespace bridge
             bool blocking{};
             bool deathClip{};
             bool mobile{ true };
+            bool anchored{};  // Animator::Anchored: UpdateMovement holds the actor still
             bool gun{};        // aim-cone variables answer for a gun-carrying creature
             bool sprinting{};  // set by ActionSprintStart/Stop in DoAction; PublishGraph keeps it
             bool requiresDismount{};  // B21MountRequiresDismount: a rider can't stay on (dying, dead, ragdolled, knocked down)
@@ -2575,6 +2576,7 @@ namespace bridge
                 graph.speed = inputs.speed;
                 graph.base = animator.BaseRole();
                 graph.action = action;
+                graph.anchored = animator.Anchored();
                 graph.clipSpeed = animator.BaseSpeed();
                 graph.rate = animator.BaseRate();
                 graph.yawRate = inputs.yawRate;
@@ -2735,6 +2737,14 @@ namespace bridge
                 out.movementSpeed = steer->speed;
                 out.movementRotation = {};  // relative to its facing: straight ahead (a world heading flies it crabwise)
                 out.rotationSpeed = { 0, 0, flight::SteerTurnRate(steer->heading, actor->GetHeading()) };
+            }
+            {
+                // A graph in an idle state gives no locomotion, so a moving package waits for the IDLE (CutCake at a package's end).
+                const std::shared_lock lock(graphMutex);
+                if (const auto found = graphStates.find(actor->GetFormID()); found != graphStates.end() && found->second.anchored) {
+                    out.movementSpeed = 0;
+                    out.rotationSpeed = {};
+                }
             }
             static REL::Relocation<void (*)(RE::AIProcess*, float)> setDesiredSpeed{ ids::SetDesiredSpeed };
             static REL::Relocation<void (*)(const RE::NiPoint3*, RE::NiPoint3*)> computeDirection{ ids::ComputeDirection };
@@ -3011,7 +3021,8 @@ namespace bridge
                 data->flags = 2;
                 return true;
             }
-            if (*role == Role::SpecialIdle && (actor->IsInCombat() || actor->GetDesiredSpeed() > 1)) {
+            // A named IDLE plays while moving too: the Animator anchors it and the actor holds still for it.
+            if (*role == Role::SpecialIdle && (actor->IsInCombat() || (!tagged && actor->GetDesiredSpeed() > 1))) {
                 // ActionIdle (013002) means "be idle" (the IDLE tree answers CyclicFreeze / CyclicCrossBlend). A special idle here
                 // makes the actor busy, its end event PickNewIdle asks for the next ActionIdle, and combat AI never gets
                 // IsAttackReady; while moving its in-place legs slide. Accepted with the base idle/locomotion instead.

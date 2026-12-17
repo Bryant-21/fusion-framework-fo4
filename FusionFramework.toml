@@ -20,6 +20,18 @@ bBSFilePrefetchLifetime = false
 devDirectionalLoadingPriority = false
 # Ask the engine to read exterior cell data ahead of travel. Requires restart.
 devPredictiveCellLoading = false
+# Wake the graphics worker when frame presentation ends so scenery can finish loading sooner. Requires restart.
+devResourceWorkerWake = false
+# Give other work a turn while combined scenery waits for graphics buffers. Requires restart.
+devDeferGeometryRetries = false
+# Adjust the time spent finishing queued references using recent frame times at 60 FPS. Requires restart.
+devAdaptiveReferenceBudget = false
+# Request combined scenery and visibility data one cell ahead of the moving grid. Requires restart.
+devPredictiveGeometryLoading = false
+# Group graphics resource notifications while the worker already has a wake pending. Requires restart.
+devResourceBatch = false
+# Let scenery workers prepare a second shape while the first waits for graphics buffers. Requires restart.
+devShapeBatch = false
 # bScaleformFirstInit: Bind the frame buffer when the first frame starts the Scaleform renderer with no render target
 # (a crash before the main menu). Requires restart.
 bScaleformFirstInit = true

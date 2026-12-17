@@ -256,6 +256,8 @@ namespace bridge::anim
         bool Keys(const std::string& bone) const;
         Role BaseRole() const { return baseRole; }
         std::optional<Role> ActionRole() const;
+        // A special idle its event picked (the IDLE a script, scene or package names) plays: the actor holds still for it.
+        bool Anchored() const { return anchored && action.clip != none; }
         // Death holds its last frame; true once it got there.
         bool Holding() const { return holding; }
         const kf::Clip* BaseClip() const { return current.clip == none ? nullptr : &set->Clips()[current.clip]; }
@@ -304,6 +306,7 @@ namespace bridge::anim
         bool holding{};
         bool deathStopSeen{};
         bool cancelling{};  // a special idle fading out because the actor moves
+        bool anchored{};
         float baseRate{ 1 };
     };
 

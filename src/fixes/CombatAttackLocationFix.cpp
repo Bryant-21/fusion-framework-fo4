@@ -40,6 +40,12 @@ namespace fusionfixes::attacklocation {
 
     void Install()
     {
+        // Addictol's Navmesh Location Crash module patches the same flood, on both of its passes and OG too.
+        // shortcut: skips even when Addictol's module is turned off in its TOML; read bNavmeshLocationCrash if that matters.
+        if (::GetModuleHandleW(L"Addictol.dll")) {
+            spdlog::info("attack location fix skipped: Addictol is loaded and fixes this flood itself");
+            return;
+        }
         if (REX::FModule::IsRuntimeOG()) {
             spdlog::info("attack location fix skipped: the patched routine is verified for next-gen runtimes only");
             return;

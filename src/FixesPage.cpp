@@ -127,6 +127,12 @@ public:
         w::Heading(Text("World streaming"));
         Toggle(fixes.directionalLoadingPriority, "devDirectionalLoadingPriority", Text("Directional loading priority"), Text("Give scenery ahead of you higher priority when you move quickly outdoors."));
         Toggle(fixes.predictiveCellLoading, "devPredictiveCellLoading", Text("Predictive cell loading"), Text("Read data for upcoming areas early, based on your speed and direction."));
+        Toggle(fixes.resourceWorkerWake, "devResourceWorkerWake", Text("Wake graphics worker"), Text("Let scenery finish loading sooner by waking the graphics worker as soon as a frame is presented."));
+        Toggle(fixes.deferGeometryRetries, "devDeferGeometryRetries", Text("Defer scenery retries"), Text("Let other objects load while scenery waits for graphics buffers."));
+        Toggle(fixes.adaptiveReferenceBudget, "devAdaptiveReferenceBudget", Text("Adaptive reference budget"), Text("Use spare time at 60 FPS to finish loading nearby objects."));
+        Toggle(fixes.predictiveGeometryLoading, "devPredictiveGeometryLoading", Text("Predictive scenery loading"), Text("Request combined scenery and visibility data ahead of the moving grid."));
+        Toggle(fixes.resourceBatch, "devResourceBatch", Text("Batch graphics requests"), Text("Group notifications when several graphics requests arrive together."));
+        Toggle(fixes.shapeBatch, "devShapeBatch", Text("Batch scenery shapes"), Text("Prepare a second scenery shape while the first waits for graphics buffers."));
         Toggle(fixes.grassShapeRace, "bGrassShapeRace", Text("Grass shape race on fast grid shifts"), Text("Stops a crash when you move fast or fast travel. Leave it on."));
         w::Heading(Text("Interface"));
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster."));

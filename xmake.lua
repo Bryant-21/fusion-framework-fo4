@@ -154,7 +154,7 @@ target("FusionFramework")
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
     add_deps("fusion-framework-minhook")
     add_packages("toml11", "nlohmann_json", "imgui", "stb", "libdeflate")
-    add_syslinks("d3d11", "d3dcompiler", "dxgi", "user32", "psapi", "shell32", "ole32", "version", "shcore")
+    add_syslinks("d3d11", "d3dcompiler", "dxgi", "user32", "psapi", "shell32", "ole32", "version", "shcore", "synchronization")
     add_rules("utils.bin2c", { extensions = { ".toml" } })
     add_files(path.join(fusionframework_root, "FusionFramework.toml"))
     add_shflags("/PDBALTPATH:FusionFramework.pdb", { force = true })

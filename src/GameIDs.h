@@ -134,6 +134,40 @@ namespace WorldStreaming {
     // TES::GetCellPriority and TESWorldSpace::PrefetchCellData, the latter called by ExteriorCellLoader::QueueCellLoad.
     inline constexpr REL::VariantID GetCellPriority{ 665767, 2192052 };
     inline constexpr REL::VariantID PrefetchCellData{ 719753, 2202848 };
+    inline constexpr REL::VariantID RequestPreload{ 870294, 2199269 };
+    inline constexpr REL::VariantID GetCellFromKey{ 62736, 2212733 };
+    inline constexpr REL::VariantID GetVisibilityFilename{ 398742, 2200381 };
+    inline constexpr REL::VariantID LoadExterior{ 1133249, 2199857 };  // LoadCellData, inlined into CellLoaderTask::Run on AE
+    inline constexpr REL::VariantID LoadCell3D{ 1116612, 2200233 };
+    inline constexpr REL::VariantID RequestVisibility{ 1474803, 2318165 };
+    inline constexpr REL::VariantID AssignVisibility{ 337430, 2318175 };
+    inline constexpr REL::VariantID CombinedPostProcess{ 93205, 2199412 };
+    inline constexpr REL::VariantID UnpackerThread{ 795382, 2199447 };
+    inline constexpr REL::VariantID TraverseGeometry{ 1399489, 2199295 };
+    inline constexpr REL::VariantID ProcessTriShape{ 1050164, 2199414 };
+    inline constexpr REL::VariantID BuildTriShapeData{ 503821, 2318210 };
+    inline constexpr REL::VariantID BuildMergeInstancedTriShapeData{ 657056, 2318211 };
+    inline constexpr REL::VariantID WaitBufferUntilReady{ 21070, 2276803 };
+    inline constexpr REL::VariantID AddPostProcessTask{ 260486, 2275042 };
+    inline constexpr REL::VariantID UpdateQueue{ 1338062, 2275041 };
+    inline constexpr REL::VariantID OnIdle{ 633524, 2228917 };
+    inline constexpr REL::VariantID IdleUpdateIO{ 868578, 2228918 };
+    inline constexpr REL::VariantID LoadQueuedPriority{ 1310667, 2275043 };
+    inline constexpr REL::VariantID PrecisionTimer{ 1300983, 2267999 };
+    inline constexpr REL::VariantID PostProcessMilliseconds{ 936259, 2666545 };
+    inline constexpr REL::VariantID StartTimer{ 1519469, 4506294 };
+    inline constexpr REL::VariantID RendererEnd{ 700869, 2276834 };
+    inline constexpr REL::VariantID StopTimer{ 986990, 4506295 };
+    inline constexpr REL::VariantID PresentInProgress{ 530681, 2704433 };
+    inline constexpr REL::VariantID SleepImport{ 1576868, 4823392 };
+    inline constexpr REL::VariantID ResourceThread{ 678241, 2277437 };
+    inline constexpr REL::VariantID AddBufferToCreate{ 604491, 2277417 };
+    inline constexpr REL::VariantID AddBufferSRV{ 788160, 2277422 };
+    inline constexpr REL::VariantID SetEventImport{ 1277858, 2729472 };
+    inline constexpr REL::VariantID WaitForSingleObjectExImport{ 427674, 4823404 };
+    inline constexpr REL::VariantID ResourceCreatorCtor{ 1550816, 2277414 };
+    inline constexpr REL::VariantID CreateEventImport{ 432912, 4823405 };
+    inline constexpr REL::VariantID CreateBuffer{ 1579954, 2277441 };
 }
 namespace GrassRace {
     // BGSGrassManager / TES (OG 0x18FF20 / 0x1915B0 / 0xF5D60, AE 1.11.240 0x33A690 / 0x33BFE0 /

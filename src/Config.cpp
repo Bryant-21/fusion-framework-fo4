@@ -87,6 +87,8 @@ std::vector<std::string> SplitPath(std::string_view table)
 
 Document Document::Parse(std::string_view text, std::string_view sourceName)
 {
+    // xmake's bin2c ends every embedded file with a NUL, which toml11 rejects as a key; consumers pass sizeof(array).
+    while (!text.empty() && text.back() == '\0') text.remove_suffix(1);
     std::vector<unsigned char> bytes(text.begin(), text.end());
     auto result = toml::try_parse<toml::ordered_type_config>(bytes, std::string(sourceName));
     if (result.is_err()) {
