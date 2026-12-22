@@ -1,6 +1,7 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/InputHandlers.h"
 
+#include "FrameworkToml.h"
 #include "Ordered.h"
 #include "core/HandlerQueue.h"
 
@@ -112,4 +113,10 @@ bool AddButtonObserver(Button button, std::int32_t order, ButtonObserver observe
     buttonObservers[std::to_underlying(button)].Add(order, observer);
     return true;
 }
+}
+
+// fusionframework/MouseButtons.h asks this by name, so a mod built on these headers still runs on an older DLL.
+extern "C" __declspec(dllexport) bool FusionFramework_MouseButtonsSwapped()
+{
+    return fusionframework::FrameworkToml().LoadShared()->GetBool("Controls", "bSwapMouseButtons", false);
 }

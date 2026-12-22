@@ -1,4 +1,6 @@
 Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (post@carrois.com www.carrois.com), with Reserved Font Name 'Share'
+Cyrillic glyphs made by Me2675.
+Modified Version renamed Fusion Terminal Mono, as the Reserved Font Name requires.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

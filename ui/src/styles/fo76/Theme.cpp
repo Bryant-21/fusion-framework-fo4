@@ -242,7 +242,7 @@ namespace fusionui::fo76 {
         return clicked;
     }
 
-    ModalResult Quantity(const QuantityModal& m, core::inventory::Quantity& q, const fo4::Nav& nav) {
+    ModalResult Quantity(const QuantityModal& m, core::inventory::Quantity& q, const fo4::Nav& nav, const screens::QuantityTotal& total) {
         // Trade quantity modal: box 700..1220 x 414..708 (1-px gold edge, its hint bar inside), header 28 bold gold, value box 888..1029 x
         // 492..533.5 (32 bold, gold edge), slider track 757..1162 x 551.5..597 in a cream band with arrows outside, thumb 17 x 78.
         // At a workbench instead: box 549.35..1366.35 x 346.1..757.3 (#111414 at 244, its
@@ -254,6 +254,9 @@ namespace fusionui::fo76 {
         const float kTrack0 = bench ? 755.0F : 757.0F, kTrack1 = bench ? 1160.0F : 1162.0F, kTrackY0 = bench ? 553.0F : 551.5F,
                     kTrackY1 = bench ? 598.9F : 597.0F, kThumbW = bench ? 16.8F : 17.0F, kThumbY0 = bench ? 536.8F : 535.3F,
                     kThumbY1 = bench ? 615.1F : 613.6F, cx = bench ? 957.5F : 960.0F;
+        // A trade's total goes under the slider, drawn as Confirm draws its price; the box and its hint bar move down for it.
+        const bool priced = !bench && !total.value.empty();
+        const float grow = priced ? 70.0F : 0.0F;
         ModalResult result;
         if (bench) {
             Rect(549.35F, 346.1F, 1366.35F, 757.3F, modern::theme::SchemeFill(IM_COL32(0x11, 0x14, 0x14, 244)));
@@ -264,8 +267,8 @@ namespace fusionui::fo76 {
             Canvas()->AddRect(Stage(886.15F, 481.0F), Stage(1026.65F, 522.5F), theme::Hud(IM_COL32(0xDC, 0xB7, 0x52, 0xFF)), 0.0F, 0, Px(1.0F));
             ShadowText(957.95F, 482.95F, 32.0F, std::to_string(q.value), theme::Hud(theme::Ink), true, 0.0F, Align::Center);
         } else {
-            Rect(kX0, kY0, kX1, kY1, modern::theme::SchemeFill(IM_COL32(0x11, 0x14, 0x14, 244)));
-            Canvas()->AddRect(Stage(kX0, kY0), Stage(kX1, kY1), theme::Hud(theme::Gold), 0.0F, 0, Px(1.0F));
+            Rect(kX0, kY0, kX1, kY1 + grow, modern::theme::SchemeFill(IM_COL32(0x11, 0x14, 0x14, 244)));
+            Canvas()->AddRect(Stage(kX0, kY0), Stage(kX1, kY1 + grow), theme::Hud(theme::Gold), 0.0F, 0, Px(1.0F));
             // the quantity title sits 6 lower than the confirm's
             ShadowText(cx, kY0 + kModalTitleDy + 6.0F, 28.0F, Upper(m.header), theme::Hud(theme::Gold), true, 0.0F, Align::Center);
             Rect(888.4F, 492.0F, 1028.9F, 533.5F, IM_COL32(0, 0, 0, 255));
@@ -294,6 +297,12 @@ namespace fusionui::fo76 {
             Rect(thumbX + o.x / unit, kThumbY0 + o.y / unit, thumbX + kThumbW + o.x / unit, kThumbY1 + o.y / unit, tint);
         });
         Rect(thumbX, kThumbY0, thumbX + kThumbW, kThumbY1, theme::Hud(theme::Ink));
+        if (priced) {
+            const float vw = TextWidth(32.0F, total.value, true), x = 960.0F - (26.0F + 6.0F + vw) / 2;
+            ShadowIcon(total.currency, x + 13.0F, 647.7F, 26.0F, theme::Hud(theme::Ink));
+            ShadowText(x + 32.0F, 626.0F, 32.0F, total.value, theme::Hud(theme::Ink), true);
+            if (!total.warning.empty()) ShadowText(960.0F, 666.0F, 22.0F, total.warning, theme::Hud(theme::Ink), false, 0.0F, Align::Center);
+        }
 
         int delta = nav.dx;
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1) || ImGui::IsKeyPressed(ImGuiKey_PageUp)) delta += q.Step();
@@ -316,7 +325,7 @@ namespace fusionui::fo76 {
             std::array<fo4::Hint, 3> hints{{{FUSIONUI_PAD_A, "Space", m.accept}, {FUSIONUI_PAD_LS, "Q", m.max}, {FUSIONUI_PAD_B, "TAB", m.cancel}}};
             if (!max) hints[1] = hints[2];
             cancelAt = max ? 2 : 1;
-            clicked = HintBar(std::span(hints.data(), max ? 3U : 2U), 646.0F, cx, theme::Hud(theme::Ink), 1.0F, true);
+            clicked = HintBar(std::span(hints.data(), max ? 3U : 2U), 646.0F + grow, cx, theme::Hud(theme::Ink), 1.0F, true);
         }
         if (max && (clicked == 1 || ImGui::IsKeyPressed(ImGuiKey_Q, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadL3, false)))
             result.changed = q.Adjust(std::min(m.maxValue, q.maximum) - q.value) || result.changed;
@@ -492,15 +501,17 @@ namespace fusionui::fo76 {
         // HintBar shrinks a row wider than the stage less 40 a side.
         const float barWidth = std::min(MeasureHints(bar, 1.0F, true).total + 2 * kHintPad, 1840.0F);
 
+        // With repair ways listed the costs would get two rows under them; they go in a panel to the box's right instead.
+        const bool side = rows && !lines.empty();
         const float content = std::max({TextWidth(28.0F, header, true), m.subtitle.empty() ? 0.0F : TextWidth(28.0F, m.subtitle), barWidth,
-                                         lines.empty() ? 0.0F : kSourcesWidth, rows ? rowW : 0.0F, condition ? kCnd + kMeterW * 2 + kCndArrow : 0.0F});
+                                         lines.empty() || side ? 0.0F : kSourcesWidth, rows ? rowW : 0.0F, condition ? kCnd + kMeterW * 2 + kCndArrow : 0.0F});
         const float width = std::max(kMinWidth, content + kPadding);
         float head = kQuestionY - 4.0F + kTextLine + (m.subtitle.empty() ? 0.0F : kTextLine);
         if (condition) head += kAfterQuestion + 24.0F;
         if (rows) head += kAfterQuestion + static_cast<float>(count) * kPitch - (kPitch - kRowH);
         if (!m.notice.empty()) head += kAfterQuestion + kTextLine;
         const float arrowUpY = head + kAfterQuestion, listTop = arrowUpY + kArrowH + kAfterQuestion / 2;
-        const float bottom = lines.empty() ? head : listTop + sourcesHeight;
+        const float bottom = lines.empty() || side ? head : listTop + sourcesHeight;
         const float height = std::min(bottom, kMaxHeight) + kBarGap + kBar + kBarGap;
         const float barY = height - kBar - kBarGap, listBottom = barY - kBarGap;
         const float x0 = 960.0F - width / 2, y0 = 540.0F - height / 2, mid = 960.0F;
@@ -555,7 +566,34 @@ namespace fusionui::fo76 {
             ShadowText(mid, y, 26.0F, m.notice, ink, false, 0.0F, Align::Center);
         }
 
-        if (!lines.empty()) {
+        if (side) {
+            const auto fitted = [&](std::string_view text) { const float w = TextWidth(26.0F, text); return w > kNameFit ? 26.0F * kNameFit / w : 26.0F; };
+            constexpr float kSidePad = 12.0F, kSideGap = 12.0F;
+            const float sideW = kBandW + 2 * kBandX, sx0 = x0 + width + kSideGap;
+            float sideH = 2 * kSidePad;
+            for (const auto& line : lines) sideH += (line.name.empty() ? 0.0F : kTextLine) + (line.text.empty() ? 0.0F : kRow);
+            sideH = std::min(sideH, 1060.0F - y0);
+            Rect(sx0, y0, sx0 + sideW, y0 + sideH, modern::theme::SchemeFill(IM_COL32(0x11, 0x14, 0x14, 244)));
+            Canvas()->AddRect(Stage(sx0, y0), Stage(sx0 + sideW, y0 + sideH), WithAlpha(theme::Hud(theme::Gold), 191.0F / 255.0F), 0.0F, 0, Px(1.0F));
+            float rowY = y0 + kSidePad;
+            for (const auto& line : lines) {
+                const float need = (line.name.empty() ? 0.0F : kTextLine) + (line.text.empty() ? 0.0F : kRow);
+                if (rowY + need > y0 + sideH - kSidePad + 0.5F) break;
+                if (!line.name.empty()) {
+                    const auto name = Upper(inv::SourceText(line.name, line.count));
+                    ShadowText(sx0 + sideW / 2, rowY, fitted(name), name, theme::Hud(theme::Gold), true, 0.0F, Align::Center);
+                    rowY += kTextLine;
+                }
+                if (line.text.empty()) continue;
+                Rect(sx0 + kBandX, rowY, sx0 + kBandX + kBandW, rowY + 37.8F, WithAlpha(ink, 25.0F / 255.0F));
+                const ImU32 color = line.dim ? WithAlpha(ink, 0.65F) : ink;
+                const float origin = sx0;
+                if (line.favorite) ShadowIcon("item.tagged", origin + kIconX, rowY + kIconY, 15.0F, ink);
+                else if (line.locked) ShadowIcon("item.locked", origin + kIconX, rowY + kIconY, 16.0F, ink);
+                ShadowText(origin + kTextX, rowY + 1.5F, fitted(line.text), line.text, color);
+                rowY += kRow;
+            }
+        } else if (!lines.empty()) {
             auto* storage = ImGui::GetStateStorage();
             const auto id = ImGui::GetID(header.c_str());
             const float room = listBottom - listTop;

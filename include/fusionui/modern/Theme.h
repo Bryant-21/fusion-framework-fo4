@@ -58,7 +58,7 @@ namespace fusionui::modern::theme {
     // fonts, so consumers shipping an older asset set remain usable.
     void LoadFonts(const std::filesystem::path& fontDir);
     const Fonts& CurrentFonts();
-    // Share Tech Mono in every style.
+    // Fusion Terminal Mono (Share Tech Mono with Cyrillic) in every style.
     ImFont* TerminalFont();
 
     // Rebuilds the style for this UI scale (common::UiScale()). Cheap to call every

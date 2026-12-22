@@ -87,7 +87,7 @@ namespace fusionui::client {
 
         bool HostReads(const FUSIONUI_SettingsPanel& panel) {
             const std::string_view category = SettingsCategory(panel.id);
-            const bool ours = category == "Fusion Setup" || category == "Bryant21" || category == "BACUP" ||
+            const bool ours = category == "Fusion" || category == "Fusion Setup" || category == "Bryant21" || category == "BACUP" ||
                               (panel.label && std::string_view(panel.label) == "Fusion Papyrus");
             const auto pages = hasPages.find(panel.id);
             return ours && !(pages != hasPages.end() && pages->second);

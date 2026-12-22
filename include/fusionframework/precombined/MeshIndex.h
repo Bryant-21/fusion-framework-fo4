@@ -57,6 +57,18 @@ public:
         return keys;
     }
 
+    void ForEachTriangle(const Aabb& around, auto&& visit) const
+    {
+        for (const auto& piece : pieces_) {
+            if (!around.Meets(piece.bounds)) continue;
+            for (const auto i : std::span(order_).subspan(piece.first, piece.count)) {
+                const auto& part = parts_[i];
+                if (part.count != 3 || !around.Holds(vertices_[part.first])) continue;
+                visit(part.key, std::array{vertices_[part.first], vertices_[part.first + 1], vertices_[part.first + 2]});
+            }
+        }
+    }
+
     // The box of every triangle of `shape`, in its own frame.
     static std::vector<Aabb> Boxes(const void* shape)
     {

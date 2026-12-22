@@ -30,8 +30,10 @@ const char* Refusal(const RE::BGSSaveLoadManager& manager)
     if (player->byCharGenFlag & 1) return "Game.SetInChargen turned saving off";
     if (const auto* vats = RE::VATS::GetSingleton(); vats && vats->mode.underlying()) return "VATS is open";
     if (player->boolFlags.any(RE::Actor::BOOL_FLAGS::kIsGettingOnOffMount)) return "the player is getting on or off a mount";
+    // The game reads the handle through a pointer; CommonLib's wrapper passes it by value and crashes in a scene.
+    const auto handle = player->GetHandle();
     if (auto* scenes = RE::BGSSynchronizedAnimationManager::GetSingleton();
-        scenes && scenes->IsReferenceInSynchronizedScene(player->GetHandle()))
+        scenes && Call<bool>(RE::ID::BGSSynchronizedAnimationManager::IsReferenceInSynchronizedScene, scenes, &handle))
         return "the player is in a synchronized scene";
     if (const auto* pipboy = RE::PipboyManager::GetSingleton();
         pipboy && (pipboy->pipboyOpening || pipboy->pipboyClosing || pipboy->loweringReason.underlying()))

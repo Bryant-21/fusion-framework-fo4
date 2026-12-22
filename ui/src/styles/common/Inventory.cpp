@@ -658,13 +658,20 @@ namespace fusionui::styles::inventory {
             return selected;
         }
 
-        view::ModalResult QuantityDraw(const view::QuantityModal& modal, rules::Quantity& quantity, const view::Nav& nav, ImU32 tint, bool pipboy) {
+        view::ModalResult QuantityDraw(const view::QuantityModal& modal, rules::Quantity& quantity, const view::Nav& nav, ImU32 tint, bool pipboy,
+                                       const view::QuantityTotal& total) {
             view::ModalResult result;
             const int before = quantity.value;
             quantity.maximum = std::max(1, quantity.maximum);
             quantity.value = std::clamp(quantity.value, 1, quantity.maximum);
             const auto ink = Ink(tint);
-            const auto box = Modal(ModalWidth(), 195, modal.header, ink);
+            // The warning's line stays reserved, so the box doesn't jump while the slider crosses what the caps pay for.
+            const auto box = Modal(ModalWidth(), total.value.empty() ? 195.0F : 248.0F, modal.header, ink);
+            if (!total.value.empty()) {
+                Icon(total.currency, Width() / 2 - 65, box.y + 182, 20, ink);
+                Text(Width() / 2, box.y + 170, 22, total.value, ink, Align::Center);
+                Wrapped(Width() / 2, box.y + 203, 15, box.width - 50, total.warning, ink, false, Align::Center);
+            }
             Text(Width() / 2, box.y + 61, 40, std::to_string(quantity.value), ink, Align::Center);
             const Rect track{box.x + 44, box.y + 140, box.width - 88, 22};
             int delta = nav.dx;
@@ -918,12 +925,12 @@ namespace fusionui::styles::inventory {
         return result;
     }
 
-    view::ModalResult Quantity(const view::QuantityModal& modal, rules::Quantity& quantity, const view::Nav& nav) {
-        return QuantityDraw(modal, quantity, nav, 0, false);
+    view::ModalResult Quantity(const view::QuantityModal& modal, rules::Quantity& quantity, const view::Nav& nav, const view::QuantityTotal& total) {
+        return QuantityDraw(modal, quantity, nav, 0, false, total);
     }
 
     view::ModalResult PipBoyQuantity(std::string_view header, rules::Quantity& quantity, const view::Nav& nav, ImU32 tint) {
-        return QuantityDraw({header}, quantity, nav, tint, true);
+        return QuantityDraw({header}, quantity, nav, tint, true, {});
     }
 
     int Confirm(const view::ConfirmModal& modal, int& selected, const view::Nav& nav) {

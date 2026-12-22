@@ -1,8 +1,10 @@
 #pragma once
 #include <imgui.h>
 #include "core/PhotoModeModel.h"
+#include "fusionui/Abi.h"
 
 #include <array>
+#include <cstdint>
 #include <string>
 
 namespace fusionui::screens {
@@ -24,5 +26,18 @@ namespace fusionui::screens {
     inline constexpr std::array<const char*, core::photo::kPanelCount> kPhotoTabIcons{
         "photo.tab.lens", "photo.tab.player", "photo.tab.cinematic", "photo.tab.filters", "photo.tab.overlay"};
 
+    // The keys the TAKE SNAPSHOT, TOGGLE MENU and RESET hints show, for a mod whose keys the player rebinds. `keyboard` is
+    // the key's name ("Space"); `pad` a FUSIONUI_PAD_* glyph (a chord as common::IsPadGlyph takes it), or kNoPad for none.
+    // EXIT stays Tab / B.
+    struct PhotoModeKeys {
+        struct Key {
+            std::string keyboard;
+            std::uint32_t pad;
+        };
+        Key capture{"Space", FUSIONUI_PAD_A}, togglePanel{"T", FUSIONUI_PAD_X}, reset{"R", FUSIONUI_PAD_Y};
+    };
+
+    // Draws the default keys (Space / T / R, A / X / Y).
     void PhotoMode(const PhotoModeView& view);
+    void PhotoMode(const PhotoModeView& view, const PhotoModeKeys& keys);
 }

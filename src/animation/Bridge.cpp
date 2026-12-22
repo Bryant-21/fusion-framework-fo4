@@ -2264,7 +2264,7 @@ namespace bridge
                     const auto aim = look && look != &actor ? look->GetPosition() + RE::NiPoint3{ 0, 0, 96 } : RE::NiPoint3{};
                     const auto& profile = *state.profile;
                     float turn{};
-                    bool on = look && look != &actor && !animator.ActionClip() && animator.HeadTrack() > 0;
+                    bool on = look && look != &actor && !animator.ActionClip() && animator.HeadTrack();
                     if (on) {
                         const auto& last = *state.lookChain.back().second;
                         const auto& world = state.bones[state.lookChain.back().first].node->world;
@@ -2306,7 +2306,7 @@ namespace bridge
                         yaw = std::clamp(Wrap(std::atan2(aim.x, aim.y) - heading), -1.2F, 1.2F);
                         pitch = std::clamp(std::atan2(aim.z, std::hypot(aim.x, aim.y)), -0.6F, 0.6F);
                     }
-                    const float weight = animator.HeadTrack();
+                    const float weight = animator.HeadTrack() ? 1.0F : 0.0F;
                     const float follow = std::min(1.0F, seconds * 5);
                     state.lookYaw += (yaw * weight - state.lookYaw) * follow;
                     state.lookPitch += (pitch * weight - state.lookPitch) * follow;
@@ -2354,11 +2354,19 @@ namespace bridge
                             body = std::format("ARMA {:08X} model '{}' 3D {}", slot.armorAddon ? slot.armorAddon->GetFormID() : 0,
                                 slot.part ? slot.part->GetModel() : "", slot.partClone ? slot.partClone->name.c_str() : "none");
                             if (!slot.partClone && slot.part && *slot.part->GetModel()) {
-                                // The engine attached nothing: load the model ourselves to tell a missing/unreadable file from an attach failure.
-                                RE::BSModelDB::DBTraits::ArgsType args{};
-                                args.prepareAfterLoad = true;
+                                // The engine attached nothing: read the model ourselves to tell a missing/unreadable file from an attach failure.
+                                // Outside the model database: a demand that misses the cache loads the entry with our args, and the engine
+                                // hands that root to the next actor 3D it loads (a plain node where the light update takes a BSFadeNode).
+                                using Create = void (*)(RE::BSTSmartPointer<RE::BSResource::Stream>&, const char*,
+                                    const RE::BSModelDB::DBTraits::ArgsType&, RE::NiPointer<RE::NiNode>&, std::uint32_t&);
+                                static REL::Relocation<Create> create{ ids::CreateModel };
+                                const char* path = slot.part->GetModel();
+                                const auto file = _strnicmp(path, "meshes\\", 7) == 0 ? std::string(path) : std::string("Meshes\\") + path;
+                                RE::BSTSmartPointer<RE::BSResource::Stream> stream;
+                                const auto error = RE::BSResource::GetOrCreateStream(file.c_str(), stream);
                                 RE::NiPointer<RE::NiNode> model;
-                                const auto error = RE::BSModelDB::Demand(slot.part->GetModel(), &model, args);
+                                std::uint32_t type{};
+                                if (error == RE::BSResource::ErrorCode::kNone && stream) create(stream, file.c_str(), RE::BSModelDB::DBTraits::ArgsType{}, model, type);
                                 std::size_t modelShapes{};
                                 if (model) {
                                     RE::BSVisit::TraverseScenegraphGeometries(model.get(), [&](RE::BSGeometry*) {
@@ -3616,10 +3624,10 @@ namespace bridge
                 spdlog::error("AnimationBridge: F4SE task interface is unavailable");
                 return false;
             }
-            // The bridge's AE ids were verified on 1.11.240 only.
+            // The bridge's AE ids were verified on 1.11.240; 1.10.984's functions match them instruction for instruction.
             if (const auto runtime = REX::FModule::GetExecutingModule().GetFileVersion();
-                runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_11_240) {
-                spdlog::warn("AnimationBridge: runtime {} unsupported (1.10.163 and 1.11.240 only); nothing is hooked", runtime.string());
+                runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_10_984 && runtime != F4SE::RUNTIME_1_11_240) {
+                spdlog::warn("AnimationBridge: runtime {} unsupported (1.10.163, 1.10.984 and 1.11.240 only); nothing is hooked", runtime.string());
                 return false;
             }
             LoadCatalogs();

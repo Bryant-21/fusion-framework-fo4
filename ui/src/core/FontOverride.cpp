@@ -20,6 +20,13 @@ namespace fusionui::core::fontoverride {
             return static_cast<std::uint32_t>(static_cast<unsigned char>(s[0])) << 24 | static_cast<std::uint32_t>(static_cast<unsigned char>(s[1])) << 16 |
                    static_cast<std::uint32_t>(static_cast<unsigned char>(s[2])) << 8 | static_cast<unsigned char>(s[3]);
         }
+
+        // A shipped font's file under a value saved before it was renamed (the Cyrillic terminal face took Share Tech
+        // Mono's place and could not keep its Reserved Font Name).
+        std::string_view ShippedFile(std::string_view value) {
+            const auto file = value.substr(kShippedPrefix.size());
+            return file == "ShareTechMono-Regular.ttf" ? "FusionTerminalMono-Regular.ttf" : file;
+        }
     }
 
     std::filesystem::path FontDir(const std::filesystem::path& assetDir) {
@@ -60,7 +67,7 @@ namespace fusionui::core::fontoverride {
 
     std::string Label(std::string_view value) {
         if (value.starts_with(kShippedPrefix))
-            if (const auto shipped = std::ranges::find(kShipped, value.substr(kShippedPrefix.size()), &ShippedFont::file); shipped != kShipped.end())
+            if (const auto shipped = std::ranges::find(kShipped, ShippedFile(value), &ShippedFont::file); shipped != kShipped.end())
                 return std::string(shipped->label);
         return std::string(value);
     }
@@ -134,7 +141,7 @@ namespace fusionui::core::fontoverride {
         std::filesystem::path file;
         if (name.starts_with(kShippedPrefix)) {
             // Only the listed files: the rest of that folder is icons and CJK subsets.
-            const auto shipped = std::ranges::find(kShipped, name.substr(kShippedPrefix.size()), &ShippedFont::file);
+            const auto shipped = std::ranges::find(kShipped, ShippedFile(name), &ShippedFont::file);
             if (shipped == kShipped.end()) return choice;
             file = shippedDir / shipped->file;
         } else {

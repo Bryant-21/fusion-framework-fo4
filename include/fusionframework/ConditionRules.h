@@ -76,6 +76,35 @@ inline float ScalePowerArmorLoss(float loss, const PowerArmorLoss& rule)
     return result > 0 ? result * rule.wearScale : result;
 }
 
+// The piece's condition after a hit the engine would take from `health` to `requested`; `hitLoss` is what the hit costs
+// before the engine caps it at the condition left. A rule that shrinks the capped loss could never reach 0.
+inline float PowerArmorHealth(float health, float requested, float hitLoss, const PowerArmorLoss& rule)
+{
+    return ApplyConditionLoss(health, ScalePowerArmorLoss(std::max(health - requested, hitLoss), rule));
+}
+
+// The engine's fPowerArmorLimb... game settings, at their shipped values.
+struct LimbDamageSettings {
+    float damageFactor{0.25F};
+    float damageBase{};
+    float armorFactor{1.0F};
+    float armorBase{};
+    float reductionExponent{0.5F};
+    float minimumReduction{0.01F};
+    float maximumReduction{0.85F};
+};
+
+// Durability points a hit takes off the armor piece it lands on, by the engine's power armor formula. `damage` is the hit
+// before resistance; `resistance` the piece's rating and matching typed resistances plus the wearer's own.
+inline float LimbArmorDamage(float damage, float resistance, const LimbDamageSettings& settings = {})
+{
+    if (!(resistance > 0)) return damage;
+    const float armor = settings.armorFactor * resistance + settings.armorBase;
+    const float reduction = 1.0F - std::pow((settings.damageFactor * damage + settings.damageBase) / (armor == 0 ? 1.0F : armor),
+        settings.reductionExponent);
+    return damage * (1.0F - std::max(settings.minimumReduction, std::min(reduction, settings.maximumReduction)));
+}
+
 struct EnemyConditionState {
     bool initialized{};
     std::unordered_set<std::uint32_t> protectedObjects;

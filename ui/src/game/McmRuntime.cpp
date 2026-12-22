@@ -187,10 +187,7 @@ namespace fusionui::game::McmRuntime {
                 const auto* file = data ? fusionframework::forms::LoadedFile(plugin) : nullptr;
                 return file && file->compileIndex != 0xFF;
             }
-            std::string Text(std::string_view text) override {
-                const auto found = translations.find(std::string(text));
-                return found == translations.end() ? std::string(text) : found->second;
-            }
+            std::string Text(std::string_view text) override { return Translate(text, translations); }
             std::optional<Json> Read(const Json& source, std::string_view mod, std::string_view id) override {
                 const auto type = source.value("sourceType", "");
                 if (type.starts_with("ModSetting")) {

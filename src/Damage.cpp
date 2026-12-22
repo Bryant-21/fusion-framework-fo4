@@ -148,20 +148,9 @@ bool AddHealthModifier(std::int32_t order, HealthModifier modifier)
     const std::scoped_lock lock(installMutex);
     if (!originalHealth) {
         constexpr auto feature = "health damage";
-        std::uintptr_t site{}, target{};
-        if (REX::FModule::GetExecutingModule().GetFileVersion() == REL::Version(1, 10, 984, 0)) {
-            // NG has no executable here to check against: these offsets come from public PR #9, and nothing is patched
-            // unless every byte of the call and the instructions after it match.
-            constexpr std::array<std::uint8_t, 14> expected{0xE8, 0xB4, 0x50, 0x08, 0x00, 0x48, 0x85, 0xFF, 0x0F, 0x84, 0xD8, 0xFC, 0xFF, 0xFF};
-            const auto base = reinterpret_cast<std::uintptr_t>(::GetModuleHandleW(nullptr));
-            site = base + 0xBC7C17;
-            target = base + 0xC4CCD0;
-            if (!base || !fusionfixes::VerifySite(feature, site, expected)) return false;
-        } else {
-            if (!fusionfixes::VerifiedRuntime(feature)) return false;
-            site = REL::Relocation<std::uintptr_t>{ids::Damage::TaskUnpackFunc}.address() + ids::Damage::DoHitMeCall.offset();
-            target = REL::Relocation<std::uintptr_t>{ids::Damage::DoHitMe}.address();
-        }
+        if (!fusionfixes::VerifiedRuntime(feature)) return false;
+        const auto site = REL::Relocation<std::uintptr_t>{ids::Damage::TaskUnpackFunc}.address() + ids::Damage::DoHitMeCall.offset();
+        const auto target = REL::Relocation<std::uintptr_t>{ids::Damage::DoHitMe}.address();
         if (!fusionfixes::scaleforminit::CallsTarget(reinterpret_cast<const std::uint8_t*>(site), site, target)) {
             spdlog::warn("{} unchanged: the hit task does not call Actor::DoHitMe", feature);
             return false;

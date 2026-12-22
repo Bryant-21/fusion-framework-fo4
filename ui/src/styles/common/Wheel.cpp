@@ -30,14 +30,18 @@ namespace fusionui::styles::menus {
                     static_cast<float>(run.length) * unit, unit, Fade(ink, static_cast<float>(run.alpha) / 255));
         }
 
-        void Condition(float x, float y, float width, const wheel::Slot& slot, ImU32 ink) {
-            if (wheel::Threshold(slot) <= 0 || slot.condition > 1) {
-                frames::Bar(x, y, width, 3, std::min(slot.condition, 1.0F), Fade(ink, slot.condition > 1 ? 0.35F : 1.0F));
-                if (slot.condition > 1) frames::Bar(x, y, width, 3, slot.condition - 1, ink);
+        void Condition(float x, float y, float width, float condition, float threshold, ImU32 ink) {
+            if (threshold <= 0 || condition > 1) {
+                frames::Bar(x, y, width, 3, std::min(condition, 1.0F), Fade(ink, condition > 1 ? 0.35F : 1.0F));
+                if (condition > 1) frames::Bar(x, y, width, 3, condition - 1, ink);
                 return;
             }
             Box(x, y - 1, width, 5, Fade(ink, .15F));
-            wheel::Meter(kit::Canvas(), At(x, y - 1), At(x + width, y + 4), slot, ink, Fade(ink, .4F));
+            styles::ConditionFill(kit::Canvas(), At(x, y - 1), At(x + width, y + 4), condition, threshold, ink, Fade(ink, .4F));
+        }
+
+        void Condition(float x, float y, float width, const wheel::Slot& slot, ImU32 ink) {
+            Condition(x, y, width, slot.condition, wheel::Threshold(slot), ink);
         }
 
         // x, y: its top left.
@@ -86,6 +90,7 @@ namespace fusionui::styles::menus {
                 case rules::Hint::Sort: add(FUSIONUI_PAD_X, "F1", "Sort"); break;
                 }
             }
+            hints.insert(hints.end(), wheel::ExtraHints::current.begin(), wheel::ExtraHints::current.end());
             return hints;
         }
 
@@ -411,7 +416,10 @@ namespace fusionui::styles::menus {
             if (!slot.name.empty()) {
                 Silhouette(slot, kCx, kCy - 14, 64, slotInk);
                 if (slot.leftHand) HandMark(kCx + 44, kCy - 62, 22, slotInk);
-                if (slot.condition >= 0) Condition(kCx - 40, kCy + 34, 80, slot, slotInk);
+                // A pair: the first item's bar above the art, the second's below it.
+                const auto* lower = wheel::LowerOf(model, slot);
+                if (slot.condition >= 0) Condition(kCx - 40, lower ? kCy - 66 : kCy + 34, 80, slot, slotInk);
+                if (lower) Condition(kCx - 40, kCy + 34, 80, lower->condition, lower->threshold, slotInk);
                 const std::string name = wheel::Title(slot);
                 Text(kCx, kCy + kTabOut + 10, 22, name, slotAccent, kit::Align::Center, true, 520);
                 if (!slot.ammo.empty())

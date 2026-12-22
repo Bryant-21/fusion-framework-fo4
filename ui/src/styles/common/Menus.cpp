@@ -54,7 +54,8 @@ namespace fusionui::styles::menus {
         return outcome;
     }
 
-    void PhotoMode(const screens::PhotoModeView& view) {
+    void PhotoMode(const screens::PhotoModeView& view) { menus::PhotoMode(view, screens::PhotoModeKeys{}); }
+    void PhotoMode(const screens::PhotoModeView& view, const screens::PhotoModeKeys& keys) {
         fusionui::styles::PhotoOverlays(view);
         const auto& model = view.model;
         if (!model.visible) return;
@@ -100,8 +101,9 @@ namespace fusionui::styles::menus {
             }
         }
         kit::Canvas()->PopClipRect();
-        const std::array<fo4::Hint, 4> hints{{{FUSIONUI_PAD_A, "Space", view.hints[0].c_str()}, {FUSIONUI_PAD_X, "T", view.hints[1].c_str()},
-            {FUSIONUI_PAD_Y, "R", view.hints[2].c_str()}, {FUSIONUI_PAD_B, "Tab", view.hints[3].c_str()}}};
+        const std::array<fo4::Hint, 4> hints{{{keys.capture.pad, keys.capture.keyboard.c_str(), view.hints[0].c_str()},
+            {keys.togglePanel.pad, keys.togglePanel.keyboard.c_str(), view.hints[1].c_str()},
+            {keys.reset.pad, keys.reset.keyboard.c_str(), view.hints[2].c_str()}, {FUSIONUI_PAD_B, "Tab", view.hints[3].c_str()}}};
         ScreenHints(hints, ink, false);
     }
 }

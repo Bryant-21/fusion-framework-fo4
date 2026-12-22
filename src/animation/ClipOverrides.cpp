@@ -516,7 +516,7 @@ namespace bridge::clips
     {
         static const bool installed = [] {
             if (const auto runtime = REX::FModule::GetExecutingModule().GetFileVersion();
-                runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_11_240) {
+                runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_10_984 && runtime != F4SE::RUNTIME_1_11_240) {
                 spdlog::warn("AnimationBridge: runtime {} unsupported; clip overrides and twins stay off", runtime.string());
                 return false;
             }

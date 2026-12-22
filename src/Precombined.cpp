@@ -2,6 +2,7 @@
 
 #include "fusionframework/PlayerUpdate.h"
 #include "fusionframework/precombined/MeshIndex.h"
+#include "fusionframework/precombined/PreVisRuntime.h"
 
 #include "GameIDs.h"
 #include "PrecombinedInternal.h"
@@ -11,6 +12,11 @@
 
 #include <unordered_map>
 #include <unordered_set>
+
+extern "C" __declspec(dllexport) const fusionframework::precombined::previs::Service* FusionFramework_GetPreVisV1()
+{
+    return fusionframework::precombined::previs::runtime::Install();
+}
 
 namespace fusionframework::precombined {
 namespace {
@@ -150,6 +156,7 @@ constexpr std::uint32_t kRecord = 'PCHD';
 
 struct Entry {
     std::string owner;
+    bool revealed = false;
     // Found once a session: the same physics file gives the same triangles whenever the cell comes back.
     std::optional<std::vector<std::uint32_t>> keys;
     // Its collision was a body of its own, let through for the roots below.
@@ -227,8 +234,14 @@ void ReleaseCollision(RE::TESFormID id, Entry& entry, const RE::TESObjectCELL* c
     }
 }
 
+void CloseView(RE::TESFormID id, Entry& entry)
+{
+    if (std::exchange(entry.revealed, false)) previs::runtime::Set(&hidden, id, nullptr, 0);
+}
+
 void Unhide(RE::TESFormID id, Entry& entry)
 {
+    CloseView(id, entry);
     auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
     const auto* cell = ref ? ref->GetParentCell() : nullptr;
     if (cell && Roots(*cell) == entry.roots) Show(entry.edits);
@@ -247,8 +260,20 @@ void Upkeep()
     for (auto& [id, entry] : hidden) {
         auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
         auto* cell = ref ? ref->GetParentCell() : nullptr;
-        if (!cell || !cell->IsAttached() || !ref->GetObjectReference()) continue;
+        if (!cell || !cell->IsAttached() || !ref->GetObjectReference()) {
+            CloseView(id, entry);
+            continue;
+        }
         if (cell->loadedData && cell->loadedData->combinedObjectsAttached.load_unchecked()) HoldCollision(*ref, *cell, entry);
+        auto roots = Roots(*cell);
+        if (roots != entry.roots) {
+            CloseView(id, entry);
+            if (!Ready(*cell)) continue;
+            entry.edits.clear();
+            entry.roots = std::move(roots);
+            entry.search.emplace(*cell, PlaceOf(*ref), Look{BoundsOf(*ref), {}, false, true});
+            continue;
+        }
         if (entry.search) {
             if (!entry.search->Done()) continue;
             entry.edits = entry.search->Take();
@@ -256,12 +281,11 @@ void Upkeep()
             Hide(entry.edits);
             spdlog::info("precombined: {:08X}: {} drawn copies hidden", id, entry.edits.size());
             if (entry.edits.empty()) spdlog::warn("precombined: {:08X}: its drawn copy was not found in the cell's meshes; it stays in sight", id);
-            continue;
         }
-        if (auto roots = Roots(*cell); roots != entry.roots && Ready(*cell)) {
-            entry.edits.clear();
-            entry.roots = std::move(roots);
-            entry.search.emplace(*cell, PlaceOf(*ref), Look{BoundsOf(*ref), {}, false, true});
+        if (!entry.revealed && !entry.edits.empty()) {
+            if (const auto hole = previs::Opening::ForRemoval(PlaceOf(*ref), BoundsOf(*ref)))
+                previs::runtime::Set(&hidden, id, &*hole, 1);
+            entry.revealed = true;
         }
     }
 }
@@ -387,6 +411,20 @@ bool SetBodyPassable(const RE::TESObjectCELL& cell, const Place& place, const Aa
 }
 
 namespace internal {
+bool RestoreOwned(std::uint32_t ref, const char* owner)
+{
+    auto it = hidden.find(ref);
+    if (!owner || it == hidden.end() || it->second.owner != owner) return false;
+    Show(ref);
+    return true;
+}
+
+void InstallVisibility()
+{
+    // Older Destructible World DLLs own these hooks. Newer ones acquire the shared service at data ready.
+    if (!::GetModuleHandleW(L"B21_DestructibleWorld.dll")) FusionFramework_GetPreVisV1();
+}
+
 void Wake()
 {
     if (std::exchange(awake, true)) return;

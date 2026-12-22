@@ -16,6 +16,7 @@ bool Combined(const RE::TESObjectREFR& ref);
 // lets everything through at once; its drawn copy goes a few frames later, once the meshes are read back. Kept in the
 // FusionFramework co-save and done again whenever its cell loads, for as long as `owner` (a plugin file name, such as
 // "B21_Vehicles.esp") is in the load order. False, with nothing changed, when its share of the cell's collision is not found.
+// For broad objects, camera visibility through the opening follows the drawn copy's removal and restoration.
 bool Hide(RE::TESObjectREFR& ref, std::string_view owner);
 // Undoes Hide.
 void Show(RE::TESFormID ref);

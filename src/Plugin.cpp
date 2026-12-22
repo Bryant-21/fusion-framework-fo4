@@ -21,6 +21,7 @@
 #include "fixes/LegacyLoadDoors.h"
 #include "fixes/RaceSwitchTints.h"
 #include "fixes/LegacyForceGreet.h"
+#include "fixes/LegacyTerminals.h"
 #include "fixes/LegacyTravelArrival.h"
 #include "fixes/CombatAttackLocationFix.h"
 #include "fixes/ContactSearch.h"
@@ -39,15 +40,22 @@
 #include "fixes/PrecombineIndex.h"
 #include "fixes/ScaleformFastStrings.h"
 #include "fixes/ScaleformFirstInit.h"
+#include "fixes/MenuWaitsForRenderer.h"
 #include "fixes/StoryConditionScope.h"
 #include "fixes/StreamerAtomicSignal.h"
 #include "fixes/StreamerColdList.h"
 #include "fixes/StreamerSlots.h"
+#include "fixes/WetnessMaterialFlag.h"
 #include "modelswap/ModelSwap.h"
 #include "loadscreens/LoadScreens.h"
+#include "sky/Clouds.h"
 #include "music/BattleMusic.h"
 #include "terrain/DenseLand.h"
 #include "origins/Origins.h"
+#include "reputation/Registry.h"
+#include "LegacyMods.h"
+#include "powerarmor/Storage.h"
+#include "stash/Stash.h"
 #include "WorkshopJournal.h"
 #include "WorkshopSession.h"
 #include "WorkshopLayers.h"
@@ -86,6 +94,15 @@ void Init();
 
 namespace fusionframework::saverefusal {
 void Install();
+}
+
+namespace fusionframework::worldlimits {
+void Install();
+void Apply();
+}
+
+namespace fusionframework::talkdistance {
+void Apply();
 }
 
 namespace fusionframework::condition {
@@ -129,6 +146,7 @@ void Save(const F4SE::SerializationInterface* serial)
     fusionframework::workshop::layers::Save(serial);
     progression.save(serial);
     origins.save(serial);
+    fusionframework::reputation::registry::Save(serial);
 }
 
 void Revert(const F4SE::SerializationInterface*)
@@ -141,6 +159,7 @@ void Revert(const F4SE::SerializationInterface*)
     fusionframework::workshop::layers::Revert();
     progression.revert();
     origins.revert();
+    fusionframework::reputation::registry::Revert();
 }
 
 void Load(const F4SE::SerializationInterface* serial)
@@ -154,7 +173,8 @@ void Load(const F4SE::SerializationInterface* serial)
             !fusionframework::lefthand::Load(serial, type, version, length) &&
             !fusionframework::precombined::internal::Load(serial, type, version, length) &&
             !fusionframework::workshop::layers::Load(serial, type, version, length) &&
-            !origins.load(serial, type, version, length))
+            !origins.load(serial, type, version, length) &&
+            !fusionframework::reputation::registry::Load(serial, type, version, length))
             progression.load(serial, type, version, length);
 }
 
@@ -182,6 +202,7 @@ void InstallSwitchedFixes()
 {
     const auto toml = fusionframework::config::LoadPluginToml("FusionFramework");
     fixes = fusionfixes::ReadSettings(toml);
+    fusionframework::precombined::internal::devObjectTables = toml.GetBool("Precombines", "bDevObjectTables", false);
     fusionfixes::slots::Install(fixes.streamerTombstoneRebuild);
     fusionfixes::coldlist::Install(fixes.streamerColdListFix);
     fusionfixes::atomicsignal::Install(fixes.streamerAtomicSignal);
@@ -189,17 +210,27 @@ void InstallSwitchedFixes()
     fusionfixes::faststrings::Install(fixes.scaleformFastStrings);
     fusionfixes::havokworkers::Install(fixes.havokWorkers);
     if (fixes.jointAngleWrap) fusionfixes::anglewrap::Install();
+    if (fixes.wetnessMaterialFlag) fusionfixes::wetnessflag::Install();
     fusionframework::archives::Install(fusionframework::archives::ReadSettings(toml));
     // The engine registers every plugin's CDX during data init, long before kGameDataReady.
     fusionfixes::precombineindex::Install(fixes.precombineOverflowIndex);
     // The first Main::Swap runs before kGameDataReady.
     if (fixes.scaleformFirstInit) fusionfixes::scaleforminit::Install();
+    if (fixes.menuWaitsForRenderer) fusionfixes::menuwaitsforrenderer::Install();
 }
 
 void OnMessage(F4SE::MessagingInterface::Message* message)
 {
     switch (message->type) {
+    case F4SE::MessagingInterface::kPostLoad:
+        // Plugins loaded ahead of Framework can request terrain edits at game data ready.
+        fusionframework::worldlimits::Install();
+        fusionframework::legacy::DetectDlls();
+        fusionframework::stash::OnPostLoad();
+        fusionframework::powerarmor::storage::ProvideFusionPapyrus();
+        break;
     case F4SE::MessagingInterface::kGameDataReady:
+        fusionframework::precombined::internal::InstallVisibility();
         fusionframework::translations::Load("FusionFramework");
         if (fixes.combatAttackLocation) fusionfixes::attacklocation::Install();
         if (fixes.interiorCoordinateLimit) fusionfixes::interiorlimit::Install();
@@ -225,11 +256,13 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionfixes::legacytravel::Install();
         fusionfixes::legacyforcegreet::Install();
         fusionfixes::legacyloaddoors::Install();
+        fusionfixes::legacyterminals::Install();
         fusionfixes::legacycellnames::Install();
         fusionfixes::raceswitchtints::Install();
         if (fixes.closestLocAlias) fusionfixes::closestlocalias::Install();
         if (fixes.contactSearch || !fusionfixes::contactsearch::RequiredBy().empty()) fusionfixes::contactsearch::Install();
         fusionframework::saverefusal::Install();
+        fusionframework::worldlimits::Apply();
         fusionframework::alternatestart::CheckSelection();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::alternatestart::InstallIntroRoute();
@@ -239,14 +272,20 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
             fusionframework::battlemusic::Install();
         if (fusionframework::FrameworkToml().Load().GetBool("LoadScreens", "bEnabled", true))
             fusionframework::loadscreens::Install();
+        if (fusionframework::FrameworkToml().Load().GetBool("Clouds", "bEnabled", true))
+            fusionframework::clouds::Install();
         if (fusionframework::FrameworkToml().Load().GetBool("ModelSwaps", "bEnabled", true))
             fusionframework::modelswap::Install();
         fusionframework::denseland::Install();
         fusionframework::vendors::quicktrade::Install();
         fusionframework::origins::Install();
+        fusionframework::reputation::registry::Install();
+        fusionframework::stash::Install();
+        fusionframework::powerarmor::storage::Install();
         // Reads the RepairKits files now, so their mistakes reach the log without a condition mod.
         fusionframework::condition::RepairKits();
         fusionframework::itemrender::Install();
+        fusionframework::talkdistance::Apply();
         break;
     case F4SE::MessagingInterface::kNewGame:
         fusionfixes::streaming::Reset();
@@ -257,11 +296,13 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::pipboy::AfterLoad();
         fusionframework::perksystem::Refresh();
         fusionframework::networks::OnGameLoaded();
+        fusionframework::powerarmor::storage::OnGameLoaded();
         fusionframework::condition::InvalidateSelections();
         fusionframework::condition::Revert();
         fusionframework::condition::AfterLoad();
         origins.revert();
         fusionframework::origins::OnGameLoaded();
+        fusionframework::reputation::registry::Refresh();
         fusionframework::lefthand::Reset();
         fusionframework::workshop::journal::Revert();
         fusionframework::workshop::session::Revert();
@@ -274,6 +315,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         fusionframework::pipboy::BeforeLoad();
         fusionframework::condition::InvalidateSelections();
         fusionframework::condition::BeforeLoad();
+        fusionframework::reputation::registry::BeforeLoad();
         fusionframework::lefthand::Reset();
         fusionframework::workshop::journal::Revert();
         fusionframework::workshop::session::Revert();
@@ -294,11 +336,15 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         ShowSettingsProblems();
         if (message->data) fusionframework::pipboy::AfterLoad();
         if (message->data) fusionframework::modelswap::OnGameLoaded();
-        if (message->data) fusionframework::networks::OnGameLoaded();
+        if (message->data) {
+            fusionframework::networks::OnGameLoaded();
+            fusionframework::powerarmor::storage::OnGameLoaded();
+        }
         fusionframework::perksystem::Refresh();
         fusionframework::condition::InvalidateSelections();
         if (message->data) fusionframework::condition::AfterLoad();
         if (message->data) fusionframework::origins::OnGameLoaded();
+        if (message->data) fusionframework::reputation::registry::Refresh();
         break;
     default:
         break;
@@ -309,16 +355,19 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
 }
 }
 
-extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Release()
+extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Release3()
 {
     return fusionframework::require::kFramework.version;
 }
 
-// Plugins built on 1.x headers refuse another major version, and 2.0.0 took nothing away from them: for them this DLL stays the
-// newest 1.x. Drop it with the first release that breaks them.
+extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Release()
+{
+    return fusionframework::require::kFrameworkOlderLines[1].version;
+}
+
 extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Version()
 {
-    return FUSION_PACK_VERSION(1, 99, 0);
+    return fusionframework::require::kFrameworkOlderLines[0].version;
 }
 
 // The pre-NG F4SE on 1.10.163 reads only this classic export; NG/AE F4SE read F4SEPlugin_Version.
@@ -349,6 +398,10 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
     }
     if (!fusionframework::alternatestart::RegisterPapyrus()) spdlog::error("alternate start Papyrus registration failed");
     if (!fusionframework::travel::RegisterPapyrus()) spdlog::error("travel Papyrus registration failed");
+    if (!fusionframework::powerarmor::storage::RegisterPapyrus()) spdlog::error("power armor Papyrus registration failed");
+    // Registered at load: the Papyrus interface queues the callback until the VM exists.
+    if (const auto* papyrus = F4SE::GetPapyrusInterface(); !papyrus || !papyrus->Register(fusionframework::reputation::registry::RegisterNatives))
+        spdlog::error("reputation Papyrus registration failed");
     fusionframework::tes::Init();
     if (auto* messaging = F4SE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage))
         spdlog::error("FusionFramework: F4SE messaging listener failed; no Fusion UI window will open");

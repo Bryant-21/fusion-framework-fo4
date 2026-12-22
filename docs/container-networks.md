@@ -1,7 +1,7 @@
 # Container networks
 
 A container network links containers so they all show one inventory: put an item in one member and it is in every
-member. B21_Stash's stash, scrapbox and ammo box are three networks. API: `include/fusionframework/ContainerNetworks.h`.
+member. The framework's shared stash, scrapbox and ammo box (moved in from B21_Stash) are three networks. API: `include/fusionframework/ContainerNetworks.h`.
 
 ## How it works
 

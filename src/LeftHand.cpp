@@ -5,8 +5,11 @@
 #include "fusionframework/LeftHandRules.h"
 
 #include "GameIDs.h"
+#include "LeftAttackStub.h"
 #include "Ordered.h"
 #include "fusionframework/InputHandlers.h"
+#include "fusionframework/Translations.h"
+#include "fusionui/Keybindings.h"
 #include "fusionui/fo4/MenuRefs.h"
 
 #include <Windows.h>
@@ -20,6 +23,7 @@
 
 namespace fusionframework::lefthand {
 void RegisterOffhandHud();
+void RegisterHotkeys();
 void PressPipboyOffhand();
 // OffhandHud.cpp: `stackID` is the selected row's stack.
 void Designate(const RE::TESForm* item, std::uint32_t stackID);
@@ -63,10 +67,12 @@ struct OffhandCopy {
 std::mutex copyLock;
 OffhandCopy offhandCopy;
 thread_local std::uint32_t firingIndex{};
-std::mutex keysLock;
-std::vector<std::uint32_t> keys;
-std::atomic<bool> notices{ true };
+// The hotkeys' defaults: the first key a mod names, and the pad button a mod last chose.
+std::atomic<std::uint32_t> defaultKey{};
 std::atomic<PadButton> padButton{ PadButton{ static_cast<std::uint32_t>(RE::BS_BUTTON_CODE::kLShoulder) } };
+std::atomic<bool> notices{ true };
+constexpr const char* kProvider = "FusionFramework";
+constexpr int kViewKey = 271;  // Hotkey code
 // The game saves no left hand: a weapon worn there loads into the right hand. The offhand goes in the co-save and back
 // into the left hand once the loaded game settles.
 constexpr std::uint32_t kSaveTag = 'LHND', kSaveVersion = 1;
@@ -343,9 +349,14 @@ public:
     {
         const auto* button = event && event->eventType == RE::INPUT_EVENT_TYPE::kButton ? event->As<RE::ButtonEvent>() : nullptr;
         static const RE::BSFixedString pipboy("PipboyMenu");
-        if (!button || event->device != RE::INPUT_DEVICE::kKeyboard || !fusionui::fo4::menurefs::IsOpen(pipboy)) return false;
-        std::scoped_lock guard(keysLock);
-        return std::ranges::find(keys, static_cast<std::uint32_t>(button->GetBSButtonCode())) != keys.end();
+        if (!button) return false;
+        RegisterHotkeys();
+        if (!fusionui::fo4::menurefs::IsOpen(pipboy)) return false;
+        const auto code = static_cast<int>(button->idCode);
+        const auto [key, modifiers] = fusionui::keys::CurrentHotkey(kProvider, "OffhandKey");
+        const auto held = [](int vk) { return (::GetAsyncKeyState(vk) & 0x8000) != 0; };
+        return key && key == (event->device == RE::INPUT_DEVICE::kKeyboard ? code : event->device == RE::INPUT_DEVICE::kMouse ? 256 + code : 0) &&
+               modifiers == ((held(VK_SHIFT) ? 1 : 0) | (held(VK_CONTROL) ? 2 : 0) | (held(VK_MENU) ? 4 : 0));
     }
 
     void OnButtonEvent(const RE::ButtonEvent* event) override
@@ -355,6 +366,13 @@ public:
     }
 };
 KeyUser keyUser;
+
+void ListenForKeys()
+{
+    // Callers run at kGameDataReady, on a loader thread while the title menu walks the handlers.
+    static std::once_flag once;
+    std::call_once(once, [] { input::Register(&keyUser); });
+}
 
 std::string_view Name(const RE::TESForm& item)
 {
@@ -684,24 +702,27 @@ void SetFiringIndex(std::uint32_t index) { firingIndex = index; }
 std::uint32_t FiringIndex() { return firingIndex; }
 
 namespace {
-using AttackFn = void (*)(void*, const RE::ButtonEvent*);
-AttackFn originalLeftAttack{};
 detail::Ordered<AttackHandler> attackHandlers;
 
-void LeftAttack(void* handler, const RE::ButtonEvent* event)
+bool AttackConsumed(void*, const RE::ButtonEvent* event)
 {
     bool handled{};
     attackHandlers.ForEach([&](AttackHandler attack) { handled = handled || attack(event); });
-    if (!handled) originalLeftAttack(handler, event);
+    return handled;
 }
 }  // namespace
 
 bool AddAttackHandler(int order, AttackHandler handler)
 {
     if (!handler) return false;
-    static const bool installed = hooks::Install(
-        { ids::LeftHand::HandleLeftAttack, reinterpret_cast<void*>(&LeftAttack), reinterpret_cast<void**>(&originalLeftAttack) },
-        "left attack");
+    static const bool installed = [] {
+        static REL::Trampoline trampoline{ "FusionFramework_LeftAttack" };
+        const auto code = PassThroughStub(reinterpret_cast<std::uintptr_t>(&AttackConsumed));
+        trampoline.create(code.size());
+        auto* stub = static_cast<std::uint8_t*>(trampoline.allocate(code.size()));
+        std::memcpy(stub, code.data(), code.size());
+        return hooks::Install({ ids::LeftHand::HandleLeftAttack, stub, reinterpret_cast<void**>(stub + kOriginalSlot) }, "left attack");
+    }();
     if (!installed) return false;
     attackHandlers.Add(order, handler);
     return true;
@@ -717,11 +738,9 @@ void AddRule(const Rule& rule)
 void AddKey(std::uint32_t virtualKey)
 {
     if (!virtualKey) return;
-    std::scoped_lock guard(keysLock);
-    if (std::ranges::find(keys, virtualKey) != keys.end()) return;
-    // Callers run at kGameDataReady, on a loader thread while the title menu walks the handlers.
-    if (keys.empty()) input::Register(&keyUser);
-    keys.push_back(virtualKey);
+    std::uint32_t none{};
+    defaultKey.compare_exchange_strong(none, virtualKey);
+    ListenForKeys();
 }
 
 void SetPadButton(PadButton button)
@@ -736,7 +755,29 @@ void SetNotices(bool on)
 
 PadButton ChosenPadButton()
 {
-    return padButton;
+    RegisterHotkeys();
+    const auto [key, modifiers] = fusionui::keys::CurrentHotkey(kProvider, "OffhandPad");
+    const int first = fusionui::keys::HeldPadButton(modifiers);
+    // The Pip-Boy's hints know View chords only.
+    if (first && first != kViewKey) return {};
+    return { fusionui::keys::GamepadButtonCode(key), first != 0 };
+}
+
+// After every mod at kGameDataReady named its key and button, so they are the defaults; the player's choice wins.
+void RegisterHotkeys()
+{
+    static std::once_flag once;
+    std::call_once(once, [] {
+        const auto pad = padButton.load();
+        const int padKey = fusionui::keys::FromGamepadMask(pad.button);
+        const int padModifiers = pad.view ? fusionui::keys::PadHeld(kViewKey) : 0;
+        const auto describe = [](fusionui::keys::Binding& binding) {
+            binding.contexts = { "Pip-Boy" };
+            binding.conditions = translations::Text("Makes the selected Pip-Boy item your offhand. On LB, View stands in where the page uses LB.");
+        };
+        fusionui::keys::RegisterHandledHotkey(kProvider, "Fusion Framework", { "OffhandKey", "Set Offhand", static_cast<int>(defaultKey.load()) }, describe);
+        fusionui::keys::RegisterHandledHotkey(kProvider, "Fusion Framework", { "OffhandPad", "Set Offhand (controller)", padKey, padModifiers }, describe);
+    });
 }
 
 void Toggle()
@@ -762,6 +803,7 @@ void AddOffhandRule(const OffhandRule& rule)
     if (!rule.takes) return;
     offhandRules.push_back(rule);
     if (offhandRules.size() == 1) RegisterOffhandHud();
+    ListenForKeys();
 }
 
 bool Takes(const RE::TESForm* item)
@@ -816,15 +858,17 @@ void Designate(const RE::TESForm* item, std::uint32_t stackID)
 
 std::string KeyCap()
 {
-    char name[32]{};
-    const auto scan = MapVirtualKeyA(Key(), MAPVK_VK_TO_VSC);
-    return scan && GetKeyNameTextA(static_cast<LONG>(scan << 16), name, sizeof(name)) ? name : "the left-hand key";
+    const auto [key, modifiers] = fusionui::keys::CurrentHotkey(kProvider, "OffhandKey");
+    fusionui::keys::Binding binding{};
+    binding.key = fusionui::keys::FromKeyCode(key);
+    binding.modifiers = modifiers;
+    return key > 0 && key < 266 ? fusionui::keys::ChordName(binding) : "the left-hand key";
 }
 
 std::uint32_t Key()
 {
-    std::scoped_lock guard(keysLock);
-    return keys.empty() ? 0 : keys.front();
+    const int key = fusionui::keys::CurrentHotkey(kProvider, "OffhandKey").first;
+    return key > 0 && key < 256 ? static_cast<std::uint32_t>(key) : 0;
 }
 
 namespace {

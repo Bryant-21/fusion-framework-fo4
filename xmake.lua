@@ -147,10 +147,12 @@ target("FusionFramework")
         path.join(fusionframework_root, "src/archives/*.cpp"), path.join(fusionframework_root, "src/tes/*.cpp"),
         path.join(fusionframework_root, "src/animation/*.cpp"), path.join(fusionframework_root, "src/music/*.cpp"),
         path.join(fusionframework_root, "src/modelswap/*.cpp"), path.join(fusionframework_root, "src/loadscreens/*.cpp"),
-        path.join(fusionframework_root, "src/terrain/*.cpp"),
-        path.join(fusionframework_root, "src/origins/*.cpp"))
+        path.join(fusionframework_root, "src/terrain/*.cpp"), path.join(fusionframework_root, "src/sky/*.cpp"),
+        path.join(fusionframework_root, "src/origins/*.cpp"), path.join(fusionframework_root, "src/reputation/*.cpp"),
+        path.join(fusionframework_root, "src/stash/*.cpp"), path.join(fusionframework_root, "src/powerarmor/*.cpp"))
     add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"),
-        path.join(fusionframework_root, "src/consumer/Task.cpp"), path.join(fusionframework_root, "src/consumer/ActorValues.cpp"))
+        path.join(fusionframework_root, "src/consumer/Task.cpp"), path.join(fusionframework_root, "src/consumer/ActorValues.cpp"),
+        path.join(fusionframework_root, "src/consumer/PapyrusCompat.cpp"))
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
     add_deps("fusion-framework-minhook")
     add_packages("toml11", "nlohmann_json", "imgui", "stb", "libdeflate")
@@ -163,6 +165,8 @@ target("FusionFramework")
         path.join(fusionui_root, "assets/fonts/*.txt"), { prefixdir = "F4SE/Plugins/FusionUI/fonts" })
     add_installfiles(path.join(fusionui_root, "assets/translations/FusionFramework_*.txt"), { prefixdir = "F4SE/Plugins" })
     add_installfiles(path.join(fusionframework_root, "FusionFramework.toml"), { prefixdir = "F4SE/Plugins" })
+    add_installfiles(path.join(fusionframework_root, "assets/stash/Fallout4.esm.json"), { prefixdir = "F4SE/Plugins/FusionFramework/Stash" })
+    add_installfiles(path.join(fusionframework_root, "assets/origins/FusionFramework.esl.json"), { prefixdir = "F4SE/Plugins/FusionFramework/Origins" })
     for _, pack in ipairs({"fusion", "fo76", "fo4", "skyrim", "starfield", "fo3", "fnv", "map"}) do
         add_installfiles(path.join(fusionui_root, "assets/icons/" .. pack .. ".json"), path.join(fusionui_root, "assets/icons/" .. pack .. ".dds"),
             { prefixdir = "F4SE/Plugins/FusionUI/icons" })

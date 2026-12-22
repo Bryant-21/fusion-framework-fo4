@@ -1,4 +1,5 @@
 #include "fusionframework/Game.h"
+#include "fusionframework/PapyrusCompat.h"
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Config.h"
 #include "fusionframework/Hooks.h"

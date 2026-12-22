@@ -126,16 +126,19 @@ namespace fusionui::screens {
         return fusionui::fo76::Keypad(model);
     }
 
-    void PhotoMode(const PhotoModeView& view) {
-        if (NativeGameStyle()) return styles::menus::PhotoMode(view);
+    void PhotoMode(const PhotoModeView& view) { PhotoMode(view, fusionui::screens::PhotoModeKeys{}); }
+    void PhotoMode(const PhotoModeView& view, const PhotoModeKeys& keys) {
+        if (NativeGameStyle()) return styles::menus::PhotoMode(view, keys);
         Fallback("Photo mode");
-        fusionui::fo76::PhotoMode(view);
+        fusionui::fo76::PhotoMode(view, keys);
     }
 
-    ModalResult Quantity(const QuantityModal& modal, core::inventory::Quantity& quantity, const fo4::Nav& nav) {
-        if (NativeGameStyle()) return styles::inventory::Quantity(modal, quantity, nav);
+    ModalResult Quantity(const QuantityModal& modal, core::inventory::Quantity& quantity, const fo4::Nav& nav) { return Quantity(modal, quantity, nav, {}); }
+
+    ModalResult Quantity(const QuantityModal& modal, core::inventory::Quantity& quantity, const fo4::Nav& nav, const QuantityTotal& total) {
+        if (NativeGameStyle()) return styles::inventory::Quantity(modal, quantity, nav, total);
         Fallback("Modals");
-        return fusionui::fo76::Quantity(modal, quantity, nav);
+        return fusionui::fo76::Quantity(modal, quantity, nav, total);
     }
 
     int Confirm(const ConfirmModal& modal, int& selected, const fo4::Nav& nav) {
@@ -229,6 +232,16 @@ namespace fusionui::screens::wheel {
     void Draw(const Model& model, float alpha, const Thresholds& thresholds) {
         const MeterScope scope(model, thresholds);
         Draw(model, alpha);
+    }
+
+    void Draw(const Model& model, float alpha, const Thresholds& thresholds, std::span<const fo4::Hint> extra) {
+        const ExtraHints hints(extra);
+        Draw(model, alpha, thresholds);
+    }
+
+    void Draw(const Model& model, float alpha, const Thresholds& thresholds, std::span<const fo4::Hint> extra, const LowerMeters& lower) {
+        const LowerScope scope(lower);
+        Draw(model, alpha, thresholds, extra);
     }
 
     core::wheel::Facts FactsOf(const Model& model) {

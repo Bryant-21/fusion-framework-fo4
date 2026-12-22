@@ -44,7 +44,7 @@ inline Action Collapse(const Action& changes)
     return result;
 }
 
-enum class Step : std::uint8_t { Move, Scrap, Place };
+enum class Step : std::uint8_t { Move, Scrap, Place, WorldScrap };
 struct Op {
     Step step{};
     std::uint32_t ref{};  // Move, Scrap; for Place, the ref the new object stands in for
@@ -63,6 +63,7 @@ inline Plan UndoPlan(const Action& action)
     Plan plan;
     for (auto change = action.rbegin(); change != action.rend(); ++change) {
         switch (change->kind) {
+        case Kind::WorldScrap: plan.ops.push_back({Step::WorldScrap, change->ref}); break;
         case Kind::Placed: plan.ops.push_back({Step::Scrap, change->ref, change->object, {}}); break;
         case Kind::Moved: plan.ops.push_back({Step::Move, change->ref, change->object, change->before}); break;
         case Kind::Removed:
@@ -79,6 +80,7 @@ inline Plan RedoPlan(const Action& action)
     Plan plan;
     for (const auto& change : action) {
         switch (change.kind) {
+        case Kind::WorldScrap: plan.ops.push_back({Step::WorldScrap, change.ref}); break;
         case Kind::Placed:
             if (change.wire) ++plan.lostWires;
             else plan.ops.push_back({Step::Place, change.ref, change.object, change.after});

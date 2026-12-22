@@ -30,12 +30,13 @@ constexpr bool SpellsSplitMouse(bool bareRightHand, bool leftSpell, bool rightSp
 // The attack event a mouse button's press goes on as while `SpellsSplitMouse`. The left button (0) is the left
 // hand's and the right button (1) the right hand's. This is B21_DualWield's rule for two guns, and for a spell in the
 // right hand alone, so a right click casts instead of punching. The engine has it the other way round, with the right
-// hand on the left button. Empty means the button is not a mouse attack button and the event stays as it is. A
-// controller's triggers already sit on the hands' own sides.
-constexpr std::string_view MouseAttack(std::int32_t button, std::string_view event)
+// hand on the left button, and `swapped` ([Controls] bSwapMouseButtons) keeps that. Empty means the button is not a
+// mouse attack button and the event stays as it is. A controller's triggers already sit on the hands' own sides.
+constexpr std::string_view MouseAttack(std::int32_t button, std::string_view event, bool swapped = false)
 {
     if (event != "PrimaryAttack" && event != "SecondaryAttack") return {};
-    return button == 0 ? "SecondaryAttack" : button == 1 ? "PrimaryAttack" : std::string_view{};
+    if (button != 0 && button != 1) return {};
+    return (button == 0) != swapped ? "SecondaryAttack" : "PrimaryAttack";
 }
 
 }  // namespace fusionframework::tes::rules

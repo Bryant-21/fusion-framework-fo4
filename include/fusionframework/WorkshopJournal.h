@@ -14,7 +14,30 @@ struct Transform {
     bool operator==(const Transform&) const = default;
 };
 
-enum class Kind : std::uint8_t { Placed, Moved, Removed };
+enum class Kind : std::uint8_t { Placed, Moved, Removed, WorldScrap };
+
+// FusionFramework_GetWorldScrapV1. World objects keep their reference and never go through paid placement.
+struct WorldScrap {
+    using Replay = bool (*)(std::uint32_t ref, bool undo);
+    bool (*record)(std::uint32_t workshop, std::uint32_t ref, Replay replay);
+    bool (*restore)(std::uint32_t ref, const char* owner);
+};
+
+// FusionFramework_GetWorkshopSceneryV1, game thread only. HUD owns the control while leased.
+// A press carries the displayed ID back to the picker, which checks the current hit before confirming.
+struct Scenery {
+    std::uint32_t ref{};
+    void (*confirm)(std::uint32_t){};
+    bool leased{};
+    char label[128]{};
+
+    bool Request(std::uint32_t shown) const
+    {
+        if (!shown || shown != ref || !confirm) return false;
+        confirm(shown);
+        return true;
+    }
+};
 
 struct Change {
     Kind kind{};

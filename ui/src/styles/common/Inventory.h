@@ -21,7 +21,7 @@ namespace fusionui::styles::inventory {
     void WorkbenchItems(const view::WorkbenchList&);
     view::PipBoyResult InventoryList(const view::PipBoyView&, const view::Nav&);
     view::ModalResult PipBoyQuantity(std::string_view, core::inventory::Quantity&, const view::Nav&, ImU32 tint);
-    view::ModalResult Quantity(const view::QuantityModal&, core::inventory::Quantity&, const view::Nav&);
+    view::ModalResult Quantity(const view::QuantityModal&, core::inventory::Quantity&, const view::Nav&, const view::QuantityTotal&);
     int Confirm(const view::ConfirmModal&, int& selected, const view::Nav&);
     view::RepairPress ConfirmPanel(const view::RepairModal&, int& selected, const view::Nav&, float threshold);
 }

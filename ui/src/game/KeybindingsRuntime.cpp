@@ -217,6 +217,7 @@ namespace fusionui::game::KeybindingsRuntime {
     keys::Editing Edit() { return client.Edit(); }
     void OnButton(const RE::ButtonEvent& event) {
         const bool down=event.value>0;
+        if (event.device==RE::INPUT_DEVICE::kGamepad) keys::NotePadButton(keys::FromGamepadMask(static_cast<unsigned>(event.idCode)),down);
         // A release still passes, so a press made before a FusionUI modal opened gets its release.
         if (down && Host::Get().WantsGameState()) return;
         if (!(down && event.heldDownSecs==0) && !(event.value==0 && event.heldDownSecs>0)) return;
@@ -233,8 +234,10 @@ namespace fusionui::game::KeybindingsRuntime {
         const int modifiers=(held(VK_SHIFT) ? 1 : 0)|(held(VK_CONTROL) ? 2 : 0)|(held(VK_MENU) ? 4 : 0);
         McmRuntime::OnKey(code,modifiers,down,event.heldDownSecs);
         if (!down) return;
+        // A controller chord: the gamepad button held before this one.
+        const keys::Chord pressed{code,code>=266 ? keys::HeldModifiersBut(code) : modifiers};
         std::scoped_lock lock(hotkeyMutex);
-        for (const auto& own : hotkeys) if (own.pressed && own.chord.key && own.chord==keys::Chord{code,modifiers})
+        for (const auto& own : hotkeys) if (own.pressed && own.chord.key && own.chord==pressed)
             QueueGameTask([pressed=own.pressed] { if (McmRuntime::HotkeysAllowed()) pressed(); });
     }
     void Start() {

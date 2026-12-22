@@ -3,6 +3,7 @@
 #include <spdlog/spdlog.h>
 #include "fusionframework/InputHandlers.h"
 #include "fusionframework/LeftHand.h"
+#include "fusionui/Keybindings.h"
 #include "fusionui/fo4/MenuRefs.h"
 
 #include <array>
@@ -39,11 +40,13 @@ constexpr auto kView = static_cast<std::uint32_t>(RE::BS_BUTTON_CODE::kBack), kL
                kRB = static_cast<std::uint32_t>(RE::BS_BUTTON_CODE::kRShoulder), kA = static_cast<std::uint32_t>(RE::BS_BUTTON_CODE::kAButton);
 
 // BSButtonHint looks a button's name up for its letter in the controller font and shows any other text as it is, so a
-// chord is written as its two letters.
-std::pair<const char*, const char*> Glyphs(PadButton pad)
+// chord is written as its two letters (known for View + LB, RB and A; any other chord shows its second button).
+std::pair<std::string, std::string> Glyphs(PadButton pad)
 {
-    if (!pad.view) return pad.button == kLB ? std::pair{ "PSN_L1", "Xenon_L1" } : std::pair{ "PSN_Select", "Xenon_Select" };
-    return pad.button == kLB ? std::pair{ "zg", "EG" } : pad.button == kRB ? std::pair{ "zm", "EL" } : std::pair{ "za", "EA" };
+    if (pad.view && (pad.button == kLB || pad.button == kRB || pad.button == kA))
+        return pad.button == kLB ? std::pair{ "zg", "EG" } : pad.button == kRB ? std::pair{ "zm", "EL" } : std::pair{ "za", "EA" };
+    auto xenon = fusionui::keys::PadHintName(fusionui::keys::FromGamepadMask(pad.button));
+    return { xenon.starts_with("Xenon_") ? "PSN_" + xenon.substr(6) : xenon, xenon };
 }
 
 bool Flag(const Value& object, const char* name)
@@ -138,11 +141,11 @@ void ShowHint(RE::PipboyMenu& menu, Value& page, const OffhandRow& row)
     const bool absent = (at.IsInt() && at.GetInt() < 0) || (at.IsNumber() && at.GetNumber() < 0);
     auto pad = ChosenPadButton();
     // View also tilts the Pip-Boy while it is held, so it only stands in where LB is taken.
-    if (!pad.view && TakesLB(*menu.uiMovie, hints, !absent && Flag(hint, "ButtonVisible") && OnLB(hint) ? 1 : 0)) pad = { kView };
+    if (pad.button == kLB && !pad.view && TakesLB(*menu.uiMovie, hints, !absent && Flag(hint, "ButtonVisible") && OnLB(hint) ? 1 : 0)) pad = { kView };
     offered = pad;
     const auto key = Key() ? KeyCap() : std::string{};
     const auto [psn, xenon] = Glyphs(pad);
-    const std::array<Value, 3> buttons{ Value(key.c_str()), Value(psn), Value(xenon) };
+    const std::array<Value, 3> buttons{ Value(key.c_str()), Value(psn.c_str()), Value(xenon.c_str()) };
     hint.Invoke("SetButtons", nullptr, buttons.data(), static_cast<std::uint32_t>(buttons.size()));
     if (absent) {
         hints.Invoke("push", nullptr, &hint, 1);
@@ -185,7 +188,8 @@ public:
             if (code == kView) view_ = event->QPressed();
             if (!event->QJustPressed() || code != pad.button || (pad.view && !view) || !StockSelection().item) return;
             PressPipboyOffhand();
-            if (!pad.view) return;
+            // View keeps tilting the Pip-Boy while held; any other button would also act on the page.
+            if (code == kView) return;
             held_ = code;
         }
         auto* taken = const_cast<RE::ButtonEvent*>(event);
@@ -194,7 +198,7 @@ public:
     }
 
 private:
-    std::uint32_t held_{};  // a chord's button: its repeats and release go with its press
+    std::uint32_t held_{};  // the button pressed: its repeats and release go with its press
     bool view_{};
 };
 }  // namespace

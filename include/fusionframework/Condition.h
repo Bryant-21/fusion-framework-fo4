@@ -60,7 +60,8 @@ struct Rules {
     // Condition (1 = full) the weapon loses for one shot or swing; `bash` for a bash or a melee weapon's hit.
     // Negative repairs, up to full. Game thread.
     float (*weaponLoss)(const EquipmentSelection& weapon, bool bash){};
-    // Condition the worn armor loses when `incoming` (may be empty) hits the limb it protects. Game thread.
+    // Condition the worn armor loses when `incoming` (may be empty) hits the limb it protects. Game thread. Not asked
+    // while an ArmorWear is set.
     float (*armorLoss)(const EquipmentSelection& armor, const RE::BGSObjectInstanceT<RE::TESObjectWEAP>& incoming){};
     // How the engine's own power armor wear on the piece is scaled. Called before the engine locks the inventory, so
     // it may read other stacks and roll dice. Null keeps the engine's wear unchanged.
@@ -84,6 +85,16 @@ bool EventsReady();
 // Refuses an equip; registered blockers run before the broken-item check. Any mod (item levels).
 using EquipBlocker = bool (*)(RE::Actor& actor, const RE::BGSObjectInstance& object);
 bool AddEquipBlocker(EquipBlocker blocker);
+// Multiplies an eligible weapon's damage and an eligible armor's whole rating by the item's condition (0..2; negative
+// is no condition), for every actor. Null removes it. One at a time.
+using CombatScale = float (*)(float health);
+bool SetCombatScale(CombatScale scale);
+// Condition the player's worn armor loses to a hit that costs it `damage` durability points by the engine's power armor
+// formula: the hit's damage less what the piece's own rating and resistances stop. Replaces Rules::armorLoss, and counts
+// hits as the engine does for power armor: every pellet, traps, and each limb an explosion reached. Power armor itself
+// stays with Rules::powerArmorLoss. Needs registered Rules. Null removes it. One at a time. Game thread.
+using ArmorWear = float (*)(const EquipmentSelection& armor, float damage);
+void SetArmorWear(ArmorWear wear);
 // Added to an armor's rating bonus.
 using ArmorRatingModifier = float (*)(const RE::TESObjectARMO* armor, const RE::TBO_InstanceData* instance);
 bool AddArmorRatingModifier(ArmorRatingModifier modifier);

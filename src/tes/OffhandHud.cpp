@@ -53,7 +53,7 @@ void PipboyHints(void*, FUSIONHUD_PipboyHotkeySink* sink)
 {
     const auto row = Selected();
     if (!row.item) return;
-    if (keyCap.empty()) keyCap = KeyCap();
+    keyCap = KeyCap();
     FUSIONHUD_PipboyHotkey hint{};
     hint.size = sizeof(hint);
     hint.id = "offhand";
@@ -63,7 +63,7 @@ void PipboyHints(void*, FUSIONHUD_PipboyHotkeySink* sink)
     hint.enabled = 1;
     // Any page, with a pad button too (Fusion HUD gives a free one for one it cannot have). The key is read by LeftHand.cpp.
     const auto pad = ChosenPadButton();
-    hint.flags = FUSIONHUD_HOTKEY_PAD | (pad.view ? FUSIONHUD_HOTKEY_CHORD : 0u);
+    hint.flags = pad.button ? FUSIONHUD_HOTKEY_PAD | (pad.view ? FUSIONHUD_HOTKEY_CHORD : 0u) : 0u;
     hint.gamepad = pad.button;
     sink->add(sink->host, &hint);
 }

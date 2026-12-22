@@ -22,7 +22,7 @@ namespace fusionui::core::hudlayout {
         Fatigue, Flashlight, PowerArmorWarning, Tutorial, Magicka, Dialogue, HintBar,
         // In-world markers by FO4 marker type: shown or hidden only, never moved (they ride their world point).
         WorldQuest, WorldPlayerSet, WorldLocation, WorldCompanion, WorldPowerArmor, WorldEnemy, WorldRecon,
-        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Grenades, DialogueHistory, Count
+        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Grenades, DialogueHistory, Readouts, Count
     };
     inline constexpr std::size_t kCount = static_cast<std::size_t>(Id::Count);
 
@@ -45,6 +45,7 @@ namespace fusionui::core::hudlayout {
         {Id::Weapon, "weapon", "Weapon & ammo", Group::Status, false, Id::Needs},
         {Id::Grenades, "grenades", "Grenades", Group::Status, false, Id::Weapon},
         {Id::Needs, "needs", "Survival needs", Group::Status, false},
+        {Id::Readouts, "readouts", "Temperature & wind", Group::Status, false, Id::Needs},
         {Id::Effects, "effects", "Active effects", Group::Status, false, Id::Needs},
         {Id::FusionCore, "fusion_core", "Fusion core", Group::Status, false},
         {Id::Experience, "experience", "Experience", Group::Status, false},

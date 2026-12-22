@@ -46,8 +46,9 @@ public:
     bool Found() const { return !edits_.empty(); }
 
 private:
+    struct Input;
     Place place_;
-    std::shared_ptr<const Look> look_;
+    std::shared_ptr<Input> input_;
     std::vector<std::shared_ptr<Mesh>> meshes_;
     std::future<std::vector<Edit>> found_;
     std::vector<Edit> edits_;

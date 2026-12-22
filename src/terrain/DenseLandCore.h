@@ -285,6 +285,7 @@ namespace fusionframework::denseland {
         float waterHeight = 0.0f;
         float colour = kGrassInstanceColour;
         float density = 1.0f;  // fraction of points kept
+        std::span<bool (*const)(float, float)> masks{};
     };
 
     // A stable hash, so a lower density keeps a subset of every higher one's points.

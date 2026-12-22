@@ -65,10 +65,13 @@ struct Rule {
 // kGameDataReady or later.
 void AddRule(const Rule& rule);
 // A keyboard key (virtual-key code) that designates the selected Pip-Boy row. It does nothing outside the Pip-Boy.
-// Each mod names its configured key; the same key named twice is one key.
+// The key is the Keybindings page's "Set Offhand" hotkey (provider "FusionFramework", id "OffhandKey"): the first key a
+// mod names at kGameDataReady is its default, and the player's choice there wins. Draw its editor with
+// fusionui::keys::HotkeyEditor("FusionFramework", "OffhandKey").
 void AddKey(std::uint32_t virtualKey);
-// The controller button that does the same: a BS_BUTTON_CODE, alone or with View held. LB alone until a mod sets its
-// player's choice; a lone button gives way where the Pip-Boy page uses it. Any thread.
+// The controller button that does the same: a BS_BUTTON_CODE. It is the default of the "Set Offhand (controller)" hotkey
+// (id "OffhandPad"), LB unless a mod names one at kGameDataReady; `view` makes it the chord View + button. On a lone LB,
+// View stands in where the Pip-Boy page uses LB. In the Pip-Boy a chord holds View only. Any thread.
 struct PadButton {
     std::uint32_t button{};
     bool view{};

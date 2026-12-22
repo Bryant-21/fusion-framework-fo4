@@ -250,7 +250,7 @@ namespace bridge::anim
         bool Request(Role role, const Style& style, std::string_view event = {});
         void StopAction();
         Transform Evaluate(const std::string& bone, const Transform& rest) const;
-        float HeadTrack() const;
+        bool HeadTrack() const;
         // Highest priority among the playing clips' tracks on the bone (0xFF counts as 0, as in Evaluate); 0 without one.
         std::uint8_t Priority(const std::string& bone) const;
         bool Keys(const std::string& bone) const;

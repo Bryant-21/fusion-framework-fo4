@@ -29,6 +29,14 @@ namespace fusionframework::backupspage {
 void RegisterPage();
 }
 
+namespace fusionframework::worldlimits {
+void Refresh();
+}
+
+namespace fusionframework::talkdistance {
+void Apply();
+}
+
 namespace fusionframework::fixespage {
 namespace {
 namespace theme = fusionui::modern::theme;
@@ -88,6 +96,30 @@ void PhysicsThreads(std::uint32_t value)
     w::Tooltip(tip.c_str());
 }
 
+// [Companions] fTalkDistance in game units, shown in metres like Fusion HUD's distances; 0 keeps the game's own reach.
+void TalkDistance(const Document& toml)
+{
+    constexpr float kMetres = 0.0142875F, kMin = 150, kMax = 4000, kFirst = 700;
+    const auto tip = Text("How far away a companion or follower still shows their Talk prompt, to start dialogue, when you point near them. Command mode keeps the game's reach, so you can still send them far away.");
+    const auto units = static_cast<float>(toml.GetFloat("Companions", "fTalkDistance", 0.0));
+    const auto save = [](float value) {
+        FrameworkToml().Update([&](Document& d) { d.Set("Companions", "fTalkDistance", value); });
+        F4SE::GetTaskInterface()->AddTask([] { talkdistance::Apply(); });
+    };
+    w::Heading(Text("Companion talk distance"));
+    if (w::Switch(Text("Use the game's distance").c_str(), units <= 0)) save(units > 0 ? 0.0F : kFirst);
+    w::Tooltip(tip.c_str());
+    if (units <= 0) return;
+    static float metres = 0;
+    static bool editing = false;
+    if (!editing) metres = units * kMetres;
+    ImGui::SetNextItemWidth(-1);
+    w::SliderFloat("##talkDistance", metres, kMin * kMetres, kMax * kMetres, "%.0f m");
+    editing = ImGui::IsItemActive();
+    if (ImGui::IsItemDeactivatedAfterEdit()) save(std::round(metres / kMetres));
+    w::Tooltip(tip.c_str());
+}
+
 // An unknown value shows as the first option, the default.
 void GamepadChoice(const char* id, const char* key, const std::string& tip,
                    std::initializer_list<std::pair<const char*, std::string>> options)
@@ -137,6 +169,7 @@ public:
         w::Heading(Text("Interface"));
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster."));
         Toggle(fixes.scaleformFirstInit, "bScaleformFirstInit", Text("Scaleform first-frame render target"), Text("Stops a crash when the game starts. Leave it on."));
+        Toggle(fixes.menuWaitsForRenderer, "bMenuWaitsForRenderer", Text("Main menu waits for the renderer"), Text("Stops a crash on the main menu when the intro is skipped. Leave it on."));
         Toggle(fixes.inputDeviceSwitch, "bInputDeviceSwitch", Text("Keyboard and controller together"), Text("Use your keyboard, mouse or controller at any time. Without it, turning on a controller switches off the keyboard and mouse. Does nothing with Addictol or WattzIO, which have their own."));
         w::Heading(Text("World and actors"));
         Toggle(fixes.autoCalcHealth, "bAutoCalcHealth", Text("Auto-calculated health above 32767"), Text("Very tough enemies keep their full health instead of glitching."));
@@ -151,11 +184,14 @@ public:
         Toggle(fixes.storyConditionScope, "bStoryConditionScope", Text("Story Manager alias conditions"), Text("Fixes some mod quests that never start."));
         Toggle(fixes.closestLocAlias, "bClosestLocAlias", Text("Quest locations \"closest to\" nowhere"), Text("Test feature. Stops a crash when a mod quest such as Sim Settlements 2 starts where you have no location."));
         Toggle(fixes.jointAngleWrap, "bJointAngleWrap", Text("Physics freeze on a broken joint"), Text("Stops a freeze when the physics of a ragdoll or a jointed object breaks down. Only Fallout 4 1.11 has it."));
+        Toggle(fixes.wetnessMaterialFlag, "bWetnessMaterialFlag", Text("Crash from wet materials"), Text("Stops a crash when a material has wetness reflections but no environment map. Mostly seen with Addictol."));
         ContactSearch(fixes.contactSearch);
         PhysicsThreads(fixes.havokWorkers);
         w::Heading(Text("Precombines"));
         Toggle(fixes.precombineOverflowIndex, "bOverflowIndex", Text("Large precombine mods"), Text("Test feature. Stops a crash at startup with some very big mods."), "Precombines");
         w::Heading(Text("Diagnostics"));
+        Toggle(toml.GetBool("Precombines", "bDevObjectTables", false), "bDevObjectTables",
+               Text("Precombine object tables"), Text("Test rotation matching and GPU restoration for hidden objects. Requires restart."), "Precombines");
         Toggle(toml.GetBool("AnimationBridge", "bTailRestPoseOnly", false), "bTailRestPoseOnly",
                Text("Converted tails hold their rest pose"), Text("For testing only. Leave it off."), "AnimationBridge", false);
         ImGui::EndChild();
@@ -179,8 +215,21 @@ public:
         Toggle(toml.GetBool("QuickTrade", "bEnabled", true), "bEnabled", Text("Quick trade with vendors"), Text("Trade with shop owners straight away, without talking first."), "QuickTrade");
         Toggle(toml.GetBool("BattleMusic", "bEnabled", true), "bEnabled", Text("Converted worlds' own combat music"), Text("Places from other games play their own fight music."), "BattleMusic");
         Toggle(toml.GetBool("LoadScreens", "bEnabled", true), "bEnabled", Text("Converted worlds' own loading screens"), Text("Places from other games show their own loading screens."), "LoadScreens");
+        Toggle(toml.GetBool("Clouds", "bEnabled", true), "bEnabled", Text("Converted worlds' own clouds"), Text("Places from other games draw their clouds the way their own game does."), "Clouds");
         Toggle(toml.GetBool("ModelSwaps", "bEnabled", true), "bEnabled", Text("Skin mods swap weapon and armor meshes"), Text("Weapon and armor skins from mods change how your gear looks."), "ModelSwaps");
         Toggle(toml.GetBool("DenseLand", "bEnabled", true), "bEnabled", Text("Dense land"), Text("Worlds that come with a terrain file get smoother, more detailed ground. Fusion Shaders draws it when installed."), "DenseLand");
+        Toggle(toml.GetBool("Controls", "bSwapMouseButtons", false), "bSwapMouseButtons", Text("Swap mouse buttons"),
+               Text("Off: the left mouse button uses the left hand and the right button the right hand. On: the game's own order, the right hand on the left button. For hand spells and for Dual Wield's weapons. Controller triggers never change."),
+               "Controls", false);
+        if (Toggle(toml.GetBool("WorldLimits", "bDisableHeightLimits", false), "bDisableHeightLimits", Text("Disable Height Limits"),
+                   Text("Outdoors, you, vehicles and loose objects can stay high above the land instead of being sent back to the ground."),
+                   "WorldLimits", false))
+            worldlimits::Refresh();
+        if (Toggle(toml.GetBool("WorldLimits", "bDisableBorders", false), "bDisableBorders", Text("Disable Borders"),
+                   Text("Walk, drive and fly past the edge of a world instead of being turned back. Past the edge the land may be empty or missing."),
+                   "WorldLimits", false))
+            worldlimits::Refresh();
+        TalkDistance(toml);
         w::Heading(Text("Elder Scrolls"));
         Toggle(toml.GetBool("Bows", "bEnabled", true), "bEnabled", Text("Bows and crossbows"), Text("Bows and crossbows from Elder Scrolls mods work properly."), "Bows");
         Toggle(toml.GetBool("Bows", "bStagger", true), "bStagger", Text("Skyrim bow stagger"), Text("Arrows can knock enemies off balance, like in Skyrim."), "Bows");

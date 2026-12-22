@@ -1055,19 +1055,18 @@ namespace bridge::anim
         return pose;
     }
 
-    float Animator::HeadTrack() const
+    bool Animator::HeadTrack() const
     {
+        // Fallout3.exe drops the look target while the blended curve is at least 90: a high value gives the head to the clip.
+        // It reads no curve as tracking on.
+        constexpr float clipOwnsHead = 90;
         const auto sample = [this](const Play& play) {
-            // Inferred from the corpus: the HeadTrack curve is a 0-100 weight (idles 0, attacks and gaits 95);
-            // clips without the controller leave head tracking on.
-            if (play.clip == none) {
-                return 1.0F;
-            }
-            const auto value = kf::SampleHeadTrack(set->Clips()[play.clip], play.time);
-            return value ? std::clamp(*value / 100, 0.0F, 1.0F) : 1.0F;
+            return play.clip == none ? std::nullopt : kf::SampleHeadTrack(set->Clips()[play.clip], play.time);
         };
-        const float base = sample(current);
-        return action.clip == none ? base : std::lerp(base, sample(action), actionWeight);
+        const auto base = sample(current);
+        const auto over = sample(action);
+        const float curve = base && over ? std::lerp(*base, *over, actionWeight) : over.value_or(base.value_or(0));
+        return curve < clipOwnsHead;
     }
 
     std::uint8_t Animator::Priority(const std::string& bone) const

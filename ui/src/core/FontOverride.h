@@ -36,7 +36,7 @@ namespace fusionui::core::fontoverride {
         ShippedFont{"Jost-Light.ttf", "Jost Light"},
         ShippedFont{"Jost-Medium.ttf", "Jost Medium"},
         ShippedFont{"Railway.otf", "Railway"},
-        ShippedFont{"ShareTechMono-Regular.ttf", "Share Tech Mono", true},
+        ShippedFont{"FusionTerminalMono-Regular.ttf", "Fusion Terminal Mono", true},
         ShippedFont{"PTMono-Regular.ttf", "PT Mono", true},
         ShippedFont{"Inconsolata-Medium.ttf", "Inconsolata", true},
         ShippedFont{"DejaVuSansMono.ttf", "DejaVu Sans Mono", true},

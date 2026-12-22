@@ -253,6 +253,9 @@ struct ModelPreview::Impl {
         RE::NiUpdateData update;
         root->Update(update);
         renderer->MainScreen_SetBackgroundMode(BackgroundMode::kLive);
+        // The draw clears the scene's depth. Before anti-aliasing the bokeh depth of field still has to read it, and took
+        // every pixel for the sky: weathers that blur the sky (London's fog) blurred the whole screen.
+        renderer->MainScreen_SetPostAA(true);
         renderer->MainScreen_SetScreenAttached3D(root);
         renderer->Offscreen_Set3D(root);
         renderer->Offscreen_SetRenderTargetSize(OffscreenMenuSize::kFullFrame);
@@ -403,7 +406,7 @@ void ModelPreview::Display()
     if (impl_->manager->useBoundForScale) impl_->HideUnposed();
 }
 bool ModelPreview::Show(RE::TESBoundObject* item, const RE::ExtraDataList* extra, float x, float y,
-                   const char* rendererName, RE::UI_DEPTH_PRIORITY depth, float screenSize, bool postAA)
+                   const char* rendererName, RE::UI_DEPTH_PRIORITY depth, float screenSize, bool)
 {
     if (!std::isfinite(screenSize) || screenSize <= 0 || screenSize > 1) return false;
     if (!Loadable(item)) {
@@ -417,7 +420,6 @@ bool ModelPreview::Show(RE::TESBoundObject* item, const RE::ExtraDataList* extra
         if (impl_->manager) impl_->manager->useBoundForScale = true;
     }
     if (!impl_->manager) return false;
-    impl_->renderer->MainScreen_SetPostAA(postAA);
     impl_->Resize(screenSize);
     impl_->renderer->Enable(true);
     impl_->manager->SetModelScreenPosition({x, y, kRewardDepth}, true);

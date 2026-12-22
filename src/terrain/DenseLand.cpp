@@ -2,6 +2,7 @@
 
 #include "DenseLand.h"
 #include "DenseLandCore.h"
+#include "TerrainEdits.h"
 
 #include "../FrameworkToml.h"
 #include "../GameIDs.h"
@@ -20,6 +21,15 @@
 #include <mutex>
 #include <unordered_set>
 #include <utility>
+
+namespace fusionframework::terrain {
+static std::vector<GrassMask> grassMasks;
+
+void RegisterGrassMask(GrassMask mask)
+{
+    if (mask && std::ranges::find(grassMasks,mask) == grassMasks.end()) grassMasks.push_back(mask);
+}
+}
 
 namespace fusionframework::denseland {
 namespace {
@@ -499,6 +509,7 @@ void PlaceGrass(void* manager, const RE::CreateGrassParams& params, const Bindin
     }
 
     GrassPlacementFrame frame;
+    frame.masks = terrain::grassMasks;
     frame.cellX = params.cellX;
     frame.cellY = params.cellY;
     frame.apron = &GrassApron(*binding.file, binding.cell, *data, binding.drawing.get());

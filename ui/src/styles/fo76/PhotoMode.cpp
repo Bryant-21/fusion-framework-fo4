@@ -137,7 +137,8 @@ namespace fusionui::fo76 {
         }
     }
 
-    void PhotoMode(const PhotoModeView& view) {
+    void PhotoMode(const PhotoModeView& view) { fusionui::fo76::PhotoMode(view, fusionui::screens::PhotoModeKeys{}); }
+    void PhotoMode(const PhotoModeView& view, const fusionui::screens::PhotoModeKeys& keys) {
         fusionui::styles::PhotoOverlays(view);
         const auto& m = view.model;
         if (!m.visible) return;
@@ -148,9 +149,9 @@ namespace fusionui::fo76 {
         for (int i = 0; i < static_cast<int>(panel.controls.size()); ++i)
             Row(panel.controls[static_cast<std::size_t>(i)], i, i == panel.selected);
 
-        const std::array<fo4::Hint, 4> hints{{{FUSIONUI_PAD_A, "Space", view.hints[0].c_str()},
-                                              {FUSIONUI_PAD_X, "T", view.hints[1].c_str()},
-                                              {FUSIONUI_PAD_Y, "R", view.hints[2].c_str()},
+        const std::array<fo4::Hint, 4> hints{{{keys.capture.pad, keys.capture.keyboard.c_str(), view.hints[0].c_str()},
+                                              {keys.togglePanel.pad, keys.togglePanel.keyboard.c_str(), view.hints[1].c_str()},
+                                              {keys.reset.pad, keys.reset.keyboard.c_str(), view.hints[2].c_str()},
                                               {FUSIONUI_PAD_B, "Tab", view.hints[3].c_str()}}};
         styles::controls::ScreenHints(hints, Hud(theme::Ink), false);
     }

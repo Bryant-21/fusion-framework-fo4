@@ -22,6 +22,7 @@ namespace fusionfixes {
         bool resourceBatch = false;
         bool shapeBatch = false;
         bool scaleformFirstInit = true;
+        bool menuWaitsForRenderer = true;
         bool autoCalcHealth = true;
         bool combatAttackLocation = true;
         bool interiorCoordinateLimit = true;
@@ -37,6 +38,7 @@ namespace fusionfixes {
         bool collisionMarkerOverlap = true;
         bool contactSearch = false;
         bool jointAngleWrap = true;
+        bool wetnessMaterialFlag = true;
         bool precombineOverflowIndex = true;
         // 0 = the game's four.
         std::uint32_t havokWorkers = 0;
@@ -59,6 +61,7 @@ namespace fusionfixes {
         s.resourceBatch = a_doc.GetBool("Fixes", "devResourceBatch", s.resourceBatch);
         s.shapeBatch = a_doc.GetBool("Fixes", "devShapeBatch", s.shapeBatch);
         s.scaleformFirstInit = a_doc.GetBool("Fixes", "bScaleformFirstInit", s.scaleformFirstInit);
+        s.menuWaitsForRenderer = a_doc.GetBool("Fixes", "bMenuWaitsForRenderer", s.menuWaitsForRenderer);
         s.autoCalcHealth = a_doc.GetBool("Fixes", "bAutoCalcHealth", s.autoCalcHealth);
         s.combatAttackLocation = a_doc.GetBool("Fixes", "bCombatAttackLocation", s.combatAttackLocation);
         s.interiorCoordinateLimit = a_doc.GetBool("Fixes", "bInteriorCoordinateLimit", s.interiorCoordinateLimit);
@@ -74,6 +77,7 @@ namespace fusionfixes {
         s.collisionMarkerOverlap = a_doc.GetBool("Fixes", "bCollisionMarkerOverlap", s.collisionMarkerOverlap);
         s.contactSearch = a_doc.GetBool("Fixes", "bContactSearch", s.contactSearch);
         s.jointAngleWrap = a_doc.GetBool("Fixes", "bJointAngleWrap", s.jointAngleWrap);
+        s.wetnessMaterialFlag = a_doc.GetBool("Fixes", "bWetnessMaterialFlag", s.wetnessMaterialFlag);
         s.precombineOverflowIndex = a_doc.GetBool("Precombines", "bOverflowIndex", s.precombineOverflowIndex);
         s.havokWorkers = static_cast<std::uint32_t>(std::clamp<std::int64_t>(a_doc.GetInt("Physics", "iHavokWorkers", s.havokWorkers), 0, 6));
         return s;

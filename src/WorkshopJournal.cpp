@@ -2,6 +2,7 @@
 #include "fusionframework/WorkshopJournal.h"
 #include "GameIDs.h"
 #include "WorkshopJournal.h"
+#include "PrecombinedInternal.h"
 #include "WorkshopJournalRules.h"
 
 #include <RE/E/ExtraLinkedRefChildren.h>
@@ -36,6 +37,7 @@ int depth{};
 bool replaying{};
 std::optional<Inflight> inflight;
 Placer placer{};
+WorldScrap::Replay replayWorldScrap{};
 std::vector<Listener> listeners;
 
 Transform TransformOf(const RE::TESObjectREFR& ref)
@@ -221,6 +223,17 @@ void Complete(bool ok, std::span<const std::uint32_t> refs, const char* reason)
     std::vector<std::uint32_t> gone;
     replaying = true;
     for (const auto& op : flight.plan.ops) {
+        if (op.step == Step::WorldScrap) {
+            if (!replayWorldScrap || !replayWorldScrap(op.ref, flight.undo)) {
+                replaying = false;
+                giveBack();
+                std::snprintf(report.reason, sizeof(report.reason), "World object is unavailable");
+                if (flight.finished) flight.finished(report);
+                return;
+            }
+            ++report.changes;
+            continue;
+        }
         if (op.step == Step::Place) {
             const auto to = placed < refs.size() ? refs[placed] : 0;
             ++placed;
@@ -298,6 +311,26 @@ Status Run(bool undo, Finished finished)
     }
     return Status::Started;
 }
+}
+
+extern "C" __declspec(dllexport) Scenery* FusionFramework_GetWorkshopSceneryV1()
+{
+    static Scenery scenery;
+    return &scenery;
+}
+
+extern "C" __declspec(dllexport) const WorldScrap* FusionFramework_GetWorldScrapV1()
+{
+    static const WorldScrap service{
+        [](std::uint32_t bench, std::uint32_t ref, WorldScrap::Replay replay) {
+            if (!limit || !workshop || bench != workshop || !ref || !replay || depth || replaying || inflight) return false;
+            if (replayWorldScrap && replayWorldScrap != replay) return false;
+            replayWorldScrap = replay;
+            Flush();
+            return HistoryOf(workshop).Record({{Kind::WorldScrap, ref}});
+        },
+        precombined::internal::RestoreOwned};
+    return &service;
 }
 
 void SetLimit(std::uint32_t actions)

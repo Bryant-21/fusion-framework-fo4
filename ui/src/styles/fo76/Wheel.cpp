@@ -169,11 +169,15 @@ namespace fusionui::fo76::wheel {
             // The art measures ~115 across.
             ItemArt(slot, 959.8F, 540.9F, slot.runs.empty() ? 92.0F : 118.0F, slot.tint ? slot.tint : p.ink, p.accent, 0.0F, alpha);
             if (slot.leftHand) HandMark(1012.0F, 468.0F, 26.0F, Alpha(p.ink, alpha));
-            if (slot.condition >= 0.0F) {
-                Box(885.9F, 625.6F, 1037.3F, 648.6F, Alpha(Backer(), 0.3F * alpha));
-                FilteredCaps(kTextShadow, 892.4F, 633.5F, 9.5F, fusionui::styles::ConditionLabel(), p.ink, alpha);
-                ConditionMeter(933.7F, 630.1F, slot.condition, 0.61F, {Alpha(Backer(), 0.35F * alpha), Alpha(p.accent, alpha), Alpha(p.ink, alpha)}, screens::wheel::Threshold(slot));
-            }
+            // dy moves the bar from its place below the art; a pair's first item takes the mirrored place above it.
+            const auto meter = [&](float condition, float threshold, float dy) {
+                Box(885.9F, 625.6F + dy, 1037.3F, 648.6F + dy, Alpha(Backer(), 0.3F * alpha));
+                FilteredCaps(kTextShadow, 892.4F, 633.5F + dy, 9.5F, fusionui::styles::ConditionLabel(), p.ink, alpha);
+                ConditionMeter(933.7F, 630.1F + dy, condition, 0.61F, {Alpha(Backer(), 0.35F * alpha), Alpha(p.accent, alpha), Alpha(p.ink, alpha)}, threshold);
+            };
+            const auto* lower = screens::wheel::LowerOf(m, slot);
+            if (slot.condition >= 0.0F) meter(slot.condition, screens::wheel::Threshold(slot), lower ? 2 * 540.9F - 2 * 637.1F : 0.0F);
+            if (lower) meter(lower->condition, lower->threshold, 0.0F);
             const auto title = screens::wheel::Title(slot);
             // The bottom wheel tab's name sits at the item name's place, so several wheels push it down.
             const float drop = m.wheels.size() > 1 ? 60.0F : 0.0F;
@@ -220,6 +224,7 @@ namespace fusionui::fo76::wheel {
                 case cw::Hint::Remove: add(FUSIONUI_PAD_BACK, "Del", "Remove"); break;
                 }
             }
+            row.insert(row.end(), screens::wheel::ExtraHints::current.begin(), screens::wheel::ExtraHints::current.end());
             return row;
         }
 

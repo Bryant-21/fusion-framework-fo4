@@ -604,11 +604,31 @@ namespace fusionui::modern::w::skin {
         return Slider(id, value, min, max, format, flags);
     }
 
+    namespace {
+        // Rows touch and Box rounds their edges, so each starts on a whole pixel with a whole-pixel height: ImGui
+        // truncates a new line's cursor but not the first one after Indent. The focus frame is drawn inside the row
+        // because ImGui's own nav cursor sits 4 px outside it, over the neighbours.
+        bool NavRowButton(const char* id, float height) {
+            ImGui::SetCursorScreenPos(ImTrunc(ImGui::GetCursorScreenPos()));
+            ImGui::PushStyleColor(ImGuiCol_NavCursor, 0u);
+            const bool pressed = ImGui::InvisibleButton(id, {std::max(S(40), ImGui::GetContentRegionAvail().x), R(S(height))},
+                                                        ImGuiButtonFlags_EnableNav);
+            ImGui::PopStyleColor();
+            return pressed;
+        }
+        void NavRowFocus(ImU32 ink) {
+            if (!ImGui::IsItemFocused() || !GImGui->NavCursorVisible) return;
+            const auto mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
+            const float o = S(1);
+            Frame1(ImGui::GetWindowDrawList(), mn.x, mn.y, mx.x, mx.y, ink);
+            Frame1(ImGui::GetWindowDrawList(), mn.x + o, mn.y + o, mx.x - o, mx.y - o, ink);
+        }
+    }
+
     // One page in a page list: 30 tall, bold label. When selected, FO4 fills the whole row
     // in the HUD accent with black text, and the other skins fill it with the selection band and inkOnSel, without a shadow.
     bool NavPage(const char* id, std::string_view label, bool selected) {
-        const float w = std::max(S(40), ImGui::GetContentRegionAvail().x);
-        const bool pressed = ImGui::InvisibleButton(id, {w, S(kNavPageH)}, ImGuiButtonFlags_EnableNav);
+        const bool pressed = NavRowButton(id, kNavPageH);
         const auto mn = ImGui::GetItemRectMin();
         const auto mx = ImGui::GetItemRectMax();
         auto* dl = ImGui::GetWindowDrawList();
@@ -623,6 +643,7 @@ namespace fusionui::modern::w::skin {
         }
         const ImU32 ink = !selected ? p.text : p.inkOnSel;
         Words(dl, mn.x + S(kNavTextX), (mn.y + mx.y) / 2, kTextSize, label, ink, true, Al::Left, 0, !selected);
+        NavRowFocus(selected ? p.inkOnSel : p.accent);
         return pressed;
     }
 
@@ -834,16 +855,16 @@ namespace fusionui::modern::w {
 
     void NavGroup(std::string_view name) {
         using namespace skin;
-        ImGui::Dummy({std::max(S(40), ImGui::GetContentRegionAvail().x), S(kNavGroupH)});
+        ImGui::Dummy({std::max(S(40), ImGui::GetContentRegionAvail().x), R(S(kNavGroupH))});
         NavGroupMark(name, true);
     }
 
     bool NavGroup(const char* id, std::string_view name, bool open) {
         using namespace skin;
-        const bool pressed =
-            ImGui::InvisibleButton(id, {std::max(S(40), ImGui::GetContentRegionAvail().x), S(kNavGroupH)}, ImGuiButtonFlags_EnableNav);
+        const bool pressed = NavRowButton(id, kNavGroupH);
         if (pressed) open = !open;
         NavGroupMark(name, open);
+        NavRowFocus(P().accent);
         return open;
     }
 

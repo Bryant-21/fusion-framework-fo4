@@ -396,10 +396,10 @@ namespace fusionui::modern::theme {
         if (!condensed.bold) condensed.bold = fonts.bold;
         condensed.card = Load(dir / "BreeSerif-Regular.ttf", dir);
         if (!condensed.card) condensed.card = condensed.body;
-        // Share Tech Mono (FO4's $Terminal_Font) has no Cyrillic; PT Mono's letters keep the terminal look closer than a
-        // plain console face, and ship with us so Proton draws the same.
+        // Fusion Terminal Mono is Share Tech Mono (FO4's $Terminal_Font) with Cyrillic added. PT Mono fills what it still
+        // lacks (Polish, Czech, Turkish and Serbian letters) closer to the terminal look than a plain console face.
         constexpr float kShareTech = 540.0F / 1127;
-        auto* terminal = common::LoadTerminalFont(dir / "ShareTechMono-Regular.ttf", dir / "PTMono-Regular.ttf", kShareTech / (600.0F / 1120),
+        auto* terminal = common::LoadTerminalFont(dir / "FusionTerminalMono-Regular.ttf", dir / "PTMono-Regular.ttf", kShareTech / (600.0F / 1120),
                                               Merge(dir, false, {}));
         if (!terminal) terminal = fonts.mono;
         condensed.mono = terminal;

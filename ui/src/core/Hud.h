@@ -46,16 +46,16 @@ namespace fusionui::core::hud {
     // HUD under the console, and hiding ours there released the stock clips' leases. FUSIONUI_CursorMenu is up while
     // any FusionUI modal is. FUSIONUI_PauseCursorMenu is up instead while the modal pauses the game (the full-screen
     // map). FusionTools' console is a modal over the (hidden) vanilla Console, so it does not hide the HUD while the
-    // Console is open.
+    // Console is open. Nor does another mod's screen (`otherModScreen`): it can be the console itself, replaced by a mod.
     inline constexpr std::string_view kHidesHud[] = {
         "PipboyMenu", "ContainerMenu", "BarterMenu", "ExamineMenu", "WorkshopMenu", "DialogueMenu",
         "VATSMenu", "LooksMenu", "BookMenu", "TerminalMenu", "CookingMenu", "LevelUpMenu", "PauseMenu",
         "SPECIALMenu", "FavoritesMenu", "FUSIONUI_CursorMenu", "FUSIONUI_PauseCursorMenu",
     };
     template <class IsOpen>
-    int BlockingMenus(IsOpen isOpen) {
+    int BlockingMenus(IsOpen isOpen, bool otherModScreen) {
         const bool console = isOpen(std::string_view{"Console"});
-        int count = 0;
+        int count = otherModScreen && !console ? 1 : 0;
         for (const auto name : kHidesHud) count += isOpen(name) && !(console && name.starts_with("FUSIONUI_")) ? 1 : 0;
         return count;
     }

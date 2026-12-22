@@ -889,6 +889,9 @@ namespace fusionframework::denseland {
             // follows the ground under that quantized position.
             const float x = HalfRound(groupX + qx);
             const float y = HalfRound(groupY + qy);
+            if (std::ranges::any_of(a_frame.masks, [&](auto mask) {
+                return mask(a_frame.cellX * 4096.f + (x - groupX), a_frame.cellY * 4096.f + (y - groupY));
+            })) continue;
             const float instanceZ = SampleApronSurface(apron, x - groupX, y - groupY).z + a_frame.baseHeight;
             const auto packed = PackGrassInstance(x, y, instanceZ, a_frame.colour, GrassRotation(draw.angle, fitToSlope, test.normal), draw.scaleOffset);
             a_out.insert(a_out.end(), packed.begin(), packed.end());

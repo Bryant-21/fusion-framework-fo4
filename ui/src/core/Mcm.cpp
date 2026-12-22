@@ -102,6 +102,21 @@ namespace fusionui::mcm {
         return out;
     }
 
+    // MCM configs wrap $keys in markup ("<font ...>$key</font>"), so every known token is replaced, not only a whole-string key.
+    std::string Translate(std::string_view text, const std::map<std::string, std::string>& table) {
+        if (const auto whole = table.find(std::string(text)); whole != table.end()) return whole->second;
+        std::string out;
+        for (std::size_t i = 0; i < text.size();) {
+            auto end = i + 1;
+            if (text[i] == '$')
+                while (end < text.size() && (std::isalnum(static_cast<unsigned char>(text[end])) || text[end] == '_')) ++end;
+            const auto found = end > i + 1 ? table.find(std::string(text.substr(i, end - i))) : table.end();
+            out += found != table.end() ? std::string_view(found->second) : text.substr(i, end - i);
+            i = end;
+        }
+        return out;
+    }
+
     bool ReplacementEnabled(const std::filesystem::path& plugins, bool originalLoaded) {
         return !originalLoaded && !std::filesystem::exists(plugins / "mcm.dll") && !std::filesystem::exists(plugins / "f4mcm.dll");
     }

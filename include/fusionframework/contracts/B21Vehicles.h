@@ -25,6 +25,8 @@ struct B21Vehicles_Api
     // Game thread, after death prevention and before selecting a reviver. Seated companions are restrained
     // until they leave their vehicle, which otherwise excludes them from the search.
     void (*preparePlayerDown)();
+    // Called on the game thread just before a connected-world move. False keeps the player and vehicle here.
+    bool (*prepareCrossing)(std::uint32_t destination);
 };
 
 inline constexpr const char* kB21VehiclesApi = "B21_Vehicles";

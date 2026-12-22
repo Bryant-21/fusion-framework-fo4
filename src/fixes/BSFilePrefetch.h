@@ -2,10 +2,20 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace fusionfixes::prefetch
 {
+    constexpr bool NeedsWait(std::uint64_t a_page, std::optional<std::uint8_t> a_file)
+    {
+        // PageCache::PrefetchAt stores ((compile index << 24) | page number) + 1.
+        // Destruction of the shared cache, and any unrecognised tag, still require a full wait.
+        if (!a_file || !a_page || a_page > 0x1'0000'0000ULL)
+            return true;
+        return ((a_page - 1) >> 24) == *a_file;
+    }
+
     template <class Pending, class Wait>
     void Drain(std::size_t a_count, Pending a_pending, Wait a_wait)
     {

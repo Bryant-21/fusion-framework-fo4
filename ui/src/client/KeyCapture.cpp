@@ -44,7 +44,11 @@ namespace fusionui::client {
             held = held || (!stick && ImGui::IsKeyDown(named));
             ImGui::SetKeyOwner(named, owner);
         }
+        // A gamepad button pressed alone binds when it comes up, so a second one pressed meanwhile makes a chord.
+        auto* storage = ImGui::GetStateStorage();
+        const ImGuiID pendingId = ImHashStr("##padchord", 0, owner);
         if (state == KeyCapture::Waiting) {
+            storage->SetInt(pendingId, 0);
             if (!held) state = KeyCapture::Armed;
             return false;
         }
@@ -66,8 +70,26 @@ namespace fusionui::client {
         static constexpr ImGuiKey pad[]{ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight,
             ImGuiKey_GamepadStart, ImGuiKey_GamepadBack, ImGuiKey_GamepadL3, ImGuiKey_GamepadR3, ImGuiKey_GamepadL1, ImGuiKey_GamepadR1,
             ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadFaceLeft, ImGuiKey_GamepadFaceUp, ImGuiKey_GamepadL2, ImGuiKey_GamepadR2};
-        for (int i = 0; i < IM_ARRAYSIZE(pad) && !code; ++i) if (pressed(pad[i])) code = 266 + i;
+        const int pending = storage->GetInt(pendingId);
+        int padHeld = 0;
+        for (int i = 0; i < IM_ARRAYSIZE(pad) && !code; ++i) {
+            if (!pressed(pad[i])) continue;
+            const int first = pending && pending != 266 + i ? pending : 0;
+            if (!first) {
+                storage->SetInt(pendingId, 266 + i);
+                return false;
+            }
+            code = 266 + i;
+            padHeld = keys::PadHeld(first);
+        }
+        if (!code && pending && !ImGui::IsKeyDown(pad[pending - 266])) code = pending;
         if (!code) return false;
+        storage->SetInt(pendingId, 0);
+        if (code >= 266) {
+            state = KeyCapture::Idle;
+            chord = keys::Chord{code, padHeld};
+            return true;
+        }
         state = KeyCapture::Idle;
         chord = code == VK_BACK && !modifiers ? keys::Chord{} : keys::Chord{code, modifiers};
         return true;

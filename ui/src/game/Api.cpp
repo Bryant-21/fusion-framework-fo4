@@ -12,6 +12,7 @@
 #include "client/CallerOptions.h"
 #include "client/SettingsClients.h"
 #include "client/ClientRuntime.h"
+#include "client/InputMap.h"
 #include "client/PerfClient.h"
 #include "game/GameState.h"
 #include "game/Host.h"
@@ -322,6 +323,14 @@ namespace fusionui {
     }
     bool keys::HotkeyEditor(const char* provider, const char* id, const std::function<bool(const char*)>& button) {
         return provider && id && game::KeybindingsRuntime::DrawHotkey(provider, id, button);
+    }
+    bool keys::HotkeyPressed(const char* provider, const char* id, bool repeat) {
+        const auto chord = provider && id ? game::KeybindingsRuntime::HotkeyChord(provider, id) : Chord{};
+        return client::HotkeyHeld(chord.key, chord.modifiers, true, repeat);
+    }
+    bool keys::HotkeyDown(const char* provider, const char* id) {
+        const auto chord = provider && id ? game::KeybindingsRuntime::HotkeyChord(provider, id) : Chord{};
+        return client::HotkeyHeld(chord.key, chord.modifiers, false, false);
     }
     std::vector<FUSIONUI_SettingsPanel> SettingsPanels() {
         if (!host || host->size < offsetof(FUSIONUI_HostApi, settingsPanels) + sizeof(host->settingsPanels) ||

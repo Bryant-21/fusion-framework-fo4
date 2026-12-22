@@ -14,13 +14,20 @@ rules in `ConditionRules.h`.
 - **Attacks.** Shots (the engine's weapon-fired event), melee swings and hits (`TESHitEvent`, explosions traced back to
   their projectile) are matched to the player's weapon stack and to the worn armor on the limb that was hit. Each
   attack wears the weapon once, however many pellets or targets, and each armor piece once.
+- **Armor by damage.** `SetArmorWear(wear)` wears regular armor the way the game wears power armor: `wear(armor, damage)`
+  gets the durability points the hit costs the piece after its own rating, and returns the condition lost. Every hit
+  counts: each pellet, traps, and every limb an explosion reached. It replaces `armorLoss`.
 - **NPC weapons.** Every NPC weapon stack without a condition gets one the first time the actor's inventory is seen,
   and again after `Actor::ResetInventory`. Items the player handed over are left alone. The ledger lives in the
   framework's co-save (`FFWK`, record `CNPC`).
 - **Power armor.** The engine's own power armor wear on a limb hit goes through your `powerArmorLoss` before it is
-  written, so the piece breaks and unequips through the engine as usual.
+  written, so the piece breaks and unequips through the engine as usual. The loss you scale is the whole hit, not just the
+  condition the piece had left, so slowed wear still breaks it.
 - **Combat formulas.** The engine's weapon damage and armor rating formulas see `combatHealth(health)`. Leave it null
   for vanilla scaling (a worn item hits softer); B21_CND returns 1, so condition never changes damage.
+- **Combat scale.** `SetCombatScale(scale)` multiplies an eligible weapon's damage and an eligible armor's whole physical
+  rating (its own, the `AddArmorRatingModifier` deltas and the engine's bonus) by `scale(health)`, for every actor. B21_CND
+  uses it for its worn gear penalty.
 
 Nothing is hooked until a mod calls `SetRules`, `AddListeners`, `AddEquipBlocker` or `AddArmorRatingModifier`.
 

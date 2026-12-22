@@ -16,6 +16,7 @@ namespace fusionframework::modelswap {
 namespace {
 std::vector<Skin> skins;
 std::unordered_map<RE::TESFormID, const Models*> modelsByMod;
+std::unordered_map<RE::TESFormID, const Models*> modelsByPaint;
 
 void Add(Active& next, const RE::BGSObjectInstanceExtra* extra)
 {
@@ -49,13 +50,20 @@ LoadAndAttach3D_t originalLoadAndAttach3D{};
 Attach3D_t originalAttach3D{};
 LoadAndAttachAddOn_t originalLoadAndAttachAddOn{};
 
+const char* Replacement(std::span<const Models* const> models, const char* path)
+{
+    const auto* replacement = FindReplacement(models, path ? path : "");
+    if (!replacement) return nullptr;
+    static const REL::Relocation<ExistsIn_t> exists{ ids::ModelSwap::ModelExistsIn };
+    return exists(replacement->c_str()) ? replacement->c_str() : nullptr;
+}
+
 const char* Swapped(const char* path)
 {
     const auto& active = ActiveModels();
     if (!active.count) return path;
-    static const REL::Relocation<ExistsIn_t> exists{ ids::ModelSwap::ModelExistsIn };
-    const auto* replacement = FindReplacement({active.models.data(), active.count}, path ? path : "");
-    return replacement && exists(replacement->c_str()) ? replacement->c_str() : path;
+    const auto* replacement = Replacement({active.models.data(), active.count}, path);
+    return replacement ? replacement : path;
 }
 
 std::uint32_t Demand(const char* path, void* handle, const void* args)
@@ -187,10 +195,17 @@ void LoadCatalog()
     for (const auto& skin : skins) {
         auto* form = forms::LookupForm(skin.objectID, skin.plugin);
         if (form && form->As<RE::BGSMod::Attachment::Mod>()) modelsByMod.emplace(form->GetFormID(), &skin.models);
+        else if (form && form->As<RE::BGSMaterialSwap>()) modelsByPaint.emplace(form->GetFormID(), &skin.models);
         else ++unresolved;
     }
-    spdlog::info("model swaps: {} skins, {} unresolved", modelsByMod.size(), unresolved);
+    spdlog::info("model swaps: {} skins, {} paints, {} unresolved", modelsByMod.size(), modelsByPaint.size(), unresolved);
 }
+}
+
+extern "C" __declspec(dllexport) const char* FusionFramework_PaintModel(std::uint32_t paint, const char* original)
+{
+    const auto found = modelsByPaint.find(paint);
+    return found == modelsByPaint.end() ? nullptr : Replacement({&found->second, 1}, original);
 }
 
 void Install()

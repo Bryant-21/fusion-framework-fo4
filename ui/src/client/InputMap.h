@@ -18,5 +18,9 @@ namespace fusionui::client {
 
     ImGuiKey KeyFromVk(std::uint32_t vk);
     ImGuiKey KeyFromPad(std::uint32_t padButton);
+    // keys::Hotkey codes: Win32 virtual keys, mouse 256+, gamepad 266+.
+    ImGuiKey KeyFromHotkey(int code);
+    // In the current ImGui context: the key is pressed (`pressed`) or held, with exactly `modifiers` for a keyboard or mouse key.
+    bool HotkeyHeld(int code, int modifiers, bool pressed, bool repeat);
     void ApplyEvents(ImGuiIO& io, const FUSIONUI_Frame& frame, StickState& sticks, float deadzone = 0.2F);
 }

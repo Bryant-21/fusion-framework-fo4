@@ -95,8 +95,7 @@ std::string Check(std::string_view plugin, std::initializer_list<Dll> dlls)
     std::string notice;
     for (const auto& dll : dlls) {
         std::string problem;
-        // A plugin that also works with Framework 1.x asks the export those releases have.
-        const auto* versionExport = IsFusionDll(dll.file) && dll.version >> 20 < 2 ? "FusionFramework_Version" : dll.versionExport;
+        const auto* versionExport = VersionExport(dll);
         if (auto* module = Load(dll.file); !module) {
             problem = std::format("{} needs {} {} or newer, which is not installed.", plugin, dll.download, Format(dll.version));
         } else if (auto* version = reinterpret_cast<std::uint32_t (*)()>(::GetProcAddress(module, versionExport)); !version) {

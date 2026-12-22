@@ -22,7 +22,7 @@ namespace fusionfixes::prefetch
             return *reinterpret_cast<void**>(static_cast<std::byte*>(a_file) + 408);
         }
 
-        void WaitCache(void* a_cache)
+        void WaitCache(void* a_cache, std::optional<std::uint8_t> a_file = std::nullopt)
         {
             if (!a_cache)
                 return;
@@ -32,7 +32,9 @@ namespace fusionfixes::prefetch
             const auto event = *reinterpret_cast<HANDLE*>(bytes + 104);
             const auto count = *reinterpret_cast<std::uint32_t*>(bytes + 112);
             auto* reads = *reinterpret_cast<ReadState**>(bytes + 200);
-            Drain(count, [reads](std::size_t i) {
+            Drain(count, [reads, a_file](std::size_t i) {
+                if (!NeedsWait(reads[i].page, a_file))
+                    return false;
                 return _InterlockedCompareExchange(&reads[i].requested, 0, 0) !=
                     _InterlockedCompareExchange(&reads[i].completed, 0, 0);
             }, [event] {
@@ -42,19 +44,25 @@ namespace fusionfixes::prefetch
             LeaveCriticalSection(lock);
         }
 
+        void WaitFile(void* a_file)
+        {
+            if (auto* cache = Cache(a_file))
+                WaitCache(cache, *(static_cast<std::uint8_t*>(a_file) + 424));
+        }
+
         void CloseHook(void* a_file)
         {
-            WaitCache(Cache(a_file));
+            WaitFile(a_file);
             reinterpret_cast<void (*)(void*)>(g_original[0])(a_file);
         }
         void* DestroyHook(void* a_file)
         {
-            WaitCache(Cache(a_file));
+            WaitFile(a_file);
             return reinterpret_cast<void* (*)(void*)>(g_original[1])(a_file);
         }
         void* ScalarHook(void* a_file, std::uint32_t a_flags)
         {
-            WaitCache(Cache(a_file));
+            WaitFile(a_file);
             return reinterpret_cast<void* (*)(void*, std::uint32_t)>(g_original[2])(a_file, a_flags);
         }
         void* CacheDestroyHook(void* a_cache)

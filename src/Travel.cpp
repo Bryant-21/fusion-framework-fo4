@@ -1,4 +1,5 @@
 #include "fusionframework/Game.h"
+#include "fusionframework/PapyrusCompat.h"
 #include "fusionframework/Travel.h"
 
 #include <atomic>

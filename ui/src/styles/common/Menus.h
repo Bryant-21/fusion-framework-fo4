@@ -9,6 +9,7 @@
 namespace fusionui::styles::menus {
     screens::KeypadOutcome Keypad(screens::KeypadModel& model);
     void PhotoMode(const screens::PhotoModeView& view);
+    void PhotoMode(const screens::PhotoModeView& view, const screens::PhotoModeKeys& keys);
     std::vector<core::mainmenu::Box> RowBoxes(const screens::mainmenu::List& list);
     screens::mainmenu::ListResult DrawList(const screens::mainmenu::List& list);
     // screens::mainmenu::DrawRow's pause row: its height on the 1080-line stage, and the row in a region on that stage.
