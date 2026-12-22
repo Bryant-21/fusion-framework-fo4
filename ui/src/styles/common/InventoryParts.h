@@ -1,4 +1,5 @@
 #pragma once
+#include "fusionui/screens/RequirementCells.h"
 #include "fusionui/screens/Inventory.h"
 #include "fusionui/UiColors.h"
 #include "styles/Frames.h"
@@ -40,6 +41,18 @@ namespace fusionui::styles::inventory::parts {
     }
 
     inline void Stat(const view::StatRow& stat, float x, float y, float width, ImU32 ink) {
+        const auto color = [](bool unmet) { return fusionui::screens::Delta{.text = {}, .good = !unmet}.Ink(); };
+        if (stat.valueIcon.starts_with(requirements::prefix) &&
+            requirements::Draw(
+                stat.valueIcon, x + TextWidth(14, stat.label) + 6, x + width, 14.f,
+                [](std::string_view t) { return TextWidth(14, t, true); },
+                [&](float end, float sz, std::string_view t, bool unmet) {
+                    Text(end, y + (14 - sz) / 2, sz, t, color(unmet), Align::Right, true);
+                },
+                [&](float cx, float sz, const auto &runs, bool unmet) { ItemIcon(runs, {}, cx, y + 9, sz, color(unmet)); })) {
+            Text(x, y, 14, stat.label, ink, Align::Left, false);
+            return;
+        }
         const float label = stat.labelIcon.empty() ? x : x + 21;
         if (!stat.labelIcon.empty()) Icon(stat.labelIcon, x + 7, y + 9, 15, ink);
         Text(label, y, 14, stat.label, ink, Align::Left, false, width / 2 - (label - x));
