@@ -6,4 +6,4 @@
 // 2.0.0 and 3.0.0 were neither: plugins built on 1.x and 2.x headers still load (kFrameworkOlderLines in Require.h).
 #define FUSIONFRAMEWORK_VERSION_MAJOR 3
 #define FUSIONFRAMEWORK_VERSION_MINOR 0
-#define FUSIONFRAMEWORK_VERSION_PATCH 0
+#define FUSIONFRAMEWORK_VERSION_PATCH 1
