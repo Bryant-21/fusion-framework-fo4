@@ -19,6 +19,16 @@ namespace fusionui::keys {
             for (const auto& c : b.contexts) { if (!result.empty()) result += ", "; result += c == "*" ? localization::Text("All states") : localization::Text(c); }
             return result.empty() ? localization::Text("State unknown") : result;
         }
+        bool MatchesSearch(const Binding& b, std::string_view query) {
+            if (query.empty()) return true;
+            const auto chord = ChordName(b);
+            const auto scope = Scope(b);
+            auto raw = b.label + " " + b.source + " " + chord + " " + b.trigger + " " + scope;
+            for (const auto& context : b.contexts) raw += " " + context;
+            if (Lower(std::move(raw)).find(query) != std::string::npos) return true;
+            return Lower(localization::Text(b.label) + " " + localization::Text(b.source) + " " + chord + " " +
+                         localization::Text(b.trigger) + " " + scope).find(query) != std::string::npos;
+        }
     }
     void View::Navigation() {
         if (w::NavigationItem("##bindings", localization::Text("Bindings").c_str(), modern::icon::Keyboard, !coverage_)) coverage_ = false;
@@ -169,9 +179,14 @@ namespace fusionui::keys {
         std::ranges::sort(contexts); std::ranges::sort(sources);
         const auto combo = [](const char* id, std::string& selected, const std::vector<std::string>& choices, const char* all, float width) {
             ImGui::SetNextItemWidth(width);
-            if (ImGui::BeginCombo(id, selected.empty() ? all : selected.c_str())) {
+            const auto preview = selected.empty() ? std::string(all) : localization::Text(selected);
+            if (ImGui::BeginCombo(id, preview.c_str())) {
                 if (ImGui::Selectable(all, selected.empty())) selected.clear();
-                for (const auto& choice : choices) if (ImGui::Selectable(choice.c_str(), selected==choice)) selected=choice;
+                for (const auto& choice : choices) {
+                    ImGui::PushID(choice.c_str());
+                    if (ImGui::Selectable(localization::Text(choice).c_str(), selected == choice)) selected = choice;
+                    ImGui::PopID();
+                }
                 ImGui::EndCombo();
             }
         };
@@ -195,7 +210,7 @@ namespace fusionui::keys {
             const auto& b=snapshot.bindings[i];
             if ((b.key && (b.key>=266)!=gamepad_) || !InContext(b,context_) || (!source_.empty() && source_!=b.source)) continue;
             if (conflictsOnly_ && levels_[i]==Collision::None) continue;
-            if (!query.empty() && Lower(b.label+" "+b.source+" "+ChordName(b)+" "+b.trigger+" "+Scope(b)).find(query)==std::string::npos) continue;
+            if (!MatchesSearch(b, query)) continue;
             visible.push_back(i);
         }
         std::ranges::stable_sort(visible,[&](auto a,auto b) {
