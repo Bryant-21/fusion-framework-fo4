@@ -1,4 +1,5 @@
 #include "styles/ConditionLabel.h"
+#include "styles/common/NumberedCondition.h"
 #include "styles/ConditionFill.h"
 #include "styles/common/Inventory.h"
 #include "styles/common/InventoryParts.h"
@@ -14,6 +15,10 @@
 #include <array>
 #include <cmath>
 
+extern "C" __declspec(dllexport) void FUSIONUI_SetConditionNumbers(bool enabled, const char* alignment) {
+    fusionui::styles::SetConditionNumbers(enabled, alignment);
+}
+
 namespace fusionui::styles::inventory {
     namespace {
         using namespace hudDraw;
@@ -23,6 +28,7 @@ namespace fusionui::styles::inventory {
 
         using namespace parts;
         void EquipmentCondition(float x, float y, float width, float value, ImU32 ink, float threshold) {
+            if (NumberedCondition(x, y, width, value, ink, threshold)) return;
             if (threshold <= 0 || value > 1) return Condition(x, y, width, value, ink);
             Box(x, y - 1, width, 6, Fade(ink, .15F));
             ConditionFill(kit::Canvas(), At(x, y - 1), At(x + width, y + 5), value, threshold, ink, Fade(ink, .35F));

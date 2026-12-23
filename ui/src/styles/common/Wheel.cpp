@@ -1,4 +1,5 @@
 #include "styles/ConditionLabel.h"
+#include "styles/common/NumberedCondition.h"
 #include "styles/WheelCondition.h"
 #include "styles/common/Menus.h"
 #include "fusionui/UiColors.h"
@@ -31,6 +32,7 @@ namespace fusionui::styles::menus {
         }
 
         void Condition(float x, float y, float width, float condition, float threshold, ImU32 ink) {
+            if (NumberedCondition(x, y, width, condition, ink, threshold)) return;
             if (threshold <= 0 || condition > 1) {
                 frames::Bar(x, y, width, 3, std::min(condition, 1.0F), Fade(ink, condition > 1 ? 0.35F : 1.0F));
                 if (condition > 1) frames::Bar(x, y, width, 3, condition - 1, ink);
