@@ -72,13 +72,23 @@ void Clear(const std::filesystem::path& path, bool parseOnly)
     std::erase_if(problems, [&](const Reported& entry) { return entry.problem.path == path && (!parseOnly || entry.parse); });
 }
 
+template <class... Args>
+std::string ConfigFormat(std::string_view pattern, const Args&... args)
+{
+    try {
+        return std::vformat(configtext::Text(pattern), std::make_format_args(args...));
+    } catch (const std::format_error&) {
+        return std::vformat(pattern, std::make_format_args(args...));
+    }
+}
+
 // toml11 locates the error as "<line> | <text>".
 std::string ParseProblem(const std::filesystem::path& path, std::string_view action, const std::string& error, std::string_view outcome)
 {
     std::smatch line;
-    const auto where = std::regex_search(error, line, std::regex(R"((\d+) \|)")) ? " on line " + line[1].str() : std::string{};
-    return std::format("{} couldn't {} your settings: {} has an error{}. Fix or delete the file to reset it; {}.",
-                       Utf8(path.stem()), action, Utf8(path.filename()), where, outcome);
+    const auto where = std::regex_search(error, line, std::regex(R"((\d+) \|)")) ? ConfigFormat(" on line {}", line[1].str()) : std::string{};
+    return ConfigFormat("{} couldn't {} your settings: {} has an error{}. Fix or delete the file to reset it; {}.",
+                       Utf8(path.stem()), configtext::Text(action), Utf8(path.filename()), where, configtext::Text(outcome));
 }
 
 // nullopt when the file is missing, and also with `unreadable` set when it is there but could not be read.
@@ -304,7 +314,7 @@ bool Store::Update(const std::function<void(Document&)>& edit)
     // this edit then would reset every other setting.
     if (unreadable) {
         spdlog::error("config: not saving over {}; it could not be read", Utf8(path_));
-        Report(path_, std::format("{} couldn't save your settings: {} could not be read. Close any program using it and check it is not blocked.",
+        Report(path_, ConfigFormat("{} couldn't save your settings: {} could not be read. Close any program using it and check it is not blocked.",
                                   Utf8(path_.stem()), Utf8(path_.filename())), false);
         return false;
     }

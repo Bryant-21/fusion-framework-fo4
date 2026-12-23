@@ -463,9 +463,9 @@ namespace fusionui::game::McmRuntime {
             const auto type = key.action.is_object() ? key.action.value("type", "") : "";
             binding.trigger = type == "SendEvent" ? "press / release" :
                 type == "CallFunction" || type == "CallGlobalFunction" || type == "RunConsoleCommand" ? "press" : "unknown";
-            binding.conditions = "MCM binding; mod activation conditions are not declared in keybinds.json.";
+            binding.conditions = localization::Text("MCM binding; mod activation conditions are not declared in keybinds.json.");
             if (binding.trigger == "press / release")
-                binding.conditions += " The mod receives OnControlUp's held duration and decides hold behavior in its script.";
+                binding.conditions += " " + localization::Text("The mod receives OnControlUp's held duration and decides hold behavior in its script.");
             snapshot.bindings.push_back(std::move(binding));
             ++count;
         }

@@ -390,7 +390,7 @@ void Draw(RE::Actor& player, const RE::TESForm* item)
     }
     // Before anything leaves the hand.
     if (copy.known && !LeftHolds(player, item, copy) && !StackOfCopy(player, item, copy))
-        return Report(std::format("Left hand: the {} you picked is in the right hand or has changed", Name(*item)));
+        return Report(translations::Format("Left hand: the {} you picked is in the right hand or has changed", Name(*item)));
     // Another copy of the same weapon: a rule's own toggle would take it for the picked one and empty the hand.
     if (copy.known && Equipped(player, kLeftIndex).object == item && !LeftHolds(player, item, copy)) Unequip(player, true);
     for (const auto& rule : offhandRules)
@@ -402,12 +402,12 @@ void Draw(RE::Actor& player, const RE::TESForm* item)
         if (!pick.object) continue;
         if (Equip(player, pick.object, pick.stackID)) {
             if (rule.equipped) rule.equipped(player, pick);
-            Report(std::format("Left hand: {}", RE::TESFullName::GetFullName(*pick.object)));
+            Report(translations::Format("Left hand: {}", RE::TESFullName::GetFullName(*pick.object)));
             return;
         }
     }
-    Report(item ? std::format("Left hand: {} does not go with what the right hand holds", Name(*item))
-                : std::string("Left hand: carry a second weapon that goes with the one you hold"));
+    Report(item ? translations::Format("Left hand: {} does not go with what the right hand holds", Name(*item))
+                : translations::Text("Left hand: carry a second weapon that goes with the one you hold"));
 }
 
 }  // namespace
@@ -790,11 +790,11 @@ void Toggle()
         for (const auto& rule : offhandRules)
             if (rule.toggle && rule.takes(*player, held)) return rule.toggle(*player, held);
         Unequip(*player);
-        Report("Left hand emptied");
+        Report(translations::Text("Left hand emptied"));
         return;
     }
     const auto* item = offhand.load();
-    if (!item && !offhandRules.empty()) return Report(std::format("No offhand: select one in the Pip-Boy ({})", KeyCap()));
+    if (!item && !offhandRules.empty()) return Report(translations::Format("No offhand: select one in the Pip-Boy ({})", KeyCap()));
     Draw(*player, item);
 }
 
@@ -845,14 +845,14 @@ void Designate(const RE::TESForm* item, std::uint32_t stackID)
     if (PressClears(IsOffhand(item, copy), held)) {
         offhand = nullptr;
         Unequip(*player);
-        return Report(std::format("Offhand cleared: {}", Name(*item)));
+        return Report(translations::Format("Offhand cleared: {}", Name(*item)));
     }
     {
         std::scoped_lock guard(copyLock);
         offhandCopy = std::move(copy);
     }
     offhand = item;
-    Report(std::format("Offhand: {}", Name(*item)));
+    Report(translations::Format("Offhand: {}", Name(*item)));
     if (!held) Draw(*player, item);
 }
 
@@ -862,7 +862,7 @@ std::string KeyCap()
     fusionui::keys::Binding binding{};
     binding.key = fusionui::keys::FromKeyCode(key);
     binding.modifiers = modifiers;
-    return key > 0 && key < 266 ? fusionui::keys::ChordName(binding) : "the left-hand key";
+    return key > 0 && key < 266 ? fusionui::keys::ChordName(binding) : translations::Text("the left-hand key");
 }
 
 std::uint32_t Key()
