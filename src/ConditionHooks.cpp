@@ -7,12 +7,16 @@
 #include "Ordered.h"
 
 #include <array>
+#include <cmath>
 #include <atomic>
 #include <mutex>
+#include <span>
 
 namespace fusionframework::condition {
 void ForgetWornArmor();
 const Rules* CurrentRules();
+std::vector<RE::TESForm*> HitDamageTypes(const RE::HitData& hit);
+float ArmorHitDamage(RE::Actor& wearer, float damage, std::span<RE::TESForm* const> damageTypes, const EquipmentSelection& armor);
 
 namespace {
 using itemrules::InstanceHealth;
@@ -22,6 +26,15 @@ using itemrules::SupportsWeaponCondition;
 std::mutex installMutex;
 detail::Ordered<EquipBlocker> blockers;
 detail::Ordered<ArmorRatingModifier> ratingModifiers;
+std::atomic<CombatScale> combatScale{};
+
+float ScaleAt(float health)
+{
+    const auto scale = combatScale.load(std::memory_order_acquire);
+    if (!scale) return 1.0F;
+    const float value = scale(health);
+    return std::isfinite(value) && value >= 0 ? value : 1.0F;
+}
 
 using EquipActor = void (*)(RE::Actor*, const RE::BGSObjectInstance&, RE::ObjectEquipParams&);
 EquipActor originalEquip{};
@@ -85,17 +98,28 @@ float CombatHealth(float health)
 float CalculateWeaponDamage(const RE::TESForm* actor, const RE::TESObjectWEAP::InstanceData* weapon,
     const RE::TESAmmo* ammo, float health, float multiplier)
 {
+    float scale = 1.0F;
     if (weapon && !weapon->flags.any(RE::WEAPON_FLAGS::kBoundWeapon, RE::WEAPON_FLAGS::kEmbeddedWeapon,
             RE::WEAPON_FLAGS::kNotPlayable, RE::WEAPON_FLAGS::kNonHostile) &&
-        SupportsWeaponCondition(*weapon->type, weapon->attackDamage)) health = CombatHealth(health);
-    return weaponDamage(actor, weapon, ammo, health, multiplier);
+        SupportsWeaponCondition(*weapon->type, weapon->attackDamage)) {
+        scale = ScaleAt(health);
+        health = CombatHealth(health);
+    }
+    return weaponDamage(actor, weapon, ammo, health, multiplier) * scale;
 }
 
 float CalculateArmorBonus(float health, const RE::TESObjectARMO* armor, const RE::TBO_InstanceData* instance)
 {
     float delta{};
     ratingModifiers.ForEach([&](ArmorRatingModifier modifier) { delta += modifier(armor, instance); });
-    return armorBonus(IsEligibleEquipment(armor) ? CombatHealth(health) : health, armor, instance) + delta;
+    if (!IsEligibleEquipment(armor)) return armorBonus(health, armor, instance) + delta;
+    const float bonus = armorBonus(CombatHealth(health), armor, instance) + delta;
+    const float scale = ScaleAt(health);
+    if (scale == 1.0F) return bonus;
+    // The bonus adds to the item's own rating, so the scale's share of the whole rating goes on it.
+    const auto rating = instance ? static_cast<const RE::TESObjectARMO::InstanceData*>(instance)->rating : armor->armorData.rating;
+    if (rating > 0x7FFF) return bonus;  // an OMOD wrapped it below zero
+    return bonus + (scale - 1.0F) * std::max(0.0F, static_cast<float>(rating) + bonus);
 }
 
 bool InstallCombatHooks()
@@ -110,6 +134,20 @@ bool InstallCombatHooks()
     return true;
 }
 
+float GameSetting(const char* name, float shipped)
+{
+    auto* settings = RE::GameSettingCollection::GetSingleton();
+    const auto* setting = settings ? settings->GetSetting(name) : nullptr;
+    return setting ? setting->GetFloat() : shipped;
+}
+
+const RE::TESObjectARMO::InstanceData* ArmorData(const EquipmentSelection& selected)
+{
+    if (selected.instance) return static_cast<const RE::TESObjectARMO::InstanceData*>(selected.instance.get());
+    const auto* armor = selected.object ? selected.object->As<RE::TESObjectARMO>() : nullptr;
+    return armor ? &armor->armorData : nullptr;
+}
+
 using DamageLimb = void (*)(RE::Actor&, const RE::HitData&, RE::BGSBodyPart&);
 using WriteHealth = void (*)(RE::BGSInventoryItem::SetHealthFunctor*, RE::TESBoundObject&, RE::BGSInventoryItem::Stack&);
 DamageLimb damageLimb{};
@@ -118,6 +156,7 @@ WriteHealth writeHealth{};
 struct PreparedHit {
     EquipmentSelection selected;
     PowerArmorLoss loss;
+    float hitLoss{};
     bool consumed{};
 };
 
@@ -166,7 +205,7 @@ void WriteNativeArmorHealth(RE::BGSInventoryItem::SetHealthFunctor* writer,
     if (found != context->prepared.end()) {
         found->consumed = true;
         if (std::isfinite(originalHealth) && originalHealth >= 0 && originalHealth < selected.health)
-            writer->health = ApplyConditionLoss(selected.health, ScalePowerArmorLoss(selected.health - originalHealth, found->loss));
+            writer->health = PowerArmorHealth(selected.health, originalHealth, found->hitLoss, found->loss);
     }
     writeHealth(writer, object, stack);
     if (writer->health != originalHealth) context->health = InstanceHealth(stack.extra.get());
@@ -195,7 +234,13 @@ void DamageExternalLimb(RE::Actor& actor, const RE::HitData& hit, RE::BGSBodyPar
     }
     // Worn-keyword conditions may enumerate inventory. Resolve all conditions and
     // random rolls before entering the engine's locked damage transaction.
-    for (auto& prepared : context.prepared) prepared.loss = rules->powerArmorLoss(prepared.selected);
+    const auto damageTypes = HitDamageTypes(hit);
+    for (auto& prepared : context.prepared) {
+        prepared.loss = rules->powerArmorLoss(prepared.selected);
+        const auto* data = ArmorData(prepared.selected);
+        if (data && data->health > 0)
+            prepared.hitLoss = ArmorHitDamage(actor, hit.totalDamage, damageTypes, prepared.selected) / static_cast<float>(data->health);
+    }
     auto* previous = std::exchange(nativeHit, &context);
     damageLimb(actor, hit, part);
     nativeHit = previous;
@@ -220,6 +265,40 @@ bool InstallPowerArmor()
 }
 }  // namespace
 
+std::vector<RE::TESForm*> HitDamageTypes(const RE::HitData& hit)
+{
+    std::vector<RE::TESForm*> types;
+    if (hit.damageTypes)
+        for (const auto& typed : *hit.damageTypes) types.push_back(typed.first);
+    return types;
+}
+
+float ArmorHitDamage(RE::Actor& wearer, float damage, std::span<RE::TESForm* const> damageTypes, const EquipmentSelection& armor)
+{
+    const auto* data = ArmorData(armor);
+    const auto* values = RE::ActorValue::GetSingleton();
+    if (!data || !values || !values->damageResistance) return 0;
+    float resistance = static_cast<float>(data->rating) + wearer.GetActorValue(*values->damageResistance);
+    if (data->damageTypes)
+        for (const auto* type : damageTypes)
+            for (const auto& resisted : *data->damageTypes)
+                if (resisted.first == type) {
+                    resistance += static_cast<float>(static_cast<std::int32_t>(resisted.second.i));
+                    break;
+                }
+    constexpr LimbDamageSettings shipped;
+    const LimbDamageSettings settings{
+        .damageFactor = GameSetting("fPowerArmorLimbDamageFactor", shipped.damageFactor),
+        .damageBase = GameSetting("fPowerArmorLimbDamageBase", shipped.damageBase),
+        .armorFactor = GameSetting("fPowerArmorLimbArmorFactor", shipped.armorFactor),
+        .armorBase = GameSetting("fPowerArmorLimbArmorBase", shipped.armorBase),
+        .reductionExponent = GameSetting("fPowerArmorLimbArmorDmgReductionExp", shipped.reductionExponent),
+        .minimumReduction = GameSetting("fPowerArmorLimbMinDamageReduction", shipped.minimumReduction),
+        .maximumReduction = GameSetting("fPowerArmorLimbMaxDamageReduction", shipped.maximumReduction),
+    };
+    return LimbArmorDamage(damage, resistance, settings) * GameSetting("fPowerArmorPCArmorDamageMultiplier", 1.0F);
+}
+
 bool InstallRuleHooks()
 {
     const std::scoped_lock lock(installMutex);
@@ -234,6 +313,16 @@ bool AddEquipBlocker(EquipBlocker blocker)
         if (!InstallEquipGuard()) return false;
     }
     blockers.Add(0, blocker);
+    return true;
+}
+
+bool SetCombatScale(CombatScale scale)
+{
+    if (scale) {
+        const std::scoped_lock lock(installMutex);
+        if (!InstallCombatHooks()) return false;
+    }
+    combatScale.store(scale, std::memory_order_release);
     return true;
 }
 

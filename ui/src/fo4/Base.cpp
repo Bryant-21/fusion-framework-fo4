@@ -15,6 +15,7 @@
 #include <atomic>
 #include <cctype>
 #include <cfloat>
+#include <chrono>
 #include <mutex>
 #include <optional>
 #include <vector>
@@ -67,10 +68,20 @@ namespace fusionui::fo4 {
             std::mutex mutex;
             std::filesystem::path file;
             std::optional<std::array<hl::Layout, hl::kFamilyCount>> layouts;
+            std::array<hl::ExtLayout, hl::kFamilyCount> elements;
         };
         SavedLayouts& SavedStore() {
             static SavedLayouts saved;
             return saved;
+        }
+
+        // Steady-clock milliseconds of the last frame a context drew an unsaved layout.
+        std::atomic<std::int64_t>& LastEdited() {
+            static std::atomic<std::int64_t> at{-1};
+            return at;
+        }
+        std::int64_t NowMs() {
+            return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
         }
 
         void CloseRange() {
@@ -320,15 +331,21 @@ namespace fusionui::fo4 {
                 saved.layouts.reset();
             }
 
+            // Under the store's mutex.
+            static void LoadSaved(SavedLayouts& saved) {
+                if (saved.layouts) return;
+                const auto document = hl::Load(FileOf(saved.file));
+                saved.layouts.emplace();
+                for (std::size_t i = 0; i < hl::kFamilyCount; ++i) {
+                    (*saved.layouts)[i] = hl::Read(document, static_cast<hl::Family>(i));
+                    saved.elements[i] = hl::ReadExt(document, static_cast<hl::Family>(i));
+                }
+            }
+
             hl::Layout Saved(hl::Family family) {
                 auto& saved = SavedStore();
                 std::scoped_lock lock(saved.mutex);
-                if (!saved.layouts) {
-                    const auto document = hl::Load(FileOf(saved.file));
-                    saved.layouts.emplace();
-                    for (std::size_t i = 0; i < saved.layouts->size(); ++i)
-                        (*saved.layouts)[i] = hl::Read(document, static_cast<hl::Family>(i));
-                }
+                LoadSaved(saved);
                 return (*saved.layouts)[static_cast<std::size_t>(family)];
             }
 
@@ -339,7 +356,42 @@ namespace fusionui::fo4 {
                 (*saved.layouts)[static_cast<std::size_t>(family)] = layout;
             }
 
+            hl::ExtLayout SavedElements(hl::Family family) {
+                auto& saved = SavedStore();
+                std::scoped_lock lock(saved.mutex);
+                LoadSaved(saved);
+                return saved.elements[static_cast<std::size_t>(family)];
+            }
+
+            void SetSavedElements(hl::Family family, const hl::ExtLayout& elements) {
+                auto& saved = SavedStore();
+                std::scoped_lock lock(saved.mutex);
+                LoadSaved(saved);
+                saved.elements[static_cast<std::size_t>(family)] = elements;
+            }
+
+            hl::Transform SavedElement(hl::Family family, std::string_view key) {
+                auto& saved = SavedStore();
+                std::scoped_lock lock(saved.mutex);
+                LoadSaved(saved);
+                const auto& elements = saved.elements[static_cast<std::size_t>(family)];
+                const auto found = elements.find(key);
+                return found == elements.end() ? hl::Transform{} : found->second;
+            }
+
+            hl::Family ChosenFamily() {
+                const auto style = gamestyle::Current();
+                return style.minimal ? hl::Family::Fo76Minimal : FamilyOf(style.family);
+            }
+
+            // shortcut: a quarter second of grace, so a frame slower than that shows an element twice for that frame.
+            bool Editing() {
+                const auto last = LastEdited().load();
+                return last >= 0 && NowMs() - last < 250;
+            }
+
             void Use(const hl::Layout* layout, float hiddenAlpha) {
+                if (layout) LastEdited() = NowMs();
                 auto& parts = CurrentParts();
                 parts.preview = layout;
                 parts.hiddenAlpha = hiddenAlpha;
@@ -417,6 +469,16 @@ namespace fusionui::fo4 {
         Canvas()->AddText(font, Px(size * kEmToImGui), Stage(x, y), color, text.data(), text.data() + text.size());
     }
 
+    namespace {
+        ImGuiKey (*g_acceptKey)() = nullptr;
+    }
+    void SetAcceptKeyResolver(ImGuiKey (*resolve)()) { g_acceptKey = resolve; }
+    ImGuiKey AcceptKey() {
+        const auto key = g_acceptKey ? g_acceptKey() : ImGuiKey_None;
+        return key == ImGuiKey_None ? ImGuiKey_E : key;
+    }
+    const char* AcceptKeyName() { return ImGui::GetKeyName(AcceptKey()); }
+
     Nav ReadNav() {
         const auto held = [](std::initializer_list<ImGuiKey> keys) {
             return std::ranges::any_of(keys, [](ImGuiKey k) { return ImGui::IsKeyPressed(k, true); });
@@ -429,7 +491,7 @@ namespace fusionui::fo4 {
         if (held({ImGuiKey_DownArrow, ImGuiKey_S, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickDown})) nav.dy += 1;
         if (held({ImGuiKey_LeftArrow, ImGuiKey_A, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft})) nav.dx -= 1;
         if (held({ImGuiKey_RightArrow, ImGuiKey_D, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight})) nav.dx += 1;
-        nav.accept = once({ImGuiKey_Enter, ImGuiKey_KeypadEnter, ImGuiKey_E, ImGuiKey_GamepadFaceDown});
+        nav.accept = once({ImGuiKey_Enter, ImGuiKey_KeypadEnter, AcceptKey(), ImGuiKey_GamepadFaceDown});
         nav.cancel = once({ImGuiKey_Escape, ImGuiKey_Tab, ImGuiKey_GamepadFaceRight});
         return nav;
     }

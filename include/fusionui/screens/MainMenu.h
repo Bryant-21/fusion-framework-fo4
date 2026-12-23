@@ -81,10 +81,12 @@ namespace fusionui::screens::mainmenu {
         bool back = false;
         int hint = -1;  // clicked hint
         int pressed = -1;  // Info row the mouse clicked
+        int slid = -1;         // slider row the mouse moved
+        float fraction = 0.0F;  // its new position, in whole percents
     };
 
     // Up / down move the selection (wrapping, disabled rows skipped), left / right step the selected value,
-    // accept flips a toggle, cancel reports back. The mouse selects on hover and clicks the arrows.
+    // accept flips a toggle, cancel reports back. The mouse selects on hover, clicks the arrows and drags the sliders.
     SettingsResult DrawSettings(const SettingsPage& page, const fo4::Nav& nav);
 
     struct Loading {

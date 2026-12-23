@@ -64,10 +64,16 @@ namespace fusionui::fo4 {
     struct Nav {
         int dy = 0;         // up / down (arrows, W/S, D-pad, left stick), with repeat
         int dx = 0;         // left / right (arrows, A/D, D-pad, left stick), with repeat
-        bool accept = false;  // Enter, E, A button
+        bool accept = false;  // Enter, AcceptKey(), A button
         bool cancel = false;  // Esc, Tab, B button
     };
     Nav ReadNav();
+    // The keyboard accept key besides Enter: E, or what `resolve` answers (FO4's menus accept with the player's gameplay
+    // Activate key). ImGuiKey_None from it means E. Keys a menu hard-wires elsewhere (E for a tab) stay as they are.
+    void SetAcceptKeyResolver(ImGuiKey (*resolve)());
+    ImGuiKey AcceptKey();
+    // AcceptKey()'s keycap for a hint ("E", "F").
+    const char* AcceptKeyName();
 
     // FO4 frame: horizontal bars with 4-unit ticks (top ticks down, bottom ticks up), no sides. The top
     // bar can leave a gap (for a list header) between gapFrom and gapTo.

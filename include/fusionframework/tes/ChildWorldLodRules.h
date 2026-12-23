@@ -1,5 +1,5 @@
 #pragma once
-// Pure rules of the child-worldspace LOD hide (src/tes/ChildWorldLod.cpp).
+// Pure rules of the converted-world LOD fixes (src/tes/ChildWorldLod.cpp).
 
 #include <algorithm>
 #include <cstdint>
@@ -45,5 +45,12 @@ inline std::optional<std::string> PluginAuthor(std::span<const std::uint8_t> fil
 constexpr bool SharesParentLodGrid(bool hasParent, bool usesParentLod, float mapOffsetX, float mapOffsetY)
 {
     return hasParent && usesParentLod && mapOffsetX == 0.0F && mapOffsetY == 0.0F;
+}
+
+// The engine moves LOD back by the current world's map offset to line a parent's LOD up with a child. A world that
+// draws its own LOD has it built in place, so there the offset only belongs to the map.
+constexpr bool MapOffsetMovesOwnLod(bool hasParent, bool usesParentLod, float mapOffsetX, float mapOffsetY, float mapOffsetZ)
+{
+    return !(hasParent && usesParentLod) && (mapOffsetX != 0.0F || mapOffsetY != 0.0F || mapOffsetZ != 0.0F);
 }
 }

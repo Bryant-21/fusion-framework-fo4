@@ -186,6 +186,7 @@ namespace bridge
             bool blocking{};
             bool deathClip{};
             bool mobile{ true };
+            bool anchored{};  // Animator::Anchored: UpdateMovement holds the actor still
             bool gun{};        // aim-cone variables answer for a gun-carrying creature
             bool sprinting{};  // set by ActionSprintStart/Stop in DoAction; PublishGraph keeps it
             bool requiresDismount{};  // B21MountRequiresDismount: a rider can't stay on (dying, dead, ragdolled, knocked down)
@@ -2263,7 +2264,7 @@ namespace bridge
                     const auto aim = look && look != &actor ? look->GetPosition() + RE::NiPoint3{ 0, 0, 96 } : RE::NiPoint3{};
                     const auto& profile = *state.profile;
                     float turn{};
-                    bool on = look && look != &actor && !animator.ActionClip() && animator.HeadTrack() > 0;
+                    bool on = look && look != &actor && !animator.ActionClip() && animator.HeadTrack();
                     if (on) {
                         const auto& last = *state.lookChain.back().second;
                         const auto& world = state.bones[state.lookChain.back().first].node->world;
@@ -2305,7 +2306,7 @@ namespace bridge
                         yaw = std::clamp(Wrap(std::atan2(aim.x, aim.y) - heading), -1.2F, 1.2F);
                         pitch = std::clamp(std::atan2(aim.z, std::hypot(aim.x, aim.y)), -0.6F, 0.6F);
                     }
-                    const float weight = animator.HeadTrack();
+                    const float weight = animator.HeadTrack() ? 1.0F : 0.0F;
                     const float follow = std::min(1.0F, seconds * 5);
                     state.lookYaw += (yaw * weight - state.lookYaw) * follow;
                     state.lookPitch += (pitch * weight - state.lookPitch) * follow;
@@ -2353,11 +2354,19 @@ namespace bridge
                             body = std::format("ARMA {:08X} model '{}' 3D {}", slot.armorAddon ? slot.armorAddon->GetFormID() : 0,
                                 slot.part ? slot.part->GetModel() : "", slot.partClone ? slot.partClone->name.c_str() : "none");
                             if (!slot.partClone && slot.part && *slot.part->GetModel()) {
-                                // The engine attached nothing: load the model ourselves to tell a missing/unreadable file from an attach failure.
-                                RE::BSModelDB::DBTraits::ArgsType args{};
-                                args.prepareAfterLoad = true;
+                                // The engine attached nothing: read the model ourselves to tell a missing/unreadable file from an attach failure.
+                                // Outside the model database: a demand that misses the cache loads the entry with our args, and the engine
+                                // hands that root to the next actor 3D it loads (a plain node where the light update takes a BSFadeNode).
+                                using Create = void (*)(RE::BSTSmartPointer<RE::BSResource::Stream>&, const char*,
+                                    const RE::BSModelDB::DBTraits::ArgsType&, RE::NiPointer<RE::NiNode>&, std::uint32_t&);
+                                static REL::Relocation<Create> create{ ids::CreateModel };
+                                const char* path = slot.part->GetModel();
+                                const auto file = _strnicmp(path, "meshes\\", 7) == 0 ? std::string(path) : std::string("Meshes\\") + path;
+                                RE::BSTSmartPointer<RE::BSResource::Stream> stream;
+                                const auto error = RE::BSResource::GetOrCreateStream(file.c_str(), stream);
                                 RE::NiPointer<RE::NiNode> model;
-                                const auto error = RE::BSModelDB::Demand(slot.part->GetModel(), &model, args);
+                                std::uint32_t type{};
+                                if (error == RE::BSResource::ErrorCode::kNone && stream) create(stream, file.c_str(), RE::BSModelDB::DBTraits::ArgsType{}, model, type);
                                 std::size_t modelShapes{};
                                 if (model) {
                                     RE::BSVisit::TraverseScenegraphGeometries(model.get(), [&](RE::BSGeometry*) {
@@ -2575,6 +2584,7 @@ namespace bridge
                 graph.speed = inputs.speed;
                 graph.base = animator.BaseRole();
                 graph.action = action;
+                graph.anchored = animator.Anchored();
                 graph.clipSpeed = animator.BaseSpeed();
                 graph.rate = animator.BaseRate();
                 graph.yawRate = inputs.yawRate;
@@ -2735,6 +2745,14 @@ namespace bridge
                 out.movementSpeed = steer->speed;
                 out.movementRotation = {};  // relative to its facing: straight ahead (a world heading flies it crabwise)
                 out.rotationSpeed = { 0, 0, flight::SteerTurnRate(steer->heading, actor->GetHeading()) };
+            }
+            {
+                // A graph in an idle state gives no locomotion, so a moving package waits for the IDLE (CutCake at a package's end).
+                const std::shared_lock lock(graphMutex);
+                if (const auto found = graphStates.find(actor->GetFormID()); found != graphStates.end() && found->second.anchored) {
+                    out.movementSpeed = 0;
+                    out.rotationSpeed = {};
+                }
             }
             static REL::Relocation<void (*)(RE::AIProcess*, float)> setDesiredSpeed{ ids::SetDesiredSpeed };
             static REL::Relocation<void (*)(const RE::NiPoint3*, RE::NiPoint3*)> computeDirection{ ids::ComputeDirection };
@@ -2980,7 +2998,9 @@ namespace bridge
                     : action == rightInterrupt ? "attack interrupted" : action == rightRelease ? "attack released" : "block released", std::nullopt);
                 return true;
             }
-            auto role = anim::RoleForEvent(event);
+            // A named IDLE (AIProcess::SetupSpecialIdle) plays the clip the catalog tags with its event, whatever action carries it.
+            const auto tagged = data->output.animObjIdle ? profile->clips->ForEvent(Role::SpecialIdle, event) : std::nullopt;
+            auto role = tagged ? std::optional(profile->clips->Info(*tagged).role) : anim::RoleForEvent(event);
             if (!role || !profile->clips->Has(*role)) {
                 role = anim::RoleForAction(action);
                 // What HasAction answered for (CombatBehaviorContextBlock sends START_BLOCK as ActionLeftAttack).
@@ -3009,7 +3029,8 @@ namespace bridge
                 data->flags = 2;
                 return true;
             }
-            if (*role == Role::SpecialIdle && (actor->IsInCombat() || actor->GetDesiredSpeed() > 1)) {
+            // A named IDLE plays while moving too: the Animator anchors it and the actor holds still for it.
+            if (*role == Role::SpecialIdle && (actor->IsInCombat() || (!tagged && actor->GetDesiredSpeed() > 1))) {
                 // ActionIdle (013002) means "be idle" (the IDLE tree answers CyclicFreeze / CyclicCrossBlend). A special idle here
                 // makes the actor busy, its end event PickNewIdle asks for the next ActionIdle, and combat AI never gets
                 // IsAttackReady; while moving its in-place legs slide. Accepted with the base idle/locomotion instead.
@@ -3078,6 +3099,38 @@ namespace bridge
             after(data, true);
             log(*role == Role::AttackRanged ? std::format("playing, equip index {}", data->data).c_str() : "playing", role);
             return true;
+        }
+
+        using RunActionGetFileFn = bool (*)(RE::Actor*, ActionData*, RE::BSFixedString*, bool);
+        RunActionGetFileFn originalRunActionGetFile{};
+
+        // AIProcess::SetupSpecialIdle (Papyrus PlayIdle, scenes, dialogue, packages) starts a named IDLE here, and this gives up at once
+        // without a graph manager. A bridged actor's IDLE is run through DoAction instead of tested and sent to a graph, so the bridge
+        // plays its clip and SetupSpecialIdle still sees it start (the script gets true). An IDLE no clip answers keeps the engine path.
+        bool RunActionGetFile(RE::Actor* actor, ActionData* data, RE::BSFixedString* file, bool allowReleased)
+        {
+            const auto* idle = data ? data->output.animObjIdle : nullptr;
+            const auto* profile = idle ? Find(actor) : nullptr;
+            const std::string_view event = profile && data->output.animEvent.c_str() ? data->output.animEvent.c_str() : "";
+            RE::BSTSmartPointer<RE::BSAnimationGraphManager> graph;
+            if (event.empty() || actor->GetAnimationGraphManagerImpl(graph)) {
+                return originalRunActionGetFile(actor, data, file, allowReleased);
+            }
+            if (!profile->clips->ForEvent(Role::SpecialIdle, event)) {
+                bool first{};
+                {
+                    const std::lock_guard lock(queryMutex);
+                    first = actionLogCounts.emplace((static_cast<std::uint64_t>(actor->GetFormID()) << 32) ^ (static_cast<std::uint64_t>(idle->GetFormID()) << 8) ^ 0x5A, 1).second;
+                }
+                if (first) {
+                    spdlog::info("AnimationBridge: {:08X}: IDLE {:08X} event '{}' names no clip (a catalog written before IDLE events needs a regen)",
+                        actor->GetFormID(), idle->GetFormID(), event);
+                }
+                return originalRunActionGetFile(actor, data, file, allowReleased);
+            }
+            data->flags = 0;
+            using DoIt = bool (*)(ActionData*);  // TESActionData::DoIt, vtable slot 5 on both runtimes
+            return reinterpret_cast<DoIt>(static_cast<void**>(data->vtable)[5])(data);
         }
 
         // Knock explosions reach here through the task queue (AIProcess::KnockExplosion); for an actor without a graph ragdoll the engine only pushes the char
@@ -3571,10 +3624,10 @@ namespace bridge
                 spdlog::error("AnimationBridge: F4SE task interface is unavailable");
                 return false;
             }
-            // The bridge's AE ids were verified on 1.11.240 only.
+            // The bridge's AE ids were verified on 1.11.240; 1.10.984's functions match them instruction for instruction.
             if (const auto runtime = REX::FModule::GetExecutingModule().GetFileVersion();
-                runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_11_240) {
-                spdlog::warn("AnimationBridge: runtime {} unsupported (1.10.163 and 1.11.240 only); nothing is hooked", runtime.string());
+                runtime != F4SE::RUNTIME_1_10_163 && runtime != F4SE::RUNTIME_1_10_984 && runtime != F4SE::RUNTIME_1_11_240) {
+                spdlog::warn("AnimationBridge: runtime {} unsupported (1.10.163, 1.10.984 and 1.11.240 only); nothing is hooked", runtime.string());
                 return false;
             }
             LoadCatalogs();
@@ -3607,6 +3660,9 @@ namespace bridge
                 "AIProcess::DoKnockExplosion");
             // Not fatal: without it bridged creatures never block, dodge or flip-throw.
             Hook(ids::HasAction, reinterpret_cast<void*>(HasAction), reinterpret_cast<void**>(&originalHasAction), "TESIdleManager::HasAction");
+            // Not fatal: without it scripts, scenes and packages never play a named IDLE on a bridged actor.
+            Hook(ids::RunActionOnActorGetFile, reinterpret_cast<void*>(RunActionGetFile), reinterpret_cast<void**>(&originalRunActionGetFile),
+                "BGSAnimationSystemUtils::RunActionOnActorGetFile");
             // Not fatal: without it a creature's second gun only fires between the first gun's clips.
             Hook(ids::CanRangedAttack, reinterpret_cast<void*>(CanRangedAttack), reinterpret_cast<void**>(&originalCanRangedAttack),
                 "Actor::CanRangedAttack");
@@ -3841,6 +3897,14 @@ namespace bridge
                     flightHolds.clear();
                     releases.clear();
                 }
+                {
+                    // Keyed by FormID too: another save's actor with the same ID would take the old root motion.
+                    const std::lock_guard lock(moveMutex);
+                    pendingMotion.clear();
+                    descents.clear();
+                    flightSteers.clear();
+                }
+                beasttail::Reset();
                 const std::unique_lock lock(graphMutex);
                 graphStates.clear();
             }

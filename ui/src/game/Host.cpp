@@ -13,6 +13,7 @@
 #include "game/KeybindingsRuntime.h"
 #include "game/PerfRuntime.h"
 #include "perf/PerfHost.h"
+#include "fusionui/Paths.h"
 #include "fusionui/Tasks.h"
 #include "fusionui/fo4/MenuRefs.h"
 #include "fusionui/modern/Theme.h"
@@ -152,6 +153,9 @@ namespace fusionui::game {
         rawY = height > 0 ? y * clientHeight / height : y;
     }
 
+    // Built by the first client to register, so every panel finds its section.
+    Host::Host() { settings_.SetSections(core::ReadSettingsSections(AssetDir() / "Sections")); }
+
     Host& Host::Get() {
         static Host host;
         return host;
@@ -208,7 +212,10 @@ namespace fusionui::game {
         }
         if (settings) return OpenSettings(id);
         // Read before mutex_: the reasons take the UI's menu lock.
-        const char* blocked = !modal ? nullptr : opensAtTitle ? GameState::SettingsBlockedReason() : GameState::ModalBlockedReason();
+        const char* blocked = !modal                ? nullptr
+                              : !Available()        ? "the game's frames do not reach FusionUI"
+                              : opensAtTitle        ? GameState::SettingsBlockedReason()
+                                                    : GameState::ModalBlockedReason();
         FUSIONUI_ClientDesc notify{}, covered{};
         bool overlay{};
         {
@@ -245,6 +252,10 @@ namespace fusionui::game {
         std::scoped_lock guard(mutex_);
         return settings_.Category(id);
     }
+    std::filesystem::path Host::SettingsSectionLogo(std::string_view category) {
+        std::scoped_lock guard(mutex_);
+        return settings_.SectionLogo(category);
+    }
     void Host::SetSettingsIndex(FUSIONUI_ClientId id, const FUSIONUI_SettingsEntry* entries, std::uint32_t count) {
         std::scoped_lock guard(mutex_);
         settings_.SetIndex(id, entries, count);
@@ -267,7 +278,8 @@ namespace fusionui::game {
     }
 
     bool Host::OpenSettings(FUSIONUI_ClientId id) {
-        if (GameState::SettingsBlockedReason()) return false;
+        // Nothing would draw the panel, yet it would take the cursor and controls and hide the pause menu.
+        if (!Available() || GameState::SettingsBlockedReason()) return false;
         FUSIONUI_ClientDesc closed{}, opened{};
         {
             std::scoped_lock guard(mutex_);
@@ -521,7 +533,8 @@ namespace fusionui::game {
                                 static_cast<std::uint32_t>(events.size()), hudColor};
         const FUSIONUI_Frame coveredFrame{sizeof(FUSIONUI_Frame), frameFlags & ~FUSIONUI_FRAME_DRAW_CURSOR, width, height,
                                           deltaSeconds, -FLT_MAX, -FLT_MAX, activeDevice, 0u, device, context, nullptr, 0u, hudColor};
-        for (const auto& desc : covered) desc.render(desc.user, &coveredFrame);
+        if (!coveredHidden_)
+            for (const auto& desc : covered) desc.render(desc.user, &coveredFrame);
         auto clickFrame = frame;
         clickFrame.events = clicks.data();
         clickFrame.eventCount = static_cast<std::uint32_t>(clicks.size());

@@ -25,6 +25,7 @@
 #include <chrono>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <thread>
 
@@ -186,10 +187,7 @@ namespace fusionui::game::McmRuntime {
                 const auto* file = data ? fusionframework::forms::LoadedFile(plugin) : nullptr;
                 return file && file->compileIndex != 0xFF;
             }
-            std::string Text(std::string_view text) override {
-                const auto found = translations.find(std::string(text));
-                return found == translations.end() ? std::string(text) : found->second;
-            }
+            std::string Text(std::string_view text) override { return Translate(text, translations); }
             std::optional<Json> Read(const Json& source, std::string_view mod, std::string_view id) override {
                 const auto type = source.value("sourceType", "");
                 if (type.starts_with("ModSetting")) {
@@ -465,9 +463,9 @@ namespace fusionui::game::McmRuntime {
             const auto type = key.action.is_object() ? key.action.value("type", "") : "";
             binding.trigger = type == "SendEvent" ? "press / release" :
                 type == "CallFunction" || type == "CallGlobalFunction" || type == "RunConsoleCommand" ? "press" : "unknown";
-            binding.conditions = "MCM binding; mod activation conditions are not declared in keybinds.json.";
+            binding.conditions = localization::Text("MCM binding; mod activation conditions are not declared in keybinds.json.");
             if (binding.trigger == "press / release")
-                binding.conditions += " The mod receives OnControlUp's held duration and decides hold behavior in its script.";
+                binding.conditions += " " + localization::Text("The mod receives OnControlUp's held duration and decides hold behavior in its script.");
             snapshot.bindings.push_back(std::move(binding));
             ++count;
         }
@@ -477,7 +475,12 @@ namespace fusionui::game::McmRuntime {
         if (!enabled) return;
         for (auto& match : keys.Handle(code, modifiers, down)) {
             QueueGameTask([binding = std::move(match), down, held] {
-                if (!HotkeysAllowed()) return;
+                // Game thread only. A release completes the press that was delivered, even in a menu that blocks new
+                // presses, and never one that was blocked.
+                static std::set<std::pair<std::string, std::string>> delivered;
+                const auto key = std::pair{binding.mod, binding.id};
+                if (down ? !HotkeysAllowed() : !delivered.erase(key)) return;
+                if (down) delivered.insert(key);
                 if (binding.action.value("type", "") == "SendEvent") {
                     if (auto object = Script(binding.action); object && VM()) {
                         const Json args = down ? Json::array({binding.id}) : Json::array({binding.id, held});

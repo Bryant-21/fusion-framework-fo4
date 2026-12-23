@@ -17,9 +17,10 @@ inline std::int16_t Narrow(float a_value)
 inline std::optional<float> UnwrappedHealth(float a_npcHealth, float a_raceHealth, std::int16_t a_stored)
 {
     const auto bonus = static_cast<std::int16_t>(a_stored - Narrow(a_npcHealth) - Narrow(a_raceHealth));
-    const float total = a_npcHealth + a_raceHealth + static_cast<float>(bonus);
-    if (total == static_cast<float>(a_stored))
+    // Compared in the engine's own integer terms: a fractional sheet value that fits is no wrap.
+    const auto sum = static_cast<std::int32_t>(a_npcHealth) + static_cast<std::int32_t>(a_raceHealth) + bonus;
+    if (sum == a_stored)
         return std::nullopt;
-    return total;
+    return a_npcHealth + a_raceHealth + static_cast<float>(bonus);
 }
 }

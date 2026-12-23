@@ -21,7 +21,8 @@ bool Has3D(RE::Actor& actor);
 // nothing has filled or emptied the hand since (Unequip: the Pip-Boy toggle, the key). A mod that puts the weapon back
 // can tell this from the player emptying the hand while the game was paused in the Pip-Boy.
 bool Displaced(RE::Actor& actor);
-// The object's first stack that is not the right hand's only copy.
+// The object's first stack that is not the right hand's only copy. For the player's offhand weapon it is the copy they
+// picked (LeftHandRules.h OffhandStack), or nothing when that one is not free.
 std::optional<std::uint32_t> FreeStack(RE::Actor& actor, const RE::TESBoundObject* object);
 // Game thread. The right hand keeps its weapon. False when the left hand does not hold `object` afterwards.
 bool Equip(RE::Actor& actor, RE::TESBoundObject* object, std::uint32_t stackID);
@@ -64,15 +65,28 @@ struct Rule {
 // kGameDataReady or later.
 void AddRule(const Rule& rule);
 // A keyboard key (virtual-key code) that designates the selected Pip-Boy row. It does nothing outside the Pip-Boy.
-// Each mod names its configured key; the same key named twice is one key.
+// The key is the Keybindings page's "Set Offhand" hotkey (provider "FusionFramework", id "OffhandKey"): the first key a
+// mod names at kGameDataReady is its default, and the player's choice there wins. Draw its editor with
+// fusionui::keys::HotkeyEditor("FusionFramework", "OffhandKey").
 void AddKey(std::uint32_t virtualKey);
+// The controller button that does the same: a BS_BUTTON_CODE. It is the default of the "Set Offhand (controller)" hotkey
+// (id "OffhandPad"), LB unless a mod names one at kGameDataReady; `view` makes it the chord View + button. On a lone LB,
+// View stands in where the Pip-Boy page uses LB. In the Pip-Boy a chord holds View only. Any thread.
+struct PadButton {
+    std::uint32_t button{};
+    bool view{};
+};
+void SetPadButton(PadButton button);
+// The service's corner messages (the offhand picked or cleared, what went in the hand, why nothing did). On until a mod
+// sets its player's choice; the log gets them either way. Any thread.
+void SetNotices(bool on);
 // Game thread. With the left hand empty it draws the offhand item; with nothing designated it says how to pick one.
 void Toggle();
 
 // The player's offhand item: one designation for every mod, any form a rule takes (a weapon, a shield, a Northern
-// Fables spell). The Pip-Boy's Set Offhand hint (the left-hand key, L3 on a pad) and the favorites wheel's Left Hand
-// set it and put it in the hand at once. Toggle (scripts, console) draws it or puts it away. Not saved: a new session
-// starts with none.
+// Fables spell). The Pip-Boy's Set Offhand hint (the left-hand key, or the pad button) and the favorites wheel's Left Hand
+// set it and put it in the hand at once. Toggle (scripts, console) draws it or puts it away. Saved with the game; a
+// load puts it back in the left hand if it was there.
 struct OffhandRule {
     // The rule's mod can put `item` in the player's left hand.
     bool (*takes)(RE::Actor& player, const RE::TESForm* item);

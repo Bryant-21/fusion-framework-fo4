@@ -3,6 +3,23 @@
 #include <REL/Relocation.h>
 
 namespace fusionframework::ids {
+namespace TerrainEdits {
+    // MoveActor samples LAND before rescuing actors below it: its only LandHeight call.
+    inline constexpr REL::VariantID BuildMinMaxTree{ 156037, 2256001 };
+    inline constexpr REL::VariantID MoveActor{ 737625, 2229934 };
+    inline constexpr REL::VariantID LandHeight{ 58595, 2192072 };
+    inline constexpr REL::VariantID CellWaterHeight{ 486913, 2200268 };
+    inline constexpr REL::Offset GroundCheck{ 0x8A9, 0xA33 };
+}
+namespace Precombined {
+    // hknpMaskedShape(const hknpShape*): 112 bytes. It leaves m_properties null, so impact materials need lending.
+    inline constexpr REL::VariantID MaskedShapeConstruct{ 236588, 2280866 };
+    // hknpWorld::setBodyShape(hknpBodyId, const hknpShape*): same body on AE 1.11.240.
+    inline constexpr REL::VariantID WorldSetBodyShape{ 531033, 2255625 };
+    // TESObjectCELL::IsCombinedObjectRef(const TESObjectREFR&) -> bool: the reference is drawn and collides as part of the
+    // cell's precombined meshes. OG 0x3B34C0 (AL 350700), AE 0x4C9520 (AL 2200244).
+    inline constexpr REL::VariantID IsCombinedObjectRef{ 350700, 2200244 };
+}
 namespace LeftHand {
     // BipedAnim::RemoveBipedWeapon(BIPED_OBJECT, bool queue3DTasks). OG exact_match; AE: the callee
     // of AE Actor::RemoveWeapon at OG's spot, with OG's buffered-object loop and RemovePart.
@@ -16,6 +33,15 @@ namespace LeftHand {
     // biped's whole root (redb: OG 1.10.163 0x1BE2C6, AE 1.11.240 0x358DA9; AE checked on disk).
     inline constexpr std::ptrdiff_t kRemovePartDetachCallOg = 0x376;
     inline constexpr std::ptrdiff_t kRemovePartDetachCallAe = 0x2F9;
+    // bool ExtraDataList::CompareListForUI(const ExtraDataList*): true when the two stacks are two rows in an item list. OG
+    // 0x828D0, AE 1.11.240 0x276290. Neither list may be null.
+    inline constexpr REL::VariantID CompareListForUI{ 744864, 2190100 };
+}
+namespace WorkshopJournal {
+    // Workshop::UpdateAttachedSplines(const ContextData&, TESObjectREFR*): the wires of a moved object follow it, as
+    // CancelActiveEdit calls it after putting a held object back (OG 1.10.163 0x20D930; AE 1.11.240 0x399C90, the call at
+    // the same spot in AE CancelActiveEdit).
+    inline constexpr REL::VariantID UpdateAttachedSplines{ 43126, 2195157 };
 }
 namespace Condition {
     inline constexpr REL::VariantID ActorEquipObject{ 837942, 2230478 };
@@ -46,6 +72,11 @@ namespace Origins {
     inline constexpr REL::VariantID AddSpell{ 1433810, 2231252 };
     inline constexpr REL::VariantID RemoveSpell{ 1500183, 2231253 };
 }
+namespace Reputation {
+    // void RegisterForTrackedStatsEvent(BSTEventSink<TESTrackedStatsEvent>*) (redb: 1.10.163 0x437910, 1.11.240 0x52e830).
+    // From B21_KarmaReputation.
+    inline constexpr REL::VariantID RegisterForTrackedStatsEvent{ 1110264, 2201723 };
+}
 namespace PerkSystem {
     // GameScript mem_Actor_HasPerk (Papyrus Actor.HasPerk native).
     inline constexpr REL::VariantID PapyrusActorHasPerk{ 581736, 2251564 };
@@ -61,13 +92,30 @@ namespace QuickTrade {
     // AE: Script::ShowBarterMenu's only callee on 1.11.221/240, same body. OG id only in 1.10.163, AE id only in 1.11.x.
     inline constexpr REL::VariantID OpenBarterMenu{ 1391806, 2222699 };
 }
+namespace TalkDistance {
+    // bool PlayerCharacter::CanActivateAtADistance(TESObjectREFR*): true for any actor that can do the player a favor (a
+    // companion, at any distance), else whether a perk adds an activate choice. When the crosshair's own cast hits nothing,
+    // ViewCaster::UpdatePickRef takes the aim-assist actor as the pick if this answers true, with no distance test. Also
+    // asked by UpdateAutoAimActor and the activation checks. OG 1.10.163 0xEBA720; AE 1.11.240 0xD78040, same body
+    // (favor test, dead and state tests, entry point 14).
+    inline constexpr REL::VariantID CanActivateAtADistance{ 631841, 2233225 };
+}
 namespace ActivateChoices {
     // void HUDQuickContainer::RefreshRolloverIconsFromMappings(): the quick-loot hints' keys, as the HUD is built and after
     // each remap. The third UIUtils::GetAllButtonsForUserEvent call (the hint of the activate choice) is "Jump"'s.
     // OG exact_match; AE: HUDQuickContainer::UpdateDisplayObject's same callee, same body.
     inline constexpr REL::VariantID RefreshQuickLootHints{ 1159721, 2221575 };
     inline constexpr REL::Offset ChoiceHintCall{ 0x126, 0xD5 };
-    inline constexpr REL::VariantID GetAllButtonsForUserEvent{ 653484, 4483347 };
+    inline constexpr REL::VariantID GetAllButtonsForUserEvent{ 653484, 2249715, 4483347 };
+}
+namespace CrosshairPick {
+    // ViewCaster::UpdatePickRef: its two calls to TESObjectREFR::FindReferenceFor3D(NiAVObject*) -> TESObjectREFR*. The first
+    // names what the activate cast hit, the second only re-checks line of sight. OG 0x9DE450, calls to 0x408580; NG (first
+    // call 0x941B7F) and AE 0x994B80, calls to 0x510490, at the same offsets.
+    inline constexpr REL::VariantID UpdatePickRef{ 795749, 2219554 };
+    inline constexpr REL::VariantID FindReferenceFor3D{ 766937, 2201082 };
+    inline constexpr REL::Offset ActivateCall{ 0x672, 0xA9F };
+    inline constexpr REL::Offset SightCall{ 0x1155, 0x1995 };
 }
 namespace CharacterCreation {
     // The chargen sex switch.
@@ -83,6 +131,11 @@ namespace Damage {
     // HitData::CollectDamage's per-damage-type lambda: (capture*, TESForm* type, uint32 value), capture =
     // {NiPointer<Actor>* target, float* damageMult, HitData*, NiPointer<Actor>* aggressor}.
     inline constexpr REL::VariantID CollectDamageType{ 308245, 2236870 };
+    // TaskQueueInterface::TaskUnpackFunc(BSPackedTask&): its hit task makes the only direct call of Actor::DoHitMe(HitData&).
+    // Offset checked on OG 1.10.163 and AE 1.11.221/240.
+    inline constexpr REL::VariantID TaskUnpackFunc{ 1546751, 2229323 };
+    inline constexpr REL::Offset DoHitMeCall{ 0x921, 0x8F7 };
+    inline constexpr REL::VariantID DoHitMe{ 881215, 2231148 };
 }
 namespace PrecombineIndex {
     // BGSCombinedCellGeometryDB::CDX and its BPTree. AE matched by callers, callees and layout on 1.11.240. Each OG id
@@ -93,6 +146,11 @@ namespace PrecombineIndex {
     inline constexpr REL::VariantID CursorGoto{ 939871, 2199354 };     // BPTree::CursorGoto
 }
 // Fusion Fixes (src/fixes); each is byte-verified before patching.
+namespace StuckLod {
+    // TES::GetExteriorBufferSize (iExteriorBufferSize:General), called, never hooked: 1.10.163 0xFCF00, 1.10.984 0x2822B0,
+    // 1.11.221 0x2D5E80, 1.11.240 0x2D61A0. The same 7 bytes everywhere, called by SkipVisibleDistantFadeForLoadedCells.
+    inline constexpr REL::VariantID ExteriorBufferSize{ 185983, 2192113 };
+}
 namespace InteriorCell {
     // TESObjectCELL::CalcRefCenterPoint's calcMinMaxFunc lambda; docs/fixes/interior-coordinate-limit.md.
     inline constexpr REL::VariantID CalcRefCenterMinMax{ 1486690, 2200549 };
@@ -106,6 +164,46 @@ namespace DenseLand {
     inline constexpr REL::VariantID CreateGrass{ 583964, 2193864 };
     inline constexpr REL::VariantID LoadGrassType{ 273529, 2193866 };
     inline constexpr REL::VariantID AddInstances{ 572756, 2275764 };
+}
+namespace WorldStreaming {
+    // TES::GetCellPriority and TESWorldSpace::PrefetchCellData, the latter called by ExteriorCellLoader::QueueCellLoad.
+    inline constexpr REL::VariantID GetCellPriority{ 665767, 2192052 };
+    inline constexpr REL::VariantID PrefetchCellData{ 719753, 2202848 };
+    inline constexpr REL::VariantID RequestPreload{ 870294, 2199269 };
+    inline constexpr REL::VariantID GetCellFromKey{ 62736, 2212733 };
+    inline constexpr REL::VariantID GetVisibilityFilename{ 398742, 2200381 };
+    inline constexpr REL::VariantID LoadExterior{ 1133249, 2199857 };  // LoadCellData, inlined into CellLoaderTask::Run on AE
+    inline constexpr REL::VariantID LoadCell3D{ 1116612, 2200233 };
+    inline constexpr REL::VariantID RequestVisibility{ 1474803, 2318165 };
+    inline constexpr REL::VariantID AssignVisibility{ 337430, 2318175 };
+    inline constexpr REL::VariantID CombinedPostProcess{ 93205, 2199412 };
+    inline constexpr REL::VariantID UnpackerThread{ 795382, 2199447 };
+    inline constexpr REL::VariantID TraverseGeometry{ 1399489, 2199295 };
+    inline constexpr REL::VariantID ProcessTriShape{ 1050164, 2199414 };
+    inline constexpr REL::VariantID BuildTriShapeData{ 503821, 2318210 };
+    inline constexpr REL::VariantID BuildMergeInstancedTriShapeData{ 657056, 2318211 };
+    inline constexpr REL::VariantID WaitBufferUntilReady{ 21070, 2276803 };
+    inline constexpr REL::VariantID AddPostProcessTask{ 260486, 2275042 };
+    inline constexpr REL::VariantID UpdateQueue{ 1338062, 2275041 };
+    inline constexpr REL::VariantID OnIdle{ 633524, 2228917 };
+    inline constexpr REL::VariantID IdleUpdateIO{ 868578, 2228918 };
+    inline constexpr REL::VariantID LoadQueuedPriority{ 1310667, 2275043 };
+    inline constexpr REL::VariantID PrecisionTimer{ 1300983, 2267999 };
+    inline constexpr REL::VariantID PostProcessMilliseconds{ 936259, 2666545 };
+    inline constexpr REL::VariantID StartTimer{ 1519469, 2320191, 4506294 };
+    inline constexpr REL::VariantID RendererEnd{ 700869, 2276834 };
+    inline constexpr REL::VariantID StopTimer{ 986990, 2320192, 4506295 };
+    inline constexpr REL::VariantID PresentInProgress{ 530681, 2704433 };
+    // Import slots: AE renumbered them, so NG keeps its own id (IAT of 1.10.984).
+    inline constexpr REL::VariantID SleepImport{ 1576868, 2729565, 4823392 };
+    inline constexpr REL::VariantID ResourceThread{ 678241, 2277437 };
+    inline constexpr REL::VariantID AddBufferToCreate{ 604491, 2277417 };
+    inline constexpr REL::VariantID AddBufferSRV{ 788160, 2277422 };
+    inline constexpr REL::VariantID SetEventImport{ 1277858, 2729472 };
+    inline constexpr REL::VariantID WaitForSingleObjectExImport{ 427674, 2729420, 4823404 };
+    inline constexpr REL::VariantID ResourceCreatorCtor{ 1550816, 2277414 };
+    inline constexpr REL::VariantID CreateEventImport{ 432912, 2729421, 4823405 };
+    inline constexpr REL::VariantID CreateBuffer{ 1579954, 2277441 };
 }
 namespace GrassRace {
     // BGSGrassManager / TES (OG 0x18FF20 / 0x1915B0 / 0xF5D60, AE 1.11.240 0x33A690 / 0x33BFE0 /
@@ -126,6 +224,59 @@ namespace TravelArrival {
     // 0x748A70).
     inline constexpr REL::VariantID ProcessHigh{ 1138895, 2211366 };
     inline constexpr REL::VariantID ProcessMiddleHigh{ 493714, 2211368 };
+    // BGSAIWorldLocationRefRadius::IsRefAt (OG 0xB6F0, AE 1.11.240 0x21EE20), compared with a location's vtable slot 5.
+    inline constexpr REL::VariantID RefRadiusIsRefAt{ 1016218, 2188382 };
+}
+namespace LegacyForceGreet {
+    // TaskQueueInterface::QueueActorGreetPlayer(queue, actor, info): OG 163 0xD59B70, AE 221 0xC46710, AE 240 0xC46AA0.
+    // Its only caller is BGSProcedureDialogueExecState::ProcessHigh.
+    inline constexpr REL::VariantID QueueActorGreetPlayer{ 1509889, 2229206 };
+    // Actor::StartGreetingPlayer(info, activated): OG 163 0xD7E0E0, AE 221 0xC67B90, AE 240 0xC67F20.
+    inline constexpr REL::VariantID StartGreetingPlayer{ 993108, 2229774 };
+}
+namespace LegacyTerminals {
+    // ViewCaster::IsActivatable(ViewCaster*, const TESObjectREFR*) -> bool: OG 163 0x9DFEC0, AE 240 0x996E30.
+    inline constexpr REL::VariantID IsActivatable{ 1263461, 2219555 };
+    // FirstPersonState::UpdateSittingRotation: OG 163 0x1244610, AE 240 0x1021BE0.
+    inline constexpr REL::VariantID UpdateSittingRotation{ 533372, 2248271 };
+}
+namespace LegacyLoadDoors {
+    // TESObjectDOOR::Activate: OG 163 0x33b860, AE 221 0x4690f0, AE 240 0x469410.
+    inline constexpr REL::VariantID DoorActivate{ 1278339, 2198689 };
+    // BGSOpenCloseForm::HandleActivate: OG 163 0x142c10, AE 221 0x304820, AE 240 0x304b40.
+    inline constexpr REL::VariantID OpenCloseHandleActivate{ 767629, 2192791 };
+    // Activate's only call to it, `call rel32` (redb xrefs on 163, original bytes on 221/240).
+    inline constexpr std::ptrdiff_t kHandleActivateCallOffsetOg = 0x3F6;
+    inline constexpr std::ptrdiff_t kHandleActivateCallOffsetAe = 0x42D;
+    // TESObjectDOOR::HandleOpenFinish: OG 163 0x33d320, AE 221 0x46ad70, AE 240 0x46b090.
+    inline constexpr REL::VariantID DoorHandleOpenFinish{ 775690, 2198694 };
+    // Its only call to HandleActivate, the one that closes a load door again: `call rel32` at the same offset on
+    // all three (redb xrefs on 163, capstone on 221/240).
+    inline constexpr std::ptrdiff_t kCloseCallOffset = 0x71;
+}
+namespace WorldLimits {
+    // LoadedAreaBound::WarpPhysicsBody(const hknpBSWorld&, hknpBodyId, hkLocalArray<hknpBodyId>&) -> bool: every warp of a
+    // dynamic body or an actor that left the loaded-area bound (LoadedAreaBound::Update, WarpBodiesNotOverlappingBound
+    // and the bound's trigger). OG 163 0x637EF0, AE 240 0x6AB1B0. The bound's hkAabb is at +0x10 on both.
+    inline constexpr REL::VariantID WarpPhysicsBody{ 560771, 2208667 };
+    inline constexpr std::ptrdiff_t kBoundAabb = 0x10;
+}
+namespace SaveRefusal {
+    // BGSSaveLoadManager::IsSavingAllowed: OG 163 0xCEE3D0, AE 240 0xBFB3A0 (AE SaveGame's first call). The rest are its
+    // callees on both (redb decomp).
+    inline constexpr REL::VariantID IsSavingAllowed{ 735045, 2228045 };
+    // PlayerCharacter::CheckInBorderRegion(bool* outsideAhead): OG 163 0xEB0450, AE 240 0xD6D3B0.
+    inline constexpr REL::VariantID CheckInBorderRegion{ 73143, 2233055 };
+    // PlayerCharacter::QIsBusyActivatingTeleportDoor: OG 163 0xEB1D80, AE 240 0xD6F140.
+    inline constexpr REL::VariantID IsBusyActivatingTeleportDoor{ 1259575, 2233085 };
+    // PlayerCharacter::GetUnderAIControl: OG 163 0xEAD9F0, AE 240 0xD6A3D0.
+    inline constexpr REL::VariantID GetUnderAIControl{ 63719, 2233042 };
+    // ExtraDataList::GetPowerArmorState: OG 163 0x99C90, AE 240 0x2909C0.
+    inline constexpr REL::VariantID GetPowerArmorState{ 1297723, 2190605 };
+}
+namespace RaceSwitchTints {
+    // BGSCharacterTint::Entries::MakeContiguous(const Template::Groups*): OG 163 0x2A48E0, AE 221 0x3FE650, AE 240 0x3FE970.
+    inline constexpr REL::VariantID MakeContiguous{ 1452043, 2196510 };
 }
 namespace CollisionMarkerOverlap {
     // vtable slot 0x85 (addrlib on 1.10.163 / 1.11.221 / 1.11.240): TESObjectREFR::InitHavok OG 0x402680,
@@ -186,6 +337,26 @@ namespace ClosestLocAlias {
     inline constexpr std::ptrdiff_t kClosestCallOffsetOg = 0x59C;
     inline constexpr std::ptrdiff_t kClosestCallOffsetAe = 0x7B0;
 }
+namespace EnglishText {
+// void BGSLocalizedString::LoadChunk(TESFile&) reads the current subrecord into the string the form keeps, from the
+// plugin or its string file: 1.10.163 0x1B30B0; AE 1.11.240 0x3517C0, same body.
+inline constexpr REL::VariantID LocalizedStringLoadChunk{ 952518, 2194235 };
+// void BGSLocalizedStringIL::LoadChunk(TESFile&), the same for dialogue responses: 1.10.163 0x1B37A0; AE 1.11.240
+// 0x351EE0, same body with ResolveID inlined.
+inline constexpr REL::VariantID LocalizedStringILLoadChunk{ 604066, 2194240 };
+}
+namespace WetnessMaterialFlag {
+    // BSShaderData::SetupDataLightingShader: OG 163 0x27be6f0, NG 984 0x200e470, AE 221 0x2163be0, AE 240 0x216b610.
+    inline constexpr REL::VariantID SetupDataLightingShader{ 559354, 2316342 };
+    // Its unchecked write of the wetness reflections flag (same 11 bytes on 163/984/221/240).
+    inline constexpr std::ptrdiff_t kFlagWriteOffsetOg = 0x43B;
+    inline constexpr std::ptrdiff_t kFlagWriteOffsetAe = 0x3F9;
+}
+namespace MenuWaitsForRenderer {
+    // UI::ProcessMessages: OG 163 0x2042430, AE 240 0x1a80610 (redb; called from the loading-screen loop before
+    // LoadingMenu::Render reaches BSScaleformRenderer::Initialize on both).
+    inline constexpr REL::VariantID ProcessMessages{ 239710, 2284754 };
+}
 namespace ScaleformFirstInit {
     // Main::Swap's first statement calls BSScaleformRenderer::Initialize while the renderer is uninitialised:
     // `call rel32` at +0x24 on 163, 221 and 240 (redb xrefs).
@@ -209,14 +380,15 @@ namespace Archives {
     inline constexpr REL::VariantID BsaLoaderCtor{ 485331, 2269339 };
     // Archive2::ReaderStream::spSource (redb ctor/DoOpen/DoClone: OG 163 size 0x40, AE 240 size 0x48; the fields after
     // it keep their order). Flags: "standard" (zlib) context, platform context, embedded name (BSA).
+    // NG 1.10.984 has AE's code but OG's layout here: spSource 0x10, OG flags, Stream refcount +0xC, 32-bit size.
     inline constexpr std::size_t kReaderSourceOg = 0x10;
-    inline constexpr std::size_t kReaderSourceNgAe = 0x18;
+    inline constexpr std::size_t kReaderSourceAe = 0x18;
     inline constexpr std::uint32_t kReaderStandardFlagOg = 0x100;
-    inline constexpr std::uint32_t kReaderStandardFlagNgAe = 0x400;
+    inline constexpr std::uint32_t kReaderStandardFlagAe = 0x400;
     inline constexpr std::uint32_t kReaderPlatformFlagOg = 0x200;
-    inline constexpr std::uint32_t kReaderPlatformFlagNgAe = 0x800;
+    inline constexpr std::uint32_t kReaderPlatformFlagAe = 0x800;
     inline constexpr std::uint32_t kReaderEmbeddedNameFlagOg = 0x2000;
-    inline constexpr std::uint32_t kReaderEmbeddedNameFlagNgAe = 0x8000;
+    inline constexpr std::uint32_t kReaderEmbeddedNameFlagAe = 0x8000;
 }
 namespace PipboyModel {
     // PlayerCharacter::SetAnimationGraphManagerImpl (OG 1459087, AE 2233263) releases and requests
@@ -245,6 +417,11 @@ namespace LoadScreens {
     // LoadingMenu::PopulateLoadScreens' screen collector (OG 1.10.163 0x4DFF40 from 0x129B7EA; AE 1.11.240 0x5B0010
     // from 0x1069FD6, the collector inlined into ForEachFormOfType AL 2249240). 19 bytes: player read, jmp IsTrue.
     inline constexpr REL::VariantID CanDisplay{ 78520, 2204239 };
+}
+namespace Clouds {
+    // void Clouds::SetBaseTexturesFromWeather(const TESWeather&): puts the weather's cloud texture i on layer i's
+    // BSSkyShaderProperty and culls its disabled layers. OG 1.10.163 0x646710, AE 1.11.240 0x6B5950, same body.
+    inline constexpr REL::VariantID SetBaseTexturesFromWeather{ 359489, 2208798 };
 }
 namespace ModelSwap {
     // The two BGSObjectInstanceExtra functions are the QueueData Attach3D and the 8-argument LoadAndAttach3D.
@@ -276,6 +453,10 @@ namespace AnimationBridge {
     // 0x358AB0 exact_match, same body. For a held WEAP whose 3D hangs from a plain node of the actor it queues a detach
     // of every child of that node (Biped3DDetach), not only the weapon. OG id only in 1.10.163, AE id only in 1.11.x.
     inline constexpr REL::VariantID RemovePart{ 575576, 2194342 };
+    // BSModelDB::DBTraits::Create(BSTSmartPointer<BSResource::Stream>&, const char* name, const ArgsType&, NiPointer<NiNode>& root,
+    // uint32_t& type): the loader BSModelDB::Demand runs for a path's first demand, callable outside the cache. OG 0x1C8D700,
+    // AE 1.11.240 0x17B39B0.
+    inline constexpr REL::VariantID CreateModel{ 817372, 2275145 };
     // HitFrameHandler::executeHandler(Actor&, const BSFixedString& payload): the engine's "HitFrame" graph-event
     // handler. OG 0xF6B920 (exact_match 85), AE 0xDFCD90 (bsim 65, decompiles to the same body). It ignores
     // `this`; an empty payload means the actor's current melee equip index. It queues Actor::MeleeAttack.
@@ -302,6 +483,10 @@ namespace AnimationBridge {
     // CommonLib's PlayIdle calls: OG 0xE35510, AE 1.11.240 0xCFB0D0 (redb function class 169626). CommonLib 98f464a's AE
     // id 2231705 is StopCurrentIdle, so its PlayIdle starts nothing on AE.
     inline constexpr REL::VariantID SetupSpecialIdle{ 1446774, 2231704 };
+    // bool BGSAnimationSystemUtils::RunActionOnActorGetFile(Actor&, TESActionData&, BSFixedString& file, bool): OG 0xF921F0
+    // exact_match 85, AE 1.11.240 0xE13DD0 bsim 65 (T0 to 1.11.221's ida_names, called by AE SetupSpecialIdle; same body: graph
+    // manager or false, uiFlags +0x58 = 1, DoIt vtable slot 5, AnimEvent +0x28, idle +0x48).
+    inline constexpr REL::VariantID RunActionOnActorGetFile{ 1073018, 2236389 };
     // void EquippedWeaponData::StopLoopingFireSounds(EquippedWeaponData*): stops hAttackSound/hReverbSound when looping.
     // OG 0xE6F5D0 (exact_match 85, AL 815659), AE 0xD30A80 (bsim 65, AL 2232277, same body). Actor::SetAttackState calls it
     // when the state leaves 16; a graphless gun creature never leaves it, so its loop played on after the burst and death.
@@ -458,6 +643,12 @@ namespace ChildWorldLod {
     // function. OG 1.10.163's BGSTerrainNode::Update (0x7C51B0) calls CheckIntersectsLoadedRange instead.
     inline constexpr REL::ID TerrainNodeUpdateAE{ 2213650 };
     inline constexpr std::ptrdiff_t kNodeUpdateGetWorldSpaceCallOffsetAE = 0x3B;
+    // BGSTerrainManager::Update (OG 0x7C1800, AE 1.11.221 0x7D6A40, 1.11.240 0x7D6D50) places the LOD root, object LOD
+    // and the LOD view position at minus the current exterior world's map offset. Its `call TES::GetWorldSpace` at +0x20B
+    // OG / +0x25B AE is only read at 0x1C0-0x1C8 (the offset) before rax is reused, on all three.
+    inline constexpr REL::VariantID TerrainManagerUpdate{ 1011681, 2213602 };
+    inline constexpr std::ptrdiff_t kMapOffsetCallOg = 0x20B;
+    inline constexpr std::ptrdiff_t kMapOffsetCallAe = 0x25B;
     // TES::GetWorldSpace (OG 0xF7A80, AE 1.11.221 0x2D0100, 1.11.240 0x2D0420), the call the gate checks.
     inline constexpr REL::VariantID GetWorldSpace{ 778800, 2192045 };
 }
@@ -498,8 +689,8 @@ namespace ClothOffScreen {
 // Music events go through BattleMusic::ProcessMusicEvent, as vanilla's do.
 namespace MusicContinuity {
     // BGSPlayerMusicChanger's BSTEventSink<BGSActorCellEvent> vtable. CommonLib only carries AE ids;
-    // OG RVA 0x2D33EE8, AE resolves 1.11.137-240.
-    inline constexpr REL::VariantID PlayerMusicChangerCellSinkVtable{ 1116857, 4824099 };
+    // OG RVA 0x2D33EE8, NG 1.10.984 0x235A2E0 (slot 1 = ProcessCellEvent), AE resolves 1.11.137-240.
+    inline constexpr REL::VariantID PlayerMusicChangerCellSinkVtable{ 1116857, 2731040, 4824099 };
     // BGSPlayerMusicChanger::ProcessEvent(const BGSActorCellEvent&, ...), that vtable's slot 1: OG 1.10.163 0xE8FF20,
     // AE 1.11.221 0xD4CC70 / 1.11.240 0xD4D000.
     inline constexpr REL::VariantID ProcessCellEvent{ 683186, 2232681 };
@@ -524,6 +715,32 @@ namespace Workbench {
 namespace Physics {
 // Chooses which contact points two touching convex shapes keep, among them last step's. Not in 1.10.163.
 inline constexpr REL::VariantID ReduceManifold{ 0, 2261811 };
+// bhkMultithreadedSystem::InitMTSystem, and where it gives its new thread pool four workers.
+inline constexpr REL::VariantID InitMTSystem{ 1189995, 2278447 };
+inline constexpr std::ptrdiff_t kWorkersOg = 0x15A;
+inline constexpr std::ptrdiff_t kWorkersAe = 0x13E;
+// hknpSolverBuildJacobianFromAtomsNotContact (joints, ragdolls, motors). Its two joint-angle 2pi loops end in a `jb loop`
+// at these offsets, the same on 1.11.221 and 1.11.240. 1.10.163's copy (1425267) leaves the loop on a NaN.
+inline constexpr REL::VariantID BuildJacobiansNotContact{ 0, 2263389 };
+inline constexpr std::array<std::ptrdiff_t, 2> kAngleWrapBranches{ 0x2376, 0x3045 };
+}
+namespace Weather {
+// BSPrecomputedVisibility::MultiCellVisibilityData::DoQuery: what the frame draws with precomputed visibility, and what its rain
+// mask does when asked for rain.
+inline constexpr REL::VariantID DoQuery{ 903843, 2317368 };
+// bool TESObjectLAND::GetLandHeight(const NiPoint3&, float&).
+inline constexpr REL::VariantID GetLandHeight{ 174422, 2200056 };
+}
+namespace LightLOD {
+// DrawWorld::pCamera, the camera the world is drawn with, and whether TAA jitters it.
+inline constexpr REL::VariantID WorldCamera{ 1444212, 2712877 };
+inline constexpr REL::VariantID EnableTAA{ 460417, 2704658 };
+}
+namespace StoreHudColors {
+// The title menu calls these as the Creations menu opens and closes (AE 1.11.240 0xB08AB0 / 0xB08BE0): keep the HUD and
+// workbench colors and make them white; put them back. OG and NG have neither.
+inline constexpr REL::ID Whiten{ 0, 0, 4483090 };
+inline constexpr REL::ID Restore{ 0, 0, 4483091 };
 }
 namespace InventoryPreview {
 // Inventory3DManager's constructor/destructor.
@@ -546,6 +763,12 @@ inline constexpr REL::VariantID BSstristr{ 543589, 2189280 };
 // control's targets (a BSTArray).
 inline constexpr REL::VariantID VatsAddTarget{ 126855, 2194806 };
 inline constexpr REL::VariantID VatsTargetDestroy{ 1073050, 2194797 };
-inline constexpr REL::VariantID VatsTargets{ 385501, 0, 4797095 };
+inline constexpr REL::VariantID VatsTargets{ 385501, 2689806, 4797095 };
+}
+namespace PowerArmor {
+// From B21_PowerArmor. bhkNPCollisionObject::ResetSim(NiAVObject*, bool), called by Papyrus SetPosition/MoveTo
+// (GameScript MoveObjectTo) after writing a loaded object's root transform. OG: exact match on 1.10.163; AE: exact
+// match on 1.11.240, same body on both.
+inline constexpr REL::VariantID ResetSim{ 358157, 2277966 };
 }
 }

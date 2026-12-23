@@ -1,4 +1,5 @@
 #include "core/SettingsBackups.h"
+#include "fusionframework/Config.h"
 #include "fusionframework/Paths.h"
 
 #include "fusionui/FusionUI.h"
@@ -79,7 +80,14 @@ public:
             if (w::Button(Text("Undo last load").c_str()))
                 Load(UndoFolder(), Text("Your settings from before the last load are back."));
             w::Tooltip(Text("Puts back the settings you had before you last loaded a backup.").c_str());
+            ImGui::SameLine(0, theme::Px(8));
         }
+        if (w::Button(Text("Reload settings").c_str())) {
+            Reread();
+            Report(Text("Settings reloaded.") + ' ' + Text("Most settings change at once; the ones marked Restart take effect the next time you start the game."),
+                   w::Tone::Ok);
+        }
+        w::Tooltip(Text("Reads every Fusion settings file again, after you edited one outside the game.").c_str());
 
         w::Heading(Text("Saved backups"), static_cast<int>(list_.size()));
         if (list_.empty()) w::EmptyState(Text("No backups yet."));
@@ -166,6 +174,13 @@ private:
         }
     }
 
+    static void Reread()
+    {
+        fusionframework::config::Reload();
+        // The HUD layers keep the saved layout in memory.
+        fusionui::fo4::hud::layout::SetFile(fusionui::fo4::hud::layout::File());
+    }
+
     void Load(const fs::path& folder, const std::string& done)
     {
         using backups::LoadError;
@@ -187,9 +202,7 @@ private:
             Report(Format("{} could not be written. Undo last load puts your settings back.", result.file), w::Tone::Error);
             break;
         }
-        // The HUD layers keep the saved layout in memory.
-        if (result.error == LoadError::None || result.error == LoadError::WriteFailed)
-            fusionui::fo4::hud::layout::SetFile(fusionui::fo4::hud::layout::File());
+        if (result.error == LoadError::None || result.error == LoadError::WriteFailed) Reread();
     }
 
     std::array<char, 96> name_{};

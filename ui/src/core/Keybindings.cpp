@@ -1,7 +1,11 @@
 #include "core/Keybindings.h"
 #include "core/PadFamily.h"
+#include <Windows.h>
+
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cstdint>
 #include <format>
 #include <stdexcept>
 
@@ -132,13 +136,47 @@ namespace fusionui::keys {
         if (b.modifiers & 1) text += "Shift + ";
         if (b.modifiers & 2) text += "Ctrl + ";
         if (b.modifiers & 4) text += "Alt + ";
+        if (const int pad = HeldPadButton(b.modifiers)) text += KeyName(pad) + " + ";
         return text + KeyName(b.key);
+    }
+    namespace {
+        // When each gamepad button went down, as a rising count; 0 while it is up.
+        std::array<std::atomic<std::uint64_t>, 16> padDown{};
+        std::atomic<std::uint64_t> padPresses{};
+    }
+    void NotePadButton(int key, bool down) {
+        if (key < 266 || key >= 266 + static_cast<int>(padDown.size())) return;
+        auto& at = padDown[static_cast<std::size_t>(key - 266)];
+        if (!down) at = 0;
+        else if (!at) at = ++padPresses;
+    }
+    int HeldModifiersBut(int except) {
+        const auto held = [](int vk) { return (::GetAsyncKeyState(vk) & 0x8000) != 0; };
+        int first = 0;
+        std::uint64_t oldest = 0;
+        for (int i = 0; i < static_cast<int>(padDown.size()); ++i) {
+            const auto at = padDown[static_cast<std::size_t>(i)].load();
+            if (at && 266 + i != except && (!oldest || at < oldest)) oldest = at, first = 266 + i;
+        }
+        return (held(VK_SHIFT) ? 1 : 0) | (held(VK_CONTROL) ? 2 : 0) | (held(VK_MENU) ? 4 : 0) | PadHeld(first);
+    }
+    int HeldModifiers() { return HeldModifiersBut(0); }
+    namespace {
+        // In Hotkey order, from 266.
+        constexpr unsigned int padMasks[]{1,2,4,8,16,32,64,128,256,512,4096,8192,16384,32768,9,10};
     }
     int FromGamepadMask(unsigned int mask) {
         mask &= 0xFFFF;
         if (!mask || mask==255) return 0;
-        static const unsigned int buttons[]{1,2,4,8,16,32,64,128,256,512,4096,8192,16384,32768,9,10};
-        const auto found=std::ranges::find(buttons,mask);
-        return found==std::end(buttons) ? static_cast<int>(1024+mask) : 266+static_cast<int>(found-std::begin(buttons));
+        const auto found=std::ranges::find(padMasks,mask);
+        return found==std::end(padMasks) ? static_cast<int>(1024+mask) : 266+static_cast<int>(found-std::begin(padMasks));
+    }
+    unsigned int GamepadButtonCode(int key) {
+        return key>=266 && key<266+static_cast<int>(std::size(padMasks)) ? 0x10000u|padMasks[key-266] : 0;
+    }
+    std::string PadHintName(int key) {
+        static const char* names[]{"_DPad_Up","_DPad_Down","_DPad_Left","_DPad_Right","Xenon_Start","Xenon_Select","Xenon_L3","Xenon_R3",
+            "Xenon_L1","Xenon_R1","Xenon_A","Xenon_B","Xenon_X","Xenon_Y","Xenon_L2","Xenon_R2"};
+        return key>=266 && key<266+static_cast<int>(std::size(names)) ? names[key-266] : "";
     }
 }

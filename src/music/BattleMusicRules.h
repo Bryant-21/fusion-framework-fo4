@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace fusionframework::battlemusic {
@@ -110,13 +111,15 @@ public:
     const Type* Translate(const Type* type, std::uint32_t message, const Type* battle, Choose&& choose)
     {
         if (!type || type != battle) return type;
-        if (message == kAdd && !standIn_) standIn_ = choose();
+        // A choice of FO4's own music holds for the fight too, so a later add never switches tracks mid-fight.
+        if (message == kAdd && !std::exchange(chosen_, true)) standIn_ = choose();
         const Type* carried = standIn_ ? standIn_ : type;
-        if (message == kRemove || message == kRemoveImmediate) standIn_ = nullptr;
+        if (message == kRemove || message == kRemoveImmediate) standIn_ = nullptr, chosen_ = false;
         return carried;
     }
 
 private:
     const Type* standIn_{};
+    bool chosen_{};
 };
 }

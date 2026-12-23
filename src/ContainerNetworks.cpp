@@ -608,6 +608,7 @@ void forget_member(std::uint32_t form_id)
     std::erase(pool->mirror.members, form_id);
     pool->mirror.last_known.erase(form_id);
     pool->mirror.mirrored.erase(form_id);
+    pool->mirror.unseen_withdrawals.erase(form_id);
 }
 
 // ContainerMenu fills from the container's inventory the instant it opens, so reconciling at the open event is a frame
@@ -690,8 +691,16 @@ public:
             return RE::BSEventNotifyControl::kContinue;
         }
 
+        // A source not pulled yet this session would take its post-transfer contents as its baseline and never report
+        // the withdrawal, so the next push would put the moved items back.
+        if (is_member(src) && evt.itemCount > 0) {
+            if (auto* pool = pool_for_ref(src); pool && !pool->mirror.last_known.contains(src->GetFormID())) {
+                pool->mirror.unseen_withdrawals[src->GetFormID()][StackKey{ evt.baseObjectFormID, {} }] += evt.itemCount;
+            }
+        }
+
         const auto form_id = member->GetFormID();
-        register_member(form_id, true);
+        register_member(form_id, member == dst);
         queue_reconcile(form_id);
 
         // A move between members: a pass reads only its triggers, so the source's withdrawal is queued too. It is not

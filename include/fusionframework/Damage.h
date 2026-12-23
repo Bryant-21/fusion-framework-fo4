@@ -33,7 +33,7 @@ bool AddTypedModifier(std::int32_t order, TypedModifier modifier);
 using ResistanceListener = void (*)(RE::Actor& actor);
 bool AddResistanceListener(std::int32_t order, ResistanceListener listener);
 
-// What the OG 1.10.163 damage task passes to Actor::DoHitMe, before the engine works out the Health change.
+// What the hit task passes to Actor::DoHitMe, before the engine works out the Health change.
 struct HealthHit {
     RE::Actor& target;
     RE::Actor* aggressor;
@@ -41,8 +41,11 @@ struct HealthHit {
     const RE::TBO_InstanceData* weaponInstance;
     const RE::TESAmmo* ammo;
     std::uint32_t flags;
-    std::uint32_t limb;  // OG task payload at +0xD0; may be unknown.
+    std::uint32_t limb;  // RE::HitData::damageLimb.
     float amount;
+    // Since 2.1.0: check FusionFramework_Release (Require.h) before reading it. Borrowed for the call; its healthDamage
+    // is still the engine's input, `amount` is the running value.
+    const RE::HitData* source;
 };
 
 // Returns the replacement amount. Negative and non-finite results are ignored.

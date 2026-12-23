@@ -80,6 +80,9 @@ struct B21CND_Api
     void (*setVendorStock)(const B21CND_VendorStock* stock);
     // Listeners add up; each table is called in registration order.
     void (*addListeners)(const B21CND_Listeners* listeners);
+    // [RepairKits] bSeparateKits: B21_CND's repair kits mend weapons only, its vehicle kits vehicles. Off, the repair
+    // kits mend vehicles too; the vehicle kits (B21_CND.esp 000804, improved 000805) always do.
+    bool (*separateRepairKits)();
 };
 
 inline constexpr const char* kB21CNDApi = "B21_CND";

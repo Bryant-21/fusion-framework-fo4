@@ -1,6 +1,9 @@
 #pragma once
 #include "fusionui/Abi.h"
 
+#include <filesystem>
+#include <string_view>
+
 namespace fusionui {
     class Client;
 }
@@ -10,4 +13,6 @@ namespace fusionui::client {
     Client* SettingsClient(FUSIONUI_ClientId id);
     // The panel listed its settings for the search itself (SetSettingsIndex).
     bool HasSettingsIndex(FUSIONUI_ClientId id);
+    // The logo file of a mod author's section; empty without one.
+    std::filesystem::path SettingsSectionLogo(std::string_view category);
 }

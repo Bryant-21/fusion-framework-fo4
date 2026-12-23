@@ -3,6 +3,7 @@
 #include "archives/ArchiveSettings.h"
 #include "fixes/ContactSearch.h"
 #include "fixes/FixSettings.h"
+#include "lightlod/LightLOD.h"
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Origins.h"
 
@@ -15,7 +16,6 @@
 #include "fusionui/modern/Widgets.h"
 #include "kit/Settings.h"
 #include "kit/Localization.h"
-#include "kit/TextFonts.h"
 
 #include <algorithm>
 #include <cmath>
@@ -28,6 +28,18 @@
 
 namespace fusionframework::backupspage {
 void RegisterPage();
+}
+
+namespace fusionframework::weather {
+void RegisterPage();
+}
+
+namespace fusionframework::worldlimits {
+void Refresh();
+}
+
+namespace fusionframework::talkdistance {
+void Apply();
 }
 
 namespace fusionframework::fixespage {
@@ -58,6 +70,15 @@ bool Toggle(bool value, const char* key, const std::string& label, const std::st
     return changed;
 }
 
+// After a switch: names a loaded mod that fixes the same thing.
+void SameFix(std::initializer_list<const wchar_t*> dlls, const std::string& mod)
+{
+    if (std::ranges::none_of(dlls, [](const wchar_t* dll) { return ::GetModuleHandleW(dll) != nullptr; })) return;
+    ImGui::SameLine(0, theme::Px(8));
+    w::Badge(mod.c_str(), w::Tone::Warn);
+    w::Tooltip(fusionui::localization::Format("{} is installed and fixes the same thing. Both can run; you only need one.", mod).c_str());
+}
+
 // On and locked, with the mods that need it, while there are any.
 void ContactSearch(bool value)
 {
@@ -71,6 +92,82 @@ void ContactSearch(bool value)
     w::Tooltip(Text("A mod needs this, so it stays on.").c_str());
     ImGui::SameLine(0, theme::Px(8));
     w::Badge(mods);
+}
+
+void PhysicsThreads(std::uint32_t value)
+{
+    const auto tip = Text("May run smoother where very many loose objects move at once, on a processor with 8 or more cores. The game uses 4.");
+    ImGui::TextUnformatted(Text("Physics threads").c_str());
+    static const auto atLaunch = value;
+    ImGui::SameLine(0, theme::Px(8));
+    w::Badge((value != atLaunch ? Text("Restart pending") : Text("Restart")).c_str(), value != atLaunch ? w::Tone::Warn : w::Tone::Neutral);
+    w::Tooltip(Text("Restart the game for this to work.").c_str());
+    float threads = static_cast<float>(std::max(value, 4U));
+    if (w::SliderFloat("##iHavokWorkers", threads, 4, 6, "%.0f")) {
+        const int chosen = static_cast<int>(std::lround(threads));
+        FrameworkToml().Update([&](Document& d) { d.Set("Physics", "iHavokWorkers", chosen > 4 ? chosen : 0); });
+    }
+    w::Tooltip(tip.c_str());
+}
+
+// [Companions] fTalkDistance in game units, shown in metres like Fusion HUD's distances; 0 keeps the game's own reach.
+void TalkDistance(const Document& toml)
+{
+    constexpr float kMetres = 0.0142875F, kMin = 150, kMax = 4000, kFirst = 700;
+    const auto tip = Text("How far away a companion or follower still shows their Talk prompt, to start dialogue, when you point near them. Command mode keeps the game's reach, so you can still send them far away.");
+    const auto units = static_cast<float>(toml.GetFloat("Companions", "fTalkDistance", 0.0));
+    const auto save = [](float value) {
+        FrameworkToml().Update([&](Document& d) { d.Set("Companions", "fTalkDistance", value); });
+        F4SE::GetTaskInterface()->AddTask([] { talkdistance::Apply(); });
+    };
+    w::Heading(Text("Companion talk distance"));
+    if (w::Switch(Text("Use the game's distance").c_str(), units <= 0)) save(units > 0 ? 0.0F : kFirst);
+    w::Tooltip(tip.c_str());
+    if (units <= 0) return;
+    static float metres = 0;
+    static bool editing = false;
+    if (!editing) metres = units * kMetres;
+    ImGui::SetNextItemWidth(-1);
+    w::SliderFloat("##talkDistance", metres, kMin * kMetres, kMax * kMetres, "%.0f m");
+    editing = ImGui::IsItemActive();
+    if (ImGui::IsItemDeactivatedAfterEdit()) save(std::round(metres / kMetres));
+    w::Tooltip(tip.c_str());
+}
+
+void LightLODSettings(const Document& toml)
+{
+    const auto label = Text("Lights of far places");
+    const auto tip = Text("At night, lamps too far away for the game to draw glow in the distance, where a mod joins several worlds.");
+    if (lightlod::Attached()) {
+        w::Switch(label.c_str(), true, false);
+        w::Tooltip(Text("Fusion Shaders draws them. Change them on its Light LOD page.").c_str());
+        ImGui::SameLine(0, theme::Px(8));
+        w::Badge("Fusion Shaders");
+        return;
+    }
+    constexpr lightlod::Settings defaults;
+    const bool on = toml.GetBool("LightLOD", "bEnabled", defaults.enabled);
+    if (Toggle(on, "bEnabled", label, tip, "LightLOD", false)) lightlod::ReadSettings();
+    if (!on) return;
+    const auto slider = [&](const char* key, const std::string& name, const std::string& help, float fallback, lightlod::Range range, float unit, const char* format) {
+        static std::map<std::string, float> edited;
+        const auto editing = edited.find(key);
+        float value = editing != edited.end() ? editing->second : static_cast<float>(toml.GetFloat("LightLOD", key, fallback)) * unit;
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::SetNextItemWidth(-1);
+        w::SliderFloat((std::string("##lightlod") + key).c_str(), value, range.min * unit, range.max * unit, format);
+        if (ImGui::IsItemActive()) edited[key] = value;
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            FrameworkToml().Update([&](Document& d) { d.Set("LightLOD", key, value / unit); });
+            lightlod::ReadSettings();
+        }
+        if (!ImGui::IsItemActive()) edited.erase(key);
+        w::Tooltip(help.c_str());
+    };
+    slider("fBrightness", Text("Brightness of far lights"), Text("How brightly far lights glow."), defaults.brightness, lightlod::kBrightnessRange, 1, "%.2f");
+    slider("fSize", Text("Size of far lights"), Text("How large the glow around a far light is."), defaults.size, lightlod::kSizeRange, 1, "%.2f");
+    slider("fMaxDistance", Text("Distance of far lights"), Text("How far away lights still show. A mod that joins worlds can show its own further away."),
+           defaults.maxDistance, lightlod::kMaxDistanceRange, 0.0142875F / 1000, "%.1f km");
 }
 
 // An unknown value shows as the first option, the default.
@@ -109,11 +206,25 @@ public:
         Toggle(fixes.streamerAtomicSignal, "bStreamerAtomicSignal", Text("Atomic read counters"), Text("Stops the game from sometimes freezing while it loads."));
         Toggle(fixes.streamerTombstoneRebuild, "bStreamerTombstoneRebuild", Text("Rebuild page-cache table"), Text("Keeps loading fast in long play sessions."));
         Toggle(fixes.bsFilePrefetchLifetime, "bBSFilePrefetchLifetime", Text("Prefetch lifetime fix"), Text("Stops a rare crash while the game loads."));
+        w::Heading(Text("World streaming"));
+        Toggle(fixes.directionalLoadingPriority, "devDirectionalLoadingPriority", Text("Directional loading priority"), Text("Give scenery ahead of you higher priority when you move quickly outdoors."));
+        Toggle(fixes.predictiveCellLoading, "devPredictiveCellLoading", Text("Predictive cell loading"), Text("Read data for upcoming areas early, based on your speed and direction."));
+        Toggle(fixes.resourceWorkerWake, "devResourceWorkerWake", Text("Wake graphics worker"), Text("Let scenery finish loading sooner by waking the graphics worker as soon as a frame is presented."));
+        Toggle(fixes.deferGeometryRetries, "devDeferGeometryRetries", Text("Defer scenery retries"), Text("Let other objects load while scenery waits for graphics buffers."));
+        Toggle(fixes.adaptiveReferenceBudget, "devAdaptiveReferenceBudget", Text("Adaptive reference budget"), Text("Use spare time at 60 FPS to finish loading nearby objects."));
+        Toggle(fixes.predictiveGeometryLoading, "devPredictiveGeometryLoading", Text("Predictive scenery loading"), Text("Request combined scenery and visibility data ahead of the moving grid."));
+        Toggle(fixes.resourceBatch, "devResourceBatch", Text("Batch graphics requests"), Text("Group notifications when several graphics requests arrive together."));
+        Toggle(fixes.shapeBatch, "devShapeBatch", Text("Batch scenery shapes"), Text("Prepare a second scenery shape while the first waits for graphics buffers."));
+        Toggle(fixes.stuckLod, "bStuckLOD", Text("Distant objects stuck over loaded land"), Text("The rough distant version of a place goes away once the real one has loaded."));
+        SameFix({ L"StuckLODFix.dll", L"StuckLODFixRD.dll" }, "Stuck LOD Fix");
+        Toggle(fixes.overloadedLand, "bOverloadedLand", Text("Black ground"), Text("Ground that a mod painted with too many textures no longer turns black."));
+        SameFix({ L"BlackLandscapeFixRD.dll" }, "Black Landscape Fix");
         Toggle(fixes.grassShapeRace, "bGrassShapeRace", Text("Grass shape race on fast grid shifts"), Text("Stops a crash when you move fast or fast travel. Leave it on."));
         w::Heading(Text("Interface"));
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster."));
         Toggle(fixes.scaleformFirstInit, "bScaleformFirstInit", Text("Scaleform first-frame render target"), Text("Stops a crash when the game starts. Leave it on."));
-        Toggle(fixes.inputDeviceSwitch, "bInputDeviceSwitch", Text("Keyboard and controller together"), Text("Use your keyboard, mouse or controller at any time. Without it, turning on a controller switches off the keyboard and mouse. Does nothing with Addictol, which has its own switch."));
+        Toggle(fixes.menuWaitsForRenderer, "bMenuWaitsForRenderer", Text("Main menu waits for the renderer"), Text("Stops a crash on the main menu when the intro is skipped. Leave it on."));
+        Toggle(fixes.inputDeviceSwitch, "bInputDeviceSwitch", Text("Keyboard and controller together"), Text("Use your keyboard, mouse or controller at any time. Without it, turning on a controller switches off the keyboard and mouse. Does nothing with Addictol or WattzIO, which have their own."));
         w::Heading(Text("World and actors"));
         Toggle(fixes.autoCalcHealth, "bAutoCalcHealth", Text("Auto-calculated health above 32767"), Text("Very tough enemies keep their full health instead of glitching."));
         Toggle(fixes.collisionMarkerOverlap, "bCollisionMarkerOverlap", Text("Actors placed inside collision markers stay put"), Text("Turrets and bosses stay where they belong instead of being pushed away."));
@@ -126,10 +237,16 @@ public:
         Toggle(fixes.patrolStartAtNearest, "bPatrolStartAtNearest", Text("Patrol \"Start At Nearest\""), Text("Guards on patrol start walking from the nearest spot."));
         Toggle(fixes.storyConditionScope, "bStoryConditionScope", Text("Story Manager alias conditions"), Text("Fixes some mod quests that never start."));
         Toggle(fixes.closestLocAlias, "bClosestLocAlias", Text("Quest locations \"closest to\" nowhere"), Text("Test feature. Stops a crash when a mod quest such as Sim Settlements 2 starts where you have no location."));
+        Toggle(fixes.jointAngleWrap, "bJointAngleWrap", Text("Physics freeze on a broken joint"), Text("Stops a freeze when the physics of a ragdoll or a jointed object breaks down. Only Fallout 4 1.11 has it."));
+        Toggle(fixes.wetnessMaterialFlag, "bWetnessMaterialFlag", Text("Crash from wet materials"), Text("Stops a crash when a material has wetness reflections but no environment map. Mostly seen with Addictol."));
+        Toggle(fixes.englishText, "bEnglishText", Text("Broken characters in English text"), Text("Curly quotes, dashes and accented letters show properly in the game and in English mods such as Fallout: London."));
         ContactSearch(fixes.contactSearch);
+        PhysicsThreads(fixes.havokWorkers);
         w::Heading(Text("Precombines"));
         Toggle(fixes.precombineOverflowIndex, "bOverflowIndex", Text("Large precombine mods"), Text("Test feature. Stops a crash at startup with some very big mods."), "Precombines");
         w::Heading(Text("Diagnostics"));
+        Toggle(toml.GetBool("Precombines", "bDevObjectTables", false), "bDevObjectTables",
+               Text("Precombine object tables"), Text("Test rotation matching and GPU restoration for hidden objects. Requires restart."), "Precombines");
         Toggle(toml.GetBool("AnimationBridge", "bTailRestPoseOnly", false), "bTailRestPoseOnly",
                Text("Converted tails hold their rest pose"), Text("For testing only. Leave it off."), "AnimationBridge", false);
         ImGui::EndChild();
@@ -153,8 +270,22 @@ public:
         Toggle(toml.GetBool("QuickTrade", "bEnabled", true), "bEnabled", Text("Quick trade with vendors"), Text("Trade with shop owners straight away, without talking first."), "QuickTrade");
         Toggle(toml.GetBool("BattleMusic", "bEnabled", true), "bEnabled", Text("Converted worlds' own combat music"), Text("Places from other games play their own fight music."), "BattleMusic");
         Toggle(toml.GetBool("LoadScreens", "bEnabled", true), "bEnabled", Text("Converted worlds' own loading screens"), Text("Places from other games show their own loading screens."), "LoadScreens");
+        Toggle(toml.GetBool("Clouds", "bEnabled", true), "bEnabled", Text("Converted worlds' own clouds"), Text("Places from other games draw their clouds the way their own game does."), "Clouds");
+        LightLODSettings(toml);
         Toggle(toml.GetBool("ModelSwaps", "bEnabled", true), "bEnabled", Text("Skin mods swap weapon and armor meshes"), Text("Weapon and armor skins from mods change how your gear looks."), "ModelSwaps");
         Toggle(toml.GetBool("DenseLand", "bEnabled", true), "bEnabled", Text("Dense land"), Text("Worlds that come with a terrain file get smoother, more detailed ground. Fusion Shaders draws it when installed."), "DenseLand");
+        Toggle(toml.GetBool("Controls", "bSwapMouseButtons", false), "bSwapMouseButtons", Text("Swap mouse buttons"),
+               Text("Off: the left mouse button uses the left hand and the right button the right hand. On: the game's own order, the right hand on the left button. For hand spells and for Dual Wield's weapons. Controller triggers never change."),
+               "Controls", false);
+        if (Toggle(toml.GetBool("WorldLimits", "bDisableHeightLimits", false), "bDisableHeightLimits", Text("Disable Height Limits"),
+                   Text("Outdoors, you, vehicles and loose objects can stay high above the land instead of being sent back to the ground."),
+                   "WorldLimits", false))
+            worldlimits::Refresh();
+        if (Toggle(toml.GetBool("WorldLimits", "bDisableBorders", false), "bDisableBorders", Text("Disable Borders"),
+                   Text("Walk, drive and fly past the edge of a world instead of being turned back. Past the edge the land may be empty or missing."),
+                   "WorldLimits", false))
+            worldlimits::Refresh();
+        TalkDistance(toml);
         w::Heading(Text("Elder Scrolls"));
         Toggle(toml.GetBool("Bows", "bEnabled", true), "bEnabled", Text("Bows and crossbows"), Text("Bows and crossbows from Elder Scrolls mods work properly."), "Bows");
         Toggle(toml.GetBool("Bows", "bStagger", true), "bStagger", Text("Skyrim bow stagger"), Text("Arrows can knock enemies off balance, like in Skyrim."), "Bows");
@@ -217,6 +348,8 @@ public:
         editing = ImGui::IsItemActive();
         if (ImGui::IsItemDeactivatedAfterEdit()) fusionui::common::SetPointerMultiplier(percent / 100.0F * 1.5F);
         w::Tooltip(Text("How fast the controller moves the cursor in Fusion menus. The mouse follows your Windows pointer speed.").c_str());
+        w::Heading(Text("Button prompts"));
+        GamepadChoice("##buttonPrompts", "sButtonPrompts", Text("Show controller or keyboard buttons in every Fusion menu and hint. Automatic shows the device you used last, or what WattzIO or Addictol picks. Your controller, keyboard and mouse all keep working. Menus Fallout 4 draws itself ignore this choice."), { { "auto", Text("Automatic") }, { "controller", Text("Controller") }, { "keyboard", Text("Keyboard and mouse") } });
         w::Heading(Text("Button icons"));
         w::Muted(Text("Button icons in Fusion menus and hints. The game's own menus always show Xbox buttons."));
         GamepadChoice("##padGlyphs", "sPadGlyphs", Text("Pick which controller buttons are shown."), { { "auto", Text("Match the connected controller") }, { "xbox", Text("Xbox") }, { "playstation", Text("PlayStation") } });
@@ -285,70 +418,22 @@ public:
                 choice.highlight = std::format("{:02X}{:02X}{:02X}", std::lround(rgb[0] * 255), std::lround(rgb[1] * 255), std::lround(rgb[2] * 255));
         }
         if (choice != before) gs::Save(choice);
-        FontChoice();
+        w::Heading(Text("Cursor size"));
+        static float cursorPercent = 0;
+        static bool cursorEditing = false;
+        if (!cursorEditing) cursorPercent = fusionui::common::CursorScale() * 100.0F;
+        ImGui::SetNextItemWidth(-1);
+        if (w::SliderFloat("##cursorSize", cursorPercent, fusionui::common::kMinCursorScale * 100.0F, fusionui::common::kMaxCursorScale * 100.0F, "%.0f%%"))
+            fusionui::common::SetCursorScale(cursorPercent / 100.0F, false);
+        cursorEditing = ImGui::IsItemActive();
+        if (ImGui::IsItemDeactivatedAfterEdit()) fusionui::common::SetCursorScale(cursorPercent / 100.0F);
+        w::Tooltip(Text("Size of the mouse and controller cursor in every Fusion menu: the HUD, the map, the tools and these settings. Menus Fallout 4 draws itself keep the game's cursor.").c_str());
+        fusionui::common::FontPicker();
         SettingsWindowTheme();
         ImGui::EndChild();
     }
 
 private:
-    // Read once per launch (common::LaunchFont): windows keep the fonts they were built with.
-    static void FontChoice()
-    {
-        namespace fo = fusionui::core::fontoverride;
-        using fusionui::localization::Format;
-        const std::string section{ fusionui::gamestyle::kSection };
-        auto& store = fusionui::settings::Shared();
-        const auto shared = store.LoadShared();
-        const auto& doc = *shared;
-        const auto saved = doc.GetString(section, fo::kFileKey, "");
-        const auto savedScale = fo::ClampScale(doc.GetFloat(section, fo::kScaleKey, 1.0));
-        w::Heading(Text("Font"));
-        w::Muted(Text("Put .ttf or .otf font files in Data/Interface/Fusion/Fonts to pick them here. Letters a font lacks come from the style's own fonts."));
-        const auto styleFonts = Text("Style's own fonts");
-        ImGui::SetNextItemWidth(-1);
-        const bool open = ImGui::BeginCombo("##font", saved.empty() ? styleFonts.c_str() : saved.c_str());
-        w::Tooltip(Text("Pick the font of every Fusion window: the HUD, the map, the menus and these settings.").c_str());
-        if (open) {
-            if (ImGui::Selectable(styleFonts.c_str(), saved.empty()) && !saved.empty())
-                store.Update([&](Document& d) { d.Set(section, fo::kFileKey, std::string()); });
-            for (const auto& name : fo::List(fo::FontDir(fusionui::AssetDir())))
-                if (ImGui::Selectable(name.c_str(), name == saved) && name != saved)
-                    store.Update([&](Document& d) { d.Set(section, fo::kFileKey, name); });
-            ImGui::EndCombo();
-        }
-        if (!saved.empty()) {
-            ImGui::TextUnformatted(Text("Font size").c_str());
-            // Saved when the drag ends, not on every frame of it.
-            static std::optional<float> dragging;
-            float percent = dragging.value_or(savedScale * 100.0F);
-            if (w::SliderFloat("##fontScale", percent, fo::kMinScale * 100.0F, fo::kMaxScale * 100.0F, "%.0f%%")) dragging = percent;
-            if (ImGui::IsItemDeactivatedAfterEdit() && dragging) {
-                store.Update([&](Document& d) { d.Set(section, fo::kScaleKey, static_cast<double>(std::round(*dragging) / 100.0F)); });
-                dragging.reset();
-            }
-            w::Tooltip(Text("Makes your font bigger or smaller. Letters from the style's own fonts keep their size.").c_str());
-        }
-        const auto& atLaunch = fusionui::common::LaunchFont();
-        if (saved != atLaunch.name || std::abs(savedScale - atLaunch.scale) > 0.001F) {
-            w::Badge(Text("Restart pending"), w::Tone::Warn);
-            w::Tooltip(Text("Restart the game for this to work.").c_str());
-        } else {
-            switch (atLaunch.status) {
-            case fo::Status::Missing:
-                w::Callout(Format("{} is not in Data/Interface/Fusion/Fonts. Fusion windows use the style's own fonts.", atLaunch.name));
-                break;
-            case fo::Status::Unreadable:
-                w::Callout(Format("{} could not be read as a font. Fusion windows use the style's own fonts.", atLaunch.name));
-                break;
-            case fo::Status::NoLatin:
-                w::Callout(Format("{} has no Latin letters or digits. Fusion windows use the style's own fonts.", atLaunch.name));
-                break;
-            default: break;
-            }
-        }
-        w::Muted(Text("The font takes effect on the next game launch."));
-    }
-
     // The same key as the Fusion Settings window's quick-settings theme, so the two pickers always agree.
     static void SettingsWindowTheme()
     {
@@ -386,6 +471,7 @@ void Register()
                                          .settingsIcon = fusionui::modern::icon::Gamepad, .settingsCategory = "Fusion Setup" });
     fusionui::Register(stylePage, { .name = "FusionFrameworkStyle", .settings = true, .settingsLabel = "Style",
                                     .settingsIcon = fusionui::modern::icon::Palette, .settingsCategory = "Fusion Setup" });
+    weather::RegisterPage();
     backupspage::RegisterPage();
 }
 }

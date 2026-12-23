@@ -16,4 +16,5 @@ namespace fusionui::fo76 {
     using fusionui::screens::PhotoModeView;
     using fusionui::screens::kPhotoTabIcons;
     void PhotoMode(const PhotoModeView& view);
+    void PhotoMode(const PhotoModeView& view, const fusionui::screens::PhotoModeKeys& keys);
 }

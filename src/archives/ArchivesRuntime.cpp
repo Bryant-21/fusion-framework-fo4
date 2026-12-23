@@ -607,8 +607,9 @@ namespace fusionframework::archives
 			return;
 		}
 		const bool og = REX::FModule::IsRuntimeOG();
-		g_layout = og ? Layout{ true, gid::kReaderSourceOg, gid::kReaderStandardFlagOg, gid::kReaderPlatformFlagOg, gid::kReaderEmbeddedNameFlagOg } :
-		                Layout{ false, gid::kReaderSourceNgAe, gid::kReaderStandardFlagNgAe, gid::kReaderPlatformFlagNgAe, gid::kReaderEmbeddedNameFlagNgAe };
+		g_layout = !REX::FModule::IsRuntimeAE() ?
+		               Layout{ true, gid::kReaderSourceOg, gid::kReaderStandardFlagOg, gid::kReaderPlatformFlagOg, gid::kReaderEmbeddedNameFlagOg } :
+		               Layout{ false, gid::kReaderSourceAe, gid::kReaderStandardFlagAe, gid::kReaderPlatformFlagAe, gid::kReaderEmbeddedNameFlagAe };
 		g_doOpenAddress = RE::ID::BSResource_Archive2_ReaderStream::DoOpen.address();
 
 		constexpr std::array<std::uint8_t, 8> doOpenOg{ 0x40, 0x53, 0x55, 0x57, 0x48, 0x83, 0xEC, 0x30 };

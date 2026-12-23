@@ -95,9 +95,10 @@ std::string Check(std::string_view plugin, std::initializer_list<Dll> dlls)
     std::string notice;
     for (const auto& dll : dlls) {
         std::string problem;
+        const auto* versionExport = VersionExport(dll);
         if (auto* module = Load(dll.file); !module) {
             problem = std::format("{} needs {} {} or newer, which is not installed.", plugin, dll.download, Format(dll.version));
-        } else if (auto* version = reinterpret_cast<std::uint32_t (*)()>(::GetProcAddress(module, dll.versionExport)); !version) {
+        } else if (auto* version = reinterpret_cast<std::uint32_t (*)()>(::GetProcAddress(module, versionExport)); !version) {
             problem = std::format("{} needs {} {} or newer; update {}.", plugin, dll.download, Format(dll.version), dll.download);
         } else if (const auto installed = version(); (installed >> 20) > (dll.version >> 20)) {
             problem = std::format("{} was built for {} {}, but {} is installed; update {}.", plugin, dll.download,

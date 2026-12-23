@@ -38,9 +38,9 @@ namespace fusionui {
 
 namespace fusionui::client {
     ClientRuntime::ClientRuntime(Client& client, std::string name, bool padPointer, bool scaleWithResolution, bool settings,
-                                 std::string settingsTitle, std::string settingsLabel, void (*settingsReset)())
+                                 std::string settingsVersion, std::string settingsLabel, void (*settingsReset)())
         : client_(client), name_(std::move(name)), scaleWithResolution_(scaleWithResolution), settings_(settings),
-          settingsHost_(std::move(settingsTitle), std::move(settingsLabel), settingsReset), pointer_(padPointer) {}
+          settingsHost_(std::move(settingsVersion), std::move(settingsLabel), settingsReset), pointer_(padPointer) {}
 
     ClientRuntime::~ClientRuntime() {
         if (!context_) return;
@@ -77,7 +77,7 @@ namespace fusionui::client {
         auto& io = ImGui::GetIO();
         io.DisplaySize = {frame.displayWidth, frame.displayHeight};
         common::SetUiScale(scaleWithResolution_ ? common::ResolveUiScale(frame.displayHeight) : 1.0F);
-        common::SetActiveDevice(frame.activeDevice);
+        common::SetActiveDevice(static_cast<std::uint32_t>(PromptDevice(static_cast<Device>(frame.activeDevice))));
         if (frame.size >= offsetof(FUSIONUI_Frame, hudColor) + sizeof(frame.hudColor) && (frame.hudColor >> 24) != 0) {
             const auto c = frame.hudColor;
             common::SetHudColor(IM_COL32(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, 255));
@@ -178,6 +178,7 @@ namespace fusionui::client {
         if (!focused) resetInput_ = true;
         else {
             common::RefreshPointerMultiplier();
+            common::RefreshCursorScale();
             common::RefreshMonitorDpi();
         }
         client_.OnFocusChanged(focused);

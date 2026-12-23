@@ -53,6 +53,14 @@ namespace fusionui::fo4::hud {
         // The saved layout a HUD layer uses; read from File() on first use.
         core::hudlayout::Layout Saved(core::hudlayout::Family family);
         void SetSaved(core::hudlayout::Family family, const core::hudlayout::Layout& layout);
+        // Other mods' elements (fusionui/HudElements.h), saved in the same file. SetSavedElements replaces the family's.
+        core::hudlayout::ExtLayout SavedElements(core::hudlayout::Family family);
+        void SetSavedElements(core::hudlayout::Family family, const core::hudlayout::ExtLayout& elements);
+        core::hudlayout::Transform SavedElement(core::hudlayout::Family family, std::string_view key);
+        // The style the HUD draws in by FusionUI.toml and the world, for a context that has none of its own.
+        core::hudlayout::Family ChosenFamily();
+        // Whether a layout editor is up: some context drew an unsaved layout (Use) just now. Any thread.
+        bool Editing();
         // This context draws `layout` (nullptr: the saved one), hidden parts at `hiddenAlpha`: the editor's preview.
         void Use(const core::hudlayout::Layout* layout, float hiddenAlpha = 0.0F);
         // A part's screen box drawn this frame in this context (empty when it was not drawn).

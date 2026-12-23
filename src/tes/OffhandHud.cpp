@@ -2,7 +2,6 @@
 #include <RE/Fallout.h>
 #include <spdlog/spdlog.h>
 #include "fusionframework/LeftHand.h"
-#include "fusionframework/LeftHandRules.h"
 #include "fusionframework/Translations.h"
 #include "fusionhud/Provider.h"
 
@@ -15,24 +14,33 @@
 // designates them through lefthand::Designate.
 namespace fusionframework::lefthand {
 std::string KeyCap();
+PadButton ChosenPadButton();
 void PressPipboyOffhand();
-std::string OffhandLabel(const RE::TESForm* item);
+// LeftHand.cpp
+void Designate(const RE::TESForm* item, std::uint32_t stackID);
+bool HeldInLeft(const RE::TESForm* item, std::uint32_t stackID);
+bool PressWouldClear(const RE::TESForm* item, std::uint32_t stackID);
+struct OffhandRow {
+    const RE::TESForm* item{};
+    std::uint32_t stackID{};
+};
+std::string OffhandLabel(const OffhandRow& row);
 // OffhandPipboy.cpp, without Fusion HUD.
 void InstallStockPipboy();
-const RE::TESForm* StockSelection();
+OffhandRow StockSelection();
 namespace {
 
 const FUSIONHUD_Api* hud{};
 std::string keyCap, label;  // UI thread
 
-const RE::TESForm* Selected()
+OffhandRow Selected()
 {
     if (!hud) return StockSelection();
     FUSIONHUD_PipboySelection row{};
     row.size = sizeof(row);
-    if (!hud->pipboySelection(&row)) return nullptr;
+    if (!hud->pipboySelection(&row)) return {};
     const auto* item = static_cast<const RE::TESForm*>(row.object);
-    return Takes(item) ? item : nullptr;
+    return Takes(item) ? OffhandRow{ item, row.stackIndex } : OffhandRow{};
 }
 
 const RE::TESForm* Held()
@@ -43,19 +51,20 @@ const RE::TESForm* Held()
 
 void PipboyHints(void*, FUSIONHUD_PipboyHotkeySink* sink)
 {
-    const auto* item = Selected();
-    if (!item) return;
-    if (keyCap.empty()) keyCap = KeyCap();
+    const auto row = Selected();
+    if (!row.item) return;
+    keyCap = KeyCap();
     FUSIONHUD_PipboyHotkey hint{};
     hint.size = sizeof(hint);
     hint.id = "offhand";
     hint.key = keyCap.c_str();
-    label = OffhandLabel(item);
+    label = OffhandLabel(row);
     hint.label = label.c_str();
     hint.enabled = 1;
-    // Any page, with a pad button too (L3 asked for; Fusion HUD gives a free one). The key is read by LeftHand.cpp.
-    hint.flags = FUSIONHUD_HOTKEY_PAD;
-    hint.gamepad = 0x10040;
+    // Any page, with a pad button too (Fusion HUD gives a free one for one it cannot have). The key is read by LeftHand.cpp.
+    const auto pad = ChosenPadButton();
+    hint.flags = pad.button ? FUSIONHUD_HOTKEY_PAD | (pad.view ? FUSIONHUD_HOTKEY_CHORD : 0u) : 0u;
+    hint.gamepad = pad.button;
     sink->add(sink->host, &hint);
 }
 
@@ -77,21 +86,21 @@ void FavoritesAction(void*, const FUSIONHUD_FavoritesSubject* subject, const cha
     const auto* item = static_cast<const RE::TESForm*>(subject->object);
     auto* player = RE::PlayerCharacter::GetSingleton();
     if (std::string_view(action) != "leftHand" || !item || !player) return;
-    if (item == Held()) return Unequip(*player);
-    Designate(item);
+    if (HeldInLeft(item, subject->stackIndex)) return Unequip(*player);
+    Designate(item, subject->stackIndex);
 }
 
 }  // namespace
 
-std::string OffhandLabel(const RE::TESForm* item)
+std::string OffhandLabel(const OffhandRow& row)
 {
     using translations::Text;
-    return PressClears(item == Offhand(), item == Held()) ? Text("Offhand (set)") : Text("Set Offhand");
+    return PressWouldClear(row.item, row.stackID) ? Text("Offhand (set)") : Text("Set Offhand");
 }
 
 void PressPipboyOffhand()
 {
-    if (const auto* item = Selected()) F4SE::GetTaskInterface()->AddTask([item] { Designate(item); });
+    if (const auto row = Selected(); row.item) F4SE::GetTaskInterface()->AddTask([row] { Designate(row.item, row.stackID); });
 }
 
 void RegisterOffhandHud()

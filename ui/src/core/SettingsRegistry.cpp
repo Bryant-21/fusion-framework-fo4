@@ -23,6 +23,12 @@ namespace fusionui::core {
             desc.settingsCategory && desc.settingsCategory[0]) category = desc.settingsCategory;
         if (std::string_view(category) == "UI 21") category = "Script Extender";
         if (std::string_view(category) == "B21") category = "Bryant21";  // older mods still send "B21"
+        if (desc.name && !IsOwnCategory(category)) {
+            const auto section = std::ranges::find_if(sections_, [&](const SettingsSection& s) {
+                return std::ranges::any_of(s.panels, [&](const std::string& panel) { return EqualsFolded(panel, desc.name); });
+            });
+            if (section != sections_.end()) category = section->name.c_str();
+        }
         panels_.push_back({id, label ? label : "", icon, category});
     }
 
@@ -33,6 +39,11 @@ namespace fusionui::core {
     const char* SettingsRegistry::Category(FUSIONUI_ClientId id) const {
         for (const auto& panel : panels_) if (panel.id == id) return panel.category.c_str();
         return "Script Extender";
+    }
+
+    std::filesystem::path SettingsRegistry::SectionLogo(std::string_view category) const {
+        const auto section = std::ranges::find(sections_, category, &SettingsSection::name);
+        return section == sections_.end() ? std::filesystem::path{} : section->logo;
     }
 
     FUSIONUI_ClientId SettingsRegistry::Resolve(FUSIONUI_ClientId id) const {

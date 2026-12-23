@@ -19,6 +19,10 @@ namespace fusionui::keys {
         std::vector<Source> sources;
         std::vector<std::string> undisclosed;
     };
+    // A gamepad button (Hotkey code) went down or up, for HeldModifiers. Game input thread.
+    void NotePadButton(int key, bool down);
+    // HeldModifiers, leaving out gamepad button `except` (the one being pressed).
+    int HeldModifiersBut(int except);
     Collision Compare(const Binding& first, const Binding& second);
     std::vector<Conflict> Conflicts(const std::vector<Binding>& bindings);
     // Bindings that share a candidate's key while playing.

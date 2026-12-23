@@ -18,7 +18,8 @@ namespace fusionfixes {
         const auto version = REX::FModule::GetExecutingModule().GetFileVersion();
         if (version == REL::Version(1, 10, 163, 0))
             return true;
-        if (version == REL::Version(1, 11, 221, 0) || version == REL::Version(1, 11, 240, 0))
+        // NG 1.10.984's patched functions match AE 1.11.240 instruction for instruction (redb, 2026-12-20).
+        if (version == REL::Version(1, 10, 984, 0) || version == REL::Version(1, 11, 221, 0) || version == REL::Version(1, 11, 240, 0))
             return false;
         spdlog::warn("{}: runtime not verified; unchanged", a_feature);
         return std::nullopt;

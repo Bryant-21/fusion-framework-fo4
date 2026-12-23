@@ -5,8 +5,12 @@
 #include "fusionframework/LeftHandRules.h"
 
 #include "GameIDs.h"
+#include "LeftAttackStub.h"
 #include "Ordered.h"
 #include "fusionframework/InputHandlers.h"
+#include "fusionframework/Translations.h"
+#include "fusionui/Keybindings.h"
+#include "fusionui/fo4/MenuRefs.h"
 
 #include <Windows.h>
 
@@ -19,11 +23,21 @@
 
 namespace fusionframework::lefthand {
 void RegisterOffhandHud();
+void RegisterHotkeys();
 void PressPipboyOffhand();
+// OffhandHud.cpp: `stackID` is the selected row's stack.
+void Designate(const RE::TESForm* item, std::uint32_t stackID);
 std::string KeyCap();
 namespace {
 
 using Clock = std::chrono::steady_clock;
+using Instance = RE::BSTSmartPointer<RE::TBO_InstanceData>;
+// What a hand holds, down to the copy.
+struct Hand {
+    const RE::TESForm* form{};
+    Instance instance;
+    bool operator==(const Hand& other) const { return form == other.form && instance.get() == other.instance.get(); }
+};
 constexpr auto kShieldObject = 29;  // HumanRace DATA ShieldBipedObject: where a weapon at index 1 goes
 constexpr auto kSettle = std::chrono::milliseconds(500);
 constexpr std::uint32_t kAnyStack = 0xFFFFFFFF;  // the engine's "look the worn stack up"
@@ -36,15 +50,42 @@ std::unordered_map<std::uint32_t, Clock::time_point> stale, lost;
 std::unordered_set<std::uint32_t> reattached;
 // Actors whose left weapon the engine took out itself and nothing has filled or emptied the hand since.
 std::unordered_set<std::uint32_t> displaced;
-std::unordered_map<std::uint32_t, const RE::TESForm*> lastLeft, lastRight;
+std::unordered_map<std::uint32_t, Hand> lastLeft, lastRight;
 std::unordered_map<std::uint32_t, std::pair<const RE::TESForm*, const RE::TESForm*>> seenHands;
 std::vector<Rule> rules;
 std::vector<OffhandRule> offhandRules;
 // Written on the game thread, read by Fusion HUD's UI thread.
 std::atomic<const RE::TESForm*> offhand{};
+// Which of the form's copies the offhand is. `known` is false for an offhand that has no inventory row (a spell).
+struct OffhandCopy {
+    bool known{};
+    Instance instance;
+    std::vector<std::uint64_t> mods;
+    // Every stack of its row when it was picked. Two alike are one row, but two stacks once a hand holds one of them.
+    std::vector<Instance> row;
+};
+std::mutex copyLock;
+OffhandCopy offhandCopy;
 thread_local std::uint32_t firingIndex{};
-std::mutex keysLock;
-std::vector<std::uint32_t> keys;
+// The hotkeys' defaults: the first key a mod names, and the pad button a mod last chose.
+std::atomic<std::uint32_t> defaultKey{};
+std::atomic<PadButton> padButton{ PadButton{ static_cast<std::uint32_t>(RE::BS_BUTTON_CODE::kLShoulder) } };
+std::atomic<bool> notices{ true };
+constexpr const char* kProvider = "FusionFramework";
+constexpr int kViewKey = 271;  // Hotkey code
+// The game saves no left hand: a weapon worn there loads into the right hand. The offhand goes in the co-save and back
+// into the left hand once the loaded game settles.
+constexpr std::uint32_t kSaveTag = 'LHND', kSaveVersion = 1;
+bool drawAfterLoad{};
+std::optional<Clock::time_point> loadSettling;
+// Left weapons whose worn flag is off while the game writes its save (BeforeSave).
+struct Unworn {
+    RE::Actor* actor{};
+    const RE::TESForm* form{};
+    RE::BGSInventoryItem::Stack* stack{};
+    std::uint16_t flags{};
+};
+std::vector<Unworn> unworn;
 
 bool IsPlayer(const RE::Actor& actor)
 {
@@ -115,16 +156,44 @@ void FollowRightCull(RE::Actor& actor)
     }
 }
 
-std::uint32_t EquippedStack(RE::Actor& actor, const RE::TESForm* object)
+Instance InstanceOf(const RE::BGSInventoryItem::Stack& stack)
+{
+    const auto* extra = stack.extra ? stack.extra->GetByType<RE::ExtraInstanceData>() : nullptr;
+    return extra ? extra->data : Instance{};
+}
+
+std::vector<std::uint64_t> ModsOf(const RE::BGSInventoryItem::Stack& stack)
+{
+    std::vector<std::uint64_t> mods;
+    const auto* extra = stack.extra ? stack.extra->GetByType<RE::BGSObjectInstanceExtra>() : nullptr;
+    if (!extra || !extra->values) return mods;
+    for (const auto& mod : extra->GetIndexData())
+        mods.push_back(std::uint64_t{ mod.objectID } << 24 | std::uint64_t{ mod.index } << 16 | std::uint64_t{ mod.rank } << 8 | mod.disabled);
+    std::ranges::sort(mods);
+    return mods;
+}
+
+// One row in the Pip-Boy, by the game's own test.
+bool SameRow(const RE::BGSInventoryItem::Stack& one, const RE::BGSInventoryItem::Stack& other)
+{
+    auto *first = one.extra.get(), *second = other.extra.get();
+    if (first == second) return true;
+    if (!first || !second) return ModsOf(one) == ModsOf(other);
+    static REL::Relocation<bool (*)(RE::ExtraDataList*, const RE::ExtraDataList*)> differ{ ids::LeftHand::CompareListForUI };
+    return !differ(first, second);
+}
+
+// The worn stack of this very copy: each hand can hold its own copy of one form.
+std::uint32_t EquippedStack(RE::Actor& actor, const Hand& hand)
 {
     auto* list = actor.inventoryList;
     if (!list) return kAnyStack;
     RE::BSAutoLock<RE::BSReadWriteLock, RE::BSAutoLockReadLockPolicy> guard(list->rwLock);
     for (const auto& item : list->data) {
-        if (item.object != object) continue;
+        if (item.object != hand.form) continue;
         std::uint32_t stackID = 0;
         for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get(), ++stackID)
-            if (stack->IsEquipped()) return stackID;
+            if (stack->IsEquipped() && InstanceOf(*stack).get() == hand.instance.get()) return stackID;
     }
     return kAnyStack;
 }
@@ -157,11 +226,17 @@ struct ClearWorn final : RE::BGSInventoryItem::StackDataWriteFunctor {
     void WriteDataImpl(RE::TESBoundObject&, RE::BGSInventoryItem::Stack& stack) override { stack.flags.reset(RE::BGSInventoryItem::Stack::Flag::kSlotMask); }
 };
 
-void ClearWornFlag(RE::Actor& actor, const RE::TESForm* object)
+struct FindWornCopy final : RE::BGSInventoryItem::StackDataCompareFunctor {
+    explicit FindWornCopy(const RE::TBO_InstanceData* copy) : copy_(copy) {}
+    bool CompareData(const RE::BGSInventoryItem::Stack& stack) override { return stack.IsEquipped() && InstanceOf(stack).get() == copy_; }
+    const RE::TBO_InstanceData* copy_;
+};
+
+void ClearWornFlag(RE::Actor& actor, const Hand& hand)
 {
-    RE::BGSInventoryItem::FindEquippedStackFunctor worn;
+    FindWornCopy worn{ hand.instance.get() };
     ClearWorn clear;
-    actor.FindAndWriteStackDataForInventoryItem(static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(object)), worn, clear);
+    actor.FindAndWriteStackDataForInventoryItem(static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(hand.form)), worn, clear);
 }
 
 void Remove3D(RE::Actor& actor, bool queue)
@@ -173,17 +248,99 @@ void Remove3D(RE::Actor& actor, bool queue)
     }
 }
 
-void EquipDefault(RE::Actor& actor, const RE::TESForm* form)
+bool Free(const RE::BGSInventoryItem::Stack& stack)
 {
-    auto* object = static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(form));
-    RE::ActorEquipManager::GetSingleton()->EquipObject(&actor, { object, nullptr }, FreeStack(actor, object).value_or(0), 1, nullptr, false, false,
+    return !stack.IsEquipped() || stack.GetCount() > 1;
+}
+
+// The free stack of the copy a hand held, else FreeStack's.
+std::optional<std::uint32_t> FreeStackOf(RE::Actor& actor, const Hand& hand)
+{
+    if (auto* list = hand.instance ? actor.inventoryList : nullptr) {
+        RE::BSAutoLock<RE::BSReadWriteLock, RE::BSAutoLockReadLockPolicy> guard(list->rwLock);
+        for (const auto& item : list->data) {
+            if (item.object != hand.form) continue;
+            std::uint32_t stackID = 0;
+            for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get(), ++stackID)
+                if (Free(*stack) && InstanceOf(*stack).get() == hand.instance.get()) return stackID;
+        }
+    }
+    return FreeStack(actor, static_cast<const RE::TESBoundObject*>(hand.form));
+}
+
+Hand HandOf(RE::Actor& actor, std::uint32_t index)
+{
+    const auto item = Equipped(actor, index);
+    return { item.object, item.instanceData };
+}
+
+OffhandCopy CopyAt(RE::Actor& actor, const RE::TESForm* object, std::uint32_t stackID)
+{
+    auto* list = stackID != kAnyStack ? actor.inventoryList : nullptr;
+    if (!list) return {};
+    RE::BSAutoLock<RE::BSReadWriteLock, RE::BSAutoLockReadLockPolicy> guard(list->rwLock);
+    for (const auto& item : list->data) {
+        if (item.object != object) continue;
+        std::uint32_t index = 0;
+        for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get(), ++index) {
+            if (index != stackID) continue;
+            OffhandCopy copy{ true, InstanceOf(*stack), ModsOf(*stack) };
+            for (auto* other = item.stackData.get(); other; other = other->nextStack.get())
+                if (SameRow(*stack, *other)) copy.row.push_back(InstanceOf(*other));
+            return copy;
+        }
+    }
+    return {};
+}
+
+std::optional<std::uint32_t> StackOfCopy(RE::Actor& actor, const RE::TESForm* object, const OffhandCopy& copy)
+{
+    std::vector<OffhandStackFacts> stacks;
+    if (auto* list = actor.inventoryList) {
+        RE::BSAutoLock<RE::BSReadWriteLock, RE::BSAutoLockReadLockPolicy> guard(list->rwLock);
+        for (const auto& item : list->data) {
+            if (item.object != object) continue;
+            std::vector<const RE::BGSInventoryItem::Stack*> picked;
+            for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get())
+                if ((copy.instance && InstanceOf(*stack).get() == copy.instance.get()) || ModsOf(*stack) == copy.mods) picked.push_back(stack);
+            for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get())
+                stacks.push_back({ Free(*stack), copy.instance && InstanceOf(*stack).get() == copy.instance.get(),
+                    std::ranges::any_of(picked, [&](const auto* one) { return one == stack || SameRow(*one, *stack); }) });
+        }
+    }
+    return OffhandStack(stacks);
+}
+
+bool InRow(const OffhandCopy& copy, const Instance& instance)
+{
+    return std::ranges::any_of(copy.row, [&](const auto& one) { return one.get() == instance.get(); });
+}
+
+// The picked copy is the offhand already.
+bool IsOffhand(const RE::TESForm* item, const OffhandCopy& copy)
+{
+    if (offhand.load() != item) return false;
+    std::scoped_lock guard(copyLock);
+    return !copy.known || !offhandCopy.known || InRow(copy, offhandCopy.instance) || copy.mods == offhandCopy.mods;
+}
+
+bool LeftHolds(RE::Actor& actor, const RE::TESForm* item, const OffhandCopy& copy)
+{
+    const auto left = HandOf(actor, kLeftIndex);
+    return left.form == item && (!copy.known || InRow(copy, left.instance));
+}
+
+void EquipDefault(RE::Actor& actor, const Hand& hand)
+{
+    auto* object = static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(hand.form));
+    RE::ActorEquipManager::GetSingleton()->EquipObject(&actor, { object, nullptr }, FreeStackOf(actor, hand).value_or(0), 1, nullptr, false, false,
         false, true, false);
 }
 
 void Report(const std::string& message)
 {
     spdlog::info("left hand: player -> {}", message);
-    RE::SendHUDMessage::ShowHUDMessage(message.c_str(), nullptr, false, false);
+    if (notices) RE::SendHUDMessage::ShowHUDMessage(message.c_str(), nullptr, false, false);
 }
 
 class KeyUser final : public RE::BSInputEventUser {
@@ -192,10 +349,14 @@ public:
     {
         const auto* button = event && event->eventType == RE::INPUT_EVENT_TYPE::kButton ? event->As<RE::ButtonEvent>() : nullptr;
         static const RE::BSFixedString pipboy("PipboyMenu");
-        const auto* ui = RE::UI::GetSingleton();
-        if (!button || event->device != RE::INPUT_DEVICE::kKeyboard || !ui || !ui->GetMenuOpen(pipboy)) return false;
-        std::scoped_lock guard(keysLock);
-        return std::ranges::find(keys, static_cast<std::uint32_t>(button->GetBSButtonCode())) != keys.end();
+        if (!button) return false;
+        RegisterHotkeys();
+        if (!fusionui::fo4::menurefs::IsOpen(pipboy)) return false;
+        const auto code = static_cast<int>(button->idCode);
+        const auto [key, modifiers] = fusionui::keys::CurrentHotkey(kProvider, "OffhandKey");
+        const auto held = [](int vk) { return (::GetAsyncKeyState(vk) & 0x8000) != 0; };
+        return key && key == (event->device == RE::INPUT_DEVICE::kKeyboard ? code : event->device == RE::INPUT_DEVICE::kMouse ? 256 + code : 0) &&
+               modifiers == ((held(VK_SHIFT) ? 1 : 0) | (held(VK_CONTROL) ? 2 : 0) | (held(VK_MENU) ? 4 : 0));
     }
 
     void OnButtonEvent(const RE::ButtonEvent* event) override
@@ -206,6 +367,13 @@ public:
 };
 KeyUser keyUser;
 
+void ListenForKeys()
+{
+    // Callers run at kGameDataReady, on a loader thread while the title menu walks the handlers.
+    static std::once_flag once;
+    std::call_once(once, [] { input::Register(&keyUser); });
+}
+
 std::string_view Name(const RE::TESForm& item)
 {
     const auto name = RE::TESFullName::GetFullName(item);
@@ -215,6 +383,16 @@ std::string_view Name(const RE::TESForm& item)
 // Null `item`: a consumer without offhand rules picks on its own.
 void Draw(RE::Actor& player, const RE::TESForm* item)
 {
+    OffhandCopy copy;
+    if (item) {
+        std::scoped_lock guard(copyLock);
+        copy = offhandCopy;
+    }
+    // Before anything leaves the hand.
+    if (copy.known && !LeftHolds(player, item, copy) && !StackOfCopy(player, item, copy))
+        return Report(translations::Format("Left hand: the {} you picked is in the right hand or has changed", Name(*item)));
+    // Another copy of the same weapon: a rule's own toggle would take it for the picked one and empty the hand.
+    if (copy.known && Equipped(player, kLeftIndex).object == item && !LeftHolds(player, item, copy)) Unequip(player, true);
     for (const auto& rule : offhandRules)
         if (item && rule.toggle && rule.takes(player, item)) return rule.toggle(player, item);
     // Equip leaves the old left weapon worn; a third worn weapon the engine would later throw out, 3D and all.
@@ -224,12 +402,12 @@ void Draw(RE::Actor& player, const RE::TESForm* item)
         if (!pick.object) continue;
         if (Equip(player, pick.object, pick.stackID)) {
             if (rule.equipped) rule.equipped(player, pick);
-            Report(std::format("Left hand: {}", RE::TESFullName::GetFullName(*pick.object)));
+            Report(translations::Format("Left hand: {}", RE::TESFullName::GetFullName(*pick.object)));
             return;
         }
     }
-    Report(item ? std::format("Left hand: {} does not go with what the right hand holds", Name(*item))
-                : std::string("Left hand: carry a second weapon that goes with the one you hold"));
+    Report(item ? translations::Format("Left hand: {} does not go with what the right hand holds", Name(*item))
+                : translations::Text("Left hand: carry a second weapon that goes with the one you hold"));
 }
 
 }  // namespace
@@ -269,12 +447,20 @@ std::optional<std::uint32_t> FreeStack(RE::Actor& actor, const RE::TESBoundObjec
 {
     auto* list = actor.inventoryList;
     if (!list) return std::nullopt;
+    if (IsPlayer(actor) && object == offhand.load()) {
+        OffhandCopy copy;
+        {
+            std::scoped_lock guard(copyLock);
+            copy = offhandCopy;
+        }
+        if (copy.known) return StackOfCopy(actor, object, copy);
+    }
     RE::BSAutoLock<RE::BSReadWriteLock, RE::BSAutoLockReadLockPolicy> guard(list->rwLock);
     for (const auto& item : list->data) {
         if (item.object != object) continue;
         std::uint32_t stackID = 0;
         for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get(), ++stackID)
-            if (!stack->IsEquipped() || stack->GetCount() > 1) return stackID;
+            if (Free(*stack)) return stackID;
     }
     return std::nullopt;
 }
@@ -323,9 +509,11 @@ void Unequip(RE::Actor& actor, bool takenOver)
     // taken-over left weapon gets the short unequip too: its worn flag is cleared first and its 3D now.
     // A shield's own equip type finds its stack, so it always takes the full unequip.
     const bool weapon = Weapon(left->item.object);
-    const bool sameForm = Equipped(actor, kRightIndex).object == left->item.object;
-    const auto stackID = weapon && (sameForm || takenOver) ? kAnyStack : EquippedStack(actor, left->item.object);
-    if (weapon && takenOver && !sameForm) ClearWornFlag(actor, left->item.object);
+    const Hand hand{ left->item.object, left->item.instanceData }, right = HandOf(actor, kRightIndex);
+    const bool sameForm = right.form == hand.form;
+    const auto stackID = weapon && (sameForm || takenOver) ? kAnyStack : EquippedStack(actor, hand);
+    // Two copies of one form are two stacks, each with its own worn flag.
+    if (weapon && (takenOver || sameForm) && hand != right) ClearWornFlag(actor, hand);
     ownUnequip = true;
     RE::ActorEquipManager::GetSingleton()->UnequipObject(&actor, &left->item, 1, leftSlot, stackID, false, true, false, true, nullptr);
     ownUnequip = false;
@@ -420,8 +608,16 @@ void Maintain(RE::Actor& actor)
     if (!Available()) return;
     const auto id = actor.GetFormID();
     const auto now = Clock::now();
-    const auto* left = Equipped(actor, kLeftIndex).object;
-    const auto* right = Equipped(actor, kRightIndex).object;
+    if (drawAfterLoad && IsPlayer(actor)) {
+        if (!loadSettling) loadSettling = now;
+        else if (now - *loadSettling >= 2 * kSettle) {
+            drawAfterLoad = false;
+            loadSettling.reset();
+            if (const auto* item = offhand.load(); item && Equipped(actor, kLeftIndex).object != item) Draw(actor, item);
+        }
+    }
+    const auto leftHand = HandOf(actor, kLeftIndex), rightHand = HandOf(actor, kRightIndex);
+    const auto *left = leftHand.form, *right = rightHand.form;
     const bool has3D = Has3D(actor);
     if (auto& seen = seenHands[id]; seen != std::pair{ left, right }) {
         seen = { left, right };
@@ -431,22 +627,22 @@ void Maintain(RE::Actor& actor)
     // The engine took the left weapon out itself (the right hand got an item whose slot conflicts, or a shield took
     // index 1): that unequip leaves the stack's worn flag behind, which makes the old left weapon the right hand's item,
     // or a worn item in no hand.
-    if (const auto last = lastLeft.find(id); last != lastLeft.end() && last->second != left) {
-        const auto* was = lastRight[id];
-        if (last->second == right && was && was != right) {
+    if (const auto last = lastLeft.find(id); last != lastLeft.end() && last->second.form != left) {
+        const auto was = lastRight[id];
+        if (last->second == rightHand && was.form && was != rightHand) {
             EquipDefault(actor, was);
-            spdlog::info("left hand: {:08X} displaced left weapon took the right hand; {:08X} equipped there again", id, was->GetFormID());
-        } else if (last->second != right && EquippedStack(actor, last->second) != kAnyStack) {
+            spdlog::info("left hand: {:08X} displaced left weapon took the right hand; {:08X} equipped there again", id, was.form->GetFormID());
+        } else if (last->second != rightHand && EquippedStack(actor, last->second) != kAnyStack) {
             ClearWornFlag(actor, last->second);
-            spdlog::info("left hand: {:08X} left weapon {:08X} displaced; worn flag cleared", id, last->second->GetFormID());
+            spdlog::info("left hand: {:08X} left weapon {:08X} displaced; worn flag cleared", id, last->second.form->GetFormID());
         }
         if (!left) displaced.insert(id);
         lastLeft.erase(last);
     }
     // Remembered while the left weapon's 3D is in place: the hands as their owner set them.
     if (Weapon(left) && has3D) {
-        lastLeft[id] = left;
-        lastRight[id] = right;
+        lastLeft[id] = leftHand;
+        lastRight[id] = rightHand;
     }
 
     // 3D still in the shield biped object after index 1 emptied (the short unequip, or a queued removal that never came).
@@ -467,10 +663,10 @@ void Maintain(RE::Actor& actor)
             spdlog::info("left hand: {:08X} left weapon {:08X} lost its 3D; equipping it again", id, left->GetFormID());
             // With different weapons in the hands the rebuild also makes the left one the right hand's item (its worn
             // flag names index 0): the right hand gets its weapon back first.
-            if (const auto* was = lastRight[id]; right == left && was && was != right) EquipDefault(actor, was);
+            if (const auto was = lastRight[id]; rightHand == leftHand && was.form && was != rightHand) EquipDefault(actor, was);
             auto* object = static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(left));
             Unequip(actor, true);
-            if (const auto stack = FreeStack(actor, object)) Equip(actor, object, *stack);
+            if (const auto stack = FreeStackOf(actor, leftHand)) Equip(actor, object, *stack);
         }
     } else {
         lost.erase(id);
@@ -489,6 +685,10 @@ void Reset()
     lastLeft.clear();
     lastRight.clear();
     seenHands.clear();
+    // The load rebuilds every copy; the mods still tell them apart.
+    std::scoped_lock guard(copyLock);
+    offhandCopy.instance = {};
+    offhandCopy.row.clear();
 }
 
 void SyncCull(RE::Actor& actor)
@@ -502,24 +702,27 @@ void SetFiringIndex(std::uint32_t index) { firingIndex = index; }
 std::uint32_t FiringIndex() { return firingIndex; }
 
 namespace {
-using AttackFn = void (*)(void*, const RE::ButtonEvent*);
-AttackFn originalLeftAttack{};
 detail::Ordered<AttackHandler> attackHandlers;
 
-void LeftAttack(void* handler, const RE::ButtonEvent* event)
+bool AttackConsumed(void*, const RE::ButtonEvent* event)
 {
     bool handled{};
     attackHandlers.ForEach([&](AttackHandler attack) { handled = handled || attack(event); });
-    if (!handled) originalLeftAttack(handler, event);
+    return handled;
 }
 }  // namespace
 
 bool AddAttackHandler(int order, AttackHandler handler)
 {
     if (!handler) return false;
-    static const bool installed = hooks::Install(
-        { ids::LeftHand::HandleLeftAttack, reinterpret_cast<void*>(&LeftAttack), reinterpret_cast<void**>(&originalLeftAttack) },
-        "left attack");
+    static const bool installed = [] {
+        static REL::Trampoline trampoline{ "FusionFramework_LeftAttack" };
+        const auto code = PassThroughStub(reinterpret_cast<std::uintptr_t>(&AttackConsumed));
+        trampoline.create(code.size());
+        auto* stub = static_cast<std::uint8_t*>(trampoline.allocate(code.size()));
+        std::memcpy(stub, code.data(), code.size());
+        return hooks::Install({ ids::LeftHand::HandleLeftAttack, stub, reinterpret_cast<void**>(stub + kOriginalSlot) }, "left attack");
+    }();
     if (!installed) return false;
     attackHandlers.Add(order, handler);
     return true;
@@ -535,11 +738,46 @@ void AddRule(const Rule& rule)
 void AddKey(std::uint32_t virtualKey)
 {
     if (!virtualKey) return;
-    std::scoped_lock guard(keysLock);
-    if (std::ranges::find(keys, virtualKey) != keys.end()) return;
-    // Callers run at kGameDataReady, on a loader thread while the title menu walks the handlers.
-    if (keys.empty()) input::Register(&keyUser);
-    keys.push_back(virtualKey);
+    std::uint32_t none{};
+    defaultKey.compare_exchange_strong(none, virtualKey);
+    ListenForKeys();
+}
+
+void SetPadButton(PadButton button)
+{
+    padButton = button;
+}
+
+void SetNotices(bool on)
+{
+    notices = on;
+}
+
+PadButton ChosenPadButton()
+{
+    RegisterHotkeys();
+    const auto [key, modifiers] = fusionui::keys::CurrentHotkey(kProvider, "OffhandPad");
+    const int first = fusionui::keys::HeldPadButton(modifiers);
+    // The Pip-Boy's hints know View chords only.
+    if (first && first != kViewKey) return {};
+    return { fusionui::keys::GamepadButtonCode(key), first != 0 };
+}
+
+// After every mod at kGameDataReady named its key and button, so they are the defaults; the player's choice wins.
+void RegisterHotkeys()
+{
+    static std::once_flag once;
+    std::call_once(once, [] {
+        const auto pad = padButton.load();
+        const int padKey = fusionui::keys::FromGamepadMask(pad.button);
+        const int padModifiers = pad.view ? fusionui::keys::PadHeld(kViewKey) : 0;
+        const auto describe = [](fusionui::keys::Binding& binding) {
+            binding.contexts = { "Pip-Boy" };
+            binding.conditions = translations::Text("Makes the selected Pip-Boy item your offhand. On LB, View stands in where the page uses LB.");
+        };
+        fusionui::keys::RegisterHandledHotkey(kProvider, "Fusion Framework", { "OffhandKey", "Set Offhand", static_cast<int>(defaultKey.load()) }, describe);
+        fusionui::keys::RegisterHandledHotkey(kProvider, "Fusion Framework", { "OffhandPad", "Set Offhand (controller)", padKey, padModifiers }, describe);
+    });
 }
 
 void Toggle()
@@ -552,11 +790,11 @@ void Toggle()
         for (const auto& rule : offhandRules)
             if (rule.toggle && rule.takes(*player, held)) return rule.toggle(*player, held);
         Unequip(*player);
-        Report("Left hand emptied");
+        Report(translations::Text("Left hand emptied"));
         return;
     }
     const auto* item = offhand.load();
-    if (!item && !offhandRules.empty()) return Report(std::format("No offhand: select one in the Pip-Boy ({})", KeyCap()));
+    if (!item && !offhandRules.empty()) return Report(translations::Format("No offhand: select one in the Pip-Boy ({})", KeyCap()));
     Draw(*player, item);
 }
 
@@ -565,6 +803,7 @@ void AddOffhandRule(const OffhandRule& rule)
     if (!rule.takes) return;
     offhandRules.push_back(rule);
     if (offhandRules.size() == 1) RegisterOffhandHud();
+    ListenForKeys();
 }
 
 bool Takes(const RE::TESForm* item)
@@ -580,29 +819,156 @@ const RE::TESForm* Offhand()
 
 void Designate(const RE::TESForm* item)
 {
+    Designate(item, kAnyStack);
+}
+
+bool HeldInLeft(const RE::TESForm* item, std::uint32_t stackID)
+{
+    auto* player = RE::PlayerCharacter::GetSingleton();
+    return player && LeftHolds(*player, item, CopyAt(*player, item, stackID));
+}
+
+bool PressWouldClear(const RE::TESForm* item, std::uint32_t stackID)
+{
+    auto* player = RE::PlayerCharacter::GetSingleton();
+    if (!player) return false;
+    const auto copy = CopyAt(*player, item, stackID);
+    return PressClears(IsOffhand(item, copy), LeftHolds(*player, item, copy));
+}
+
+void Designate(const RE::TESForm* item, std::uint32_t stackID)
+{
     auto* player = RE::PlayerCharacter::GetSingleton();
     if (!player || !Takes(item)) return;
-    const bool held = Equipped(*player, kLeftIndex).object == item;
-    if (PressClears(offhand.load() == item, held)) {
+    auto copy = CopyAt(*player, item, stackID);
+    const bool held = LeftHolds(*player, item, copy);
+    if (PressClears(IsOffhand(item, copy), held)) {
         offhand = nullptr;
         Unequip(*player);
-        return Report(std::format("Offhand cleared: {}", Name(*item)));
+        return Report(translations::Format("Offhand cleared: {}", Name(*item)));
+    }
+    {
+        std::scoped_lock guard(copyLock);
+        offhandCopy = std::move(copy);
     }
     offhand = item;
-    Report(std::format("Offhand: {}", Name(*item)));
+    Report(translations::Format("Offhand: {}", Name(*item)));
     if (!held) Draw(*player, item);
 }
 
 std::string KeyCap()
 {
-    char name[32]{};
-    const auto scan = MapVirtualKeyA(Key(), MAPVK_VK_TO_VSC);
-    return scan && GetKeyNameTextA(static_cast<LONG>(scan << 16), name, sizeof(name)) ? name : "the left-hand key";
+    const auto [key, modifiers] = fusionui::keys::CurrentHotkey(kProvider, "OffhandKey");
+    fusionui::keys::Binding binding{};
+    binding.key = fusionui::keys::FromKeyCode(key);
+    binding.modifiers = modifiers;
+    return key > 0 && key < 266 ? fusionui::keys::ChordName(binding) : translations::Text("the left-hand key");
 }
 
 std::uint32_t Key()
 {
-    std::scoped_lock guard(keysLock);
-    return keys.empty() ? 0 : keys.front();
+    const int key = fusionui::keys::CurrentHotkey(kProvider, "OffhandKey").first;
+    return key > 0 && key < 256 ? static_cast<std::uint32_t>(key) : 0;
+}
+
+namespace {
+struct TakeWorn final : RE::BGSInventoryItem::StackDataWriteFunctor {
+    TakeWorn() { shouldSplitStacks = false; }
+    void WriteDataImpl(RE::TESBoundObject&, RE::BGSInventoryItem::Stack& found) override
+    {
+        stack = &found;
+        flags = found.flags.underlying() & std::to_underlying(RE::BGSInventoryItem::Stack::Flag::kSlotMask);
+        found.flags.reset(RE::BGSInventoryItem::Stack::Flag::kSlotMask);
+    }
+    RE::BGSInventoryItem::Stack* stack{};
+    std::uint16_t flags{};
+};
+
+struct IsStack final : RE::BGSInventoryItem::StackDataCompareFunctor {
+    explicit IsStack(const RE::BGSInventoryItem::Stack* stack) : stack_(stack) {}
+    bool CompareData(const RE::BGSInventoryItem::Stack& stack) override { return &stack == stack_; }
+    const RE::BGSInventoryItem::Stack* stack_;
+};
+
+struct GiveWorn final : RE::BGSInventoryItem::StackDataWriteFunctor {
+    explicit GiveWorn(std::uint16_t flags) : flags_(flags) { shouldSplitStacks = false; }
+    void WriteDataImpl(RE::TESBoundObject&, RE::BGSInventoryItem::Stack& stack) override
+    {
+        stack.flags.set(static_cast<RE::BGSInventoryItem::Stack::Flag>(flags_));
+    }
+    std::uint16_t flags_;
+};
+}  // namespace
+
+void BeforeSave()
+{
+    unworn.clear();
+    for (const auto& [id, hand] : lastLeft) {
+        auto* actor = RE::TESForm::GetFormByID<RE::Actor>(id);
+        // A copy both hands share (one stack of two) keeps its flag: the right hand needs it.
+        if (!actor || HandOf(*actor, kLeftIndex) != hand || HandOf(*actor, kRightIndex) == hand) continue;
+        FindWornCopy worn{ hand.instance.get() };
+        TakeWorn take;
+        actor->FindAndWriteStackDataForInventoryItem(static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(hand.form)), worn, take);
+        if (take.stack) unworn.push_back({ actor, hand.form, take.stack, take.flags });
+    }
+}
+
+void AfterSave()
+{
+    for (const auto& one : unworn) {
+        IsStack same{ one.stack };
+        GiveWorn give{ one.flags };
+        one.actor->FindAndWriteStackDataForInventoryItem(static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(one.form)), same, give);
+    }
+    unworn.clear();
+}
+
+void Save(const F4SE::SerializationInterface* serial)
+{
+    auto* player = RE::PlayerCharacter::GetSingleton();
+    const auto* item = offhand.load();
+    if (!player || !item) return;
+    OffhandCopy copy;
+    {
+        std::scoped_lock guard(copyLock);
+        copy = offhandCopy;
+    }
+    std::vector<std::uint32_t> words{ item->GetFormID(), Equipped(*player, kLeftIndex).object == item, copy.known };
+    for (const auto mod : copy.mods) words.push_back(static_cast<std::uint32_t>(mod >> 24)), words.push_back(static_cast<std::uint32_t>(mod & 0xFFFFFF));
+    if (!serial->OpenRecord(kSaveTag, kSaveVersion) || !serial->WriteRecordData(words.data(), static_cast<std::uint32_t>(words.size() * sizeof(std::uint32_t))))
+        spdlog::error("left hand: offhand save failed");
+}
+
+bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t length)
+{
+    if (type != kSaveTag) return false;
+    std::vector<std::uint32_t> words(length / sizeof(std::uint32_t));
+    if (version != kSaveVersion || words.size() < 3 || words.size() % 2 == 0 || length % sizeof(std::uint32_t) ||
+        serial->ReadRecordData(words.data(), length) != length)
+        return true;
+    const auto id = serial->ResolveFormID(words[0]);
+    const auto* item = id ? RE::TESForm::GetFormByID(*id) : nullptr;
+    if (!item) return true;
+    OffhandCopy copy{ .known = words[2] != 0 };
+    for (std::size_t i = 3; i + 1 < words.size(); i += 2)
+        if (const auto mod = serial->ResolveFormID(words[i])) copy.mods.push_back(std::uint64_t{ *mod } << 24 | words[i + 1]);
+    std::ranges::sort(copy.mods);
+    {
+        std::scoped_lock guard(copyLock);
+        offhandCopy = std::move(copy);
+    }
+    offhand = item;
+    drawAfterLoad = words[1] != 0;
+    return true;
+}
+
+void Revert()
+{
+    offhand = nullptr;
+    drawAfterLoad = false;
+    loadSettling.reset();
+    std::scoped_lock guard(copyLock);
+    offhandCopy = {};
 }
 }  // namespace fusionframework::lefthand

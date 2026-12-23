@@ -12,9 +12,12 @@
 #include <string>
 #include <vector>
 
+#include "fusionui/screens/ConditionCards.h"
 #include "fusionui/screens/Inventory.h"
 
 namespace fusionui::fo76 {
+    using fusionui::screens::kConditionHeading;
+    using fusionui::screens::kPriceHeading;
     using fusionui::screens::Hint;
     using fusionui::screens::ListModel;
     using fusionui::screens::Nav;
@@ -32,6 +35,9 @@ namespace fusionui::fo76 {
     using fusionui::screens::PaperDoll;
     using fusionui::screens::PipBoyView;
     using fusionui::screens::PipBoyResult;
+    // One wide priced list with a condition column, in place of a trade's two.
+    ListResult SingleInventoryPanel(const Panel&, std::span<const Item>, ListModel&, const Nav&, float width,
+                                    std::string_view meterLabel, std::span<const float> thresholds, bool interactive, std::string_view priceLabel);
     ListResult InventoryPanel(Side side, const Panel& panel, std::span<const Item> items, ListModel& model, bool focused,
                               const Nav& nav, bool prices = false);
     // The row of an InventoryPanel under the mouse, -1 none.
@@ -40,10 +46,14 @@ namespace fusionui::fo76 {
     int TabBar(std::span<const std::string> tabs, int selected, std::span<const bool> enabled = {}, std::string_view leftKey = "Z)",
                std::string_view rightKey = "C)", const screens::TabKeys& keys = {});
     float ItemCard(const Item& item, float centerX, float bottom, CardLook look = CardLook::Trade);
+    float ItemCard(const Item& item, float centerX, float bottom, CardLook look, float threshold);
+    float TitledItemCard(const Item& item, float centerX, float bottom, float threshold, std::string_view title, CardLook look = CardLook::Trade);
     // Lines longer than `maxWidth` wrap.
     float EffectLines(std::span<const Effect> effects, float centerX, float bottom, float maxWidth = 100000.0F);
     TradeResult TradeMenu(const TradeView& view, const Nav& nav);
+    TradeResult TradeMenu(const TradeView& view, const Nav& nav, const Item* card, float threshold, bool priceHeading);
     int InspectCard(const Item& item, std::span<const Hint> hints);
+    int InspectCard(const Item& item, std::span<const Hint> hints, float threshold);
     void WorkbenchItems(const fusionui::screens::WorkbenchList& list);
     PipBoyResult InventoryList(const PipBoyView& view, const Nav& nav);
     ModalResult PipBoyQuantity(std::string_view header, core::inventory::Quantity& quantity, const Nav& nav, ImU32 tint = 0);

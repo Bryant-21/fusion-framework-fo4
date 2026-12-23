@@ -88,7 +88,8 @@ namespace fusionfixes::faststrings
             return;
         const auto runtime = REX::FModule::GetExecutingModule().GetFileVersion();
         const bool og = runtime == REL::Version(1, 10, 163, 0);
-        if (!og && runtime != REL::Version(1, 11, 221, 0) && runtime != REL::Version(1, 11, 240, 0)) {
+        if (!og && runtime != REL::Version(1, 10, 984, 0) && runtime != REL::Version(1, 11, 221, 0) &&
+            runtime != REL::Version(1, 11, 240, 0)) {
             spdlog::warn("Scaleform strings: runtime not verified; no hooks installed");
             return;
         }

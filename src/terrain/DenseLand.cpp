@@ -2,9 +2,11 @@
 
 #include "DenseLand.h"
 #include "DenseLandCore.h"
+#include "TerrainEdits.h"
 
 #include "../FrameworkToml.h"
 #include "../GameIDs.h"
+#include "../fixes/OverloadedLand.h"
 #include "../fixes/PatchRuntime.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/Hooks.h"
@@ -20,6 +22,15 @@
 #include <mutex>
 #include <unordered_set>
 #include <utility>
+
+namespace fusionframework::terrain {
+static std::vector<GrassMask> grassMasks;
+
+void RegisterGrassMask(GrassMask mask)
+{
+    if (mask && std::ranges::find(grassMasks,mask) == grassMasks.end()) grassMasks.push_back(mask);
+}
+}
 
 namespace fusionframework::denseland {
 namespace {
@@ -340,7 +351,7 @@ void CreateGeometry(RE::TESObjectLAND::LoadedLandData* data, std::uint32_t quad)
             shape->numTriangles = 512;
         }
     }
-    g_createGeometry(data, quad);
+    fusionfixes::overloadedland::Build(data, quad, g_createGeometry);
     if (!data || quad >= 4) return;
     try {
         BuildQuadrant(*data, quad);
@@ -499,6 +510,7 @@ void PlaceGrass(void* manager, const RE::CreateGrassParams& params, const Bindin
     }
 
     GrassPlacementFrame frame;
+    frame.masks = terrain::grassMasks;
     frame.cellX = params.cellX;
     frame.cellY = params.cellY;
     frame.apron = &GrassApron(*binding.file, binding.cell, *data, binding.drawing.get());
@@ -562,6 +574,8 @@ const LandDrawerAPI* DrawerApi(std::uint32_t version)
     g_drawerAsked = true;
     return version == kLandDrawerVersion ? &kDrawerApi : nullptr;
 }
+
+bool LandHooked() { return g_landHooked; }
 
 void Install()
 {

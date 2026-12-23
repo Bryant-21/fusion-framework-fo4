@@ -50,6 +50,7 @@ namespace fusionui::mcm {
     Json Parameters(const Json& params, const Json& value);
     bool Visible(const Json& condition, const std::vector<int>& enabled);
     std::string PlainText(std::string_view text);
+    std::string Translate(std::string_view text, const std::map<std::string, std::string>& table);
     bool ReplacementEnabled(const std::filesystem::path& plugins, bool originalLoaded);
 
     class Session {

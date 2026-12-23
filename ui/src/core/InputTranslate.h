@@ -2,6 +2,7 @@
 #include "fusionui/Abi.h"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <set>
 #include <vector>
@@ -37,10 +38,24 @@ namespace fusionui::core {
     private:
         void Edge(std::set<std::uint32_t>& held, std::uint32_t type, std::uint32_t code, bool down, float analog,
                   std::vector<FUSIONUI_Event>& out);
+        void TakeKeyboardMouse();
 
+        struct Stick {
+            float x{}, y{}, restX{}, restY{};
+        };
+        struct Motion {
+            float travelX{}, travelY{};
+            double travelStart{};
+            Stick sticks[2];
+            bool triggers[2]{};
+        };
+        Motion& Moves();
+
+        // Fusion Map 3.0 holds one of these, built from its own copy of this header, so every member keeps its place:
+        // motion_ is where that copy has a number it leaves at zero.
         std::uint32_t device_{FUSIONUI_DEVICE_KEYBOARD_MOUSE};
-        float travel_{};
-        double travelStart_{};
+        float unused_{};
+        std::unique_ptr<Motion> motion_;
         std::set<std::uint32_t> keys_, mouse_, pad_;
     };
 }

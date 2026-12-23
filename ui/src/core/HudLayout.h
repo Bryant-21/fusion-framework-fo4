@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -21,7 +22,7 @@ namespace fusionui::core::hudlayout {
         Fatigue, Flashlight, PowerArmorWarning, Tutorial, Magicka, Dialogue, HintBar,
         // In-world markers by FO4 marker type: shown or hidden only, never moved (they ride their world point).
         WorldQuest, WorldPlayerSet, WorldLocation, WorldCompanion, WorldPowerArmor, WorldEnemy, WorldRecon,
-        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Grenades, DialogueHistory, Count
+        Weapon, Effects, Currency, Challenges, Radiation, Objectives, Grenades, DialogueHistory, Readouts, Count
     };
     inline constexpr std::size_t kCount = static_cast<std::size_t>(Id::Count);
 
@@ -44,6 +45,7 @@ namespace fusionui::core::hudlayout {
         {Id::Weapon, "weapon", "Weapon & ammo", Group::Status, false, Id::Needs},
         {Id::Grenades, "grenades", "Grenades", Group::Status, false, Id::Weapon},
         {Id::Needs, "needs", "Survival needs", Group::Status, false},
+        {Id::Readouts, "readouts", "Temperature & wind", Group::Status, false, Id::Needs},
         {Id::Effects, "effects", "Active effects", Group::Status, false, Id::Needs},
         {Id::FusionCore, "fusion_core", "Fusion core", Group::Status, false},
         {Id::Experience, "experience", "Experience", Group::Status, false},
@@ -92,7 +94,7 @@ namespace fusionui::core::hudlayout {
     // clicks and leave the player choosing blind: it moves and scales only. The history's keys work the same way.
     inline bool Hideable(Id id) { return id != Id::Dialogue && id != Id::DialogueHistory; }
 
-    inline constexpr float kMinScale = 0.5F, kMaxScale = 2.0F;
+    inline constexpr float kMinScale = 0.1F, kMaxScale = 2.0F;
     struct Transform {
         float x = 0, y = 0;  // offset from the default place, stage units
         float scale = 1;
@@ -224,6 +226,14 @@ namespace fusionui::core::hudlayout {
     void Write(cfg::Document& document, Family family, const Layout& layout, std::string_view preset = {});
     void RemovePreset(cfg::Document& document, std::string_view preset);
     std::vector<std::string> PresetNames(const cfg::Document& document);
+    // Other mods' elements (fusionui/HudElements.h) by id, "<Mod>.<element>", in [<family>.ext.<Mod>.<element>]: the id's
+    // dot is a level of the table. Write leaves these tables alone, and WriteExt those of elements `layout` does not name,
+    // so a mod that is not installed keeps its place.
+    using ExtLayout = std::map<std::string, Transform, std::less<>>;
+    bool ValidExtKey(std::string_view key);
+    ExtLayout ReadExt(const cfg::Document& document, Family family, std::string_view preset = {});
+    void WriteExt(cfg::Document& document, Family family, const ExtLayout& layout, std::string_view preset = {});
+    void ClearExt(cfg::Document& document, Family family);
     // Dots split TOML table paths, so preset names keep letters, digits, spaces, '-' and '_'.
     std::string PresetName(std::string_view typed);
 

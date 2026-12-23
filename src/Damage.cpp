@@ -5,6 +5,7 @@
 #include "GameIDs.h"
 #include "Ordered.h"
 #include "fixes/PatchRuntime.h"
+#include "fixes/ScaleformFirstInit.h"
 #include <REL/Trampoline.h>
 
 #include <atomic>
@@ -38,20 +39,21 @@ REL::Trampoline healthTrampoline{ "FusionFramework_HealthDamage" };
 detail::Ordered<HealthModifier> healthModifiers;
 std::atomic<bool> tracePlayerHealth{false};
 
+// CommonLib's offset comments are 4 high from `material` on.
+static_assert(offsetof(RE::HitData, damageLimb) == 0xD0);
+
 void HealthHook(RE::Actor* target, RE::HitData* hit)
 {
     using enum RE::HitData::Flag;
     if (target && hit && std::isfinite(hit->healthDamage) && hit->healthDamage > 0.0F &&
         hit->flags.none(kPredictDamage, kPredictBaseDamage)) {
         const auto aggressor = hit->aggressor.get();
-        std::uint32_t limb;
-        // The limb, as IIF reads it; CommonLib names this slot differently.
-        std::memcpy(&limb, reinterpret_cast<const std::byte*>(hit) + 0xD0, sizeof(limb));
+        const auto limb = static_cast<std::uint32_t>(hit->damageLimb.get());
         HealthHit context{
             *target, aggressor.get(),
             hit->weapon.object ? hit->weapon.object->As<RE::TESObjectWEAP>() : nullptr,
             hit->weapon.instanceData.get(), hit->ammo, static_cast<std::uint32_t>(hit->flags.get()),
-            limb, hit->healthDamage
+            limb, hit->healthDamage, hit
         };
         healthModifiers.ForEach([&](HealthModifier modifier) {
             const auto result = modifier(context);
@@ -146,20 +148,17 @@ bool AddHealthModifier(std::int32_t order, HealthModifier modifier)
     const std::scoped_lock lock(installMutex);
     if (!originalHealth) {
         constexpr auto feature = "health damage";
-        if (REX::FModule::GetExecutingModule().GetFileVersion() != REL::Version(1, 10, 163, 0)) {
-            spdlog::warn("{} unchanged: only OG 1.10.163 is verified", feature);
+        if (!fusionfixes::VerifiedRuntime(feature)) return false;
+        const auto site = REL::Relocation<std::uintptr_t>{ids::Damage::TaskUnpackFunc}.address() + ids::Damage::DoHitMeCall.offset();
+        const auto target = REL::Relocation<std::uintptr_t>{ids::Damage::DoHitMe}.address();
+        if (!fusionfixes::scaleforminit::CallsTarget(reinterpret_cast<const std::uint8_t*>(site), site, target)) {
+            spdlog::warn("{} unchanged: the hit task does not call Actor::DoHitMe", feature);
             return false;
         }
-        constexpr std::array<std::uint8_t, 13> expected{
-            0xE8, 0xCA, 0x08, 0x0A, 0x00, 0x48, 0x85, 0xFF, 0x74, 0x36, 0x48, 0x8B, 0xCF
-        };
-        const auto base = reinterpret_cast<std::uintptr_t>(::GetModuleHandleW(nullptr));
-        const auto site = base + 0xD60D61;
-        if (!base || !fusionfixes::VerifySite(feature, site, expected)) return false;
         healthTrampoline.create(16);
-        originalHealth = reinterpret_cast<HealthFn>(base + 0xE01630);
+        originalHealth = reinterpret_cast<HealthFn>(target);
         healthTrampoline.write_call<5>(site, &HealthHook);
-        spdlog::info("{}: OG task call installed", feature);
+        spdlog::info("{}: hit task call installed", feature);
     }
     healthModifiers.Add(order, modifier);
     return true;

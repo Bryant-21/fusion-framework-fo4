@@ -11,6 +11,7 @@
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/Hooks.h"
 #include "fusionframework/InputHandlers.h"
+#include "fusionframework/MouseButtons.h"
 #include "fusionframework/Projectiles.h"
 
 #include <algorithm>
@@ -446,7 +447,7 @@ bool AttackEvent(void*, RE::ButtonEvent& event)
     if (event.QJustPressed())
         mouseAttack[button] =
             player && rules::SpellsSplitMouse(BareRightHand(*player), Castable(player->selectedSpell[0]), Castable(player->selectedSpell[1]))
-                ? rules::MouseAttack(event.idCode, event.strUserEvent.c_str())
+                ? rules::MouseAttack(event.idCode, event.strUserEvent.c_str(), fusionframework::input::MouseButtonsSwapped())
                 : std::string_view{};
     const auto name = mouseAttack[button];
     if (name.empty()) return false;

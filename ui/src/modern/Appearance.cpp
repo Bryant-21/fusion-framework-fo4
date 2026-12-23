@@ -8,10 +8,9 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
-#include <filesystem>
 #include <format>
+#include <memory>
 #include <string>
-#include <system_error>
 
 namespace fusionui::modern::theme {
     namespace {
@@ -22,17 +21,13 @@ namespace fusionui::modern::theme {
             Appearance appearance;
             Appearance defaults;
             std::string section = kSection;
-            std::filesystem::file_time_type loadedWrite{};
+            std::shared_ptr<const fusionframework::config::Document> loadedFrom;
             std::chrono::steady_clock::time_point nextCheck{};
             bool loaded = false;
         };
 
         Store& Current() {
             return common::ContextSlot<Store>();
-        }
-
-        const std::filesystem::path& File() {
-            return settings::Shared().Path();
         }
 
         std::optional<std::string> Text(const fusionframework::config::Value* value) {
@@ -47,12 +42,6 @@ namespace fusionui::modern::theme {
             return [doc = settings::Shared().LoadShared(), section = std::move(section)](std::string_view key) -> std::optional<std::string> {
                 return Text(doc->Find(section, key));
             };
-        }
-
-        std::filesystem::file_time_type LastWrite() {
-            std::error_code error;
-            const auto time = std::filesystem::last_write_time(File(), error);
-            return error ? std::filesystem::file_time_type{} : time;
         }
 
         bool FollowsHud(const Store& store) { return store.section == appearance::Section("FUSIONUI_Settings"); }
@@ -75,7 +64,7 @@ namespace fusionui::modern::theme {
             const auto client = sharedSection ? WithGameStyle(Reader(kSection), false) : Reader(store.section);
             const auto shared = sharedSection ? appearance::Lookup{} : WithGameStyle(Reader(kSection), FollowsHud(store));
             store.appearance = appearance::Resolve(client, shared, store.defaults);
-            store.loadedWrite = LastWrite();
+            store.loadedFrom = settings::Shared().LoadShared();
             store.loaded = true;
         }
     }
@@ -101,7 +90,7 @@ namespace fusionui::modern::theme {
             Load(store);
         } else if (now >= store.nextCheck) {
             // A Pip-Boy swap changes the HUD's style without a write.
-            if (LastWrite() != store.loadedWrite || FollowsHud(store)) Load(store);
+            if (settings::Shared().LoadShared() != store.loadedFrom || FollowsHud(store)) Load(store);
         }
         if (now >= store.nextCheck) store.nextCheck = now + std::chrono::seconds(1);
         return store.appearance;
@@ -153,7 +142,7 @@ namespace fusionui::modern::theme {
                     document.Set(store.section, key, value);
             }
         });
-        store.loadedWrite = LastWrite();
+        store.loadedFrom = settings::Shared().LoadShared();
     }
 
     bool OwnFamily() {
@@ -192,6 +181,6 @@ namespace fusionui::modern::theme {
             style.style = family == Family::Modern ? "auto" : name;
             gamestyle::Save(style);
         }
-        store.loadedWrite = LastWrite();
+        store.loadedFrom = settings::Shared().LoadShared();
     }
 }

@@ -17,8 +17,11 @@ namespace fusionui::keys {
     class ChordEditor {
     public:
         // `self` names the binding (id, source) so it is not its own rival. A `handled` key may keep the press from its rivals. Returns the new chord once.
-        std::optional<Chord> Draw(Chord current, const Binding& self, const Editing* editing, Chord fallback = {}, bool handled = false);
+        // `button` replaces the modern one where the page has its own look.
+        std::optional<Chord> Draw(Chord current, const Binding& self, const Editing* editing, Chord fallback = {}, bool handled = false,
+                                  const std::function<bool(const char* label)>& button = {});
         void Cancel() { active_ = 0; capture_ = client::KeyCapture::Idle; }
+        bool Capturing() const { return capture_ != client::KeyCapture::Idle; }
     private:
         ImGuiID active_{};
         client::KeyCapture capture_{};

@@ -26,6 +26,14 @@ namespace fusionui::screens {
         bool workbench = false;  // Fallout 76 style: the workbench's quantity modal, not the trade one
     };
     ModalResult Quantity(const QuantityModal& modal, core::inventory::Quantity& quantity, const fo4::Nav& nav);
+    // A trade's total for the chosen count, under the slider, drawn like ConfirmModal's price and warning.
+    // Its own argument, not QuantityModal fields: plugins built on older headers pass the shorter QuantityModal.
+    struct QuantityTotal {
+        std::string_view value;  // empty hides the line
+        std::string_view currency = "currency.caps";
+        std::string_view warning;
+    };
+    ModalResult Quantity(const QuantityModal& modal, core::inventory::Quantity& quantity, const fo4::Nav& nav, const QuantityTotal& total);
 
     // The purchase confirm: header ("CONFIRM PURCHASE" / "CONFIRM SALE"), the item, the price with its
     // currency icon, an optional warning and a button list (OK / CANCEL). Disabled buttons can't be chosen.

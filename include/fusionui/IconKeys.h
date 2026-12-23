@@ -177,6 +177,10 @@ namespace fusionui::icons {
         {"hud.revive", "\xEF\x91\xB9"},                // kit-medical
         {"hud.hunger", "\xEF\x83\xB5"},                // utensils
         {"hud.thirst", "\xEF\x81\x83"},                // droplet
+        {"hud.hygiene", "\xEF\x8B\x8C"},               // shower
+        {"hud.temperature", "\xEF\x8B\x89"},           // temperature-half
+        {"hud.temperature.ambient", "\xEF\x9B\x84"},   // cloud-sun
+        {"hud.wind", "\xEF\x9C\xAE"},                  // wind
         {"hud.disease", "\xEE\x81\xB4"},               // virus
         {"hud.companion", "\xEF\x83\x80"},             // users
         {"hud.team.link", "\xEF\x83\x81"},             // link
@@ -305,6 +309,7 @@ namespace fusionui::icons {
         {"compass.nukezone", "\xEF\x9E\xB9"},          // radiation
         {"compass.workshop", "\xEF\x9F\x99"},          // screwdriver-wrench
         {"compass.vendor.legendary", "\xEF\x95\x8E"},  // store
+        {"map.vendor.traveling", "\xEF\x9B\x88"},     // cow
         {"compass.briefcase", "\xEF\x82\xB1"},         // briefcase
         {"compass.terminal", "\xEE\x93\xA5"},          // computer
         // Feature HUD overlays (fusionhud/HudOverlays.h); the faces, Vault Boys, portrait and casino art are full colour

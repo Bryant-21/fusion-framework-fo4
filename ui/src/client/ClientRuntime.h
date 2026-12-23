@@ -15,7 +15,7 @@ namespace fusionui::client {
     class ClientRuntime {
     public:
         ClientRuntime(Client& client, std::string name, bool padPointer = true, bool scaleWithResolution = true,
-                      bool settings = false, std::string settingsTitle = {}, std::string settingsLabel = {},
+                      bool settings = false, std::string settingsVersion = {}, std::string settingsLabel = {},
                       void (*settingsReset)() = nullptr);
         ~ClientRuntime();
         ClientRuntime(const ClientRuntime&) = delete;

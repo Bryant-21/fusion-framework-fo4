@@ -37,12 +37,17 @@ namespace fusionui::fo76::mainmenu {
             Canvas()->AddConvexPolyFilled(points, 4, color);
         }
 
+        // A bar ending at `right` on top: up to the stock length its slant scales with it, past that the slant stays the stock one.
+        float BottomRight(const layout::ListMetrics& m, float right) {
+            return std::max(right * m.barBottomRight / m.barTopRight, right - (m.barTopRight - m.barBottomRight));
+        }
+
         // The title menu's banner: light at the screen edge shading to the full colour by x 500, then flat to its
         // slanted end, in the player's HUD colour.
-        void TitleBanner(float y0, float y1, const layout::ListMetrics& m, bool disabled) {
+        void TitleBanner(float y0, float y1, float right, const layout::ListMetrics& m, bool disabled) {
             auto* list = Canvas();
             const int first = list->VtxBuffer.Size;
-            Bar(y0, y1, m.barTopRight, m.barBottomRight, disabled ? theme::Unavailable : theme::Hud(theme::Gold));
+            Bar(y0, y1, right, BottomRight(m, right), disabled ? theme::Unavailable : theme::Hud(theme::Gold));
             if (!disabled)
                 ImGui::ShadeVertsLinearColorGradientKeepAlpha(list, first, list->VtxBuffer.Size, Stage(0.0F, y0), Stage(500.0F, y0),
                                                              theme::Hud(theme::GoldLight), theme::Hud(theme::Gold));
@@ -70,13 +75,21 @@ namespace fusionui::fo76::mainmenu {
         // Title large rows: bold 60; minor rows: bold 24.5 (underlined when selected); pause rows: 33.
         float SizeOf(Kind kind, bool minor) { return kind == Kind::Title ? (minor ? 24.5F : 60.0F) : 33.0F; }
 
+        // The stock bar fits English labels; a longer one (other languages, added rows) grows it so the label and spinner
+        // end clear of the slant's bottom corner.
+        float FitRight(const layout::ListMetrics& m, Kind kind, const Row& row) {
+            constexpr float kGap = 24.0F, kSpinner = 54.0F;
+            const float label = fo4::TextWidth(SizeOf(kind, false), row.label, kind == Kind::Title) + (row.busy ? kSpinner : 0.0F);
+            return std::max(m.barTopRight, m.textX + label + kGap + m.barTopRight - m.barBottomRight);
+        }
+
         // A pause row from the list's left edge: the selected one on the gold bar, its slant kept when `box` ends short.
         void PauseRow(const layout::Box& box, const Row& row, bool selected) {
             const auto& m = layout::kPause;
             const float size = SizeOf(Kind::Pause, false), y = TextTop(box.y0, box.y1 - box.y0, size);
             const ImU32 ink = theme::Hud(theme::Ink);
             if (selected) {
-                Bar(box.y0, box.y1, box.x1, box.x1 * m.barBottomRight / m.barTopRight, row.disabled ? theme::Unavailable : theme::Hud(theme::Gold));
+                Bar(box.y0, box.y1, box.x1, BottomRight(m, box.x1), row.disabled ? theme::Unavailable : theme::Hud(theme::Gold));
                 fo4::Text(m.textX, y, size, row.label, uicolors::OnHighlight(theme::DarkOnGold), false);
             } else {
                 ShadowText(m.textX, y, size, row.label, row.disabled ? theme::Unavailable : ink, false);
@@ -89,13 +102,16 @@ namespace fusionui::fo76::mainmenu {
 
     void DrawRow(const Row& row, bool selected, float width) {
         const auto& m = layout::kPause;
-        PauseRow({0.0F, 0.0F, std::min(m.barTopRight, width / Px(1)), m.rowHeight}, row, selected);
+        PauseRow({0.0F, 0.0F, std::min(FitRight(m, Kind::Pause, row), width / Px(1)), m.rowHeight}, row, selected);
     }
 
     std::vector<layout::Box> RowBoxes(const List& list) {
         std::vector<bool> minor;
         for (const auto& row : list.rows) minor.push_back(list.kind == Kind::Title && row.minor);
-        return layout::RowBoxes(MetricsOf(list.kind), minor);
+        auto boxes = layout::RowBoxes(MetricsOf(list.kind), minor);
+        for (std::size_t i = 0; i < boxes.size(); ++i)
+            if (!minor[i]) boxes[i].x1 = FitRight(MetricsOf(list.kind), list.kind, list.rows[i]);
+        return boxes;
     }
 
     ListResult DrawList(const List& list) {
@@ -121,7 +137,7 @@ namespace fusionui::fo76::mainmenu {
                 continue;
             }
             if (selected && !minor) {
-                TitleBanner(box.y0, box.y1, m, row.disabled);
+                TitleBanner(box.y0, box.y1, box.x1, m, row.disabled);
                 // Only the converted Vault Boy art (a sprite sheet); without it the row shows none.
                 const auto& art = row.art;
                 fo4::Text(m.textX, y, size, row.label, uicolors::OnHighlight(theme::DarkOnGold), bold);
@@ -211,8 +227,7 @@ namespace fusionui::fo76::mainmenu {
             const float y0 = s.top + s.rowHeight * static_cast<float>(i - result.scroll), y1 = y0 + s.rowHeight;
             const bool selected = i == result.selected;
             if (ImGui::IsMouseHoveringRect(Stage(s.x0, y0), Stage(s.x1, y1)) && !row.disabled) {
-                const auto delta = ImGui::GetIO().MouseDelta;
-                if (delta.x != 0.0F || delta.y != 0.0F) result.selected = i;
+                if (styles::controls::PointerSelects()) result.selected = i;
                 if (row.kind == Setting::Kind::Info && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) result.pressed = i;
             }
             if (selected) {
@@ -236,7 +251,13 @@ namespace fusionui::fo76::mainmenu {
 
             const float cy = (y0 + y1) / 2;
             if (row.kind == Setting::Kind::Slider) {
-                const float x0 = s.valueX - 90.0F, x1 = s.valueX + 90.0F;
+                const float x0 = s.valueX - 90.0F, x1 = s.valueX + 14.0F;
+                const auto text = layout::SliderText(row.fraction);
+                if (selected) fo4::Text(s.valueX + 90.0F, TextTop(y0, s.rowHeight, valueSize), valueSize, text, color, false, 0.0F, fo4::Align::Right);
+                else ShadowText(s.valueX + 90.0F, TextTop(y0, s.rowHeight, valueSize), valueSize, text, color, false, 0.0F, fo4::Align::Right);
+                if (!row.disabled)
+                    if (const auto to = styles::controls::DragSlider(i, Stage(x0, y0).x, Stage(x1, y0).x, Stage(x0, y0).y, Stage(x0, y1).y); to && *to != row.fraction)
+                        result.slid = i, result.fraction = *to;
                 Canvas()->AddRectFilled(Stage(x0, cy - 2.0F), Stage(x1, cy + 2.0F), color);
                 const float knob = x0 + (x1 - x0) * std::clamp(row.fraction, 0.0F, 1.0F);
                 Canvas()->AddRectFilled(Stage(knob - 3.0F, cy - 10.0F), Stage(knob + 3.0F, cy + 10.0F), color);

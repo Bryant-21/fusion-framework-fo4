@@ -421,6 +421,22 @@
     0.946429
    ],
    "tintable": false
+  },
+  "map.vendor.traveling": {
+   "content": [
+    0.03125,
+    0.140625,
+    0.992188,
+    0.804688
+   ],
+   "mask": true,
+   "shape": [
+    0.25463,
+    0.660714,
+    0.328704,
+    0.946429
+   ],
+   "tintable": false
   }
  },
  "texture": "fusion.dds",

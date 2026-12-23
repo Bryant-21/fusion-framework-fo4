@@ -9,7 +9,8 @@
 | `ui/assets/fonts/Jost-Light.ttf`, `Jost-Medium.ttf` | Jost* 3.7, Copyright 2020 The Jost Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/Jost-OFL.txt` |
 | `ui/assets/fonts/ChakraPetch-Light.ttf` | Chakra Petch 1.000, Copyright 2018 The Chakra Petch Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/ChakraPetch-OFL.txt` |
 | `ui/assets/fonts/Barlow-SemiBold.ttf` | Barlow 1.408, Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1 | `ui/assets/fonts/Barlow-OFL.txt` |
-| `ui/assets/fonts/ShareTechMono-Regular.ttf` | Share Tech Mono 1.003, Copyright 2012 Carrois Type Design, Ralph du Carrois; Reserved Font Name: Share | SIL Open Font License 1.1 | `ui/assets/fonts/ShareTechMono-OFL.txt` |
+| `ui/assets/fonts/FusionTerminalMono-Regular.ttf` | Fusion Terminal Mono 1.004: Share Tech Mono, Copyright 2012 Carrois Type Design, Ralph du Carrois (Reserved Font Name: Share), with Cyrillic glyphs made by Me2675; renamed (name table only) because a Modified Version may not use the Reserved Font Name | SIL Open Font License 1.1 | `ui/assets/fonts/FusionTerminalMono-OFL.txt` |
+| `ui/assets/fonts/PTMono-Regular.ttf` | PT Mono 1.001W (unmodified; the Polish, Czech, Turkish and Serbian letters Fusion Terminal Mono lacks), Copyright 2011 ParaType Ltd.; Reserved Font Names "PT Sans", "PT Serif", "PT Mono" and "ParaType" | SIL Open Font License 1.1 | `ui/assets/fonts/PTMono-OFL.txt` |
 | `ui/assets/fonts/DejaVuSansMono.ttf` | DejaVu Sans Mono 2.35 (unmodified; the letters the monospace faces lack), Copyright 2003 Bitstream, Inc. and 2006 Tavmjong Bah; DejaVu changes are in the public domain | Bitstream Vera and Arev font licenses | `ui/assets/fonts/DejaVu-LICENSE.txt` |
 | `ui/assets/fonts/BreeSerif-Regular.ttf` | Bree Serif, Copyright 2011 TypeTogether; Reserved Font Names "Bree" and "Bree Serif" | SIL Open Font License 1.1 | `ui/assets/fonts/BreeSerif-OFL.txt` |
 | `ui/assets/fonts/Railway.otf` | Railway 1.000, Copyright (c) 2012 Greg Fleming, with Reserved Font Name Railway (digitised by Justin Howes, 1994) | SIL Open Font License 1.1 | `ui/assets/fonts/Railway-OFL.txt` |
@@ -32,7 +33,9 @@ Game-style font provenance (unmodified upstream static TrueType files):
   Upstream filenames `Jost-300-Light.ttf` and `Jost-500-Medium.ttf` are shortened locally; internal font names remain unchanged. The OFL comes from the same revision.
 - Chakra Petch Light: [google/fonts, revision e7db6ca603fd4862010383ff17ffd6cc4ffac1c0](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/chakrapetch).
 - Barlow SemiBold: [google/fonts, same revision](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/barlow).
-- Share Tech Mono Regular: [google/fonts, same revision](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/sharetechmono).
+- Fusion Terminal Mono: Share Tech Mono Regular 1.004 with a Cyrillic extension by Me2675, file supplied by the mod author; only its
+  name table changed (family, full, unique and PostScript names; Me2675 added to the copyright notice) and the DSIG signature the rename voids was dropped. The OFL is the one supplied with it.
+- PT Mono Regular: [google/fonts, same revision](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/ptmono).
 - Bree Serif Regular (FO76 perk-card text, standing in for Chowderhead): [google/fonts, revision 7e3be94aca03febf473611cd5eb99a526086e3c4](https://github.com/google/fonts/tree/7e3be94aca03febf473611cd5eb99a526086e3c4/ofl/breeserif).
 - Railway Regular (the london style's text, standing in for Fallout: London's Johnston face): [Font Squirrel's Railway download](https://www.fontsquirrel.com/fonts/railway),
   an OpenType (CFF) file kept unchanged; its OFL is the download's `SIL Open Font License.txt`. The font's own name table still
@@ -65,9 +68,11 @@ xmake downloads these from xmake-repo; their licenses apply to the built binarie
 | doctest (`doctest`, tests only) | MIT |
 | zlib (`zlib`, icon tests only) | zlib |
 
+The SDK zip for plugin authors carries the headers of Dear ImGui, nlohmann/json and toml11 in `third_party/`, each with its license.
+
 ## Supplied by the consuming project
 
-fusionui does not include CommonLibF4 or spdlog; the plugin that uses fusionui provides them (both MIT).
+fusionui does not include CommonLibF4 (GPL-3.0) or spdlog (MIT); the plugin that uses fusionui provides them.
 F4SE and Fallout 4 are not part of this project.
 
 Fusion UI CJK KR uses the original Noto Sans KR Regular and Bold from

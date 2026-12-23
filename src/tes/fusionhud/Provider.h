@@ -1,6 +1,6 @@
 #pragma once
 // C++ side of the provider ABI (fusionhud/Abi.h) for plugins that feed Fusion HUD.
-#include "fusionhud/Abi.h"
+#include "Abi.h"
 
 #include <Windows.h>
 

@@ -40,7 +40,7 @@ namespace fusionui::fo4::hud {
                 state.menusHidden = !ui->GetRuntimeData().menuSystemVisible;
                 state.loading = Open("LoadingMenu");
                 state.mainMenu = Open("MainMenu");
-                state.blockingMenus = core::hud::BlockingMenus(Open);
+                state.blockingMenus = core::hud::BlockingMenus(Open, menurefs::OtherModScreenOpen());
             }
             const auto* player = RE::PlayerCharacter::GetSingleton();
             state.gameLoaded = player && player->parentCell;

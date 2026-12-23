@@ -1,8 +1,10 @@
 #pragma once
 #include <RE/Fallout.h>
+#include <REX/FModule.h>
 
 #include <atomic>
 #include <cstddef>
+#include <string_view>
 #include <utility>
 
 // CommonLib's Scaleform::RefCountImpl::AddRef increments the plain refCount instead of its atomic_ref
@@ -51,6 +53,22 @@ namespace fusionui::fo4::menurefs {
 
     template <class T>
     bool IsOpen() { return IsOpen(T::MENU_NAME); }
+
+    // Another mod's screen: a menu made outside the game's exe that pauses the game or holds all input (a focused web
+    // view opens one). Its names can't be listed, and it draws under this DLL's overlays. FusionUI's own stubs have names.
+    inline bool OtherModScreenOpen() {
+        auto* ui = RE::UI::GetSingleton();
+        if (!ui) return false;
+        static const auto gameTables = REX::FModule::GetExecutingModule().GetSection(".rdata");
+        const RE::BSAutoReadLock lock{RE::UI::GetMenuMapRWLock()};
+        for (const auto& [name, entry] : ui->menuMap) {
+            const auto* menu = entry.menu.get();
+            if (!menu || !menu->OnStack() || !menu->menuFlags.any(RE::UI_MENU_FLAGS::kPausesGame, RE::UI_MENU_FLAGS::kModal)) continue;
+            const auto table = *reinterpret_cast<const std::uintptr_t*>(menu);
+            if (table - gameTables.GetAddress() >= gameTables.GetSize() && !std::string_view{name.c_str()}.starts_with("FUSIONUI_")) return true;
+        }
+        return false;
+    }
 
     template <class T = RE::IMenu>
     Ref<T> Get(const RE::BSFixedString& name) {

@@ -1,7 +1,9 @@
 #include "core/InputTranslate.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 namespace fusionui::core {
     namespace {
@@ -28,6 +30,8 @@ namespace fusionui::core {
         bool StaleHold(const std::set<std::uint32_t>& held, std::uint32_t code, bool down, float heldSeconds) {
             return down && heldSeconds > 0.0F && !held.contains(code);
         }
+
+        float TowardsCentre(float rest, float now) { return rest > 0.0F ? std::clamp(now, 0.0F, rest) : std::clamp(now, rest, 0.0F); }
     }
 
     std::optional<std::uint32_t> PadButtonFromGameCode(std::uint32_t idCode) {
@@ -61,41 +65,66 @@ namespace fusionui::core {
         out.push_back({type, code, down ? 1u : 0u, analog, 0.0F});
     }
 
+    static_assert(sizeof(InputTranslator) == 24 + 3 * sizeof(std::set<std::uint32_t>), "a released Fusion Map holds this class");
+
+    InputTranslator::Motion& InputTranslator::Moves() {
+        if (!motion_) motion_ = std::make_unique<Motion>();
+        return *motion_;
+    }
+
     double InputTranslator::SteadySeconds() {
         return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     }
 
+    void InputTranslator::TakeKeyboardMouse() {
+        if (device_ == FUSIONUI_DEVICE_KEYBOARD_MOUSE) return;
+        device_ = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
+        for (auto& stick : Moves().sticks) stick.restX = stick.x, stick.restY = stick.y;
+    }
+
+    // The game repeats a held button and a deflected stick every frame, so only a press or a movement takes the device:
+    // with both devices held, or a stick that drifts, the repeats traded it back and forth.
     void InputTranslator::Observe(const RawInput& in) {
         switch (in.kind) {
         case RawKind::Character:
             return;
         case RawKind::MouseMove: {
-            // A few pixels of jitter must not take the pad's glyphs away: the mouse takes over after kMouseTravel of travel
-            // within kTravelWindow.
+            // Jitter must not take the pad's glyphs away: the mouse takes over once it has gone kMouseTravel from where it
+            // was within kTravelWindow. The distance keeps its sign, or a sensor trembling in place adds up to it.
             if (device_ != FUSIONUI_DEVICE_GAMEPAD) return;
             const double now = clock();
-            if (now - travelStart_ > kTravelWindow) travel_ = 0.0F, travelStart_ = now;
-            travel_ += std::fabs(in.x) + std::fabs(in.y);
-            if (travel_ >= kMouseTravel) device_ = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
+            auto& motion = Moves();
+            if (now - motion.travelStart > kTravelWindow) motion.travelX = motion.travelY = 0.0F, motion.travelStart = now;
+            motion.travelX += in.x;
+            motion.travelY += in.y;
+            if (std::fabs(motion.travelX) + std::fabs(motion.travelY) >= kMouseTravel) TakeKeyboardMouse();
             return;
         }
-        case RawKind::Thumbstick:
-            if (std::fabs(in.x) > kStickSwitch || std::fabs(in.y) > kStickSwitch) device_ = FUSIONUI_DEVICE_GAMEPAD;
+        case RawKind::Thumbstick: {
+            auto& stick = Moves().sticks[in.idCode == kLeftStick ? 0 : 1];
+            stick = {in.x, in.y, TowardsCentre(stick.restX, in.x), TowardsCentre(stick.restY, in.y)};
+            if (std::fabs(in.x - stick.restX) > kStickSwitch || std::fabs(in.y - stick.restY) > kStickSwitch) device_ = FUSIONUI_DEVICE_GAMEPAD;
             return;
+        }
         case RawKind::Button:
             break;
         }
+        const bool pressed = in.value > 0.0F && in.heldSeconds == 0.0F;
         switch (in.device) {
         case RawDevice::Keyboard:
-            if (in.value > 0.0F && !BystanderKey(in.idCode)) device_ = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
+            if (pressed && !BystanderKey(in.idCode)) TakeKeyboardMouse();
             break;
         case RawDevice::Mouse:
-            if (in.value > 0.0F) device_ = FUSIONUI_DEVICE_KEYBOARD_MOUSE;
+            if (pressed) TakeKeyboardMouse();
             break;
         case RawDevice::Gamepad:
             if (!PadButtonFromGameCode(in.idCode)) break;
-            if (in.idCode == kLeftTrigger || in.idCode == kRightTrigger ? in.value > kTriggerDown : in.value > 0.0F)
+            if (in.idCode == kLeftTrigger || in.idCode == kRightTrigger) {
+                auto& down = Moves().triggers[in.idCode == kLeftTrigger ? 0 : 1];
+                if (!std::exchange(down, in.value > kTriggerDown) && down) device_ = FUSIONUI_DEVICE_GAMEPAD;
+            } else if (pressed) {
                 device_ = FUSIONUI_DEVICE_GAMEPAD;
+            }
             break;
         case RawDevice::Other:
             break;
@@ -155,5 +184,6 @@ namespace fusionui::core {
         keys_.clear();
         mouse_.clear();
         pad_.clear();
+        if (motion_) motion_->triggers[0] = motion_->triggers[1] = false;
     }
 }

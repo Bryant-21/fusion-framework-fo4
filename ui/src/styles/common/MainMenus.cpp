@@ -26,6 +26,11 @@ namespace fusionui::styles::menus {
             return ImGui::ColorConvertFloat4ToU32({c.x * fraction, c.y * fraction, c.z * fraction, c.w});
         }
         core::menus::ListMetrics Metrics(const view::List& list);
+        void Drag(view::SettingsResult& result, int i, const view::Setting& row, float x0, float x1, const Rect& box) {
+            if (row.disabled) return;
+            const ImVec2 min = At(x0, box.y), max = At(x1, box.y + box.height);
+            if (const auto to = DragSlider(i, min.x, max.x, min.y, max.y); to && *to != row.fraction) result.slid = i, result.fraction = *to;
+        }
         float Width() { return ImGui::GetIO().DisplaySize.x / Px(1); }
 
         void Mark(Rect box, ImU32 ink) {
@@ -206,8 +211,7 @@ namespace fusionui::styles::menus {
             for (int i = result.scroll; i < count && i < result.scroll + visible; ++i) {
                 const auto& row = page.rows[static_cast<std::size_t>(i)];
                 const Rect box{list.x, list.y + (i - result.scroll) * pitch, list.width, list.height};
-                const auto delta = ImGui::GetIO().MouseDelta;
-                if (!row.disabled && Hover(box) && (delta.x || delta.y)) result.selected = i;
+                if (!row.disabled && Hover(box) && PointerSelects()) result.selected = i;
                 if (!row.disabled && row.kind == view::Setting::Kind::Info && Click(box)) result.pressed = i;
                 const bool selected = i == result.selected;
                 if (selected) Box(box.x, box.y, box.width, box.height, ink);
@@ -223,7 +227,9 @@ namespace fusionui::styles::menus {
                     continue;
                 }
                 if (row.kind == view::Setting::Kind::Slider) {
-                    frames::Bar(box.x + 213, box.y + 11, 105, 4, row.fraction, color);
+                    frames::Bar(box.x + 213, box.y + 11, 62, 4, row.fraction, color);
+                    Text(box.x + 318, box.y + 4, 19, layout::SliderText(row.fraction), color, kit::Align::Right);
+                    Drag(result, i, row, box.x + 213, box.x + 275, box);
                     continue;
                 }
                 const bool toggle = row.kind == view::Setting::Kind::Toggle;
@@ -321,8 +327,7 @@ namespace fusionui::styles::menus {
             for (int i = result.scroll; i < count && i < result.scroll + visible; ++i) {
                 const auto& row = page.rows[static_cast<std::size_t>(i)];
                 const Rect box{options.x, options.y + (i - result.scroll) * kPitch, options.width, kPitch - 2};
-                const auto delta = ImGui::GetIO().MouseDelta;
-                if (!row.disabled && Hover(box) && (delta.x || delta.y)) result.selected = i;
+                if (!row.disabled && Hover(box) && PointerSelects()) result.selected = i;
                 if (!row.disabled && row.kind == view::Setting::Kind::Info && Click(box)) result.pressed = i;
                 const bool selected = i == result.selected;
                 Box(box.x, box.y, box.width, box.height, selected ? Fade(uicolors::HighlightInk(ink), row.disabled ? 0.3F : 1.0F) : slate);
@@ -330,7 +335,9 @@ namespace fusionui::styles::menus {
                 Text(box.x + 17, box.y + (box.height - label * emBody) / 2, label, row.label, color, kit::Align::Left, false, box.width * 0.6F);
                 const float valueX = box.x + box.width * 0.82F, valueW = box.width * 0.3F;
                 if (row.kind == view::Setting::Kind::Slider) {
-                    const float x0 = valueX - valueW / 2 + 8, w = valueW, y = box.y + box.height / 2 - 1;
+                    const float x0 = valueX - valueW / 2 + 8, w = valueW - 38, y = box.y + box.height / 2 - 1;
+                    Text(x0 + valueW, box.y + (box.height - value * emBold) / 2, value, layout::SliderText(row.fraction), color, kit::Align::Right, true);
+                    Drag(result, i, row, x0, x0 + w, box);
                     Box(x0, y, w, 2, selected ? Fade(IM_COL32_BLACK, 0.3F) : kTrack);
                     Box(x0, y, w * std::clamp(row.fraction, 0.0F, 1.0F), 2, color);
                     continue;
@@ -433,8 +440,7 @@ namespace fusionui::styles::menus {
         for (int i = result.scroll; i < count && i < result.scroll + visible; ++i) {
             const auto& row = page.rows[static_cast<std::size_t>(i)];
             const Rect box{options.x, options.y + (i - result.scroll) * pitch, options.width, pitch - 1};
-            const auto delta = ImGui::GetIO().MouseDelta;
-            if (!row.disabled && Hover(box) && (delta.x || delta.y)) result.selected = i;
+            if (!row.disabled && Hover(box) && PointerSelects()) result.selected = i;
             if (!row.disabled && row.kind == view::Setting::Kind::Info && Click(box)) result.pressed = i;
             const bool selected = i == result.selected;
             if (selected) Mark(box, Fade(ink, row.disabled ? 0.3F : 1.0F));
@@ -445,7 +451,10 @@ namespace fusionui::styles::menus {
             Text(box.x + 10, TextTop(box.y, box.height, font, false), font, row.label, color, kit::Align::Left, false, box.width * 0.57F - 20);
             const float valueX = box.x + box.width * 0.79F, valueW = box.width * 0.35F;
             if (row.kind == view::Setting::Kind::Slider) {
-                frames::Bar(valueX - valueW / 2, box.y + pitch / 2 - 2, valueW, 4, row.fraction, color);
+                const float x0 = valueX - valueW / 2, w = valueW - 3.0F * font;
+                frames::Bar(x0, box.y + pitch / 2 - 2, w, 4, row.fraction, color);
+                Text(x0 + valueW, TextTop(box.y, box.height, font), font, layout::SliderText(row.fraction), color, kit::Align::Right);
+                Drag(result, i, row, x0, x0 + w, box);
                 continue;
             }
             const bool toggle = row.kind == view::Setting::Kind::Toggle;

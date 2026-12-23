@@ -1,3 +1,6 @@
+#include "styles/ConditionLabel.h"
+#include "styles/common/NumberedCondition.h"
+#include "styles/WheelCondition.h"
 #include "styles/common/Menus.h"
 #include "fusionui/UiColors.h"
 #include "styles/Controls.h"
@@ -28,9 +31,19 @@ namespace fusionui::styles::menus {
                     static_cast<float>(run.length) * unit, unit, Fade(ink, static_cast<float>(run.alpha) / 255));
         }
 
-        void Condition(float x, float y, float width, float value, ImU32 ink) {
-            frames::Bar(x, y, width, 3, std::min(value, 1.0F), Fade(ink, value > 1 ? 0.35F : 1.0F));
-            if (value > 1) frames::Bar(x, y, width, 3, value - 1, ink);
+        void Condition(float x, float y, float width, float condition, float threshold, ImU32 ink) {
+            if (NumberedCondition(x, y, width, condition, ink, threshold)) return;
+            if (threshold <= 0 || condition > 1) {
+                frames::Bar(x, y, width, 3, std::min(condition, 1.0F), Fade(ink, condition > 1 ? 0.35F : 1.0F));
+                if (condition > 1) frames::Bar(x, y, width, 3, condition - 1, ink);
+                return;
+            }
+            Box(x, y - 1, width, 5, Fade(ink, .15F));
+            styles::ConditionFill(kit::Canvas(), At(x, y - 1), At(x + width, y + 4), condition, threshold, ink, Fade(ink, .4F));
+        }
+
+        void Condition(float x, float y, float width, const wheel::Slot& slot, ImU32 ink) {
+            Condition(x, y, width, slot.condition, wheel::Threshold(slot), ink);
         }
 
         // x, y: its top left.
@@ -47,7 +60,7 @@ namespace fusionui::styles::menus {
             if (slot.leftHand) { HandMark(center - 8, y + 2, 16, ink); y += 24; }
             else if (slot.equipped) { Icon("item.equipped", center - 12, y + 10, 16, ink); y += 24; }
             if (!slot.ammo.empty()) { Text(center, y, 16, std::format("{} ({})", slot.ammo, slot.ammoCount), ink, kit::Align::Center); y += 25; }
-            if (slot.condition >= 0) { Text(center - 105, y, 13, "CND", ink, kit::Align::Right, false); Condition(center - 90, y + 8, 190, slot.condition, ink); }
+            if (slot.condition >= 0) { Text(center - 105, y, 13, fusionui::styles::ConditionLabel(), ink, kit::Align::Right, false); Condition(center - 90, y + 8, 190, slot, ink); }
         }
 
         std::vector<fo4::Hint> HintsFor(const wheel::Model& model, bool gamepad, std::vector<std::string>& labels) {
@@ -79,6 +92,7 @@ namespace fusionui::styles::menus {
                 case rules::Hint::Sort: add(FUSIONUI_PAD_X, "F1", "Sort"); break;
                 }
             }
+            hints.insert(hints.end(), wheel::ExtraHints::current.begin(), wheel::ExtraHints::current.end());
             return hints;
         }
 
@@ -310,7 +324,7 @@ namespace fusionui::styles::menus {
                 if (slot.count > 1) Text(x + 21, y + 10, 11, std::to_string(slot.count), color, kit::Align::Right, false);
                 if (slot.leftHand) HandMark(x + 12, y - 22, 12, color);
                 else if (slot.equipped) Icon("item.equipped", x + 18, y - 16, 10, color);
-                if (slot.condition >= 0) Condition(x - 21, y + 22, 42, slot.condition, color);
+                if (slot.condition >= 0) Condition(x - 21, y + 22, 42, slot, color);
             }
             const auto tab = model.tab == "FAVORITES" ? localization::Text("Favorites") : localization::Text(model.tab);
             Text(640, 85.0F, 20, tab, slotAccent, kit::Align::Center, true, 330);
@@ -404,7 +418,10 @@ namespace fusionui::styles::menus {
             if (!slot.name.empty()) {
                 Silhouette(slot, kCx, kCy - 14, 64, slotInk);
                 if (slot.leftHand) HandMark(kCx + 44, kCy - 62, 22, slotInk);
-                if (slot.condition >= 0) Condition(kCx - 40, kCy + 34, 80, slot.condition, slotInk);
+                // A pair: the first item's bar above the art, the second's below it.
+                const auto* lower = wheel::LowerOf(model, slot);
+                if (slot.condition >= 0) Condition(kCx - 40, lower ? kCy - 66 : kCy + 34, 80, slot, slotInk);
+                if (lower) Condition(kCx - 40, kCy + 34, 80, lower->condition, lower->threshold, slotInk);
                 const std::string name = wheel::Title(slot);
                 Text(kCx, kCy + kTabOut + 10, 22, name, slotAccent, kit::Align::Center, true, 520);
                 if (!slot.ammo.empty())

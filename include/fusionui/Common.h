@@ -12,6 +12,15 @@
 #include <span>
 #include <unordered_map>
 
+namespace fusionui {
+    // Whether this plugin was compiled with the ImGui headers FusionFramework.dll was built with. Call it once, after
+    // require::Check passes and before Register; when it is false, register nothing: its ImGui structs differ from the DLL's.
+    inline bool ImGuiMatches() {
+        return ImGui::DebugCheckVersionAndDataLayout(IMGUI_VERSION, sizeof(ImGuiIO), sizeof(ImGuiStyle), sizeof(ImVec2),
+                                                     sizeof(ImVec4), sizeof(ImDrawVert), sizeof(ImDrawIdx));
+    }
+}
+
 namespace fusionui::common {
     // Per-ImGui-context storage: ImFont pointers belong to one context's atlas, and one DLL may own
     // several clients. One slot per type.
@@ -63,7 +72,7 @@ namespace fusionui::common {
     // Re-reads the effective DPI of the game window's monitor. The client runtime calls it when a context
     // is created and when a client gains focus; never per frame.
     void RefreshMonitorDpi();
-    // Device the host last saw input from (FUSIONUI_DEVICE_*); the client runtime sets it each frame.
+    // Device whose buttons to show (FUSIONUI_DEVICE_*), by the Button prompts setting; FrameContext::device is the one in use.
     std::uint32_t ActiveDevice();
     void SetActiveDevice(std::uint32_t device);
     // The player's HUD color from the game (FO4 default green until the host sends one); the client
@@ -118,6 +127,15 @@ namespace fusionui::common {
     // The mod's default cursor: "cursor" (optional fo76 pack), "fo4.cursor", "skyrim.cursor", ... when shipped.
     // Empty picks the hand-drawn arrowhead. Appearance can override this choice or follow the game theme.
     void SetCursorIcon(std::string_view key);
+    // The player's cursor size, multiplying `scale` inside DrawGameCursor and DrawShapeCursor: FusionUI.toml
+    // [Style] fCursorScale (default 1.0). Cached like PointerMultiplier and re-read when a view gains focus.
+    inline constexpr float kMinCursorScale = 0.5F, kMaxCursorScale = 3.0F;
+    float CursorScale();
+    void RefreshCursorScale();
+    void SetCursorScale(float scale, bool save = true);  // save = false previews it while a slider is dragged
+    // FusionUI.toml [Style] sFont / fFontScale: heading, font list, size slider and status. Every settings page that
+    // offers the font draws this one, so they all save the same keys.
+    void FontPicker();
     // A whole texture with the Pip-Boy screen look: dark grayscale, screen-tinted toward `shadow` and
     // `dim` toward the image edges.
     void DrawPipBoyImage(ImDrawList* list, const Texture& texture, ImVec2 min, ImVec2 max, ImU32 shadow, ImU32 dim,

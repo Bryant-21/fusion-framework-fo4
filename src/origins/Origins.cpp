@@ -72,7 +72,10 @@ void ApplyMarker(RE::PlayerCharacter& player, const Definition* origin)
     static REL::Relocation<RemoveFaction_t> removeFaction{ ids::Origins::RemoveFaction };
 
     auto* wanted = origin && origin->marker ? forms::LookupForm<RE::TESFaction>(origin->marker->id, origin->marker->plugin) : nullptr;
-    if (state.marker && state.marker != wanted) removeFaction(&player, state.marker);
+    if (state.marker == wanted) return;
+    if (state.marker) removeFaction(&player, state.marker);
+    // A membership the player already had belongs to whoever granted it: neither its rank nor its removal is ours.
+    if (wanted && player.IsInFaction(wanted)) wanted = nullptr;
     if (wanted) setFactionRank(&player, wanted, 0);
     state.marker = wanted;
 }

@@ -99,7 +99,7 @@ namespace fusionui::screens {
         std::string currencyAmount;
         std::string currency = "currency.caps";
         // Optional list header strip over the rows (it takes the first row slot): a search field, a column pager and
-        // up to three sortable column headings over Item::cells. All empty / null leaves the plain list.
+        // sortable column headings over Item::cells (three at full width; more get narrower cells in the fo76 style). All empty / null leaves the plain list.
         std::vector<std::string> headings;
         int sortedHeading = -1;  // draws the sort arrow
         bool descending = false;
@@ -207,7 +207,9 @@ namespace fusionui::screens {
         float x0, y0, x1, y1;
     };
     inline constexpr StageRect kWorkbenchCentreRows{655.0F, 561.0F, 1268.0F, 921.0F};
-    inline constexpr StageRect kWorkbenchRightRows{1331.1F, 560.5F, 1608.1F, 925.0F};
+    inline constexpr StageRect kWorkbenchRightRows{1331.1F, 561.0F, 1608.1F, 921.0F};
+    // The lines between rows run level through the item stats, the centre list and the right panel.
+    inline constexpr float kWorkbenchRowPitch = 36.0F;
     struct WorkbenchLayout {
         std::string title;           // the item's name over the preview
         int stars = 0;

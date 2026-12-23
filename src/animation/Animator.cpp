@@ -850,6 +850,7 @@ namespace bridge::anim
             const bool ownVariant = style.variant != "normal" && !candidates.empty() && set->Info(candidates.front()).variant == style.variant;
             clip = clip || ownVariant ? clip : set->ForEvent(role, event);
         }
+        const bool named = clip.has_value();
         if (!clip) {
             const auto picked = Pick(set->Candidates(role, style));
             if (picked == none) {
@@ -862,6 +863,7 @@ namespace bridge::anim
         actionWeight = 0;
         deathStopSeen = false;
         cancelling = false;
+        anchored = role == Role::SpecialIdle && named;
         return true;
     }
 
@@ -977,7 +979,7 @@ namespace bridge::anim
             deathStopSeen |= std::any_of(output.cues.begin() + static_cast<std::ptrdiff_t>(first), output.cues.end(),
                 [](const Cue& cue) { return cue.kind == Cue::Kind::DeathStop; });
             // A special idle is a standing fidget: moving fades it out, or its in-place legs slide over the ground.
-            cancelling |= actionRole == Role::SpecialIdle && baseRole != Role::Idle && baseRole != Role::Hover;
+            cancelling |= !anchored && actionRole == Role::SpecialIdle && baseRole != Role::Idle && baseRole != Role::Hover;
             actionWeight = cancelling ? actionWeight - seconds / blendOut : std::min(1.0F, actionWeight + seconds / blendIn);
             // A held loop that runs to the clip's end (AttackLoop) wraps there instead of fading out and ending every cycle.
             const bool heldToEnd = region && region->second >= clip.stop;
@@ -1053,19 +1055,18 @@ namespace bridge::anim
         return pose;
     }
 
-    float Animator::HeadTrack() const
+    bool Animator::HeadTrack() const
     {
+        // Fallout3.exe drops the look target while the blended curve is at least 90: a high value gives the head to the clip.
+        // It reads no curve as tracking on.
+        constexpr float clipOwnsHead = 90;
         const auto sample = [this](const Play& play) {
-            // Inferred from the corpus: the HeadTrack curve is a 0-100 weight (idles 0, attacks and gaits 95);
-            // clips without the controller leave head tracking on.
-            if (play.clip == none) {
-                return 1.0F;
-            }
-            const auto value = kf::SampleHeadTrack(set->Clips()[play.clip], play.time);
-            return value ? std::clamp(*value / 100, 0.0F, 1.0F) : 1.0F;
+            return play.clip == none ? std::nullopt : kf::SampleHeadTrack(set->Clips()[play.clip], play.time);
         };
-        const float base = sample(current);
-        return action.clip == none ? base : std::lerp(base, sample(action), actionWeight);
+        const auto base = sample(current);
+        const auto over = sample(action);
+        const float curve = base && over ? std::lerp(*base, *over, actionWeight) : over.value_or(base.value_or(0));
+        return curve < clipOwnsHead;
     }
 
     std::uint8_t Animator::Priority(const std::string& bone) const

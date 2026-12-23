@@ -1,0 +1,10 @@
+# Goes to Data/F4SE/Plugins/FusionUI/Sections/. Guide: docs/authors/settings.md.
+
+# The heading in Fusion Settings: a "$Key" of your translations, or plain text. C++ pages join it with the same settingsCategory.
+name = "$ExtensionSample_Section"
+
+# A square image beside this file; 64 x 64 is enough.
+logo = "ExampleMods.png"
+
+# Pages that know nothing of this file and move here: "MCM:<folder in Data/MCM/Config>" or "MenuFramework:<section name>".
+panels = ["MCM:ExampleOtherMod"]

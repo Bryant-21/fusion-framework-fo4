@@ -4,6 +4,7 @@
 
 #include "fusionframework/InputHandlers.h"
 #include "fusionui/FusionUI.h"
+#include "game/GameState.h"
 
 #include <RE/Fallout.h>
 
@@ -54,8 +55,8 @@ namespace fusionfixes::inputdevice {
     }
 
     void Install() {
-        if (::GetModuleHandleW(L"Addictol.dll")) {
-            spdlog::info("input device: Addictol is loaded; its Input Switch picks the device");
+        if (const auto* swapper = fusionui::game::GameState::InputSwapper()) {
+            spdlog::info("input device: {} is loaded; it picks the device", swapper);
             return;
         }
         const auto* devices = RE::BSInputDeviceManager::GetSingleton();

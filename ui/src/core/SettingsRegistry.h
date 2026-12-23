@@ -1,10 +1,13 @@
 #pragma once
+#include "core/SettingsSections.h"
 #include "fusionui/Abi.h"
 
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace fusionui::core {
@@ -15,6 +18,8 @@ namespace fusionui::core {
             return (desc.flags & FUSIONUI_FLAG_PAUSES_GAME) != 0 ||
                    ((desc.flags & FUSIONUI_FLAG_SETTINGS) != 0 && desc.kind == FUSIONUI_KIND_MODAL);
         }
+        // Before the first Add, which decides each panel's category.
+        void SetSections(std::vector<SettingsSection> sections) { sections_ = std::move(sections); }
         void Add(FUSIONUI_ClientId id, const FUSIONUI_ClientDesc& desc);
         bool Contains(FUSIONUI_ClientId id) const;
         FUSIONUI_ClientId Resolve(FUSIONUI_ClientId id = 0) const;
@@ -23,6 +28,7 @@ namespace fusionui::core {
         void Prefer(std::string_view label) { preferred_ = label; }
         const char* Label(FUSIONUI_ClientId id) const;
         const char* Category(FUSIONUI_ClientId id) const;
+        std::filesystem::path SectionLogo(std::string_view category) const;
         std::uint32_t Panels(FUSIONUI_SettingsPanel* panels, std::uint32_t capacity) const;
 
         void SetIndex(FUSIONUI_ClientId id, const FUSIONUI_SettingsEntry* entries, std::uint32_t count);
@@ -45,6 +51,7 @@ namespace fusionui::core {
             std::string category;
         };
         std::deque<Panel> panels_;
+        std::vector<SettingsSection> sections_;
         FUSIONUI_ClientId selected_{};
         std::string preferred_;
     };

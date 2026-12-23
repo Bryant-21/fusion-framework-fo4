@@ -17,9 +17,13 @@
 #include <memory>
 #include <mutex>
 #include <random>
+#include <span>
 
 namespace fusionframework::condition {
 bool InstallRuleHooks();
+// The damage types a hit deals, and the durability points it costs the player's `armor`.
+std::vector<RE::TESForm*> HitDamageTypes(const RE::HitData& hit);
+float ArmorHitDamage(RE::Actor& wearer, float damage, std::span<RE::TESForm* const> damageTypes, const EquipmentSelection& armor);
 
 namespace {
 using itemrules::IsBashHit;
@@ -30,6 +34,7 @@ constexpr std::uint32_t kEnemyConditionSaveTag = 0x434E5043;
 constexpr std::uint32_t saveVersion = 1;
 std::atomic<const Rules*> rules{};
 std::atomic_bool rulesReady{};
+std::atomic<ArmorWear> armorWear{};
 std::mutex listenerMutex;
 std::vector<Listeners> listeners;
 
@@ -246,23 +251,53 @@ std::vector<EquipmentSelection> ArmorForLimb(RE::Actor& actor, std::uint32_t lim
     return result;
 }
 
-void WearArmor(const std::shared_ptr<Attack>& attack, const std::shared_ptr<EquipmentIdentity>& identity)
+template <class Loss>
+void WearArmor(const std::shared_ptr<EquipmentIdentity>& identity, Loss&& loss)
 {
     std::optional<EquipmentSelection> selected;
-    RE::BGSObjectInstanceT<RE::TESObjectWEAP> incoming{nullptr, nullptr};
-    { std::lock_guard lock(attackMutex); selected = identity->selected; incoming = attack->weapon; }
+    { std::lock_guard lock(attackMutex); selected = identity->selected; }
     if (!selected) return;
     const auto fresh = RefreshSelection(*selected);
     if (!fresh || !fresh->stack->IsEquipped()) return;
-    const auto* current = rules.load();
     const auto* armor = fresh->object->As<RE::TESObjectARMO>();
     // Power armor wears through the engine's own limb damage (powerArmorLoss).
-    if (!current || !current->armorLoss || !armor || armor->HasKeyword(RE::PowerArmor::GetArmorKeyword())) return;
-    const auto written = Wear(*fresh, [&] { return current->armorLoss(*fresh, incoming); });
+    if (!armor || armor->HasKeyword(RE::PowerArmor::GetArmorKeyword())) return;
+    const auto written = Wear(*fresh, [&] { return loss(*fresh); });
     if (written.applied) {
         std::lock_guard lock(attackMutex);
         identity->selected = written.selected;
     }
+}
+
+// Counts hits as the engine does for power armor: no attack claims, no attacker needed, and an explosion (whose hit
+// names no limb) reaches every limb it touched. A piece over several of them wears once.
+void QueueArmorHit(RE::Actor& player, const RE::HitData& hit)
+{
+    std::vector<std::uint32_t> limbs;
+    const auto source = hit.sourceRef.get();
+    // Non-const: CommonLib's const BSSimpleList::begin does not compile.
+    if (RE::Explosion* explosion = source ? source->IsExplosion() : nullptr) {
+        for (const auto* target : explosion->targetList)
+            if (target && target->ref == player.GetHandle())
+                for (const auto& exploded : target->limbArray) limbs.push_back(static_cast<std::uint32_t>(exploded.limb.underlying()));
+    } else {
+        limbs.push_back(hit.damageLimb.underlying());
+    }
+    std::vector<std::shared_ptr<EquipmentIdentity>> pieces;
+    for (const auto limb : limbs)
+        for (auto& selected : ArmorForLimb(player, limb)) {
+            std::lock_guard lock(attackMutex);
+            auto identity = BindIdentity(std::move(selected));
+            if (!std::ranges::contains(pieces, identity)) pieces.push_back(std::move(identity));
+        }
+    if (pieces.empty()) return;
+    F4SE::GetTaskInterface()->AddTask([pieces = std::move(pieces), damage = hit.totalDamage, types = HitDamageTypes(hit), generation = epoch.load()] {
+        const auto wear = armorWear.load();
+        auto* wearer = RE::PlayerCharacter::GetSingleton();
+        if (loading || generation != epoch || !wear || !wearer || !Ready()) return;
+        for (const auto& identity : pieces)
+            WearArmor(identity, [&](const EquipmentSelection& armor) { return wear(armor, ArmorHitDamage(*wearer, damage, types, armor)); });
+    });
 }
 
 void DispatchHit(const std::shared_ptr<Attack>& attack, const PendingHit& hit)
@@ -296,7 +331,11 @@ void DispatchHit(const std::shared_ptr<Attack>& attack, const PendingHit& hit)
                 attack->armor.push_back(identity);
             }
             F4SE::GetTaskInterface()->AddTask([attack, identity, generation] {
-                if (!loading && generation == epoch) WearArmor(attack, identity);
+                const auto* current = rules.load();
+                if (loading || generation != epoch || !current || !current->armorLoss) return;
+                RE::BGSObjectInstanceT<RE::TESObjectWEAP> incoming{nullptr, nullptr};
+                { std::lock_guard lock(attackMutex); incoming = attack->weapon; }
+                WearArmor(identity, [&](const EquipmentSelection& armor) { return current->armorLoss(armor, incoming); });
             });
         }
     }
@@ -359,12 +398,17 @@ FiredSink firedSink;
 class HitSink final : public RE::BSTEventSink<RE::TESHitEvent> {
     RE::BSEventNotifyControl ProcessEvent(const RE::TESHitEvent& event, RE::BSTEventSource<RE::TESHitEvent>*) override
     {
-        if (!eventsReady || loading || !event.usesHitData || !event.cause || !event.target) return RE::BSEventNotifyControl::kContinue;
+        if (!eventsReady || loading || !event.usesHitData || !event.target) return RE::BSEventNotifyControl::kContinue;
         const auto& hit = event.hitData;
         if (!ValidConditionHit(true,
             hit.flags.underlying(), hit.healthDamage, hit.reflectedDamage)) return RE::BSEventNotifyControl::kContinue;
+        bool incoming = event.target->IsPlayerRef();
+        if (incoming && armorWear.load() && Ready()) {
+            if (auto* player = event.target->As<RE::Actor>()) QueueArmorHit(*player, hit);
+            incoming = false;
+        }
+        if (!event.cause) return RE::BSEventNotifyControl::kContinue;
         const bool outgoing = event.cause->IsPlayerRef();
-        const bool incoming = event.target->IsPlayerRef();
         if (!outgoing && !incoming) return RE::BSEventNotifyControl::kContinue;
         PendingHit pending;
         pending.source = hit.sourceRef;
@@ -606,6 +650,8 @@ bool SetRules(const Rules* value)
     spdlog::info("condition: rules {}", value ? "registered" : "removed");
     return true;
 }
+
+void SetArmorWear(ArmorWear wear) { armorWear = wear; }
 
 bool AddListeners(const Listeners& value)
 {

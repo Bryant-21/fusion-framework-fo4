@@ -28,7 +28,8 @@ namespace fusionframework {
         ModelPreview();
         ~ModelPreview();
         // At (x, y), the screen's share from its top left, its bound `screenSize` of the screen's height across. True once
-        // the model is loaded and placed. Call Display after it every frame it shows.
+        // the model is loaded and placed. Call Display after it every frame it shows. postAA is ignored: a preview always
+        // draws after anti-aliasing and depth of field.
         bool Show(RE::TESBoundObject* item, const RE::ExtraDataList* extra, float x, float y, const char* rendererName,
                   RE::UI_DEPTH_PRIORITY depth, float screenSize, bool postAA = false);
         void Display();

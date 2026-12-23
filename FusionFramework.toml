@@ -16,9 +16,28 @@ bStreamerColdListFix = false
 bStreamerAtomicSignal = false
 # bBSFilePrefetchLifetime: Wait for page-cache prefetches before file/cache destruction; skip uncached prefetch. Requires restart.
 bBSFilePrefetchLifetime = false
+# Give scenery ahead of a fast-moving player higher loading priority outdoors. Requires restart.
+devDirectionalLoadingPriority = false
+# Ask the engine to read exterior cell data ahead of travel. Requires restart.
+devPredictiveCellLoading = false
+# Wake the graphics worker when frame presentation ends so scenery can finish loading sooner. Requires restart.
+devResourceWorkerWake = false
+# Give other work a turn while combined scenery waits for graphics buffers. Requires restart.
+devDeferGeometryRetries = false
+# Adjust the time spent finishing queued references using recent frame times at 60 FPS. Requires restart.
+devAdaptiveReferenceBudget = false
+# Request combined scenery and visibility data one cell ahead of the moving grid. Requires restart.
+devPredictiveGeometryLoading = false
+# Group graphics resource notifications while the worker already has a wake pending. Requires restart.
+devResourceBatch = false
+# Let scenery workers prepare a second shape while the first waits for graphics buffers. Requires restart.
+devShapeBatch = false
 # bScaleformFirstInit: Bind the frame buffer when the first frame starts the Scaleform renderer with no render target
 # (a crash before the main menu). Requires restart.
 bScaleformFirstInit = true
+# bMenuWaitsForRenderer: Keep menus queued until the Scaleform image loader exists, so a main menu opened on the
+# first frame (intro skipped) does not crash on its DLC banners. Requires restart.
+bMenuWaitsForRenderer = true
 # bAutoCalcHealth: Auto-calculated NPCs above 32767 health keep their true health instead of spawning negative. Requires restart.
 bAutoCalcHealth = true
 # bCombatAttackLocation: Reload a stale array pointer in the combat attack-location navmesh search (a freed-memory read). Requires restart.
@@ -44,7 +63,7 @@ bStoryConditionScope = true
 # (Sim Settlements 2 started where the player has no location). Experimental. Requires restart.
 bClosestLocAlias = false
 # bInputDeviceSwitch: The game follows the device in use. Without it, a connected controller turns off the keyboard and
-# mouse. Stands down when Addictol is loaded (its own bInputSwitch does this). Requires restart.
+# mouse. Stands down when Addictol (its own bInputSwitch does this) or WattzIO - Input Swapper is loaded. Requires restart.
 bInputDeviceSwitch = true
 # bGrassShapeRace: Keep a shared grass shape alive while a fast grid shift builds and removes its cells' grass. Requires restart.
 bGrassShapeRace = true
@@ -54,12 +73,35 @@ bCollisionMarkerOverlap = true
 # bContactSearch: Stop a rare freeze when many small loose objects touch (Fallout 4 1.11 only). On whatever this says while
 # a mod that needs it is installed, such as Destructible World. Requires restart.
 bContactSearch = false
+# bJointAngleWrap: Stop a freeze when the physics of a ragdoll or a jointed object breaks down and a joint angle becomes
+# infinite or NaN (Fallout 4 1.11 only); that angle becomes 0. Requires restart.
+bJointAngleWrap = true
+# bWetnessMaterialFlag: A material with wetness reflections on and environment mapping off (some Fallout: London signs)
+# no longer damages the memory after it, which crashes the game with Addictol's memory manager. Requires restart.
+bWetnessMaterialFlag = true
+# bStuckLOD: Hide distant objects the game leaves showing over land that has loaded, most often after a fast travel. Turn
+# off if another stuck LOD fix is installed. Requires restart.
+bStuckLOD = true
+# bOverloadedLand: Ground with more texture layers than the game draws (base + 3), or a layer without a texture set, no
+# longer renders black: the three heaviest layers stay and the rest is spread over them and the base. Turn off if another
+# black landscape fix is installed. Requires restart.
+bOverloadedLand = true
+# bEnglishText: Show curly quotes, dashes and accented letters in English text that was saved in an old Windows format
+# (a few lines of Fallout 4, about 470 of Fallout: London) instead of broken characters. Requires restart.
+bEnglishText = true
+
+[Physics]
+# iHavokWorkers: Threads for physics, animation and cloth: 5 or 6; 0 = the game's 4. May help where very many loose objects
+# move at once, on a processor with 8 or more cores; never uses the last two cores. Requires restart.
+iHavokWorkers = 0
 
 [Precombines]
 # bOverflowIndex: Experimental. A mod whose <plugin>.cdx would overflow the game's precombine index (a startup crash in
 # CDX::Register) gets a separate index instead; its rows for Fallout4.esm CELLs are dropped. Every plugin's
 # "<plugin> - Exterior.cdx" loads either way. Requires restart.
 bOverflowIndex = true
+# Test rotation matching, packed object tables and GPU restoration for hidden objects. Requires restart.
+bDevObjectTables = false
 
 # Archives in other games' formats, loaded like Fallout 4's own: by a plugin's "<Plugin> - Main.ba2" name or from the
 # INI archive lists. Fallout 4's own archives are read as before; a switch that is off installs nothing.
@@ -81,6 +123,27 @@ sLanguage = "auto"
 # way. Requires restart.
 bEnabled = true
 
+[Controls]
+# bSwapMouseButtons: The mouse buttons wherever each hand gets one: bare hands with a spell in either (hand casting),
+# and Dual Wield's two weapons or a spell beside a weapon. false = the left button uses the left hand and the right
+# button the right hand; true = Fallout 4's own order, the right hand on the left button. Controller triggers never
+# change. Acts at once.
+bSwapMouseButtons = false
+
+[WorldLimits]
+# bDisableHeightLimits: Outdoors, the player, vehicles and loose objects may stay higher than 200 m over the loaded land;
+# off, the game sends them back down to the ground. Acts at once.
+bDisableHeightLimits = false
+# bDisableBorders: The player may go past a world's border regions ("You cannot go that way"); off, the game turns them
+# back. Acts at once.
+bDisableBorders = false
+
+[Companions]
+# fTalkDistance: How far away a companion or follower still shows their Talk prompt when you point near them, in game
+# units (70 = 1 m, 150 to 4000 on the Features page). The game itself has no limit there: the prompt reaches as far as
+# aim assist does. Command mode keeps the game's reach. 0 = the game's own. Acts at once.
+fTalkDistance = 0.0
+
 [BattleMusic]
 # bEnabled: Converted worlds play their own combat, death and dungeon cleared music (catalogs in
 # Data/F4SE/Plugins/FusionFramework/BattleMusic/); off, Fallout 4's plays everywhere. Requires restart.
@@ -91,11 +154,40 @@ bEnabled = true
 # (catalogs in Data/F4SE/Plugins/FusionFramework/LoadScreens/); off, every screen can show everywhere. Requires restart.
 bEnabled = true
 
+[Clouds]
+# bEnabled: Converted worlds' weathers draw their clouds on their own game's cloud shapes (catalogs in
+# Data/F4SE/Plugins/FusionFramework/Clouds/); off, Fallout 4's shapes. Requires restart.
+bEnabled = true
+
 # Dense land: full-resolution ground for converted worlds that ship a Data/Terrain/<Worldspace>.btd4 file, drawn by
 # Fusion Shaders when installed, otherwise by the game's own land shader. Uses more memory and load time.
 [DenseLand]
 # bEnabled: Draw those worlds' land at full resolution; off, nothing is hooked. Requires restart.
 bEnabled = true
+
+# Snow, dust, ash and radiation in the air, and storms seen from far away, for mods that ask for them (Fusion World). Nothing
+# is hooked or drawn without such a mod. All act at once.
+[Weather]
+# bEnabled: Draw them.
+bEnabled = true
+# fDensity: How thick the snow, dust and ash are, 0.25 to 2.
+fDensity = 1.0
+# iVolumetrics: Blowing haze and distant storms: 0 off, 1 low, 2 medium, 3 high.
+iVolumetrics = 2
+
+# Light LOD: at night, lamps too far away for the game to draw glow as small points, where a mod joins several worldspaces
+# (Fusion World). Nothing is read or drawn without such a mod. Fusion Shaders, when installed, draws them with its own
+# [LightLOD] settings, for every world, and these do not count. All act at once.
+[LightLOD]
+# bEnabled: Draw them.
+bEnabled = true
+# fBrightness: 0 to 8.
+fBrightness = 1.0
+# fSize: Of the glow, 0.25 to 4.
+fSize = 1.0
+# fMaxDistance: In game units (70 = 1 m, 4096 = one cell), 20000 to 500000. A mod that joins worldspaces can show its own
+# further away.
+fMaxDistance = 250000.0
 
 [ModelSwaps]
 # bEnabled: Skin mods replace the meshes of the weapon or armor they are attached to (catalogs in
@@ -136,3 +228,42 @@ fo76 = "own"
 legends = "beside"
 # Skyrim skills and perks (Northern Fables; northernfables.skyrim characters).
 skyrim = "own"
+
+# Karma and faction reputation (catalogs in Data/F4SE/Plugins/FusionFramework/Reputation/). Dormant until a catalog
+# names a loaded plugin or a mod registers a faction.
+[Reputation]
+# bKarma: Karma from the catalogs: quest stages, tracked stats (Murders, Items Stolen, ...), kills and companion affinity
+# events. Scripts that reward karma (converted Fallout 3 / New Vegas quests) always work.
+bKarma = true
+# bReputation: Faction reputation from the catalogs: quest stages, kills of faction members and crimes against their
+# towns. Scripts that change reputation (converted New Vegas and Fallout 76 quests) always work.
+bReputation = true
+# bHostility: A faction whose catalog sets a hostility threshold turns hostile to the player below it, and back when the
+# standing recovers. Off leaves every faction as its own game made it.
+bHostility = false
+# fScale: Multiplies every catalog amount (0.1-5).
+fScale = 1.0
+
+# The shared stash (from B21_Stash): every stash box and crafting bench reads one inventory, kept in
+# FusionFramework.esl.
+[Stash]
+# sSharedStash: auto|on|off. Stash boxes share one inventory, and every crafting bench uses it. auto is off unless an
+# installed mod turns it on (Tales from Appalachia does). Mods add more boxes (scrapbox and ammo box networks too) with
+# catalogs in F4SE/Plugins/FusionFramework/Stash/. Requires restart.
+sSharedStash = "auto"
+# bStashWeightLimit: Cap the stash's weight; deposits over it come back to you. Scrapbox and ammo box contents don't count.
+bStashWeightLimit = true
+# iStashWeightLimit: The cap in pounds: 100, 400, 800 or 1200.
+iStashWeightLimit = 100
+
+# Power armor storage (from B21_PowerArmor), kept in FusionFramework.esl. Changes apply when the pause menu closes.
+[PowerArmor]
+# sChassisStorage: auto|on|off. Adds COLLECT to power armor frames you have used: it turns the frame into a chassis in
+# your inventory. auto is off unless an installed mod turns it on (Tales from Appalachia does). Off keeps placing stored
+# chassis and recovering lost ones, so nothing stored is ever stranded.
+sChassisStorage = "auto"
+# bRecallFrames: A frame you leave or place returns to your inventory as a chassis after 60 seconds, unless it stands at
+# a power armor station. Turning it off stops a countdown that is running.
+bRecallFrames = false
+# iTrackedFrames: How many of your most recently used frames bRecallFrames watches (1-20).
+iTrackedFrames = 5

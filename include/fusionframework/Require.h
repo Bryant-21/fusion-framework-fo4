@@ -30,8 +30,30 @@ inline bool LayoutMatches(const Dll& dll, std::uint32_t (*installedLayout)())
     return !dll.layoutExport || (installedLayout && installedLayout() == dll.layout);
 }
 
-inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Version", "Fusion Framework",
+inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Release3", "Fusion Framework",
     FUSION_PACK_VERSION(FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR, FUSIONFRAMEWORK_VERSION_PATCH)};
+
+// A plugin refuses a FusionFramework.dll of another major version, and the version export it asks is compiled in. So
+// the DLL answers each older major line on that line's export with the line's newest version (Plugin.cpp), and plugins
+// built on those headers keep loading. Index: major - 1. Drop a row only with a release that breaks that line's plugins.
+struct VersionLine {
+    const char* versionExport;
+    std::uint32_t version;
+};
+inline constexpr VersionLine kFrameworkOlderLines[]{
+    {"FusionFramework_Version", FUSION_PACK_VERSION(1, 99, 0)},
+    {"FusionFramework_Release", FUSION_PACK_VERSION(2, 99, 0)},
+};
+static_assert(std::size(kFrameworkOlderLines) == FUSIONFRAMEWORK_VERSION_MAJOR - 1);
+
+// The export a check of `dll` asks: a lower floor than these headers (a `dll.version` set back to work with older
+// releases) asks the export of the floor's major line.
+inline const char* VersionExport(const Dll& dll)
+{
+    const auto major = dll.version >> 20;
+    if (std::string_view(dll.file) != kFramework.file || major >= FUSIONFRAMEWORK_VERSION_MAJOR) return dll.versionExport;
+    return kFrameworkOlderLines[major ? major - 1 : 0].versionExport;
+}
 
 // Loads each DLL in order and checks it has the built-against major version, at least its minor.patch, and every
 // function this plugin imports from it.

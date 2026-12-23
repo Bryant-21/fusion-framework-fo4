@@ -106,11 +106,14 @@ namespace fusionui::core::iconruns {
     template <class ToScreen>
     void DrawRuns(ImDrawList* list, std::span<const screens::hud::IconRun> runs, float cx, float cy, float box, ImU32 tint, ToScreen to) {
         const auto fit = FitRuns(runs, cx, cy, box);
-        if (!fit) return;
-        const ImVec2 origin = to(0.0F, 0.0F), unit = to(1.0F, 1.0F);
-        const float sx = unit.x - origin.x, sy = unit.y - origin.y;
+        if (!fit || fit->unit <= 0) return;
+        // Measured across the icon itself: fo4::Stage snaps points within a pixel of the screen's edge onto it, so below
+        // 1080 lines one unit at the origin measured nothing and the icon was not drawn.
+        const float width = 2 * (cx - fit->left), height = 2 * (cy - fit->top);
+        const ImVec2 a = to(fit->left, fit->top), b = to(fit->left + width, fit->top + height);
+        const float sx = (b.x - a.x) / width, sy = (b.y - a.y) / height;
         ForEachColor(runs, tint, [&](std::span<const screens::hud::IconRun> part, ImU32 ink) {
-            DrawCoverage(list, Rasterize(part, fit->x0, fit->y0, origin.x + sx * fit->left, origin.y + sy * fit->top, sx * fit->unit, sy * fit->unit), ink);
+            DrawCoverage(list, Rasterize(part, fit->x0, fit->y0, a.x, a.y, sx * fit->unit, sy * fit->unit), ink);
         });
     }
 

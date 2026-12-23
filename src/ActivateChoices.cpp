@@ -60,8 +60,8 @@ void UpdatePickRef(Listener* listener, const PickRefUpdate& pick)
     originalUpdate(listener, pick);
     offered = {};
     const auto ref = pick.ref.get();
-    // The engine reset the list before rebuilding it; anything but an empty inline list stays the engine's.
-    if (!ref || listener->header != kInline) return;
+    // A list on the heap stays the engine's: taking its place would leak it.
+    if (!ref || !(listener->header & kInline)) return;
     std::string_view label;
     providers.ForEach([&](const Provider& provider) {
         if (!label.empty()) return;
@@ -76,6 +76,7 @@ void UpdatePickRef(Listener* listener, const PickRefUpdate& pick)
     listener->items[0] = &shown;
     listener->header = kInline | 1;
     listener->size = 1;
+    listener->replacesDefault = 0.0F;
 }
 
 void OnButtonRelease(Listener* listener, std::uint32_t button)
@@ -86,22 +87,26 @@ void OnButtonRelease(Listener* listener, std::uint32_t button)
 }
 
 // The control map links quick loot's choice input (QuickContainerPerk) to Jump, so the player could not jump while a
-// choice is listed. Follow VATS instead.
-void LinkChoiceToVats()
+// choice is listed. Follow VATS instead, or Jump still for a player who has VATS on no key.
+void LinkChoice()
 {
     using Context = RE::UserEvents::INPUT_CONTEXT_ID;
+    using Device = RE::INPUT_DEVICE;
     auto* controls = RE::ControlMap::GetSingleton();
     auto* perk = controls ? controls->controlMaps[std::to_underlying(Context::kQuickContainerMenuPerk)] : nullptr;
     if (!perk) return;
+    const auto bound = [&](Device device) { return controls->GetMappedKey("VATS", device) != RE::ControlMap::kInvalid; };
     for (auto& link : controls->linkedMappings) {
         // A custom control map that links it elsewhere keeps its own key.
         if (link.linkedMappingContext.get() != Context::kQuickContainerMenuPerk || link.linkedMappingName != "QuickContainerPerk" ||
-            link.linkFromName != "Jump") continue;
-        link.linkFromName = "VATS";
+            (link.linkFromName != "Jump" && link.linkFromName != "VATS")) continue;
         const auto device = link.device.get();
+        // Keyboard and mouse are one: a control sits on either.
+        const char* from = (device == Device::kGamepad ? bound(device) : bound(Device::kKeyboard) || bound(Device::kMouse)) ? "VATS" : "Jump";
+        link.linkFromName = from;
         for (auto& mapping : perk->deviceMappings[std::to_underlying(device)])
             if (mapping.eventID == link.linkedMappingName)
-                mapping.inputKey = static_cast<std::int32_t>(controls->GetMappedKey("VATS", device));
+                mapping.inputKey = static_cast<std::int32_t>(controls->GetMappedKey(from, device));
     }
 }
 
@@ -111,7 +116,10 @@ ButtonsFn originalButtons{};
 // Runs as the HUD is built and after every remap, "reset to defaults" (which reloads the control map's links) included.
 void ChoiceHintButtons(const RE::BSFixedString&, RE::BSFixedStringCS& key, RE::BSFixedStringCS& pad)
 {
-    LinkChoiceToVats();
+    LinkChoice();
+    // The caller passes the strings Transfer's keys are still in, and a control on no key leaves them there.
+    key = "";
+    pad = "";
     originalButtons("QuickContainerPerk", key, pad);
 }
 

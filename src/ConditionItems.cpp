@@ -17,8 +17,9 @@ void PlayBreakSound(RE::TESBoundObject& object)
     auto* data = RE::TESDataHandler::GetSingleton();
     auto* audio = RE::BSAudioManager::GetSingleton();
     auto* player = RE::PlayerCharacter::GetSingleton();
-    // UILockpickingPickBreak for weapons, UIPowerArmorPartStatusDestroyed for armor.
-    const auto id = object.As<RE::TESObjectWEAP>() ? 0x0C1916u : 0x186DE0u;
+    // UILockpickingPickBreak for weapons, UIModsBreakDown for armor; power armor keeps the game's own destroyed beep.
+    const auto* armor = object.As<RE::TESObjectARMO>();
+    const auto id = !armor ? 0x0C1916u : armor->HasKeyword(RE::PowerArmor::GetArmorKeyword()) ? 0x186DE0u : 0x11283Fu;
     auto* sound = data ? fusionframework::forms::LookupForm<RE::BGSSoundDescriptorForm>(id, "Fallout4.esm") : nullptr;
     RE::BSSoundHandle handle;
     const bool acquired = audio && sound && audio->GetSoundHandle(handle, sound, 0.0F, 0x10);
@@ -120,7 +121,7 @@ std::optional<EquipmentSelection> RefreshSelection(const EquipmentSelection& sel
     return std::nullopt;
 }
 
-WriteResult WriteCondition(const EquipmentSelection& selected, float health)
+static WriteResult ApplyCondition(const EquipmentSelection& selected, float health, bool split)
 {
     if (!std::isfinite(health) || health < 0 || health > 2 || !selected.object || !selected.stack)
         return {};
@@ -130,6 +131,7 @@ WriteResult WriteCondition(const EquipmentSelection& selected, float health)
     const bool wasEquipped = selected.stack->IsEquipped();
     MatchSelection match(selected);
     WriteHealth write(health);
+    write.shouldSplitStacks = split;
     owner->FindAndWriteStackDataForInventoryItem(selected.object, match, write);
     if (!write.written) return {};
     NotifyChanged();
@@ -146,6 +148,16 @@ WriteResult WriteCondition(const EquipmentSelection& selected, float health)
         }
     }
     return {true, std::nullopt};
+}
+
+WriteResult WriteCondition(const EquipmentSelection& selected, float health)
+{
+    return ApplyCondition(selected, health, true);
+}
+
+WriteResult WriteStackCondition(const EquipmentSelection& selected, float health)
+{
+    return ApplyCondition(selected, health, false);
 }
 
 bool SelectionIsCurrent(const EquipmentSelection& selected)

@@ -6,6 +6,8 @@
 #include "core/InputHold.h"
 #include "game/GameState.h"
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <utility>
 
@@ -120,11 +122,23 @@ namespace fusionui::game::GameState {
     bool AtTitle() { return atTitle; }
     void SetPauseMenu(bool open) { pauseMenu = open; }
     bool PauseMenu() { return pauseMenu; }
+    const char* InputSwapper() {
+        static const char* const name = [] -> const char* {
+            for (const char* dll : {"Addictol.dll", "WIO-InputSwapper.dll"})
+                if (REX::W32::GetModuleHandleA(dll)) return dll;
+            return nullptr;
+        }();
+        return name;
+    }
 
     bool StopsHeldInput() {
         const auto* ui = RE::UI::GetSingleton();
         static const RE::BSFixedString pauseCursorMenu(kPauseMenuName);
-        return core::StopsHeldInput(atTitle, ui ? ui->menuMode : 0u, fusionui::fo4::menurefs::IsOpen(pauseCursorMenu));
+        // CommonLib has no class for the robot and recipe benches.
+        static const std::array workbenches{RE::BSFixedString(RE::ExamineMenu::MENU_NAME), RE::BSFixedString(RE::PowerArmorModMenu::MENU_NAME),
+                                            RE::BSFixedString("RobotModMenu"), RE::BSFixedString("CookingMenu")};
+        return core::StopsHeldInput(atTitle, ui ? ui->menuMode : 0u, fusionui::fo4::menurefs::IsOpen(pauseCursorMenu),
+                                    std::ranges::any_of(workbenches, [](const auto& name) { return fusionui::fo4::menurefs::IsOpen(name); }));
     }
     void SetSaveLoading(bool loading) { saveLoading = loading; }
 

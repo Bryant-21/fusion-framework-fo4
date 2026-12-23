@@ -8,8 +8,10 @@
 #include <atomic>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fusionui::game {
@@ -21,6 +23,7 @@ namespace fusionui::game {
 
     class Host {
     public:
+        Host();
         static Host& Get();
 
         void Start();
@@ -30,6 +33,7 @@ namespace fusionui::game {
         bool OpenSettings(FUSIONUI_ClientId id);
         std::uint32_t SettingsPanels(FUSIONUI_SettingsPanel* panels, std::uint32_t capacity);
         const char* SettingsCategory(FUSIONUI_ClientId id);
+        std::filesystem::path SettingsSectionLogo(std::string_view category);
         void SetSettingsIndex(FUSIONUI_ClientId id, const FUSIONUI_SettingsEntry* entries, std::uint32_t count);
         std::uint32_t SearchSettings(const char* query, FUSIONUI_SettingsHit* out, std::uint32_t capacity);
         bool JumpToSetting(FUSIONUI_ClientId id, const char* page, const char* label);
@@ -60,6 +64,8 @@ namespace fusionui::game {
                            float deltaSeconds, std::uint32_t frameFlags);
         void DeviceLost();
         void SetRenderAvailable(bool available) { available_ = available; }
+        // While set, the modals under the focused one are not drawn: the HUD element mover shows the game under it.
+        void SetCoveredHidden(bool hidden) { coveredHidden_ = hidden; }
 
     private:
         struct Client {
@@ -87,6 +93,7 @@ namespace fusionui::game {
         bool started_{};
         std::atomic<bool> wantsGameState_{};
         std::atomic<bool> anyOpen_{};
+        std::atomic<bool> coveredHidden_{};
         float lastWidth_{};
         float lastHeight_{};
     };

@@ -1,5 +1,6 @@
 #include "client/InputMap.h"
 #include "core/PadCursor.h"
+#include "fusionui/Keybindings.h"
 
 namespace fusionui::client {
     ImGuiKey KeyFromVk(std::uint32_t vk) {
@@ -57,6 +58,26 @@ namespace fusionui::client {
         case FUSIONUI_PAD_DPAD_RIGHT: return ImGuiKey_GamepadDpadRight;
         default: return ImGuiKey_None;
         }
+    }
+
+    ImGuiKey KeyFromHotkey(int code) {
+        // MCM's gamepad order, from 266.
+        static constexpr ImGuiKey pad[]{ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight,
+            ImGuiKey_GamepadStart, ImGuiKey_GamepadBack, ImGuiKey_GamepadL3, ImGuiKey_GamepadR3, ImGuiKey_GamepadL1, ImGuiKey_GamepadR1,
+            ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadFaceLeft, ImGuiKey_GamepadFaceUp, ImGuiKey_GamepadL2, ImGuiKey_GamepadR2};
+        if (code > 0 && code < 256) return KeyFromVk(static_cast<std::uint32_t>(code));
+        if (code >= 256 && code < 256 + ImGuiMouseButton_COUNT) return static_cast<ImGuiKey>(ImGuiKey_MouseLeft + (code - 256));
+        if (code >= 266 && code < 266 + IM_ARRAYSIZE(pad)) return pad[code - 266];
+        return ImGuiKey_None;
+    }
+
+    bool HotkeyHeld(int code, int modifiers, bool pressed, bool repeat) {
+        const auto key = KeyFromHotkey(code);
+        if (key == ImGuiKey_None || !(pressed ? ImGui::IsKeyPressed(key, repeat) : ImGui::IsKeyDown(key))) return false;
+        // A pad button ignores the keyboard's modifiers; a controller chord's first button must be down.
+        if (code >= 266) return !keys::HeldPadButton(modifiers) || ImGui::IsKeyDown(KeyFromHotkey(keys::HeldPadButton(modifiers)));
+        const auto& io = ImGui::GetIO();
+        return modifiers == ((io.KeyShift ? 1 : 0) | (io.KeyCtrl ? 2 : 0) | (io.KeyAlt ? 4 : 0));
     }
 
     namespace {

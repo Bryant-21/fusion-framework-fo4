@@ -14,6 +14,7 @@
 #include "kit/Localization.h"
 
 #include <imgui_internal.h>
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <array>
@@ -30,8 +31,9 @@ namespace fusionui::client {
 
         std::optional<Texture> fusion, bacup, b21;
         bool loaded{};
+        std::map<std::string, std::optional<Texture>> sectionLogos;
 
-        const Texture* CategoryLogo(ID3D11Device* device, std::string_view category) {
+        const Texture* CategoryLogo(ID3D11Device* device, const std::string& category) {
             if (!loaded && device) {
                 loaded = true;
                 fusion = LoadImageFile(device, std::as_bytes(std::span(kFusionLogoPng)));
@@ -41,7 +43,15 @@ namespace fusionui::client {
             if ((category == "Fusion" || category == "Fusion Setup") && fusion) return &*fusion;
             if (category == "BACUP" && bacup) return &*bacup;
             if (category == "Bryant21" && b21) return &*b21;
-            return nullptr;
+            if (!device) return nullptr;
+            const auto [found, unread] = sectionLogos.try_emplace(category);
+            auto& logo = found->second;
+            if (const auto file = unread ? SettingsSectionLogo(category) : std::filesystem::path{}; !file.empty()) {
+                logo = LoadImageFile(device, file);
+                if (!logo) spdlog::warn("FusionUI: settings section '{}' has no logo: {} is missing or not an image", category,
+                                        fusionframework::config::Utf8(file.filename()));
+            }
+            return logo ? &*logo : nullptr;
         }
     }
 
@@ -50,6 +60,9 @@ namespace fusionui::client {
             if (*logo) (*logo)->Release();
             logo->reset();
         }
+        for (auto& [category, logo] : sectionLogos)
+            if (logo) logo->Release();
+        sectionLogos.clear();
         loaded = false;
     }
 
@@ -74,7 +87,7 @@ namespace fusionui::client {
 
         bool HostReads(const FUSIONUI_SettingsPanel& panel) {
             const std::string_view category = SettingsCategory(panel.id);
-            const bool ours = category == "Fusion Setup" || category == "Bryant21" || category == "BACUP" ||
+            const bool ours = category == "Fusion" || category == "Fusion Setup" || category == "Bryant21" || category == "BACUP" ||
                               (panel.label && std::string_view(panel.label) == "Fusion Papyrus");
             const auto pages = hasPages.find(panel.id);
             return ours && !(pages != hasPages.end() && pages->second);
@@ -128,6 +141,14 @@ namespace fusionui::client {
             }
         }
 
+        std::string PanelLabel(const FUSIONUI_SettingsPanel& panel) { return localization::Text(panel.label ? panel.label : ""); }
+
+        std::string VersionTitle(const std::string& label, const std::string& version) {
+            if (version.empty()) return {};
+            const bool number = version[0] >= '0' && version[0] <= '9';
+            return (label.empty() ? "" : localization::Text(label) + "  ") + (number ? "v" : "") + version;
+        }
+
         // `open`: the mod on screen, which shows its own matches; 0 lists every mod's.
         void DrawSearchResults(const std::vector<FUSIONUI_SettingsPanel>& panels, FUSIONUI_ClientId open = 0) {
             namespace theme = modern::theme;
@@ -150,7 +171,7 @@ namespace fusionui::client {
             const float width = ImGui::GetContentRegionAvail().x, height = theme::Px(40);
             for (const auto id : mods) {
                 const auto panel = std::ranges::find(panels, id, &FUSIONUI_SettingsPanel::id);
-                w::Heading(panel != panels.end() && panel->label ? panel->label : "");
+                w::Heading(panel != panels.end() ? PanelLabel(*panel) : "");
                 for (const auto& hit : hits) {
                     if (hit.id != id) continue;
                     ImGui::PushID(&hit);
@@ -177,13 +198,6 @@ namespace fusionui::client {
         }
     }
 
-    std::string SettingsHost::Title(const char* label, const char* version) {
-        if (!version || !version[0]) return {};
-        std::string title = label && label[0] ? std::string(label) + "  " : std::string();
-        if (version[0] >= '0' && version[0] <= '9') title += 'v';
-        return title + version;
-    }
-
     void SettingsHost::DrawResetAll() {
         namespace w = modern::w;
         namespace sk = modern::w::skin;
@@ -198,7 +212,7 @@ namespace fusionui::client {
                           ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         if (w::Danger(label.c_str())) ImGui::OpenPopup("##resetAllConfirm");
         w::Tooltip(localization::Text("Every setting on this page back to its default.").c_str());
-        const auto text = localization::Format("Put every {} setting back to its default?", label_);
+        const auto text = localization::Format("Put every {} setting back to its default?", localization::Text(label_));
         if (w::BeginConfirm("##resetAllConfirm", label, text)) {
             if (w::Danger(localization::Text("Reset everything").c_str())) {
                 reset_();
@@ -302,7 +316,7 @@ namespace fusionui::client {
             const auto searchHint = localization::Text("Search settings");
             const auto quickTooltip = localization::Text("Settings appearance");
             const auto closeTooltip = localization::Text("Close (Esc / B)");
-            const auto bar = w::DrawTopBar({.glyph = skinned ? nullptr : modern::icon::Gear, .title = barTitle.c_str(), .version = title_,
+            const auto bar = w::DrawTopBar({.glyph = skinned ? nullptr : modern::icon::Gear, .title = barTitle.c_str(), .version = VersionTitle(label_, version_),
                 .search = settingsSearch, .searchSize = sizeof(settingsSearch), .searchHint = searchHint.c_str(),
                 .quick = &appearance_,
                 .quickRows = [&] {
@@ -353,13 +367,13 @@ namespace fusionui::client {
                 std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                 return text;
             };
-            std::ranges::stable_sort(panels, {}, [&](const auto& panel) { return lower(panel.label ? panel.label : ""); });
+            std::ranges::stable_sort(panels, {}, [&](const auto& panel) { return lower(PanelLabel(panel)); });
             std::vector<std::string> categories;
             for (const auto& panel : panels) {
                 const std::string category = SettingsCategory(panel.id);
                 if (std::ranges::find(categories, category) == categories.end()) categories.push_back(category);
             }
-            std::ranges::stable_sort(categories, {}, lower);
+            std::ranges::stable_sort(categories, {}, [&](const auto& category) { return lower(localization::Text(category)); });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Script Extender"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Bryant21"; });
             std::stable_partition(categories.begin(), categories.end(), [](const auto& category) { return category == "Fusion Setup"; });
@@ -380,7 +394,7 @@ namespace fusionui::client {
                 if (panel.selected && peeked.erase(panel.id)) navigationExpanded_ = true;
                 const bool otherPages = !panel.selected && OtherHasPages(panel.id, frame);
                 bool peek = otherPages && peeked.contains(panel.id);
-                const auto panelLabel = localization::Text(panel.label ? panel.label : "");
+                const auto panelLabel = PanelLabel(panel);
                 const bool favorite = isFavorite(panel);
                 const float side = ImGui::GetFrameHeight();
                 ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {0, 0});
@@ -408,7 +422,7 @@ namespace fusionui::client {
             const auto drawPanel = [&](const auto& panel) {
                 if (!skinned) return drawModernPanel(panel);
                 ImGui::PushID(static_cast<int>(panel.id));
-                const auto panelLabel = localization::Text(panel.label ? panel.label : "");
+                const auto panelLabel = PanelLabel(panel);
                 const bool favorite = isFavorite(panel);
                 const bool selected = panel.selected != 0;
                 if (selected && peeked.erase(panel.id)) navigationExpanded_ = true;
@@ -459,7 +473,7 @@ namespace fusionui::client {
                 for (const auto& hit : SearchSettings(settingsSearch)) searchHits.push_back(hit.id);
             const auto searchFinds = [&](const auto& panel) {
                 return settingsSearch[0] && (std::ranges::find(searchHits, panel.id) != searchHits.end() ||
-                                                ContainsFolded(panel.label ? panel.label : "", settingsSearch));
+                                                ContainsFolded(PanelLabel(panel), settingsSearch) || ContainsFolded(panel.label ? panel.label : "", settingsSearch));
             };
             // Consumers register into the "Fusion Setup" id, so only its shown name changes.
             const auto categoryLabel = [](std::string_view value) {
@@ -569,7 +583,7 @@ namespace fusionui::client {
             ReadNextPage(panels, frame);
             if (skinned) {
                 const float hintCy = std::floor((panes.hintY0 + panes.hintY1) / 2);
-                const char* key = frame.device == Device::Gamepad ? "B" : "ESC";
+                const char* key = common::ActiveDevice() == FUSIONUI_DEVICE_GAMEPAD ? "B" : "ESC";
                 const auto closeLabel = localization::Text("Close");
                 w::KeyHint(dl, std::floor(origin.x + (size.x - w::KeyHintWidth(key, closeLabel)) / 2), hintCy, key, closeLabel);
             }

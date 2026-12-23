@@ -71,8 +71,8 @@ private:
 // Splits a dotted table path; exposed for callers walking Root() themselves.
 std::vector<std::string> SplitPath(std::string_view table);
 
-// One plugin's config file. Readers on any thread share a parsed copy for up to a second; writes replace
-// the file atomically. The first access writes `shipped` when the file is missing. A file that fails to
+// One plugin's config file. Readers on any thread share a parsed copy until a plugin saves the file or Reload() is
+// called; an edit made outside the game waits for one of those. Writes replace the file atomically. The first access writes `shipped` when the file is missing. A file that fails to
 // parse is logged and read as `shipped`; Update() refuses to overwrite it.
 class Store {
 public:
@@ -82,7 +82,7 @@ public:
     std::string_view Shipped() const { return shipped_; }
     // A copy, for callers that edit it.
     Document Load();
-    // Shared by every reader until the file changes.
+    // Shared by every reader until the next save or Reload().
     std::shared_ptr<const Document> LoadShared();
     std::string ReadText();
     // Read-modify-write of the whole document, serialised and replaced atomically. `edit` runs under the store's file
@@ -102,13 +102,18 @@ private:
     std::mutex cacheMutex_;
     std::optional<Document> cached_;  // unused: consumers compile this layout
     std::chrono::steady_clock::time_point cachedAt_;
-    std::uint64_t cacheGeneration_ = 0;
+    std::uint64_t cacheGeneration_ = 0;  // unused, as above
 };
 
 // Reads and atomically replaces a file on disk (temp file, then one rename; parent folders are created).
 // ReadFile returns nullopt when missing.
 std::optional<std::string> ReadFile(const std::filesystem::path& path);
 bool WriteFile(const std::filesystem::path& path, std::string_view text);
+
+// Every store reads its file again, for edits made outside the game.
+void Reload();
+// Goes up with every save and Reload(), for settings read without a Store.
+std::uint64_t Revision();
 
 // For messages: path::string() throws on a name the ANSI code page cannot hold (a CJK folder on a Western locale).
 inline std::string Utf8(const std::filesystem::path& path)

@@ -1,5 +1,5 @@
 #pragma once
-// The shared stash B21_Stash offers other B21 mods through fusionframework::api (Api.h). Callers find it at kGameDataReady or later and do without it when
+// The shared stash Fusion Framework offers other B21 mods through fusionframework::api (Api.h); the name is B21_Stash's, where it began. Callers find it at kGameDataReady or later and do without it when
 // it is missing. Append fields only, and read them through FUSIONFRAMEWORK_API_HAS.
 #include <cstdint>
 

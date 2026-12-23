@@ -8,6 +8,7 @@ namespace fusionui::game::KeybindingsRuntime {
     bool RegisterHotkey(const char* provider, const char* label, keys::Hotkey hotkey, std::function<void()> pressed);
     bool RegisterHandledHotkey(const char* provider, const char* label, keys::Hotkey hotkey, std::function<void(keys::Binding&)> describe);
     keys::Chord HotkeyChord(std::string_view provider, std::string_view id);
+    bool DrawHotkey(std::string_view provider, const char* id, const std::function<bool(const char*)>& button);
     void SetHotkey(const char* provider, const char* id, keys::Chord chord);
     void Start();
     void OnButton(const RE::ButtonEvent& event);
