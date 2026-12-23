@@ -39,6 +39,9 @@ namespace fusionfixes {
         bool contactSearch = false;
         bool jointAngleWrap = true;
         bool wetnessMaterialFlag = true;
+        bool stuckLod = true;
+        bool overloadedLand = true;
+        bool englishText = true;
         bool precombineOverflowIndex = true;
         // 0 = the game's four.
         std::uint32_t havokWorkers = 0;
@@ -78,6 +81,9 @@ namespace fusionfixes {
         s.contactSearch = a_doc.GetBool("Fixes", "bContactSearch", s.contactSearch);
         s.jointAngleWrap = a_doc.GetBool("Fixes", "bJointAngleWrap", s.jointAngleWrap);
         s.wetnessMaterialFlag = a_doc.GetBool("Fixes", "bWetnessMaterialFlag", s.wetnessMaterialFlag);
+        s.stuckLod = a_doc.GetBool("Fixes", "bStuckLOD", s.stuckLod);
+        s.overloadedLand = a_doc.GetBool("Fixes", "bOverloadedLand", s.overloadedLand);
+        s.englishText = a_doc.GetBool("Fixes", "bEnglishText", s.englishText);
         s.precombineOverflowIndex = a_doc.GetBool("Precombines", "bOverflowIndex", s.precombineOverflowIndex);
         s.havokWorkers = static_cast<std::uint32_t>(std::clamp<std::int64_t>(a_doc.GetInt("Physics", "iHavokWorkers", s.havokWorkers), 0, 6));
         return s;

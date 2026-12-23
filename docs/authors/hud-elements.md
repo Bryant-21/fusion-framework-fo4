@@ -72,7 +72,7 @@ if (FUSIONUI_HUD_ELEMENTS_HAS(api, move) && w::Button("Move speedometer")) api->
 ```
 
 The settings page hides and the screen shows your `preview`. The player drags it, or moves it with the arrow keys, D-pad or
-left stick, resizes it (0.5 to 2 times) with the mouse wheel, + and -, or LB and RB, then saves or cancels, and the settings
+left stick, resizes it (0.1 to 2 times) with the mouse wheel, + and -, or LB and RB, then saves or cancels, and the settings
 page comes back. The place and size are saved for the HUD style in use, as the
 editor saves it. `move` returns 0 for an unknown id or one with `FUSIONUI_HUD_ELEMENT_SHOW_HIDE_ONLY`. An older Fusion
 Framework has no `move`: `FUSIONUI_HUD_ELEMENTS_HAS` is then false, so hide the button.
@@ -99,4 +99,4 @@ y = -20.0
 scale = 1.25
 ```
 
-`x` and `y` are offsets from the place you gave it, `scale` is 0.5 to 2.
+`x` and `y` are offsets from the place you gave it, `scale` is 0.1 to 2.

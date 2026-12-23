@@ -23,13 +23,15 @@ struct WorldScrap {
     bool (*restore)(std::uint32_t ref, const char* owner);
 };
 
-// FusionFramework_GetWorkshopSceneryV1, game thread only. HUD owns the control while leased.
+// FusionFramework_GetWorkshopSceneryV1, game thread only. HUD owns the control while leased, and there is nothing to pick
+// while it is not on its Modify page.
 // A press carries the displayed ID back to the picker, which checks the current hit before confirming.
 struct Scenery {
     std::uint32_t ref{};
     void (*confirm)(std::uint32_t){};
     bool leased{};
     char label[128]{};
+    bool building{};  // in what used to be padding: older plugins leave it false
 
     bool Request(std::uint32_t shown) const
     {

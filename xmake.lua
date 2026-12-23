@@ -149,7 +149,8 @@ target("FusionFramework")
         path.join(fusionframework_root, "src/modelswap/*.cpp"), path.join(fusionframework_root, "src/loadscreens/*.cpp"),
         path.join(fusionframework_root, "src/terrain/*.cpp"), path.join(fusionframework_root, "src/sky/*.cpp"),
         path.join(fusionframework_root, "src/origins/*.cpp"), path.join(fusionframework_root, "src/reputation/*.cpp"),
-        path.join(fusionframework_root, "src/stash/*.cpp"), path.join(fusionframework_root, "src/powerarmor/*.cpp"))
+        path.join(fusionframework_root, "src/stash/*.cpp"), path.join(fusionframework_root, "src/powerarmor/*.cpp"),
+        path.join(fusionframework_root, "src/weather/*.cpp"), path.join(fusionframework_root, "src/lightlod/*.cpp"))
     add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"),
         path.join(fusionframework_root, "src/consumer/Task.cpp"), path.join(fusionframework_root, "src/consumer/ActorValues.cpp"),
         path.join(fusionframework_root, "src/consumer/PapyrusCompat.cpp"))
@@ -157,8 +158,9 @@ target("FusionFramework")
     add_deps("fusion-framework-minhook")
     add_packages("toml11", "nlohmann_json", "imgui", "stb", "libdeflate")
     add_syslinks("d3d11", "d3dcompiler", "dxgi", "user32", "psapi", "shell32", "ole32", "version", "shcore", "synchronization")
-    add_rules("utils.bin2c", { extensions = { ".toml" } })
-    add_files(path.join(fusionframework_root, "FusionFramework.toml"))
+    add_rules("utils.bin2c", { extensions = { ".toml", ".hlsl" } })
+    add_files(path.join(fusionframework_root, "FusionFramework.toml"), path.join(fusionframework_root, "src/weather/*.hlsl"),
+        path.join(fusionframework_root, "src/lightlod/*.hlsl"))
     add_shflags("/PDBALTPATH:FusionFramework.pdb", { force = true })
     add_shflags("/PDBSTRIPPED:$(builddir)/FusionFramework.stripped.pdb", { force = true })
     add_installfiles(path.join(fusionui_root, "assets/fonts/*.ttf"), path.join(fusionui_root, "assets/fonts/*.otf"),

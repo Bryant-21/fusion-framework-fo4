@@ -1,5 +1,7 @@
 #include "fusionframework/Game.h"
 #include "Settings.h"
+#include "CatalogRules.h"
+#include "Stash.h"
 #include "Text.h"
 #include "../FrameworkToml.h"
 
@@ -29,9 +31,9 @@ public:
         ImGui::BeginChild("stashSettings", { -theme::Px(24), -theme::Px(16) });
         w::Title(i18n::Text("Stash"));
         const auto values = Load();
-        w::BeginRow(i18n::Text("Shared stash"), values.enabled != Values{}.enabled);
+        w::BeginRow(i18n::Text("Shared stash"), values.enabled != StorageRequested());
         if (w::Switch("##shared", values.enabled))
-            FrameworkToml().Update([&](Document& d) { d.Set(kTable, "bSharedStash", !values.enabled); });
+            FrameworkToml().Update([&](Document& d) { d.Set(kTable, "sSharedStash", values.enabled ? "off" : "on"); });
         w::EndRow(i18n::Text("Stash boxes share one inventory, and every crafting bench uses it. Requires restart."));
         if (pluginGone) w::Muted(i18n::Text("Needs FusionFramework.esl in your load order."));
         w::Heading(i18n::Text("Weight limit"));
@@ -56,7 +58,7 @@ Values Load()
 {
     const auto document = FrameworkToml().Load();
     Values values;
-    values.enabled = document.GetBool(kTable, "bSharedStash", values.enabled);
+    values.enabled = catalog::StorageOn(document.GetString(kTable, "sSharedStash", "auto"), document.GetBool(kTable, "bSharedStash", false), StorageRequested());
     values.weightLimit = document.GetBool(kTable, "bStashWeightLimit", values.weightLimit);
     const auto pounds = document.GetInt(kTable, "iStashWeightLimit", values.limitPounds);
     // Only the listed caps are offered; anything else reads as the default.
@@ -72,7 +74,8 @@ void RegisterPage(bool pluginMissing)
                                .settingsReset = [] {
                                    const Values defaults;
                                    FrameworkToml().Update([&](Document& d) {
-                                       d.Set(kTable, "bSharedStash", defaults.enabled);
+                                       d.Remove(kTable, "bSharedStash");
+                                       d.Set(kTable, "sSharedStash", "auto");
                                        d.Set(kTable, "bStashWeightLimit", defaults.weightLimit);
                                        d.Set(kTable, "iStashWeightLimit", defaults.limitPounds);
                                    });

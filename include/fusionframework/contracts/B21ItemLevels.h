@@ -28,7 +28,7 @@ struct B21ItemLevels_Curves
 struct B21ItemLevels_Api
 {
     std::uint32_t size;
-    // Item levels are on ([ItemLevels] bItemLevels) and installed.
+    // Item levels work; false when they could not start.
     bool (*enabled)();
     // The level of a weapon (armor = false) or armor instance; 0 when it has none.
     std::uint16_t (*levelOf)(const RE::TBO_InstanceData* instance, bool armor);

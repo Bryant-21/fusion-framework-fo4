@@ -146,6 +146,11 @@ namespace PrecombineIndex {
     inline constexpr REL::VariantID CursorGoto{ 939871, 2199354 };     // BPTree::CursorGoto
 }
 // Fusion Fixes (src/fixes); each is byte-verified before patching.
+namespace StuckLod {
+    // TES::GetExteriorBufferSize (iExteriorBufferSize:General), called, never hooked: 1.10.163 0xFCF00, 1.10.984 0x2822B0,
+    // 1.11.221 0x2D5E80, 1.11.240 0x2D61A0. The same 7 bytes everywhere, called by SkipVisibleDistantFadeForLoadedCells.
+    inline constexpr REL::VariantID ExteriorBufferSize{ 185983, 2192113 };
+}
 namespace InteriorCell {
     // TESObjectCELL::CalcRefCenterPoint's calcMinMaxFunc lambda; docs/fixes/interior-coordinate-limit.md.
     inline constexpr REL::VariantID CalcRefCenterMinMax{ 1486690, 2200549 };
@@ -331,6 +336,14 @@ namespace ClosestLocAlias {
     // The "closest to" location alias lookup, `call rel32` then `mov ecx, [rax+0x70]` (capstone 163/221/240).
     inline constexpr std::ptrdiff_t kClosestCallOffsetOg = 0x59C;
     inline constexpr std::ptrdiff_t kClosestCallOffsetAe = 0x7B0;
+}
+namespace EnglishText {
+// void BGSLocalizedString::LoadChunk(TESFile&) reads the current subrecord into the string the form keeps, from the
+// plugin or its string file: 1.10.163 0x1B30B0; AE 1.11.240 0x3517C0, same body.
+inline constexpr REL::VariantID LocalizedStringLoadChunk{ 952518, 2194235 };
+// void BGSLocalizedStringIL::LoadChunk(TESFile&), the same for dialogue responses: 1.10.163 0x1B37A0; AE 1.11.240
+// 0x351EE0, same body with ResolveID inlined.
+inline constexpr REL::VariantID LocalizedStringILLoadChunk{ 604066, 2194240 };
 }
 namespace WetnessMaterialFlag {
     // BSShaderData::SetupDataLightingShader: OG 163 0x27be6f0, NG 984 0x200e470, AE 221 0x2163be0, AE 240 0x216b610.
@@ -710,6 +723,24 @@ inline constexpr std::ptrdiff_t kWorkersAe = 0x13E;
 // at these offsets, the same on 1.11.221 and 1.11.240. 1.10.163's copy (1425267) leaves the loop on a NaN.
 inline constexpr REL::VariantID BuildJacobiansNotContact{ 0, 2263389 };
 inline constexpr std::array<std::ptrdiff_t, 2> kAngleWrapBranches{ 0x2376, 0x3045 };
+}
+namespace Weather {
+// BSPrecomputedVisibility::MultiCellVisibilityData::DoQuery: what the frame draws with precomputed visibility, and what its rain
+// mask does when asked for rain.
+inline constexpr REL::VariantID DoQuery{ 903843, 2317368 };
+// bool TESObjectLAND::GetLandHeight(const NiPoint3&, float&).
+inline constexpr REL::VariantID GetLandHeight{ 174422, 2200056 };
+}
+namespace LightLOD {
+// DrawWorld::pCamera, the camera the world is drawn with, and whether TAA jitters it.
+inline constexpr REL::VariantID WorldCamera{ 1444212, 2712877 };
+inline constexpr REL::VariantID EnableTAA{ 460417, 2704658 };
+}
+namespace StoreHudColors {
+// The title menu calls these as the Creations menu opens and closes (AE 1.11.240 0xB08AB0 / 0xB08BE0): keep the HUD and
+// workbench colors and make them white; put them back. OG and NG have neither.
+inline constexpr REL::ID Whiten{ 0, 0, 4483090 };
+inline constexpr REL::ID Restore{ 0, 0, 4483091 };
 }
 namespace InventoryPreview {
 // Inventory3DManager's constructor/destructor.

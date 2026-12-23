@@ -106,8 +106,8 @@ bool FindMainMenu(RE::IMenu& menu, Scaleform::GFx::Movie& movie, Value& main)
 
 // The pause list is authored with 9 row clips and a border that fits 9 rows; vanilla AE fills 8, so added
 // rows would only be reachable by scrolling. SetNumListItems is protected, so the extra clips are built the
-// way it builds them, wired to the list's public handlers.
-const char* GrowList(Scaleform::GFx::Movie& movie, Value& list, std::uint32_t rows)
+// way it builds them, wired to the list's public handlers. Sets grown when the list needs a redraw.
+const char* GrowList(Scaleform::GFx::Movie& movie, const Value& panel, Value& list, std::uint32_t rows, bool& grown)
 {
     Value clips, first, holder, platform, rollover, press;
     const auto current = list.GetMember("numListItems", &clips) ? Number(clips) : std::nullopt;
@@ -118,8 +118,24 @@ const char* GrowList(Scaleform::GFx::Movie& movie, Value& list, std::uint32_t ro
         !first.GetMember("parent", &holder) || !holder.IsDisplayObject() ||
         !list.GetMember("onEntryRollover", &rollover) || !list.GetMember("onEntryPress", &press))
         return "list row clips are not reachable";
+
+    // Rows are measured the way CalculateMaxScrollPosition does it (the first clip's defaultHeight or height).
+    Value border, height, defaultHeight, spacing, borderHeight, panelY, listY;
+    first.GetMember("height", &height);
+    first.GetMember("defaultHeight", &defaultHeight);
+    list.GetMember("verticalSpacing", &spacing);
+    panel.GetMember("y", &panelY);
+    list.GetMember("y", &listY);
+    const auto row = std::max(Number(height).value_or(0), Number(defaultHeight).value_or(0));
+    if (row <= 0 || !list.GetMember("border", &border) || !border.IsDisplayObject() ||
+        !border.GetMember("height", &borderHeight))
+        return "list border could not be measured";
+    const auto y = Number(listY).value_or(0);
+    const auto fit = core::pauserows::FitRows(rows, row, Number(spacing).value_or(0), Number(panelY).value_or(0) + y);
+    if (fit.rows <= *current) return nullptr;
+
     first.GetMember("iPlatform", &platform);
-    for (auto index = static_cast<std::uint32_t>(*current); index < rows; ++index) {
+    for (auto index = static_cast<std::uint32_t>(*current); index < fit.rows; ++index) {
         Value clip;
         movie.CreateObject(&clip, "MainMenuListEntry");
         if (!clip.IsDisplayObject()) return "MainMenuListEntry could not be created";
@@ -132,20 +148,10 @@ const char* GrowList(Scaleform::GFx::Movie& movie, Value& list, std::uint32_t ro
             !holder.Invoke("addChild", child))
             return "new row clip could not be attached";
     }
-    list.SetMember("numListItems", Value(rows));
-
-    // UpdateList stops adding rows once they exceed border.height; size it the way
-    // CalculateMaxScrollPosition measures rows (the first clip's defaultHeight or height).
-    Value border, height, defaultHeight, spacing, borderHeight;
-    first.GetMember("height", &height);
-    first.GetMember("defaultHeight", &defaultHeight);
-    list.GetMember("verticalSpacing", &spacing);
-    const auto row = std::max(Number(height).value_or(0), Number(defaultHeight).value_or(0));
-    if (row <= 0 || !list.GetMember("border", &border) || !border.IsDisplayObject() ||
-        !border.GetMember("height", &borderHeight))
-        return "list border could not be measured";
-    const auto needed = rows * row + (rows - 1) * Number(spacing).value_or(0) + 1;
-    if (Number(borderHeight).value_or(0) < needed) border.SetMember("height", Value(needed));
+    list.SetMember("numListItems", Value(fit.rows));
+    if (Number(borderHeight).value_or(0) < fit.height) border.SetMember("height", Value(fit.height));
+    if (fit.lift > 0) list.SetMember("y", Value(y - fit.lift));
+    grown = true;
     return nullptr;
 }
 
@@ -264,16 +270,17 @@ const char* EnsureEntries(RE::IMenu& menu, bool title)
         if (!rows.Invoke("splice", splice)) return "entryList.splice failed";
         changed = true;
     }
+    // Also when our own rows stand: MCM and others add theirs after ours, and the list drops QUIT for them.
+    const auto* notGrown = GrowList(*movie, panel, list, rows.GetArraySize(), changed);
     if (!changed) {
+        if (notGrown) spdlog::warn("FUSIONUI: menu list not grown to {} rows, the last ones need scrolling: {}", size, notGrown);
         settled.Store(movie, size, std::move(wanted), std::move(at));
         return nullptr;
     }
-    const auto* notGrown = GrowList(*movie, list, rows.GetArraySize());
     if (!list.Invoke("InvalidateData")) return "InvalidateData failed";
     if (!announced) {
         announced = true;
-        spdlog::info("FUSIONUI: {} pause-menu row(s) added ({} rows){}{}", wanted.size(), rows.GetArraySize(),
-            notGrown ? "; list not grown, rows need scrolling: " : "", notGrown ? notGrown : "");
+        spdlog::info("FUSIONUI: {} pause-menu row(s) added ({} rows)", wanted.size(), rows.GetArraySize());
     }
     return nullptr;
 }

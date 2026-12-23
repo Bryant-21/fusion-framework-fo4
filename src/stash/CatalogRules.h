@@ -12,6 +12,7 @@
 
 // F4SE/Plugins/FusionFramework/Stash/<plugin>.json, merged in load order (plugin catalog contract):
 //   { "version": 1,
+//     "turnOnStorage": true,   (the stash and power armor storage are on unless the player turned them off)
 //     "homes":   [ { "network": "stash", "form": "Plugin.esm:REFR" } ],
 //     "members": [ { "form": "Plugin.esm:CONT or KYWD", "network": "stash", "join": "built" } ] }
 // Pure logic: no RE types.
@@ -31,7 +32,15 @@ using Key = std::pair<std::string, std::uint32_t>;
 struct Entries {
     std::map<std::string, nlohmann::json> homes;  // keyed by network
     std::map<Key, nlohmann::json> members;        // keyed by form
+    bool turnOnStorage{ false };
 };
+
+// [Stash] sSharedStash and [PowerArmor] sChassisStorage: on, off, else auto. `before` is the true/false key 3.0 had;
+// its false was the shipped default, not a choice, so only true counts.
+inline bool StorageOn(std::string_view mode, bool before, bool requested)
+{
+    return mode == "on" || (mode != "off" && (before || requested));
+}
 
 inline std::optional<std::size_t> NetworkIndex(const nlohmann::json& entry)
 {
@@ -67,6 +76,7 @@ inline bool Merge(Entries& into, const nlohmann::json& document)
     if (!document.is_object()) return false;
     // value() would throw on a non-number version, out of the kGameDataReady handler.
     if (const auto version = document.find("version"); version == document.end() || !version->is_number_integer() || *version != 1) return false;
+    if (const auto on = document.find("turnOnStorage"); on != document.end() && on->is_boolean() && on->get<bool>()) into.turnOnStorage = true;
     using fusionframework::catalog::MergeSection;
     if (const auto homes = document.find("homes"); homes != document.end())
         MergeSection(into.homes, *homes, [](const nlohmann::json& entry, const std::string&) -> std::optional<std::string> {

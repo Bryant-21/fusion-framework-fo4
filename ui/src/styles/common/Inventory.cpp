@@ -101,11 +101,12 @@ namespace fusionui::styles::inventory {
             const float width = std::min(CardWidth(center), widthLimit), left = center - width / 2, inner = width - 24;
             const std::string title = mode == CardMode::Stats ? localization::Text("ITEM STATS") : item.name + (item.count == 1 ? "" : std::format(" ({})", item.count));
             const rules::RowFlags flags{item.equipped, item.favorite, item.tagged, item.quest, item.setItem, item.setActive, item.locked};
-            const auto lead = rules::LeadIcon(flags);
+            const std::string_view lead = item.locked ? "item.locked" : "";
             const auto trailing = rules::TrailingIcons(flags);
             const bool badges = item.legendaryStars > 0 || item.unique || !lead.empty() || !trailing.empty();
             const float pitch = mode == CardMode::Trade ? 20.0F : mode == CardMode::Bench ? kBenchPitch : 23.0F;
-            float full = 24 + WrappedHeight(20, inner - (item.iconKey.empty() ? 0 : 27), title, true) + WrappedHeight(12, inner, item.typeLine) + WrappedHeight(14, inner, item.description);
+            const float iconRoom = item.iconRuns.empty() && item.iconKey.empty() ? 0.0F : 27.0F;
+            float full = 24 + WrappedHeight(20, inner - iconRoom, title, true) + WrappedHeight(12, inner, item.typeLine) + WrappedHeight(14, inner, item.description);
             if (badges) full += 22;
             if (item.condition >= 0) full += pitch;
             for (const auto& stat : item.stats) if (HasStat(stat)) full += pitch;
@@ -128,8 +129,8 @@ namespace fusionui::styles::inventory {
             frames::Panel(left, top, width, height, ink);
             kit::Canvas()->PushClipRect(At(left + 6, top + 5), At(left + width - 6, bottom - 5), true);
             float y = top + 12 - scroll.offset;
-            if (!item.iconKey.empty()) Icon(item.iconKey, left + width - 18, y + 10, 20, ink);
-            y = Wrapped(left + 12, y, 20, inner - (item.iconKey.empty() ? 0 : 27), title, ink, true, Align::Left);
+            ItemIcon(item.iconRuns, item.iconKey, left + width - 18, y + 10, 20, IconInk(item.iconTint, ink));
+            y = Wrapped(left + 12, y, 20, inner - iconRoom, title, ink, true, Align::Left);
             if (badges) {
                 float x = left + 20;
                 if (!lead.empty()) { Icon(lead, x, y + 8, 14, ink); x += 20; }
@@ -231,7 +232,9 @@ namespace fusionui::styles::inventory {
             float x = target.x + 12, right = target.x + target.width - 10;
             const float cy = target.y + target.height / 2;
             const rules::RowFlags flags{item.equipped, item.favorite, item.tagged, item.quest, item.setItem, item.setActive, item.locked};
-            if (const auto lead = rules::LeadIcon(flags); !lead.empty()) { Icon(lead, x + 5, cy, 13, color); x += 20; }
+            // In the margin, so marked and unmarked rows line up.
+            const bool square = Classic() && !item.locked;
+            if (const auto lead = rules::LeadIcon(flags); !lead.empty()) Icon(lead, target.x + 5, cy, square ? 7.0F : 10.0F, color);
             const bool icon = !item.iconRuns.empty() || !item.iconKey.empty();
             if (icon) {
                 const float size = std::min((metrics.font + 2) * iconScale, target.height - 4);
@@ -805,13 +808,13 @@ namespace fusionui::styles::inventory {
         const auto items = result.column == 0 ? model.playerItems : model.otherItems;
         const int selected = (result.column == 0 ? model.playerList : model.otherList)->Selected();
         if (selected >= 0 && selected < static_cast<int>(items.size())) {
-            const auto& item = items[static_cast<std::size_t>(selected)];
+            const auto& item = card ? *card : items[static_cast<std::size_t>(selected)];
             const float center = single ? SingleCardCenter() : Width() / 2;
             const float width = TradeCardWidth(center);
             const float kCardBottom = model.balance.label.empty() ? 638.0F : kBalanceTop - 12;
             const float modelTop = single ? 88.0F : 100.0F, modelBottom = single ? 205.0F : 250.0F;  // the card stops under the model
             const float effects = item.effects.empty() ? 0 : std::min(120.0F, EffectsHeight(item.effects, width)) + 9;
-            const float top = DrawCard(item, center, kCardBottom, ink, kCardBottom - modelBottom - effects, model.interactive, width, CardMode::Trade, &item == card ? threshold : 0.F);
+            const float top = DrawCard(item, center, kCardBottom, ink, kCardBottom - modelBottom - effects, model.interactive, width, CardMode::Trade, card ? threshold : 0.F);
             Effects(item.effects, center, top - 9, ink, width, 120, model.interactive);
             result.preview = Preview(center, modelTop, single ? std::clamp(top - effects, modelBottom, modelTop + 150) : modelBottom);
         }
@@ -1037,7 +1040,8 @@ namespace fusionui::styles::inventory {
         for (const auto& source : modal.sources) {
             Text(mid - 6, y, 14, rules::SourceText(source.name, source.count), ink, Align::Right, false, width / 2 - 30);
             if (source.components.empty()) y += kLine;
-            for (const auto& c : source.components) component(c, mid + 6, y, width / 2 - 30), y += kLine;
+            const bool named = !source.name.empty();  // the engine's repair refusal has none
+            for (const auto& c : source.components) component(c, named ? mid + 6 : box.x + 25, y, named ? width / 2 - 30 : width - 50), y += kLine;
             y += 5;
         }
         Wrapped(Width() / 2, y + 7, 14, width - 50, modal.notice, ink, false, Align::Center);

@@ -485,6 +485,9 @@ namespace fusionui::fo76 {
                     lines.push_back({{}, 1, inv::ComponentText(c.name, c.need, c.have), inv::ComponentShort(c.need, c.have), c.favorite, c.locked});
             });
 
+        // A list without source names (the engine's repair refusal) has no name field: its rows are centred.
+        const bool named = std::ranges::any_of(lines, [](const Line& line) { return !line.name.empty(); });
+
         float rowW = 300.0F;
         for (const auto& option : m.options)
             rowW = std::max(rowW, TextWidth(26.0F, Upper(option.label)) + TextWidth(26.0F, option.target) + 40.0F);
@@ -504,7 +507,7 @@ namespace fusionui::fo76 {
         // With repair ways listed the costs would get two rows under them; they go in a panel to the box's right instead.
         const bool side = rows && !lines.empty();
         const float content = std::max({TextWidth(28.0F, header, true), m.subtitle.empty() ? 0.0F : TextWidth(28.0F, m.subtitle), barWidth,
-                                         lines.empty() || side ? 0.0F : kSourcesWidth, rows ? rowW : 0.0F, condition ? kCnd + kMeterW * 2 + kCndArrow : 0.0F});
+                                         lines.empty() || side ? 0.0F : named ? kSourcesWidth : kBandW, rows ? rowW : 0.0F, condition ? kCnd + kMeterW * 2 + kCndArrow : 0.0F});
         const float width = std::max(kMinWidth, content + kPadding);
         float head = kQuestionY - 4.0F + kTextLine + (m.subtitle.empty() ? 0.0F : kTextLine);
         if (condition) head += kAfterQuestion + 24.0F;
@@ -610,7 +613,7 @@ namespace fusionui::fo76 {
             // Scroll arrows: 17.5 x 8.75, at x 607.8 of the box; each shows only while it can move.
             const auto arrow = [&](float topY, bool shown, bool up) {
                 if (!shown) return false;
-                const float ax = x0 + kArrowX, ay = y0 + topY;
+                const float ax = named ? x0 + kArrowX : mid, ay = y0 + topY;
                 Canvas()->AddTriangleFilled(Stage(ax - 8.75F, up ? ay + kArrowH : ay), Stage(ax + 8.75F, up ? ay + kArrowH : ay),
                                             Stage(ax, up ? ay : ay + kArrowH), ink);
                 return ImGui::IsMouseHoveringRect(Stage(ax - 14.0F, ay - 4.0F), Stage(ax + 14.0F, ay + kArrowH + 4.0F)) &&
@@ -621,7 +624,7 @@ namespace fusionui::fo76 {
             top = inv::ScrollTop(top, static_cast<int>(lines.size()), visible);
             storage->SetInt(id, top);
             // A source's origin: kEntryWidth centred about the name field's right edge.
-            const float origin = mid + kNameField - kEntryWidth / 2;
+            const float origin = named ? mid + kNameField - kEntryWidth / 2 : mid - kBandX - kBandW / 2;
             const float offset = lines[static_cast<std::size_t>(top)].y;
             const auto fitted = [&](std::string_view text) { const float w = TextWidth(26.0F, text); return w > kNameFit ? 26.0F * kNameFit / w : 26.0F; };
             for (int i = top; i < static_cast<int>(lines.size()); ++i) {

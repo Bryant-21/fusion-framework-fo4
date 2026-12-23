@@ -22,15 +22,26 @@ std::string Text(std::string_view english) { return translate ? translate(englis
 // plugin fills it every fopen/fstream fails and no setting is saved.
 namespace fusionframework::config {
 namespace {
-// Consumer DLLs construct Store with their own copy of its layout, so each store's parsed file and its stamp live here.
-// A store destroyed at the same address can leave its entry behind; only the same file at the same stamp may reuse it.
+// Consumer DLLs construct Store with their own copy of its layout, so each store's parsed file lives here.
+// A store destroyed at the same address can leave its entry behind.
 struct Cached {
     std::shared_ptr<const Document> doc;
     std::filesystem::path path;
-    std::optional<std::filesystem::file_time_type> stamp;
+    std::optional<std::chrono::steady_clock::time_point> readAgain;
 };
 std::mutex cachesMutex;
 std::unordered_map<const Store*, Cached> caches;
+std::uint64_t revision = 0;
+
+// Every store of `path`, or of any file, reads it again. Plugins spell the folder differently, so the name decides.
+void Outdate(const std::filesystem::path* path)
+{
+    std::lock_guard lock(cachesMutex);
+    ++revision;
+    for (auto& [store, cached] : caches)
+        if (!path || _wcsicmp(cached.path.filename().c_str(), path->filename().c_str()) == 0)
+            cached.readAgain = std::chrono::steady_clock::time_point{};
+}
 
 std::string Describe(DWORD code)
 {
@@ -167,7 +178,10 @@ DWORD Save(const std::filesystem::path& path, std::string_view text)
             const auto inPlace = Rewrite(path, text);
             if (inPlace != ERROR_FILE_NOT_FOUND) code = inPlace;
         }
-        if (code == ERROR_SUCCESS) return code;
+        if (code == ERROR_SUCCESS) {
+            Outdate(&path);
+            return code;
+        }
         if (--tries == 0 || !(code == ERROR_ACCESS_DENIED || InUse(code))) {
             spdlog::error("config: could not write {} (error {})", Utf8(path), Describe(code));
             return code;
@@ -234,26 +248,18 @@ Document Store::Load()
 
 std::shared_ptr<const Document> Store::LoadShared()
 {
+    EnsureCurrent();
     const auto now = std::chrono::steady_clock::now();
-    std::uint64_t generation;
+    std::uint64_t seen;
     {
         std::scoped_lock lock(cacheMutex_, cachesMutex);
         const auto known = caches.find(this);
-        if (known != caches.end() && now - cachedAt_ < std::chrono::seconds(1)) return known->second.doc;
-        generation = cacheGeneration_;
-    }
-    // Game threads call this every frame: past the 1 s window only a timestamp check, not a read and parse.
-    std::error_code stampError;
-    const auto stamp = std::filesystem::last_write_time(path_, stampError);
-    if (!stampError) {
-        std::scoped_lock lock(cacheMutex_, cachesMutex);
-        const auto known = caches.find(this);
-        if (known != caches.end() && generation == cacheGeneration_ && known->second.stamp == stamp && known->second.path == path_) {
-            cachedAt_ = now;
+        // Game threads call this every frame and the disk can take seconds to answer, so it is never asked whether the
+        // file changed: saves and Reload() say so.
+        if (known != caches.end() && cachedAt_ != decltype(cachedAt_){} && (!known->second.readAgain || now < *known->second.readAgain))
             return known->second.doc;
-        }
+        seen = revision;
     }
-    EnsureCurrent();
     bool unreadable = false;
     std::optional<std::string> text;
     {
@@ -261,12 +267,11 @@ std::shared_ptr<const Document> Store::LoadShared()
         text = Read(path_, unreadable);
     }
     if (unreadable) {
-        // A file locked at this read keeps the last good parse, unstamped, so it is read again after the window
-        // instead of the defaults being cached under the file's real stamp.
+        // A file locked at this read keeps the last good parse and is read again after a second.
         std::scoped_lock lock(cacheMutex_, cachesMutex);
-        if (const auto known = caches.find(this); known != caches.end() && generation == cacheGeneration_) {
-            cachedAt_            = now;
-            known->second.stamp = std::nullopt;
+        if (const auto known = caches.find(this); known != caches.end() && known->second.path == path_) {
+            cachedAt_ = now;
+            known->second.readAgain = now + std::chrono::seconds(1);
             return known->second.doc;
         }
     }
@@ -281,12 +286,11 @@ std::shared_ptr<const Document> Store::LoadShared()
     }
     auto shared = std::make_shared<const Document>(std::move(doc));
     std::scoped_lock lock(cacheMutex_, cachesMutex);
-    // An Update() since the read means `doc` may be stale; don't cache it.
-    if (generation == cacheGeneration_) {
-        cachedAt_ = now;
-        // Stamped before the read, so a write that lands during it is read again next time.
-        caches[this] = { shared, path_, stampError || unreadable ? std::nullopt : std::optional{ stamp } };
-    }
+    cachedAt_ = now;
+    auto& cached = caches[this] = { shared, path_, std::nullopt };
+    if (unreadable) cached.readAgain = now + std::chrono::seconds(1);
+    // A save since the read means `doc` may be stale.
+    else if (seen != revision) cached.readAgain = now;
     return shared;
 }
 
@@ -323,10 +327,15 @@ bool Store::Update(const std::function<void(Document&)>& edit)
     const bool written = code == ERROR_SUCCESS;
     if (written) Clear(path_, false);
     else Report(path_, SaveProblem(path_, code), false);
-    std::scoped_lock cacheLock(cacheMutex_, cachesMutex);
-    caches.erase(this);
-    ++cacheGeneration_;
     return written;
+}
+
+void Reload() { Outdate(nullptr); }
+
+std::uint64_t Revision()
+{
+    std::lock_guard lock(cachesMutex);
+    return revision;
 }
 
 std::vector<Problem> Problems()

@@ -19,26 +19,29 @@ namespace {
         return fmt;
     }
 
-    // toml11 reads an exponent float's precision as all its digits but prints it as the decimals, so each load and
-    // save would add a digit.
-    void FixExponentPrecision(Value& value)
-    {
-        if (value.is_table()) {
-            for (auto& [key, child] : value.as_table()) FixExponentPrecision(child);
-        } else if (value.is_array()) {
-            for (auto& child : value.as_array()) FixExponentPrecision(child);
-        } else if (value.is_floating() && value.as_floating_fmt().fmt == toml::floating_format::scientific) {
-            auto& digits = value.as_floating_fmt().prec;
-            digits = digits > 2 ? digits - 1 : 1;
-        }
-    }
-
     template <class F>
     std::string Shortest(F value)
     {
         char buf[64];
         const auto r = std::to_chars(buf, buf + sizeof(buf), value);
         return std::string(buf, r.ptr);
+    }
+
+    // toml11 reads an exponent float's precision as all its digits but prints it as the decimals, so each load and
+    // save would add a digit. A text longer than a double holds is saved in its shortest exact form.
+    void FixFloatPrecision(Value& value)
+    {
+        if (value.is_table()) {
+            for (auto& [key, child] : value.as_table()) FixFloatPrecision(child);
+        } else if (value.is_array()) {
+            for (auto& child : value.as_array()) FixFloatPrecision(child);
+        } else if (value.is_floating()) {
+            auto& fmt = value.as_floating_fmt();
+            if (fmt.prec > 17)
+                fmt = ShortestFormat(Shortest(value.as_floating()));
+            else if (fmt.fmt == toml::floating_format::scientific)
+                fmt.prec = fmt.prec > 2 ? fmt.prec - 1 : 1;
+        }
     }
 
     void Merge(Value& base, const Value& top)
@@ -98,7 +101,7 @@ Document Document::Parse(std::string_view text, std::string_view sourceName)
     }
     Document doc;
     doc.root_ = std::move(result.unwrap());
-    FixExponentPrecision(doc.root_);
+    FixFloatPrecision(doc.root_);
     return doc;
 }
 

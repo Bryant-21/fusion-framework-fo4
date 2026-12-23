@@ -8,6 +8,7 @@ namespace fusionui::screens {
 
     // `threshold`: where the condition bar gets its notch, as a fraction of full condition; outside (0, 1) draws none.
     // A barter list drawn through this overload also has a clickable price heading (kPriceHeading).
+    // `card` is drawn as the item card in place of the selected row; null draws the row itself.
     TradeResult TradeMenu(const TradeView& view, const Nav& nav, const Item* card, float threshold);
     float ItemCard(const Item& item, float centerX, float bottom, CardLook look, float threshold);
     int InspectCard(const Item& item, std::span<const Hint> hints, float threshold);

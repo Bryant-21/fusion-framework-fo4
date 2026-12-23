@@ -3,6 +3,7 @@
 #include "archives/ArchiveSettings.h"
 #include "fixes/ContactSearch.h"
 #include "fixes/FixSettings.h"
+#include "lightlod/LightLOD.h"
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Origins.h"
 
@@ -26,6 +27,10 @@
 #include <utility>
 
 namespace fusionframework::backupspage {
+void RegisterPage();
+}
+
+namespace fusionframework::weather {
 void RegisterPage();
 }
 
@@ -63,6 +68,15 @@ bool Toggle(bool value, const char* key, const std::string& label, const std::st
     w::Badge((pending ? Text("Restart pending") : Text("Restart")).c_str(), pending ? w::Tone::Warn : w::Tone::Neutral);
     w::Tooltip(Text("Restart the game for this to work.").c_str());
     return changed;
+}
+
+// After a switch: names a loaded mod that fixes the same thing.
+void SameFix(std::initializer_list<const wchar_t*> dlls, const std::string& mod)
+{
+    if (std::ranges::none_of(dlls, [](const wchar_t* dll) { return ::GetModuleHandleW(dll) != nullptr; })) return;
+    ImGui::SameLine(0, theme::Px(8));
+    w::Badge(mod.c_str(), w::Tone::Warn);
+    w::Tooltip(fusionui::localization::Format("{} is installed and fixes the same thing. Both can run; you only need one.", mod).c_str());
 }
 
 // On and locked, with the mods that need it, while there are any.
@@ -120,6 +134,42 @@ void TalkDistance(const Document& toml)
     w::Tooltip(tip.c_str());
 }
 
+void LightLODSettings(const Document& toml)
+{
+    const auto label = Text("Lights of far places");
+    const auto tip = Text("At night, lamps too far away for the game to draw glow in the distance, where a mod joins several worlds.");
+    if (lightlod::Attached()) {
+        w::Switch(label.c_str(), true, false);
+        w::Tooltip(Text("Fusion Shaders draws them. Change them on its Light LOD page.").c_str());
+        ImGui::SameLine(0, theme::Px(8));
+        w::Badge("Fusion Shaders");
+        return;
+    }
+    constexpr lightlod::Settings defaults;
+    const bool on = toml.GetBool("LightLOD", "bEnabled", defaults.enabled);
+    if (Toggle(on, "bEnabled", label, tip, "LightLOD", false)) lightlod::ReadSettings();
+    if (!on) return;
+    const auto slider = [&](const char* key, const std::string& name, const std::string& help, float fallback, lightlod::Range range, float unit, const char* format) {
+        static std::map<std::string, float> edited;
+        const auto editing = edited.find(key);
+        float value = editing != edited.end() ? editing->second : static_cast<float>(toml.GetFloat("LightLOD", key, fallback)) * unit;
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::SetNextItemWidth(-1);
+        w::SliderFloat((std::string("##lightlod") + key).c_str(), value, range.min * unit, range.max * unit, format);
+        if (ImGui::IsItemActive()) edited[key] = value;
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            FrameworkToml().Update([&](Document& d) { d.Set("LightLOD", key, value / unit); });
+            lightlod::ReadSettings();
+        }
+        if (!ImGui::IsItemActive()) edited.erase(key);
+        w::Tooltip(help.c_str());
+    };
+    slider("fBrightness", Text("Brightness of far lights"), Text("How brightly far lights glow."), defaults.brightness, lightlod::kBrightnessRange, 1, "%.2f");
+    slider("fSize", Text("Size of far lights"), Text("How large the glow around a far light is."), defaults.size, lightlod::kSizeRange, 1, "%.2f");
+    slider("fMaxDistance", Text("Distance of far lights"), Text("How far away lights still show. A mod that joins worlds can show its own further away."),
+           defaults.maxDistance, lightlod::kMaxDistanceRange, 0.0142875F / 1000, "%.1f km");
+}
+
 // An unknown value shows as the first option, the default.
 void GamepadChoice(const char* id, const char* key, const std::string& tip,
                    std::initializer_list<std::pair<const char*, std::string>> options)
@@ -165,6 +215,10 @@ public:
         Toggle(fixes.predictiveGeometryLoading, "devPredictiveGeometryLoading", Text("Predictive scenery loading"), Text("Request combined scenery and visibility data ahead of the moving grid."));
         Toggle(fixes.resourceBatch, "devResourceBatch", Text("Batch graphics requests"), Text("Group notifications when several graphics requests arrive together."));
         Toggle(fixes.shapeBatch, "devShapeBatch", Text("Batch scenery shapes"), Text("Prepare a second scenery shape while the first waits for graphics buffers."));
+        Toggle(fixes.stuckLod, "bStuckLOD", Text("Distant objects stuck over loaded land"), Text("The rough distant version of a place goes away once the real one has loaded."));
+        SameFix({ L"StuckLODFix.dll", L"StuckLODFixRD.dll" }, "Stuck LOD Fix");
+        Toggle(fixes.overloadedLand, "bOverloadedLand", Text("Black ground"), Text("Ground that a mod painted with too many textures no longer turns black."));
+        SameFix({ L"BlackLandscapeFixRD.dll" }, "Black Landscape Fix");
         Toggle(fixes.grassShapeRace, "bGrassShapeRace", Text("Grass shape race on fast grid shifts"), Text("Stops a crash when you move fast or fast travel. Leave it on."));
         w::Heading(Text("Interface"));
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster."));
@@ -185,6 +239,7 @@ public:
         Toggle(fixes.closestLocAlias, "bClosestLocAlias", Text("Quest locations \"closest to\" nowhere"), Text("Test feature. Stops a crash when a mod quest such as Sim Settlements 2 starts where you have no location."));
         Toggle(fixes.jointAngleWrap, "bJointAngleWrap", Text("Physics freeze on a broken joint"), Text("Stops a freeze when the physics of a ragdoll or a jointed object breaks down. Only Fallout 4 1.11 has it."));
         Toggle(fixes.wetnessMaterialFlag, "bWetnessMaterialFlag", Text("Crash from wet materials"), Text("Stops a crash when a material has wetness reflections but no environment map. Mostly seen with Addictol."));
+        Toggle(fixes.englishText, "bEnglishText", Text("Broken characters in English text"), Text("Curly quotes, dashes and accented letters show properly in the game and in English mods such as Fallout: London."));
         ContactSearch(fixes.contactSearch);
         PhysicsThreads(fixes.havokWorkers);
         w::Heading(Text("Precombines"));
@@ -216,6 +271,7 @@ public:
         Toggle(toml.GetBool("BattleMusic", "bEnabled", true), "bEnabled", Text("Converted worlds' own combat music"), Text("Places from other games play their own fight music."), "BattleMusic");
         Toggle(toml.GetBool("LoadScreens", "bEnabled", true), "bEnabled", Text("Converted worlds' own loading screens"), Text("Places from other games show their own loading screens."), "LoadScreens");
         Toggle(toml.GetBool("Clouds", "bEnabled", true), "bEnabled", Text("Converted worlds' own clouds"), Text("Places from other games draw their clouds the way their own game does."), "Clouds");
+        LightLODSettings(toml);
         Toggle(toml.GetBool("ModelSwaps", "bEnabled", true), "bEnabled", Text("Skin mods swap weapon and armor meshes"), Text("Weapon and armor skins from mods change how your gear looks."), "ModelSwaps");
         Toggle(toml.GetBool("DenseLand", "bEnabled", true), "bEnabled", Text("Dense land"), Text("Worlds that come with a terrain file get smoother, more detailed ground. Fusion Shaders draws it when installed."), "DenseLand");
         Toggle(toml.GetBool("Controls", "bSwapMouseButtons", false), "bSwapMouseButtons", Text("Swap mouse buttons"),
@@ -415,6 +471,7 @@ void Register()
                                          .settingsIcon = fusionui::modern::icon::Gamepad, .settingsCategory = "Fusion Setup" });
     fusionui::Register(stylePage, { .name = "FusionFrameworkStyle", .settings = true, .settingsLabel = "Style",
                                     .settingsIcon = fusionui::modern::icon::Palette, .settingsCategory = "Fusion Setup" });
+    weather::RegisterPage();
     backupspage::RegisterPage();
 }
 }

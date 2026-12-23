@@ -6,6 +6,7 @@
 
 #include "../FrameworkToml.h"
 #include "../GameIDs.h"
+#include "../fixes/OverloadedLand.h"
 #include "../fixes/PatchRuntime.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/Hooks.h"
@@ -350,7 +351,7 @@ void CreateGeometry(RE::TESObjectLAND::LoadedLandData* data, std::uint32_t quad)
             shape->numTriangles = 512;
         }
     }
-    g_createGeometry(data, quad);
+    fusionfixes::overloadedland::Build(data, quad, g_createGeometry);
     if (!data || quad >= 4) return;
     try {
         BuildQuadrant(*data, quad);
@@ -573,6 +574,8 @@ const LandDrawerAPI* DrawerApi(std::uint32_t version)
     g_drawerAsked = true;
     return version == kLandDrawerVersion ? &kDrawerApi : nullptr;
 }
+
+bool LandHooked() { return g_landHooked; }
 
 void Install()
 {

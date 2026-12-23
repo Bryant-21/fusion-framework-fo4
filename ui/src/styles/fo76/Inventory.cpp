@@ -862,8 +862,8 @@ namespace fusionui::fo76 {
         const auto& items = result.column == 0 ? v.playerItems : v.otherItems;
         const int selected = (result.column == 0 ? playerList : otherList).Selected();
         if (selected >= 0 && selected < static_cast<int>(items.size())) {
-            const auto& item = items[static_cast<std::size_t>(selected)];
-            const float top = fusionui::fo76::ItemCard(item, 960.4F, 909.6F, CardLook::Trade, &item == card ? threshold : 0.0F);
+            const auto& item = card ? *card : items[static_cast<std::size_t>(selected)];
+            const float top = fusionui::fo76::ItemCard(item, 960.4F, 909.6F, CardLook::Trade, card ? threshold : 0.0F);
             const float left = PanelX(Side::Player) + PanelWidth(), right = PanelX(Side::Other);
             const float textTop = fusionui::fo76::EffectLines(item.effects, 957.1F, top - 12.0F, right - left - 30.0F);
             // One size for every item; only a card tall enough to reach the model shrinks it.

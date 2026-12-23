@@ -1,4 +1,5 @@
 #include "ItemRenderInternal.h"
+#include "fusionframework/Api.h"
 #include "fusionframework/DllLog.h"
 #include "fusionframework/Game.h"
 #include "fusionframework/PluginToml.h"
@@ -20,6 +21,7 @@
 #include "fixes/LegacyCellNames.h"
 #include "fixes/LegacyLoadDoors.h"
 #include "fixes/RaceSwitchTints.h"
+#include "fixes/StoreHudColors.h"
 #include "fixes/LegacyForceGreet.h"
 #include "fixes/LegacyTerminals.h"
 #include "fixes/LegacyTravelArrival.h"
@@ -36,6 +38,7 @@
 #include "fixes/ClothOffScreen.h"
 #include "fixes/MusicContinuity.h"
 #include "fixes/DialogueConditionScope.h"
+#include "fixes/OverloadedLand.h"
 #include "fixes/PatrolStartAtNearest.h"
 #include "fixes/PrecombineIndex.h"
 #include "fixes/ScaleformFastStrings.h"
@@ -45,10 +48,14 @@
 #include "fixes/StreamerAtomicSignal.h"
 #include "fixes/StreamerColdList.h"
 #include "fixes/StreamerSlots.h"
+#include "fixes/StuckLod.h"
+#include "fixes/EnglishText.h"
 #include "fixes/WetnessMaterialFlag.h"
 #include "modelswap/ModelSwap.h"
+#include "lightlod/LightLOD.h"
 #include "loadscreens/LoadScreens.h"
 #include "sky/Clouds.h"
+#include "weather/Weather.h"
 #include "music/BattleMusic.h"
 #include "terrain/DenseLand.h"
 #include "origins/Origins.h"
@@ -211,6 +218,7 @@ void InstallSwitchedFixes()
     fusionfixes::havokworkers::Install(fixes.havokWorkers);
     if (fixes.jointAngleWrap) fusionfixes::anglewrap::Install();
     if (fixes.wetnessMaterialFlag) fusionfixes::wetnessflag::Install();
+    if (fixes.englishText) fusionfixes::englishtext::Install();
     fusionframework::archives::Install(fusionframework::archives::ReadSettings(toml));
     // The engine registers every plugin's CDX during data init, long before kGameDataReady.
     fusionfixes::precombineindex::Install(fixes.precombineOverflowIndex);
@@ -253,12 +261,14 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fixes.shapeBatch) fusionfixes::streaming::InstallShapeBatch();
         if (fixes.inputDeviceSwitch) fusionfixes::inputdevice::Install();
         if (fixes.collisionMarkerOverlap) fusionfixes::markeroverlap::Install();
+        if (fixes.stuckLod) fusionfixes::stucklod::Install();
         fusionfixes::legacytravel::Install();
         fusionfixes::legacyforcegreet::Install();
         fusionfixes::legacyloaddoors::Install();
         fusionfixes::legacyterminals::Install();
         fusionfixes::legacycellnames::Install();
         fusionfixes::raceswitchtints::Install();
+        fusionfixes::storehudcolors::Install();
         if (fixes.closestLocAlias) fusionfixes::closestlocalias::Install();
         if (fixes.contactSearch || !fusionfixes::contactsearch::RequiredBy().empty()) fusionfixes::contactsearch::Install();
         fusionframework::saverefusal::Install();
@@ -277,6 +287,7 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         if (fusionframework::FrameworkToml().Load().GetBool("ModelSwaps", "bEnabled", true))
             fusionframework::modelswap::Install();
         fusionframework::denseland::Install();
+        if (fixes.overloadedLand) fusionfixes::overloadedland::Install();
         fusionframework::vendors::quicktrade::Install();
         fusionframework::origins::Install();
         fusionframework::reputation::registry::Install();
@@ -289,6 +300,8 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         break;
     case F4SE::MessagingInterface::kNewGame:
         fusionfixes::streaming::Reset();
+        fusionfixes::stucklod::Reset();
+        fusionframework::lightlod::ForgetLiveState();
         ShowSettingsProblems();
         fusionframework::itemrender::BeforeLoad();
         fusionframework::alternatestart::ApplySuppression();
@@ -309,6 +322,8 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
         break;
     case F4SE::MessagingInterface::kPreLoadGame:
         fusionfixes::streaming::Reset();
+        fusionfixes::stucklod::Reset();
+        fusionframework::lightlod::ForgetLiveState();
         fusionfixes::anglewrap::LogCaught();
         fusionframework::alternatestart::ApplySuppression();
         fusionframework::itemrender::BeforeLoad();
@@ -389,6 +404,11 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
     fusionframework::dll_log::Open("FusionFramework");
     fusionui::game::MenuFramework::Install();
     InstallSwitchedFixes();
+    fusionframework::weather::Publish();
+    fusionframework::lightlod::Publish();
+    // Tells Fusion Shaders, which had the stuck LOD and overloaded land fixes, that this DLL has them.
+    static constexpr std::uint32_t landFixes = sizeof(landFixes);
+    fusionframework::api::Publish("FusionFramework.LandFixes", &landFixes);
     fusionframework::languages::Init();
     if (auto* serial = F4SE::GetSerializationInterface()) {
         serial->SetUniqueID('FFWK');

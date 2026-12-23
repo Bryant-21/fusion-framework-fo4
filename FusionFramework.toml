@@ -79,6 +79,16 @@ bJointAngleWrap = true
 # bWetnessMaterialFlag: A material with wetness reflections on and environment mapping off (some Fallout: London signs)
 # no longer damages the memory after it, which crashes the game with Addictol's memory manager. Requires restart.
 bWetnessMaterialFlag = true
+# bStuckLOD: Hide distant objects the game leaves showing over land that has loaded, most often after a fast travel. Turn
+# off if another stuck LOD fix is installed. Requires restart.
+bStuckLOD = true
+# bOverloadedLand: Ground with more texture layers than the game draws (base + 3), or a layer without a texture set, no
+# longer renders black: the three heaviest layers stay and the rest is spread over them and the base. Turn off if another
+# black landscape fix is installed. Requires restart.
+bOverloadedLand = true
+# bEnglishText: Show curly quotes, dashes and accented letters in English text that was saved in an old Windows format
+# (a few lines of Fallout 4, about 470 of Fallout: London) instead of broken characters. Requires restart.
+bEnglishText = true
 
 [Physics]
 # iHavokWorkers: Threads for physics, animation and cloth: 5 or 6; 0 = the game's 4. May help where very many loose objects
@@ -155,6 +165,30 @@ bEnabled = true
 # bEnabled: Draw those worlds' land at full resolution; off, nothing is hooked. Requires restart.
 bEnabled = true
 
+# Snow, dust, ash and radiation in the air, and storms seen from far away, for mods that ask for them (Fusion World). Nothing
+# is hooked or drawn without such a mod. All act at once.
+[Weather]
+# bEnabled: Draw them.
+bEnabled = true
+# fDensity: How thick the snow, dust and ash are, 0.25 to 2.
+fDensity = 1.0
+# iVolumetrics: Blowing haze and distant storms: 0 off, 1 low, 2 medium, 3 high.
+iVolumetrics = 2
+
+# Light LOD: at night, lamps too far away for the game to draw glow as small points, where a mod joins several worldspaces
+# (Fusion World). Nothing is read or drawn without such a mod. Fusion Shaders, when installed, draws them with its own
+# [LightLOD] settings, for every world, and these do not count. All act at once.
+[LightLOD]
+# bEnabled: Draw them.
+bEnabled = true
+# fBrightness: 0 to 8.
+fBrightness = 1.0
+# fSize: Of the glow, 0.25 to 4.
+fSize = 1.0
+# fMaxDistance: In game units (70 = 1 m, 4096 = one cell), 20000 to 500000. A mod that joins worldspaces can show its own
+# further away.
+fMaxDistance = 250000.0
+
 [ModelSwaps]
 # bEnabled: Skin mods replace the meshes of the weapon or armor they are attached to (catalogs in
 # Data/F4SE/Plugins/FusionFramework/ModelSwaps/); off, skinned items keep their base meshes. Requires restart.
@@ -211,22 +245,23 @@ bHostility = false
 fScale = 1.0
 
 # The shared stash (from B21_Stash): every stash box and crafting bench reads one inventory, kept in
-# FusionFramework.esl. Off by default.
+# FusionFramework.esl.
 [Stash]
-# bSharedStash: Stash boxes share one inventory, and every crafting bench uses it. Mods add more boxes (scrapbox and
-# ammo box networks too) with catalogs in F4SE/Plugins/FusionFramework/Stash/. Requires restart.
-bSharedStash = false
+# sSharedStash: auto|on|off. Stash boxes share one inventory, and every crafting bench uses it. auto is off unless an
+# installed mod turns it on (Tales from Appalachia does). Mods add more boxes (scrapbox and ammo box networks too) with
+# catalogs in F4SE/Plugins/FusionFramework/Stash/. Requires restart.
+sSharedStash = "auto"
 # bStashWeightLimit: Cap the stash's weight; deposits over it come back to you. Scrapbox and ammo box contents don't count.
 bStashWeightLimit = true
 # iStashWeightLimit: The cap in pounds: 100, 400, 800 or 1200.
 iStashWeightLimit = 100
 
-# Power armor storage (from B21_PowerArmor), kept in FusionFramework.esl. Off by default. Changes apply when the pause
-# menu closes.
+# Power armor storage (from B21_PowerArmor), kept in FusionFramework.esl. Changes apply when the pause menu closes.
 [PowerArmor]
-# bChassisStorage: Adds COLLECT to power armor frames you have used: it turns the frame into a chassis in your inventory.
-# Off keeps placing stored chassis and recovering lost ones, so nothing stored is ever stranded.
-bChassisStorage = false
+# sChassisStorage: auto|on|off. Adds COLLECT to power armor frames you have used: it turns the frame into a chassis in
+# your inventory. auto is off unless an installed mod turns it on (Tales from Appalachia does). Off keeps placing stored
+# chassis and recovering lost ones, so nothing stored is ever stranded.
+sChassisStorage = "auto"
 # bRecallFrames: A frame you leave or place returns to your inventory as a chassis after 60 seconds, unless it stands at
 # a power armor station. Turning it off stops a countdown that is running.
 bRecallFrames = false

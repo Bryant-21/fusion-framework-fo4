@@ -9,9 +9,12 @@ namespace fusionframework::stash {
 // Offers the contract and the FusionPapyrus "Stash" provider unless B21_Stash.dll runs the stash. kPostLoad.
 void OnPostLoad();
 
-// Adds the networks while [Stash] bSharedStash is on and B21_Stash.dll is not loaded; registers the settings page.
+// Adds the networks while [Stash] sSharedStash is on and B21_Stash.dll is not loaded; registers the settings page.
 // kGameDataReady.
 void Install();
+
+// True once Install read a catalog that turns the stash and power armor storage on. Any thread.
+bool StorageRequested();
 
 // The stash network's home, whose inventory is the shared stash; null while off or until a save is loaded.
 RE::TESObjectREFR* StashHome();

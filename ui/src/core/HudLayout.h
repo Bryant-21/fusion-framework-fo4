@@ -94,7 +94,7 @@ namespace fusionui::core::hudlayout {
     // clicks and leave the player choosing blind: it moves and scales only. The history's keys work the same way.
     inline bool Hideable(Id id) { return id != Id::Dialogue && id != Id::DialogueHistory; }
 
-    inline constexpr float kMinScale = 0.5F, kMaxScale = 2.0F;
+    inline constexpr float kMinScale = 0.1F, kMaxScale = 2.0F;
     struct Transform {
         float x = 0, y = 0;  // offset from the default place, stage units
         float scale = 1;

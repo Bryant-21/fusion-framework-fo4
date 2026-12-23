@@ -46,7 +46,7 @@ namespace fusionui::core::hudlayout {
             SetCommented(document, table, "visible", t.visible, std::string(label) + ": false hides it");
             SetCommented(document, table, "x", t.x, "Offset right from the default place, in HUD stage units (1080 to the screen height)");
             SetCommented(document, table, "y", t.y, "Offset down from the default place, in HUD stage units");
-            SetCommented(document, table, "scale", t.scale, "Size, 0.5 to 2.0");
+            SetCommented(document, table, "scale", t.scale, "Size, 0.1 to 2.0");
         }
 
         constexpr std::string_view kExt = "ext";

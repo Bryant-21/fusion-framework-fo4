@@ -11,7 +11,7 @@ namespace fusionfixes::menuwaitsforrenderer
     {
         constexpr std::string_view kFeature = "menu waits for renderer";
         std::array<std::uintptr_t, 1> g_original{};
-        std::atomic_bool g_logged{ false };
+        std::atomic_bool g_holding{ false };
 
         // The loading-screen thread opens queued menus before it first initialises the Scaleform renderer in the same
         // frame, and only that initialisation creates the image loader. With the intro skipped, MainMenu can already be
@@ -21,11 +21,17 @@ namespace fusionfixes::menuwaitsforrenderer
         {
             const auto* manager = RE::BSScaleformManager::GetSingleton();
             if (!manager || !manager->imageLoader) {
-                if (!g_logged.exchange(true))
+                if (!g_holding.exchange(true)) {
+                    // Main::OnIdle updates the player and the calendar while no menu counts as open, and the calendar
+                    // does not exist yet. The menus held back count as one until they are open.
+                    ++a_ui->menuMode;
                     spdlog::info("{}: menus held until the UI image loader exists (the renderer is not initialised yet)", kFeature);
+                }
                 return;
             }
             reinterpret_cast<void (*)(RE::UI*)>(g_original[0])(a_ui);
+            if (g_holding.exchange(false))
+                --a_ui->menuMode;
         }
     }
 

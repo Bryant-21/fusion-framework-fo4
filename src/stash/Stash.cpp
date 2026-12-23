@@ -18,6 +18,7 @@
 #include <RE/T/TESObjectREFR.h>
 
 #include <array>
+#include <atomic>
 #include <optional>
 #include <string_view>
 
@@ -32,6 +33,8 @@ constexpr std::string_view kPlugin        = "FusionFramework.esl";
 
 // Framework ids of stash, scrap and ammo (catalog::kNetworks order); nullopt while a network is off.
 std::array<std::optional<std::uint32_t>, catalog::kNetworks.size()> ids;
+
+std::atomic_bool storageRequested{ false };
 
 // Junk is what a workshop would scrap: a MiscObject with at least one component.
 bool is_junk_item(const RE::TESForm* form)
@@ -60,7 +63,7 @@ const RE::TESObjectCONT* resolve_container(const catalog::Key& key)
     return cont;
 }
 
-void load_catalogs(std::array<networks::Network, catalog::kNetworks.size()>& pools)
+catalog::Entries read_catalogs()
 {
     catalog::Entries entries;
     for (const auto& document : fusionframework::catalog::LoadDocuments("FusionFramework", "Stash")) {
@@ -68,6 +71,11 @@ void load_catalogs(std::array<networks::Network, catalog::kNetworks.size()>& poo
             spdlog::error("stash catalog: {} skipped (not a version 1 catalog)", document.plugin);
         }
     }
+    return entries;
+}
+
+void apply_catalogs(const catalog::Entries& entries, std::array<networks::Network, catalog::kNetworks.size()>& pools)
+{
     for (const auto& [key, entry] : entries.members) {
         const auto network = catalog::NetworkIndex(entry);
         const auto join    = catalog::JoinOf(entry);
@@ -104,7 +112,7 @@ void load_catalogs(std::array<networks::Network, catalog::kNetworks.size()>& poo
     }
 }
 
-bool add_networks()
+bool add_networks(const catalog::Entries& entries)
 {
     std::array<networks::Network, catalog::kNetworks.size()> pools{};
     pools[0] = { .name = "stash",
@@ -117,7 +125,7 @@ bool add_networks()
     pools[2] = { .name = "ammo",
                  .accepts = [](const RE::TESForm* form) { return form->Is(RE::ENUM_FORM_ID::kAMMO); },
                  .rejectMessage = [] { return i18n::Text("Only ammo can be stored in the Ammo Box."); } };
-    load_catalogs(pools);
+    apply_catalogs(entries, pools);
 
     // A network with no home has nowhere to keep its inventory, so it is dropped
     // rather than run headless. Losing the stash's home is fatal; scrap and ammo
@@ -162,12 +170,19 @@ void Install()
         spdlog::warn("stash: B21_Stash.dll is loaded and runs the shared stash; Fusion Framework's stays off");
         return;
     }
+    const auto entries = read_catalogs();
+    storageRequested = entries.turnOnStorage;
     settings::RegisterPage(!fusionframework::forms::LoadedFile(kPlugin));
     if (!settings::Load().enabled) {
-        spdlog::info("stash: off ([Stash] bSharedStash)");
+        spdlog::info("stash: off ([Stash] sSharedStash)");
         return;
     }
-    if (!add_networks()) spdlog::error("shared stash unavailable");
+    if (!add_networks(entries)) spdlog::error("shared stash unavailable");
+}
+
+bool StorageRequested()
+{
+    return storageRequested;
 }
 
 RE::TESObjectREFR* StashHome()

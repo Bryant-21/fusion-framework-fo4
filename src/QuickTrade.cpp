@@ -52,7 +52,10 @@ Decision Evaluate(RE::TESObjectREFR& ref, std::uint32_t listedChoices)
     };
     const auto vendor = [&] {
         static REL::Relocation<bool (*)(RE::Actor*)> offersServices{ ids::QuickTrade::CalculateOffersServices };
-        return offersServices(ref.As<RE::Actor>());
+        // A caravan's pack brahmin is in its trader's vendor faction; its race has no "Allow PC Dialogue".
+        constexpr std::int32_t kAllowPCDialogue = 1 << 21;
+        auto* actor = ref.As<RE::Actor>();
+        return actor->race && (actor->race->data.flags & kAllowPCDialogue) && offersServices(actor);
     };
     decision.offer = quicktrade::Decide(Read(ref, listedChoices), vendorTrade, claim, vendor);
     return decision;

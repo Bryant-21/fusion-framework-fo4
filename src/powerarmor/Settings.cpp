@@ -2,6 +2,8 @@
 #include "Settings.h"
 #include "Text.h"
 #include "../FrameworkToml.h"
+#include "../stash/CatalogRules.h"
+#include "../stash/Stash.h"
 
 #include "fusionui/FusionUI.h"
 #include "fusionui/modern/Theme.h"
@@ -19,11 +21,12 @@ using fusionframework::config::Document;
 constexpr const char* kTable{ "PowerArmor" };
 bool pluginGone{};
 
-void Toggle(const char* key, bool on, bool fallback, const std::string& label, const std::string& help)
+template <class Write>
+void Toggle(const char* key, bool on, bool fallback, const std::string& label, const std::string& help, Write write)
 {
     ImGui::PushID(key);
     w::BeginRow(label, on != fallback);
-    if (w::Switch("##on", on)) FrameworkToml().Update([&](Document& d) { d.Set(kTable, key, !on); });
+    if (w::Switch("##on", on)) FrameworkToml().Update(write);
     w::EndRow(help);
     ImGui::PopID();
 }
@@ -37,13 +40,15 @@ public:
         ImGui::BeginChild("powerArmorSettings", { -theme::Px(24), -theme::Px(16) });
         w::Title(i18n::Text("Power Armor"));
         const auto values = Load();
-        Toggle("bChassisStorage", values.enabled, Values{}.enabled, i18n::Text("Collect frames"),
-               i18n::Text("Adds COLLECT to power armor frames you have used, turning the frame into a chassis in your inventory. Off keeps placing stored chassis and recovering lost ones, so nothing stored is ever stranded."));
+        Toggle("sChassisStorage", values.enabled, stash::StorageRequested(), i18n::Text("Collect frames"),
+               i18n::Text("Adds COLLECT to power armor frames you have used, turning the frame into a chassis in your inventory. Off keeps placing stored chassis and recovering lost ones, so nothing stored is ever stranded."),
+               [&](Document& d) { d.Set(kTable, "sChassisStorage", values.enabled ? "off" : "on"); });
         if (pluginGone) w::Muted(i18n::Text("Needs FusionFramework.esl in your load order."));
 
         w::Heading(i18n::Text("Returning frames"));
         Toggle("bRecallFrames", values.recall, Values{}.recall, i18n::Text("Frames return by themselves"),
-               i18n::Text("A frame you leave or place returns to your inventory as a chassis after 60 seconds, unless it stands at a power armor station. Turning it off stops a countdown that is running."));
+               i18n::Text("A frame you leave or place returns to your inventory as a chassis after 60 seconds, unless it stands at a power armor station. Turning it off stops a countdown that is running."),
+               [&](Document& d) { d.Set(kTable, "bRecallFrames", !values.recall); });
         ImGui::BeginDisabled(!values.recall);
         int tracked = values.maxTracked;
         w::BeginRow(i18n::Text("Most recently used frames that return by themselves"), tracked != Values{}.maxTracked);
@@ -62,7 +67,7 @@ Values Load()
 {
     const auto document = FrameworkToml().Load();
     Values values;
-    values.enabled = document.GetBool(kTable, "bChassisStorage", values.enabled);
+    values.enabled = stash::catalog::StorageOn(document.GetString(kTable, "sChassisStorage", "auto"), document.GetBool(kTable, "bChassisStorage", false), stash::StorageRequested());
     values.recall = document.GetBool(kTable, "bRecallFrames", values.recall);
     values.maxTracked = static_cast<int>(std::clamp<std::int64_t>(
         document.GetInt(kTable, "iTrackedFrames", values.maxTracked), kMinTracked, kMaxTracked));
@@ -77,7 +82,8 @@ void RegisterPage(bool pluginMissing)
                                .settingsReset = [] {
                                    const Values defaults;
                                    FrameworkToml().Update([&](Document& d) {
-                                       d.Set(kTable, "bChassisStorage", defaults.enabled);
+                                       d.Remove(kTable, "bChassisStorage");
+                                       d.Set(kTable, "sChassisStorage", "auto");
                                        d.Set(kTable, "bRecallFrames", defaults.recall);
                                        d.Set(kTable, "iTrackedFrames", defaults.maxTracked);
                                    });
