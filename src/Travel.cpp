@@ -1,4 +1,5 @@
 #include "fusionframework/Game.h"
+#include "fusionframework/Translations.h"
 #include "fusionframework/PapyrusCompat.h"
 #include "fusionframework/Travel.h"
 
@@ -85,7 +86,7 @@ bool Show(std::vector<Destination> found, const std::vector<RE::ObjectRefHandle>
         }
         answer = -2;
     }
-    labels.emplace_back("Cancel");
+    labels.emplace_back(fusionframework::translations::Text("Cancel"));
     auto* tasks = F4SE::GetTaskInterface();
     if (!tasks) return false;
     tasks->AddUITask([labels = std::move(labels)] {
@@ -96,7 +97,7 @@ bool Show(std::vector<Destination> found, const std::vector<RE::ObjectRefHandle>
         }
         const auto button = [&](std::size_t i) { return i < labels.size() ? labels[i].c_str() : nullptr; };
         auto* callback = new Callback;
-        manager->Create("", "Where to?", callback, RE::WARNING_TYPES::kDefault, button(0), button(1), button(2), button(3));
+        manager->Create("", fusionframework::translations::Text("Where to?").c_str(), callback, RE::WARNING_TYPES::kDefault, button(0), button(1), button(2), button(3));
         // Create takes four buttons; the menu reads the queued data when it opens, so the rest are appended here.
         if (labels.size() <= 4) return;
         RE::BSAutoWriteLock lock{manager->messageRWLock};

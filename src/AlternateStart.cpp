@@ -1,4 +1,5 @@
 #include "fusionframework/Game.h"
+#include "fusionframework/Translations.h"
 #include "fusionframework/PapyrusCompat.h"
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Config.h"
@@ -162,7 +163,7 @@ void ShowSexChoice(std::monostate)
             sexChoice = 0;
             return;
         }
-        manager->Create("", "Play as", new SexChoiceCallback, RE::WARNING_TYPES::kDefault, "Male", "Female");
+        manager->Create("", fusionframework::translations::Text("Play as").c_str(), new SexChoiceCallback, RE::WARNING_TYPES::kDefault, fusionframework::translations::Text("Male").c_str(), fusionframework::translations::Text("Female").c_str());
     });
 }
 

@@ -34,7 +34,7 @@ namespace fusionui::mcm {
             if (label == "Hotkeys") glyph = modern::icon::Keyboard;
             else if (label == "About") glyph = modern::icon::Info;
             ImGui::PushID(static_cast<int>(i));
-            if (modern::w::NavigationItem("##page", label.c_str(), glyph, page == i)) { page = i; changed = true; }
+            if (modern::w::NavigationItem("##page", localization::Text(label).c_str(), glyph, page == i)) { page = i; changed = true; }
             ImGui::PopID();
         }
         return changed;
@@ -51,9 +51,16 @@ namespace fusionui::mcm {
         ImGui::BeginChild("##mcmPage", {0, 0}, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
         ImGui::PopStyleVar();
         w::Title(menu.name.c_str());
-        ImGui::TextDisabled("%s", page.name.c_str());
+        ImGui::TextDisabled("%s", localization::Text(page.name).c_str());
         ImGui::Spacing();
-        if (!page.error.empty()) ImGui::TextWrapped("%s", page.error.c_str());
+        if (!page.error.empty()) {
+            auto problem = page.error;
+            constexpr std::string_view prefix = "Missing plugins: ";
+            constexpr std::string_view suffix = " Requires a newer MCM API.";
+            if (problem.starts_with(prefix)) problem.replace(0, prefix.size(), localization::Text("Missing plugins:") + " ");
+            if (problem.ends_with(suffix)) problem.replace(problem.size() - suffix.size(), suffix.size(), " " + localization::Text("Requires a newer MCM API."));
+            ImGui::TextWrapped("%s", problem.c_str());
+        }
         for (std::size_t index = 0; index < page.rows.size(); ++index) {
             const auto& row = page.rows[index];
             if (!row.visible) continue;
@@ -95,7 +102,7 @@ namespace fusionui::mcm {
                     const auto found = std::ranges::find(row.options, row.value);
                     chosen = found == row.options.end() ? 0 : static_cast<int>(std::distance(row.options.begin(), found));
                 }
-                const auto selected = chosen >= 0 && chosen < static_cast<int>(row.options.size()) ? Caption(row.options[chosen]) : "Select...";
+                const auto selected = chosen >= 0 && chosen < static_cast<int>(row.options.size()) ? Caption(row.options[chosen]) : localization::Text("Select...");
                 ImGui::SetNextItemWidth(-1);
                 if (ImGui::BeginCombo("##value", selected.c_str())) {
                     for (std::size_t i = 0; i < row.options.size(); ++i) {
@@ -143,8 +150,8 @@ namespace fusionui::mcm {
             if (named) w::EndRow(row.help);
             ImGui::EndDisabled();
             if (!named && !row.help.empty()) w::Tooltip(row.help.c_str());
-            if (!row.error.empty()) ImGui::TextWrapped("%s", row.error.c_str());
-            if (!row.status.empty()) ImGui::TextWrapped("%s", row.status.c_str());
+            if (!row.error.empty()) ImGui::TextWrapped("%s", localization::Text(row.error).c_str());
+            if (!row.status.empty()) ImGui::TextWrapped("%s", localization::Text(row.status).c_str());
             if (type != "spacer") ImGui::Dummy({0, theme::Px(12)});
             ImGui::PopID();
         }

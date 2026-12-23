@@ -138,7 +138,7 @@ namespace fusionui::keys {
         DiagramButton(snapshot,visible,264,transform(Box(108,30,31,32)),"+");
         DiagramButton(snapshot,visible,265,transform(Box(108,66,31,32)),"-");
         const auto window=ImGui::GetWindowPos();
-        ImGui::GetWindowDrawList()->AddText(t::CurrentFonts().body,12*scale,{window.x+origin.x+108*scale,window.y+origin.y+14*scale},t::Muted,"Wheel");
+        ImGui::GetWindowDrawList()->AddText(t::CurrentFonts().body,12*scale,{window.x+origin.x+108*scale,window.y+origin.y+14*scale},t::Muted,localization::Text("Wheel").c_str());
     }
     void View::Controller(const Snapshot& snapshot,const std::vector<std::size_t>& visible,float width,float height) {
         const bool playstation=core::CurrentPadFamily().load(std::memory_order_relaxed)==core::PadFamily::PlayStation;
@@ -184,7 +184,8 @@ namespace fusionui::keys {
             DiagramButton(snapshot,visible,code,Box(x,y,side,rowHeight-t::Px(4)),label.c_str(),PadOf(code));
             ImGui::PopID();
         }
-        const char* note=art.note;
+        const auto translated = localization::Text(art.note);
+        const char* note = translated.c_str();
         ImGui::PushFont(t::CurrentFonts().body,t::Px(11));
         const auto text=ImGui::CalcTextSize(note);
         draw->AddText({window.x+(width-text.x)/2,window.y+height-t::Px(12)},t::Faint,note);
