@@ -119,6 +119,30 @@ namespace fusionui::fo76::wheel::art {
         Outline(theta, Alpha(accent, alpha), kOutline, h0, h1);
     }
 
+    inline void FavoriteSlot(const Slot& slot, float theta, bool selected, float age, const wheel::Palette& p, float alpha,
+                             float halfIn, float halfOut, float iconBox) {
+        namespace cw = core::wheel;
+        if (slot.name.empty()) {
+            // The 10 px black frame at 128 / 256 under the backer at 192 / 256.
+            Outline(theta, Alpha(IM_COL32(16, 16, 16, 255), 0.5F * alpha), 10.0F, halfIn, halfOut);
+            Wedge(theta, kWedgeIn, kWedgeOut, halfIn, halfOut, Alpha(Backer(), 0.75F * alpha), Alpha(Backer(), 0.75F * alpha));
+        } else {
+            Wedge(theta, kWedgeIn, kWedgeOut, halfIn, halfOut, Alpha(Backer(), alpha), Alpha(Backer(), alpha));
+        }
+        Highlight(theta, halfIn, halfOut, p.accent, cw::HighlightAlpha(selected, age) * alpha);
+        const float ix = kCx + kIconR * std::cos(theta), iy = kCy + kIconR * std::sin(theta);
+        if (!slot.name.empty()) {
+            const auto pose = cw::IconPoseAt(selected, age);
+            ItemArt(slot, ix, iy, iconBox, Scale(slot.tint ? slot.tint : p.ink, pose.brightness), p.accent, pose.glow, alpha);
+            if (slot.leftHand) HandMark(ix + 22, iy - 36, 18, Alpha(p.ink, alpha));
+        }
+    }
+
+    inline void CenterArt(const Slot& slot, const wheel::Palette& p, float alpha) {
+        // The art measures ~115 across.
+        ItemArt(slot, 959.8F, 540.9F, slot.runs.empty() ? 92.0F : 118.0F, slot.tint ? slot.tint : p.ink, p.accent, 0.0F, alpha);
+    }
+
     inline void Disk(float alpha) {
         // The whole screen under black at 0.3.
         fo4::Canvas()->AddRectFilled({0.0F, 0.0F}, ImGui::GetIO().DisplaySize, Alpha(IM_COL32(0, 0, 0, 255), 0.3F * alpha));

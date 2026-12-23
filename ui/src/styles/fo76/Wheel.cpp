@@ -32,20 +32,7 @@ namespace fusionui::fo76::wheel {
                 const auto& slot = m.slots[static_cast<std::size_t>(i)];
                 const bool selected = i == m.state.selected;
                 const float age = m.state.ages[static_cast<std::size_t>(i)];
-                if (slot.name.empty()) {
-                    // The 10 px black frame at 128 / 256 under the backer at 192 / 256.
-                    Outline(theta, Alpha(IM_COL32(16, 16, 16, 255), 0.5F * alpha), 10.0F);
-                    Wedge(theta, kWedgeIn, kWedgeOut, kHalfIn, kHalfOut, Alpha(Backer(), 0.75F * alpha), Alpha(Backer(), 0.75F * alpha));
-                } else {
-                    Wedge(theta, kWedgeIn, kWedgeOut, kHalfIn, kHalfOut, Alpha(Backer(), alpha), Alpha(Backer(), alpha));
-                }
-                Highlight(theta, kHalfIn, kHalfOut, p.accent, cw::HighlightAlpha(selected, age) * alpha);
-                const float ix = kCx + kIconR * std::cos(theta), iy = kCy + kIconR * std::sin(theta);
-                if (!slot.name.empty()) {
-                    const auto pose = cw::IconPoseAt(selected, age);
-                    ItemArt(slot, ix, iy, kIconBox, Scale(slot.tint ? slot.tint : p.ink, pose.brightness), p.accent, pose.glow, alpha);
-                    if (slot.leftHand) HandMark(ix + 22, iy - 36, 18, Alpha(p.ink, alpha));
-                }
+                FavoriteSlot(slot, theta, selected, age, p, alpha, kHalfIn, kHalfOut, kIconBox);
                 // The hotkey shows only for keyboard and mouse.
                 if (!keyboard) continue;
                 const float hx = kCx + kHotkeyR * std::cos(theta), hy = kCy + kHotkeyR * std::sin(theta);
@@ -57,8 +44,7 @@ namespace fusionui::fo76::wheel {
             const int s = m.state.selected;
             if (s < 0 || s >= cw::kSlots || m.slots[static_cast<std::size_t>(s)].name.empty()) return;
             const auto& slot = m.slots[static_cast<std::size_t>(s)];
-            // The art measures ~115 across.
-            ItemArt(slot, 959.8F, 540.9F, slot.runs.empty() ? 92.0F : 118.0F, slot.tint ? slot.tint : p.ink, p.accent, 0.0F, alpha);
+            CenterArt(slot, p, alpha);
             if (slot.leftHand) HandMark(1012.0F, 468.0F, 26.0F, Alpha(p.ink, alpha));
             // dy moves the bar from its place below the art; a pair's first item takes the mirrored place above it.
             const auto meter = [&](float condition, float threshold, float dy) {
