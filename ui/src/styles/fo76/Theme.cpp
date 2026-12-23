@@ -1,4 +1,5 @@
 #include "styles/ConditionLabel.h"
+#include "styles/ConditionNumbers.h"
 #include "styles/ConditionFill.h"
 #include "styles/fo76/InventoryModals.h"
 #include "fusionui/modern/Theme.h"
@@ -386,6 +387,19 @@ namespace fusionui::fo76 {
         return chosen;
     }
 
+    namespace {
+        void MeterPercent(float x, float y, float value, float scale, ImU32 ink) {
+            const auto mode = styles::conditionNumbers.load();
+            if (mode == styles::ConditionNumbers::Off || value < 0 || !std::isfinite(value)) return;
+            const auto label = styles::ConditionPercent(value);
+            const float tw = TextWidth(18 * scale, label);
+            if (tw > 144 * scale) return;
+            const float tx = styles::ConditionTextX(mode, x, 160 * scale, tw, 8 * scale);
+            Canvas()->AddRectFilled(Stage(tx - 3, y + 2), Stage(tx + tw + 3, y + 22 * scale), IM_COL32(0, 0, 0, ((ink >> 24) * 155 / 255)));
+            ShadowText(tx, y + scale, 18 * scale, label, ink, false, 0.f, Align::Left);
+        }
+    }
+
     void ConditionMeter(float x0, float y0, float condition) {
         ConditionMeter(x0, y0, condition, 1.0F, {theme::MeterBack, theme::Hud(theme::Gold), theme::Hud(theme::Ink)});
     }
@@ -412,6 +426,7 @@ namespace fusionui::fo76 {
         } else list->AddRectFilled(at(kR - (kR - kL) * fill.dim, 4.7F), at(kR, 19.5F), inks.fill);
         if (fill.bright > 0.0F) list->AddRectFilled(at(kR - (kR - kL) * fill.bright, 9.2F), at(kR, 15), inks.ink);
         list->AddRect(at(0, 0), at(160, 24), inks.ink, 0.0F, 0, Px(1.0F));
+        MeterPercent(x0, y0, condition, scale, inks.ink);
     }
 
     RepairPress ConfirmPanel(const RepairModal& modal, int& selected, const fo4::Nav& nav) {
