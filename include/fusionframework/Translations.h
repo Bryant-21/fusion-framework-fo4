@@ -150,7 +150,9 @@ inline std::string Translate(std::string_view key)
 // when no loaded table has it. `modkit mod translate-ui` collects these calls into <table>_en.txt
 // and machine-translates it, so both arguments must be string literals. Cached; any thread, though a key's first lookup
 // off the game thread can race another DLL's Load (the lock is this DLL's).
-inline std::uint32_t Generation() { return detail::FrameworkGeneration(); }`r`n`r`ninline std::string Text(std::string_view key, std::string_view english)
+inline std::uint32_t Generation() { return detail::FrameworkGeneration(); }
+
+inline std::string Text(std::string_view key, std::string_view english)
 {
     auto& cache = detail::Cache();
     std::scoped_lock guard{cache.lock};
@@ -195,4 +197,3 @@ std::string Format(std::string_view english, const Args&... args)
 }
 
 }
-
