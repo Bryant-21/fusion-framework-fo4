@@ -43,6 +43,7 @@
 #include "fixes/PrecombineIndex.h"
 #include "fixes/ScaleformFastStrings.h"
 #include "fixes/ScaleformFirstInit.h"
+#include "fixes/ScaleformHeap.h"
 #include "fixes/MenuWaitsForRenderer.h"
 #include "fixes/StoryConditionScope.h"
 #include "fixes/StreamerAtomicSignal.h"
@@ -50,6 +51,7 @@
 #include "fixes/StreamerSlots.h"
 #include "fixes/StuckLod.h"
 #include "fixes/EnglishText.h"
+#include "fixes/SpellPreload.h"
 #include "fixes/WetnessMaterialFlag.h"
 #include "modelswap/ModelSwap.h"
 #include "lightlod/LightLOD.h"
@@ -218,6 +220,7 @@ void InstallSwitchedFixes()
     fusionfixes::havokworkers::Install(fixes.havokWorkers);
     if (fixes.jointAngleWrap) fusionfixes::anglewrap::Install();
     if (fixes.wetnessMaterialFlag) fusionfixes::wetnessflag::Install();
+    if (fixes.spellPreload) fusionfixes::spellpreload::Install();
     if (fixes.englishText) fusionfixes::englishtext::Install();
     fusionframework::archives::Install(fusionframework::archives::ReadSettings(toml));
     // The engine registers every plugin's CDX during data init, long before kGameDataReady.
@@ -225,6 +228,7 @@ void InstallSwitchedFixes()
     // The first Main::Swap runs before kGameDataReady.
     if (fixes.scaleformFirstInit) fusionfixes::scaleforminit::Install();
     if (fixes.menuWaitsForRenderer) fusionfixes::menuwaitsforrenderer::Install();
+    if (fixes.scaleformHeap) fusionfixes::scaleformheap::Install();
 }
 
 void OnMessage(F4SE::MessagingInterface::Message* message)
@@ -370,9 +374,14 @@ void OnMessage(F4SE::MessagingInterface::Message* message)
 }
 }
 
-extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Release3()
+extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Release4()
 {
     return fusionframework::require::kFramework.version;
+}
+
+extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Release3()
+{
+    return fusionframework::require::kFrameworkOlderLines[2].version;
 }
 
 extern "C" __declspec(dllexport) std::uint32_t FusionFramework_Release()

@@ -62,6 +62,18 @@ namespace fusionui::modern::w::skin {
     // (core/StyleFonts.h FontEm).
     float Px(float css, bool bold = false);
     float TextW(float css, std::string_view text, bool bold, float spacing = 0);
+    // `text`, or as much of its start as fits in `room` with "..." after it. `width` measures a std::string_view.
+    template <class Width>
+    std::string Shortened(std::string_view text, float room, const Width& width) {
+        std::string shown(text);
+        while (!text.empty() && width(shown) > room) {
+            // A whole UTF-8 letter at a time.
+            while (text.size() > 1 && (static_cast<unsigned char>(text.back()) & 0xC0) == 0x80) text.remove_suffix(1);
+            text.remove_suffix(1);
+            shown = std::string(text) + "...";
+        }
+        return shown;
+    }
     // CAPS, except in a look set in mixed case (Skin.h Capitals).
     std::string Caps(std::string_view text);
     // Words placed by their capitals' ink centre on cy, with the skin's +2/+1 edge copies.

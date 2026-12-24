@@ -19,6 +19,13 @@ inline LaunchAngles AnglesAlong(float x, float y, float z)
     return length > 0.0F ? LaunchAngles{ std::atan2(x, y), -std::asin(z / length) } : LaunchAngles{};
 }
 
+// A hand x, y, z away from the point `body` was aimed from: its angles to the spot that line reaches at `distance`.
+inline LaunchAngles AnglesFromHand(LaunchAngles body, float distance, float x, float y, float z)
+{
+    const float level = std::cos(body.pitch) * distance;
+    return AnglesAlong(std::sin(body.heading) * level - x, std::cos(body.heading) * level - y, -std::sin(body.pitch) * distance - z);
+}
+
 // Whether the mouse buttons go by `MouseAttack`: bare hands with a spell in either. A weapon keeps its own buttons:
 // a spell slot stays set under a rifle, which would fire on the right button and cast on the left. A spell beside a
 // weapon held in one hand is B21_DualWield's, which knows the weapons that pair.

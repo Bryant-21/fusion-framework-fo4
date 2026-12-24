@@ -211,6 +211,11 @@ namespace GrassRace {
     inline constexpr REL::VariantID AddCellGrass{ 171173, 2193854 };
     inline constexpr REL::VariantID RemoveCellGrass{ 334567, 2193857 };
     inline constexpr REL::VariantID HandleQueuedLoadedAreaShift{ 431181, 2192025 };
+    // BSMultiStreamInstanceTriShape (OG 0x1CC34A0 / 0x6098D30 / 0x6098D48, AE 1.11.240 0x17D6C30 / 0x38DE1D0 /
+    // 0x38DE1E8).
+    inline constexpr REL::VariantID DoneAddingInstances{ 479269, 2275765 };
+    inline constexpr REL::VariantID GroupAttachQueue{ 883450, 2704264 };
+    inline constexpr REL::VariantID GroupAttachQueueLock{ 1541750, 2704267 };
 }
 namespace Patrol {
     // PatrolActorPackageData (AE ids by caller on 1.11.240); docs/fixes/patrol-start-at-nearest.md.
@@ -344,6 +349,26 @@ inline constexpr REL::VariantID LocalizedStringLoadChunk{ 952518, 2194235 };
 // void BGSLocalizedStringIL::LoadChunk(TESFile&), the same for dialogue responses: 1.10.163 0x1B37A0; AE 1.11.240
 // 0x351EE0, same body with ResolveID inlined.
 inline constexpr REL::VariantID LocalizedStringILLoadChunk{ 604066, 2194240 };
+}
+namespace ScaleformHeap {
+    // Scaleform::SysAllocMapper::allocMem(segment, size, alignment), OG 163 0x22EF710. NG 984 and AE have the right test.
+    inline constexpr REL::ID SegmentAllocOg{ 517428 };
+    inline constexpr std::ptrdiff_t kNotFoundTestOffsetOg = 0x2E1;
+}
+namespace SpellPreload {
+    // MagicItem::Preload: OG 163 0x78140, NG 984 0x217610, AE 221 0x26b920, AE 240 0x26bc40.
+    inline constexpr REL::VariantID MagicItemPreload{ 68426, 2189833 };
+    // The queued task's constructor, OG 163 0x7a000; inlined into Preload from 984 on.
+    inline constexpr REL::ID QueuedMagicItemCtorOg{ 747490 };
+    // TESModelDB::TESQueuedHandles::AddRequest(TESModel*, const ArgsType&): OG 163 0x1376b0, AE 240 0x2fc220.
+    inline constexpr REL::VariantID AddRequest{ 1227170, 2192612 };
+    // QueuedFile::QueueMe: OG 163 0x1ca7d50, AE 240 0x17b2d60.
+    inline constexpr REL::VariantID QueueMe{ 312704, 2275108 };
+    // The `call rel32` to AddRequest and to QueueMe (capstone 163/984/221/240; the last three have the same offsets).
+    inline constexpr std::ptrdiff_t kAddRequestCallOffsetOg = 0xC6;
+    inline constexpr std::ptrdiff_t kAddRequestCallOffsetAe = 0x18B;
+    inline constexpr std::ptrdiff_t kQueueMeCallOffsetOg = 0x170;
+    inline constexpr std::ptrdiff_t kQueueMeCallOffsetAe = 0x239;
 }
 namespace WetnessMaterialFlag {
     // BSShaderData::SetupDataLightingShader: OG 163 0x27be6f0, NG 984 0x200e470, AE 221 0x2163be0, AE 240 0x216b610.
@@ -597,6 +622,13 @@ namespace HandCasting {
     inline constexpr REL::VariantID GetMagicNode{ 392772, 2226058 };        // ActorMagicCaster::
     // ActorMagicCaster::GetIsDualCasting (uiFlags & 1). exact_match75 on OG and AE, same 10-byte body.
     inline constexpr REL::VariantID GetIsDualCasting{ 587287, 2226065 };
+    // Actor::CanCast(CastingSource): the combat AI's check before a hand cast. Same body in OG and AE.
+    inline constexpr REL::VariantID CanCast{ 1388635, 2231135 };
+    // CombatInventory::VerifyEquippedItems, once a second for every fighter. AE unnamed in redb: the one function that
+    // calls AIProcess::GetEquippedItem, Actor::GetUnarmedWeapon and BGSEquipType::GetEquipSlotForForm, as in OG.
+    inline constexpr REL::VariantID VerifyEquippedItems{ 986368, 2238372 };
+    // Actor::GetFireLocationOffset. AE callgraph-named: the first call of CalculateFireLocationOffset, as in OG.
+    inline constexpr REL::VariantID FireLocationOffset{ 210509, 2231168 };
     inline constexpr REL::VariantID HandleRightAttack{ 300076, 2234896 };   // AttackBlockHandler::HandleRightAttackEvent; AE same body in redb
     // Projectile::Launch(handle*, const ProjectileLaunchData&). AE has no name in redb: it is the call
     // TESDataHandler::CreateProjectileAtLocation (2192305) makes after building the launch data, as OG, with the

@@ -48,6 +48,22 @@ namespace fusionui::modern::w {
     enum class Tone { Neutral, Accent, Ok, Warn, Error };
     ImU32 ToneColor(Tone tone);
 
+    // The spacing of a settings page, in the current style. The widgets below keep it by themselves; a page that places
+    // something by hand takes it from here.
+    struct PageGaps {
+        float row;      // between rows, and between a heading's line and what is under it
+        float section;  // above a heading, and between a page's title and its first row
+        float tile;     // between tiles, across and down
+        float button;   // between buttons on one line
+        float indent;   // from the page's left edge to a row's name
+    };
+    PageGaps Gaps();
+    // Widens the gap after the last item to PageGaps::section. A Heading on a settings page does it by itself.
+    void SectionBreak();
+    // Right after the BeginChild a page scrolls in: keeps a row's gap between the page and its scrollbar, while it has one.
+    // BeginSettingsPage does it by itself.
+    void ScrollbarGap();
+
     void Title(std::string_view text);
     void Heading(std::string_view text, int count = -1);
     // A Heading that is also a button (mouse and pad), with a chevron showing `collapsed`. True when pressed.
@@ -67,7 +83,15 @@ namespace fusionui::modern::w {
     bool BeginConfirm(const char* id, std::string_view title, std::string_view text);
     // Borderless square icon button; `active` tints it with the accent.
     bool Icon(const char* id, const char* glyph, const char* tooltip = nullptr, bool active = false, bool enabled = true);
+    // The left bar's width in the Modern theme, before theme::Px.
+    inline constexpr float kNavigationWidth = 300;
+    // A label too long for the bar ends in "..."; its tooltip has all of it.
     bool NavigationItem(const char* id, const char* label, const char* glyph, bool selected, bool* expanded = nullptr);
+    // A NavigationItem with pages of its own, and an arrow for `open`. The caller draws the pages below it, between
+    // BeginNavigationPages and EndNavigationPages, while it is open.
+    bool NavigationGroup(const char* id, const char* label, const char* glyph, bool selected, bool open);
+    void BeginNavigationPages();
+    void EndNavigationPages();
     bool Switch(const char* label, bool on, bool enabled = true);
     // A row of joined toggle buttons; returns the index clicked or -1. On a Fusion Settings page, more than three choices
     // or a row too wide for the page is a dropdown instead.
@@ -96,9 +120,22 @@ namespace fusionui::modern::w {
     // pointed at or holds the controller's focus.
     void BeginRow(std::string_view label, bool changed = false);
     void EndRow(std::string_view help = {});
+    // The description of the row that just ended, for code that only knows it after EndRow.
+    void RowHelp(std::string_view help);
     // Right after BeginRow: while `live`, a button at the row's right end that puts the setting back. Keeps the room for it
     // either way, so the control does not move. True when pressed.
     bool RowReset(bool live, const char* tooltip = nullptr);
+    // One entry of a settings menu's overview: icon, name, what is on its page and a short status ("4 of 9 on") at the right.
+    // A summary too long for `width` ends at a comma. True when pressed.
+    bool Tile(const char* id, const char* glyph, std::string_view title, std::string_view summary, std::string_view status, float width);
+    // A setting group that has a page of its own: its name opens it, `on` (null: none) draws its switch, `status` draws
+    // badges before the switch, and `switchHelp` is the switch's tooltip.
+    struct LinkRowEvents {
+        bool opened = false;
+        bool switched = false;
+    };
+    LinkRowEvents LinkRow(const char* id, std::string_view title, std::string_view summary, const bool* on = nullptr,
+                          bool enabled = true, const std::function<void()>& status = {}, std::string_view switchHelp = {});
     // A settings page in a window of the mod's own (not a Fusion Settings panel, which the host already wraps): a scrolling
     // child down to a description strip at the window's bottom. Rows, Segmented and Tooltip inside act as on Fusion Settings.
     void BeginSettingsPage(const char* id);
@@ -193,6 +230,22 @@ namespace fusionui::modern::w {
     };
     // Draws a child of kTopBarHeight and the hairline under it; the cursor ends below the line.
     TopBarEvents DrawTopBar(const TopBar& bar);
+
+    // A mod's own settings window, drawn as Fusion Settings is: the title bar, a left bar (`navigation`, drawn with
+    // NavigationItem and NavigationGroup) and `page` over the description strip, in the player's theme. Movable and resizable
+    // like BeginResizableAppWindow. Call after theme::Apply.
+    struct SettingsWindow {
+        const char* id = "";
+        std::string_view saveName{};
+        ImVec2 display{};
+        ImVec2 minSize{};
+        ImVec2 defaultSize{};
+        TopBar bar{};
+        std::function<void()> navigation{};
+        std::function<void()> page{};
+        const char* closeKey = nullptr;  // named in the hint under the window, in the themes that draw one
+    };
+    TopBarEvents DrawSettingsWindow(const SettingsWindow& window);
 
     // Two-column label/value grid.
     bool BeginProperties(const char* id);

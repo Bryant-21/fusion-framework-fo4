@@ -30,7 +30,7 @@ inline bool LayoutMatches(const Dll& dll, std::uint32_t (*installedLayout)())
     return !dll.layoutExport || (installedLayout && installedLayout() == dll.layout);
 }
 
-inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Release3", "Fusion Framework",
+inline constexpr Dll kFramework{"FusionFramework.dll", "FusionFramework_Release4", "Fusion Framework",
     FUSION_PACK_VERSION(FUSIONFRAMEWORK_VERSION_MAJOR, FUSIONFRAMEWORK_VERSION_MINOR, FUSIONFRAMEWORK_VERSION_PATCH)};
 
 // A plugin refuses a FusionFramework.dll of another major version, and the version export it asks is compiled in. So
@@ -43,6 +43,7 @@ struct VersionLine {
 inline constexpr VersionLine kFrameworkOlderLines[]{
     {"FusionFramework_Version", FUSION_PACK_VERSION(1, 99, 0)},
     {"FusionFramework_Release", FUSION_PACK_VERSION(2, 99, 0)},
+    {"FusionFramework_Release3", FUSION_PACK_VERSION(3, 99, 0)},
 };
 static_assert(std::size(kFrameworkOlderLines) == FUSIONFRAMEWORK_VERSION_MAJOR - 1);
 

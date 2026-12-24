@@ -19,7 +19,7 @@ struct B21CND_Modifiers
     void (*perkProcced)(RE::BGSPerk* perk);
 };
 
-// Item levels: B21_CND owns Actor::EquipObject and the armor rating bonus and asks the provider.
+// Item levels: B21_CND owns the equip gate and the armor rating bonus and asks the provider.
 struct B21CND_ItemLevels
 {
     std::uint32_t size;

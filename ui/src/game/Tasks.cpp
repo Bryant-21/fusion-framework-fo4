@@ -32,6 +32,17 @@ namespace fusionui::game {
             }
         });
     }
+
+    void QueueSave(std::function<void()> save) {
+        static core::DeferredTaskQueue queue{[](core::DeferredTaskQueue::Task next) {
+            try {
+                next();
+            } catch (const std::exception& error) {
+                spdlog::error("FUSIONUI: a change was not saved: {}", error.what());
+            }
+        }};
+        queue.Post(std::move(save));
+    }
 }
 
 namespace fusionui {

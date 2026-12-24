@@ -478,16 +478,27 @@ namespace fusionui::mcm {
         std::scoped_lock guard(mutex_);
         auto found = std::ranges::find_if(bindings_, [&](const Binding& b) { return b.mod == mod && b.id == id; });
         if (found == bindings_.end()) return false;
-        std::error_code error;
-        if (unreadable_ && !std::filesystem::copy_file(file_, std::filesystem::path(file_) += ".bak", std::filesystem::copy_options::overwrite_existing, error))
-            return false;
-        const auto old = *found;
         found->key = key; found->modifiers = modifiers;
-        Json saved{{"version", 1}, {"keybinds", foreign_}};
-        for (const auto& b : bindings_)
-            saved["keybinds"].push_back({{"modName", b.mod}, {"id", b.id}, {"keycode", b.key}, {"modifiers", b.modifiers}});
-        if (Save(file_, saved.dump(2))) { unreadable_ = false; return true; }
-        *found = old;
-        return false;
+        return true;
+    }
+    bool Keybinds::Write() {
+        std::filesystem::path file;
+        Json saved{{"version", 1}};
+        bool unreadable{};
+        {
+            std::scoped_lock guard(mutex_);
+            file = file_;
+            unreadable = unreadable_;
+            saved["keybinds"] = foreign_;
+            for (const auto& b : bindings_)
+                saved["keybinds"].push_back({{"modName", b.mod}, {"id", b.id}, {"keycode", b.key}, {"modifiers", b.modifiers}});
+        }
+        std::error_code error;
+        if (unreadable && !std::filesystem::copy_file(file, std::filesystem::path(file) += ".bak", std::filesystem::copy_options::overwrite_existing, error))
+            return false;
+        if (!Save(file, saved.dump(2))) return false;
+        std::scoped_lock guard(mutex_);
+        unreadable_ = false;
+        return true;
     }
 }

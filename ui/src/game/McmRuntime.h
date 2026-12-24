@@ -8,6 +8,7 @@ namespace fusionui::game::McmRuntime {
     bool HotkeysAllowed();
     void OnKey(int code, int modifiers, bool down, float held);
     bool SetKey(std::string_view mod, std::string_view id, keys::Chord chord);
-    // Appends every MCM keybind, unbound ones included; returns how many.
-    std::size_t AddCatalog(keys::Snapshot& snapshot);
+    // Appends every MCM keybind, unbound ones included; returns how many. With the real MCM they come from its files, read
+    // again unless `readFiles` is off.
+    std::size_t AddCatalog(keys::Snapshot& snapshot, bool readFiles);
 }

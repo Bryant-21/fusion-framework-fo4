@@ -10,6 +10,7 @@
 #include "game/MenuFramework.h"
 #include "game/GameState.h"
 #include "game/Host.h"
+#include "game/Tasks.h"
 #include "fusionui/FusionUI.h"
 #include "fusionui/Settings.h"
 #include "fusionui/Tasks.h"
@@ -225,7 +226,7 @@ namespace fusionui::game::McmRuntime {
                         return VM()->SetPropertyValue(object, source.value("propertyName", "").c_str(), Pack(value), {});
                 }
                 if (type == "Hotkey" && value.is_array() && value.size() == 2 && value[0].is_number() && value[1].is_number()) {
-                    if (!keys.Set(mod, id, value[0].get<int>(), value[1].get<int>())) return false;
+                    if (!SetKey(mod, id, {value[0].get<int>(), value[1].get<int>()})) return false;
                     QueueGameTask([] { KeybindingsRuntime::Refresh(); });
                     return true;
                 }
@@ -448,12 +449,13 @@ namespace fusionui::game::McmRuntime {
     }
     bool SetKey(std::string_view mod, std::string_view id, fusionui::keys::Chord chord) {
         if (!enabled || !keys.Set(mod, id, chord.key, chord.modifiers)) return false;
+        QueueSave([] { if (!keys.Write()) spdlog::error("FUSIONUI: could not save Data/MCM/Settings/Keybinds.json"); });
         ++revision;
         return true;
     }
-    std::size_t AddCatalog(fusionui::keys::Snapshot& snapshot) {
-        Keybinds installed;
-        if (!enabled) { installed.Load("Data/MCM"); LoadTranslations(); }
+    std::size_t AddCatalog(fusionui::keys::Snapshot& snapshot, bool readFiles) {
+        static Keybinds installed;
+        if (!enabled && readFiles) { installed.Load("Data/MCM"); LoadTranslations(); }
         std::size_t count{};
         for (const auto& key : enabled ? keys.All() : installed.All()) {
             if (!key.key && !enabled) continue;

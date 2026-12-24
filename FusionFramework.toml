@@ -38,6 +38,9 @@ bScaleformFirstInit = true
 # bMenuWaitsForRenderer: Keep menus queued until the Scaleform image loader exists, so a main menu opened on the
 # first frame (intro skipped) does not crash on its DLC banners. Requires restart.
 bMenuWaitsForRenderer = true
+# bScaleformHeap: Menus and the HUD can use more than 128 MB of memory without crashing the game (Fallout 4 1.10.163 only;
+# later versions have this right). Requires restart.
+bScaleformHeap = true
 # bAutoCalcHealth: Auto-calculated NPCs above 32767 health keep their true health instead of spawning negative. Requires restart.
 bAutoCalcHealth = true
 # bCombatAttackLocation: Reload a stale array pointer in the combat attack-location navmesh search (a freed-memory read). Requires restart.
@@ -65,7 +68,8 @@ bClosestLocAlias = false
 # bInputDeviceSwitch: The game follows the device in use. Without it, a connected controller turns off the keyboard and
 # mouse. Stands down when Addictol (its own bInputSwitch does this) or WattzIO - Input Swapper is loaded. Requires restart.
 bInputDeviceSwitch = true
-# bGrassShapeRace: Keep a shared grass shape alive while a fast grid shift builds and removes its cells' grass. Requires restart.
+# bGrassShapeRace: Keep a shared grass shape alive while a fast grid shift builds and removes its cells' grass, and keep
+# two threads from growing a cell's list of grass groups at once. Requires restart.
 bGrassShapeRace = true
 # bCollisionMarkerOverlap: An actor that loads inside a collision marker stays where it was placed instead of being pushed
 # out (FO76 turrets and bosses); the marker still blocks everyone else. Requires restart.
@@ -79,6 +83,9 @@ bJointAngleWrap = true
 # bWetnessMaterialFlag: A material with wetness reflections on and environment mapping off (some Fallout: London signs)
 # no longer damages the memory after it, which crashes the game with Addictol's memory manager. Requires restart.
 bWetnessMaterialFlag = true
+# bSpellPreload: Readying a spell with a projectile (most converted Skyrim spells) no longer crashes the game.
+# Requires restart.
+bSpellPreload = true
 # bStuckLOD: Hide distant objects the game leaves showing over land that has loaded, most often after a fast travel. Turn
 # off if another stuck LOD fix is installed. Requires restart.
 bStuckLOD = true

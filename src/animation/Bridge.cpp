@@ -3143,6 +3143,10 @@ namespace bridge
             if (!process || !process->middleHigh || !Find(actor) || !source || actor->IsDead(false) || !canKnockDown(actor, false)) {
                 return originalKnockExplosion(process, actor, source, magnitude);
             }
+            // In the air there is no floor to fall on: the dynamic body would drop out of the sky and kill whoever stands below.
+            if (Flying(*actor)) {
+                return;
+            }
             spdlog::info("AnimationBridge: {:08X}: knock explosion, magnitude {:.1f}: bridge knockdown", actor->GetFormID(), magnitude);
             const std::lock_guard lock(playbackMutex);
             Request knockdown{ Role::Knockdown, {}, false, *source, magnitude };

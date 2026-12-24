@@ -67,6 +67,8 @@ enum : std::int32_t { kRequest = 1, kCharge = 2, kReady = 3, kCast = 4, kFindTar
 // MagicSystem enums (opaque in CommonLib).
 constexpr int kFireAndForget = 1, kConcentration = 2, kTouch = 1, kStaffEnchantment = 12;
 constexpr float kClipReleaseTimeout = 3.0F;
+constexpr float kAiReleaseTimeout = 5.0F;
+constexpr float kCastingHandHeight = 0.85F;  // of the eye level
 
 using DoActionFn = bool (*)(RE::Actor*, std::uint32_t);
 using SourceForSlotFn = std::int32_t (*)(RE::Actor*, const RE::BGSEquipSlot*);
@@ -85,6 +87,20 @@ using RightAttackFn = void (*)(RE::AttackBlockHandler*, const RE::ButtonEvent*);
 using LaunchFn = void* (*)(void*, const RE::ProjectileLaunchData&);
 
 DoActionFn originalDoAction{};
+using CanCastFn = bool (*)(RE::Actor*, std::int32_t);
+CanCastFn originalCanCast{};
+struct CombatInventoryLayout {
+    struct Controller {
+        std::byte padding[0x68];
+        RE::ActorHandle attacker;  // 68
+    };
+    Controller* controller;  // 00
+};
+static_assert(offsetof(CombatInventoryLayout::Controller, attacker) == 0x68);
+using VerifyEquippedItemsFn = void (*)(CombatInventoryLayout*);
+VerifyEquippedItemsFn originalVerifyEquippedItems{};
+using FireLocationOffsetFn = bool (*)(RE::Actor*, std::uint32_t, const void*, const RE::NiPoint2*, RE::NiPoint3*);
+FireLocationOffsetFn originalFireLocationOffset{};
 LaunchFn originalLaunch{};
 MagicNodeFn originalMagicNode{};
 RightAttackFn originalRightAttack{};
@@ -125,6 +141,14 @@ bool DoAction(RE::Actor* actor, std::uint32_t action)
 {
     if (actor && !HasMagicGraph(*actor)) return true;
     return originalDoAction(actor, action);
+}
+
+// The combat AI casts only from a hand whose ready variable is set: without a magic graph no NPC ever cast.
+bool CanCast(RE::Actor* actor, std::int32_t source)
+{
+    return originalCanCast(actor, source) ||
+        ((source == 0 || source == 1) && actor->GetWeaponMagicDrawn() && !actor->boolFlags.any(RE::Actor::BOOL_FLAGS::kCastingDisabled) &&
+            !HasMagicGraph(*actor));
 }
 
 std::int32_t SourceForSlot(RE::Actor* actor, const RE::BGSEquipSlot* slot)
@@ -263,6 +287,25 @@ bool Castable(const RE::MagicItem* item)
     return item && item->GetFormType() == RE::ENUM_FORM_ID::kSPEL && static_cast<int>(item->GetCastingType()) != 0;
 }
 
+// FO4 records one equipped item per equip index and a spell in either hand takes index 0. With a different spell in each
+// hand the combat AI therefore found one of them unequipped every second, put it away and broke off its cast.
+void VerifyEquippedItems(CombatInventoryLayout* inventory)
+{
+    const auto actor = inventory->controller->attacker.get();
+    if (actor && actor->selectedSpell[0] != actor->selectedSpell[1] && Castable(actor->selectedSpell[0]) && Castable(actor->selectedSpell[1])) return;
+    originalVerifyEquippedItems(inventory);
+}
+
+// The engine knows firing points for guns only. Without one the combat AI took a spell's line of fire from its caster's
+// feet, where the ground is in the way, and never released an aimed spell.
+bool FireLocationOffset(RE::Actor* actor, std::uint32_t equipIndex, const void* stance, const RE::NiPoint2* aim, RE::NiPoint3* offset)
+{
+    if (originalFireLocationOffset(actor, equipIndex, stance, aim, offset)) return true;
+    if (actor == RE::PlayerCharacter::GetSingleton() || (!Castable(actor->selectedSpell[0]) && !Castable(actor->selectedSpell[1]))) return false;
+    offset->z = actor->GetCurrentEyeLevel() * kCastingHandHeight;
+    return true;
+}
+
 // A spell in either hand is itself the equipped item of index 0, so only a weapon counts.
 bool BareRightHand(RE::Actor& actor)
 {
@@ -316,6 +359,7 @@ bool IsDualCasting(Caster* caster)
 struct SentStep {
     std::int32_t state;
     const char* hand;
+    float waited{};
 };
 std::unordered_map<Caster*, SentStep> sentSteps;
 
@@ -376,8 +420,10 @@ void Update(RE::Actor* actor, float delta)
             break;
         case kReady:
             if (hand && !concentration) step(kReady, "Ready");
-            // The player's button release starts a hand cast (HandleMagicEvent); nothing does for the voice.
-            if (!player || source == 2) StartCast(caster);
+            // The player's button release starts a hand cast (HandleMagicEvent), and a fighting NPC's combat AI its own once
+            // it has a clear shot. Nothing does for the voice or for a package's cast, which a fighting NPC can have too.
+            if (source == 2 || (!player && (concentration || !actor->IsInCombat() || (sentSteps[caster].waited += delta) > kAiReleaseTimeout)))
+                StartCast(caster);
             break;
         case kCast:
             // A graph that takes the release plays the cast clip, whose MLh/MRh_SpellFire_Event reaches FO4's own
@@ -478,22 +524,44 @@ void AimFromHand(RE::PlayerCharacter& player, const RE::NiNode& hand, RE::Projec
     data.xAngle = angles.pitch;
 }
 
+// The middle of an actor's body. The player's 1st-person 3D is built around the world origin, so they are measured from
+// their feet.
+std::optional<RE::NiPoint3> Middle(const RE::Actor& actor)
+{
+    if (&actor == RE::PlayerCharacter::GetSingleton()) return actor.GetPosition() + RE::NiPoint3(0.0F, 0.0F, actor.GetCurrentEyeLevel() * 0.5F);
+    const auto* body = actor.Get3D();
+    return body ? std::optional(body->worldBound.center) : std::nullopt;
+}
+
 // The engine launches a spell along the caster's aim angles and then moves it to the magic node
 // (Projectile::Do3DLoaded), so from the player's hand it flies parallel to the crosshair line and from the
 // 1st-person hand, whose skeleton is built around the world origin, it leaves the cell. The voice is seeded with the
 // 1st-person camera node, so a 1st-person shout starts near the world origin too (no effect, nothing pushed).
+// An NPC's is aimed from the middle of its body: it passed a near target by the hand's distance from there. Its voice is
+// not aimed at all, because the combat AI knows no shouts: a dragon's fireball left level and flew over its target.
 void* Launch(void* result, const RE::ProjectileLaunchData& data)
 {
     auto* player = RE::PlayerCharacter::GetSingleton();
+    auto* actor = data.shooter ? data.shooter->As<RE::Actor>() : nullptr;
     const auto source = static_cast<std::int32_t>(data.castingSource);
-    auto* caster = player && data.shooter == player && data.spell && !data.useOrigin && source >= 0 && source <= 2
-        ? reinterpret_cast<Caster*>(player->magicCasters[source])
+    auto* caster = player && actor && data.spell && !data.useOrigin && source >= 0 && source <= 2
+        ? reinterpret_cast<Caster*>(actor->magicCasters[source])
         : nullptr;
     const auto* hand = caster ? Layout(caster).magicNode : nullptr;
     if (!hand) return originalLaunch(result, data);
     auto aimed = data;
-    aimed.useOrigin = true;
-    AimFromHand(*player, *hand, aimed);
+    if (actor == player) {
+        aimed.useOrigin = true;
+        AimFromHand(*player, *hand, aimed);
+    } else if (const auto target = actor->currentCombatTarget.get()) {
+        const auto offset = hand->world.translate - data.origin;
+        const auto middle = source == 2 ? Middle(*target) : std::nullopt;
+        const auto toTarget = middle.value_or(RE::NiPoint3{}) - hand->world.translate;
+        const auto angles = middle ? rules::AnglesAlong(toTarget.x, toTarget.y, toTarget.z)
+                                   : rules::AnglesFromHand({ data.zAngle, data.xAngle }, target->GetPosition().GetDistance(data.origin), offset.x, offset.y, offset.z);
+        aimed.zAngle = angles.heading;
+        aimed.xAngle = angles.pitch;
+    }
     return originalLaunch(result, aimed);
 }
 
@@ -522,10 +590,10 @@ bool AimAtTarget(RE::ProjectileLaunchData& data)
     auto* actor = data.shooter ? data.shooter->As<RE::Actor>() : nullptr;
     if (!actor || data.fromWeapon.object || !data.projectileBase) return false;
     const auto target = actor->currentCombatTarget.get();
-    const auto* body = target ? target->Get3D() : nullptr;
-    if (!body) return false;
+    const auto middle = target ? Middle(*target) : std::nullopt;
+    if (!middle) return false;
     if (const auto* node = CastingNode(*actor, data, { 1U, 0U, 2U })) data.origin = node->world.translate;
-    const auto toTarget = body->worldBound.center - data.origin;
+    const auto toTarget = *middle - data.origin;
     const auto angles = rules::AnglesAlong(toTarget.x, toTarget.y, toTarget.z);
     data.zAngle = angles.heading;
     data.xAngle = angles.pitch;
@@ -566,6 +634,9 @@ bool Activate()
     }
     std::vector<fusionframework::hooks::Hook> hooks{
         { ids::HandCasting::SourceActionDoAction, reinterpret_cast<void*>(&DoAction), reinterpret_cast<void**>(&originalDoAction) },
+        { ids::HandCasting::CanCast, reinterpret_cast<void*>(&CanCast), reinterpret_cast<void**>(&originalCanCast) },
+        { ids::HandCasting::VerifyEquippedItems, reinterpret_cast<void*>(&VerifyEquippedItems), reinterpret_cast<void**>(&originalVerifyEquippedItems) },
+        { ids::HandCasting::FireLocationOffset, reinterpret_cast<void*>(&FireLocationOffset), reinterpret_cast<void**>(&originalFireLocationOffset) },
         { ids::HandCasting::CastingSourceForSlot, reinterpret_cast<void*>(&SourceForSlot), reinterpret_cast<void**>(&originalSourceForSlot) },
         { ids::HandCasting::MagicEquipSlot, reinterpret_cast<void*>(&EquipSlot), reinterpret_cast<void**>(&originalEquipSlot) },
         { ids::HandCasting::StrikeEnchantment, reinterpret_cast<void*>(&Strike), reinterpret_cast<void**>(&originalStrike) },

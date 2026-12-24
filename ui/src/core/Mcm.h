@@ -95,6 +95,8 @@ namespace fusionui::mcm {
         std::optional<Binding> Match(int key, int modifiers) const;
         std::vector<Binding> Handle(int key, int modifiers, bool down);
         bool Set(std::string_view mod, std::string_view id, int key, int modifiers);
+        // Writes the keys Set changed. Key presses go on meanwhile. One thread at a time.
+        bool Write();
     private:
         mutable std::mutex mutex_;
         std::filesystem::path file_;

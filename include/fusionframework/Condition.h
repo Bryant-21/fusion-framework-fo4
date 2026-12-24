@@ -1,6 +1,6 @@
 #pragma once
 // Equipment condition engine, shared by every condition mod. FusionFramework.dll owns the engine side: the item
-// stack a condition belongs to and its ExtraHealth writes, broken items refused at Actor::EquipObject and unequipped
+// stack a condition belongs to and its ExtraHealth writes, broken items refused at ActorEquipManager::EquipObject and unequipped
 // with the break sound, which shot, swing and hit used which weapon and armor, the starting condition of NPC weapons
 // (once per actor inventory, kept in the framework's co-save), the engine's power armor wear, and the health the
 // damage and armor rating formulas see. A condition mod registers Rules: how much condition each use costs and what
@@ -82,7 +82,8 @@ bool Ready();
 // The shot, swing and hit events (and so the Listeners) are running.
 bool EventsReady();
 
-// Refuses an equip; registered blockers run before the broken-item check. Any mod (item levels).
+// Refuses an equip before the old item is put away; `object` always has the stack's instance data. Registered blockers
+// run before the broken-item check. Any mod (item levels).
 using EquipBlocker = bool (*)(RE::Actor& actor, const RE::BGSObjectInstance& object);
 bool AddEquipBlocker(EquipBlocker blocker);
 // Multiplies an eligible weapon's damage and an eligible armor's whole rating by the item's condition (0..2; negative

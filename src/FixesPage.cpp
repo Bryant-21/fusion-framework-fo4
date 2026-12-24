@@ -224,6 +224,7 @@ public:
         Toggle(fixes.scaleformFastStrings, "bScaleformFastStrings", Text("Fast Scaleform strings"), Text("Makes menus a little faster."));
         Toggle(fixes.scaleformFirstInit, "bScaleformFirstInit", Text("Scaleform first-frame render target"), Text("Stops a crash when the game starts. Leave it on."));
         Toggle(fixes.menuWaitsForRenderer, "bMenuWaitsForRenderer", Text("Main menu waits for the renderer"), Text("Stops a crash on the main menu when the intro is skipped. Leave it on."));
+        Toggle(fixes.scaleformHeap, "bScaleformHeap", Text("Crash when menus use much memory"), Text("Stops a crash when the menus and HUD of many mods need more than 128 MB. Only Fallout 4 1.10.163 has it."));
         Toggle(fixes.inputDeviceSwitch, "bInputDeviceSwitch", Text("Keyboard and controller together"), Text("Use your keyboard, mouse or controller at any time. Without it, turning on a controller switches off the keyboard and mouse. Does nothing with Addictol or WattzIO, which have their own."));
         w::Heading(Text("World and actors"));
         Toggle(fixes.autoCalcHealth, "bAutoCalcHealth", Text("Auto-calculated health above 32767"), Text("Very tough enemies keep their full health instead of glitching."));
@@ -239,6 +240,7 @@ public:
         Toggle(fixes.closestLocAlias, "bClosestLocAlias", Text("Quest locations \"closest to\" nowhere"), Text("Test feature. Stops a crash when a mod quest such as Sim Settlements 2 starts where you have no location."));
         Toggle(fixes.jointAngleWrap, "bJointAngleWrap", Text("Physics freeze on a broken joint"), Text("Stops a freeze when the physics of a ragdoll or a jointed object breaks down. Only Fallout 4 1.11 has it."));
         Toggle(fixes.wetnessMaterialFlag, "bWetnessMaterialFlag", Text("Crash from wet materials"), Text("Stops a crash when a material has wetness reflections but no environment map. Mostly seen with Addictol."));
+        Toggle(fixes.spellPreload, "bSpellPreload", Text("Crash from readied spells"), Text("Stops a crash when you or an NPC readies a spell that shoots something, as in converted Skyrim."));
         Toggle(fixes.englishText, "bEnglishText", Text("Broken characters in English text"), Text("Curly quotes, dashes and accented letters show properly in the game and in English mods such as Fallout: London."));
         ContactSearch(fixes.contactSearch);
         PhysicsThreads(fixes.havokWorkers);

@@ -40,7 +40,9 @@ RE::TESWorldSpace* TargetWorld(const RE::DoorTeleportData& data, const RE::TESOb
 
 std::string Label(const RE::TESObjectREFR* target, const RE::TESWorldSpace& world)
 {
-    if (auto name = RE::TESFullName::GetFullName(world); !name.empty()) return std::string{name};
+    if (auto name = RE::TESFullName::GetFullName(world); !name.empty())
+        // Fallout 3 calls its main world just "Wasteland", which is unclear in a list of several games' worlds.
+        return name == "Wasteland" ? "Capital Wasteland" : std::string{name};
     if (target)
         if (auto name = RE::TESFullName::GetFullName(*target); !name.empty()) return std::string{name};
     return world.GetFormEditorID();

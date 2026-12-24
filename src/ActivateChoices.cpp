@@ -6,6 +6,7 @@
 #include "Ordered.h"
 #include "fixes/ScaleformFirstInit.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <mutex>
 #include <utility>
@@ -86,8 +87,31 @@ void OnButtonRelease(Listener* listener, std::uint32_t button)
     if (const auto ref = offered.get()) offering.chosen(*ref);
 }
 
+using ButtonsFn = void (*)(const RE::BSFixedString&, RE::BSFixedStringCS&, RE::BSFixedStringCS&);
+ButtonsFn originalButtons{};
+constexpr const char* kChoice = "QuickContainerPerk";
+
+// A custom control map (F4SE reads Data/F4SE/CustomControlMap.txt) may leave the choice out: it would have no key at all.
+void AddMissingChoice(RE::ControlMap& controls, RE::ControlMap::InputContext& perk)
+{
+    using Context = RE::UserEvents::INPUT_CONTEXT_ID;
+    using Flag = RE::UserEvents::USER_EVENT_FLAG;
+    for (const auto device : {RE::INPUT_DEVICE::kKeyboard, RE::INPUT_DEVICE::kMouse, RE::INPUT_DEVICE::kGamepad}) {
+        auto& mappings = perk.deviceMappings[std::to_underlying(device)];
+        if (std::ranges::any_of(mappings, [](const auto& mapping) { return mapping.eventID == kChoice; })) continue;
+        RE::ControlMap::UserEventMapping mapping{};
+        mapping.eventID = kChoice;
+        mapping.inputKey = RE::ControlMap::kInvalid;
+        mapping.linked = true;
+        mapping.userEventGroupFlag.set(Flag::kActivate, Flag::kMenu);
+        mappings.push_back(mapping);
+        controls.linkedMappings.push_back({kChoice, Context::kQuickContainerMenuPerk, device, Context::kMainGameplay, "Jump"});
+    }
+}
+
 // The control map links quick loot's choice input (QuickContainerPerk) to Jump, so the player could not jump while a
-// choice is listed. Follow VATS instead, or Jump still for a player who has VATS on no key.
+// choice is listed. Follow VATS instead, or Jump still for a player who has VATS on no key, or on one the game has no
+// name for: the hint would show none.
 void LinkChoice()
 {
     using Context = RE::UserEvents::INPUT_CONTEXT_ID;
@@ -95,23 +119,24 @@ void LinkChoice()
     auto* controls = RE::ControlMap::GetSingleton();
     auto* perk = controls ? controls->controlMaps[std::to_underlying(Context::kQuickContainerMenuPerk)] : nullptr;
     if (!perk) return;
-    const auto bound = [&](Device device) { return controls->GetMappedKey("VATS", device) != RE::ControlMap::kInvalid; };
+    AddMissingChoice(*controls, *perk);
+    // Keyboard and mouse are one: a control sits on either.
+    RE::BSFixedStringCS key, pad;
+    originalButtons("VATS", key, pad);
+    // A pad that is not plugged in may name nothing, so its key decides.
+    const bool onKey = !key.empty(), onPad = controls->GetMappedKey("VATS", Device::kGamepad) != RE::ControlMap::kInvalid;
     for (auto& link : controls->linkedMappings) {
         // A custom control map that links it elsewhere keeps its own key.
-        if (link.linkedMappingContext.get() != Context::kQuickContainerMenuPerk || link.linkedMappingName != "QuickContainerPerk" ||
+        if (link.linkedMappingContext.get() != Context::kQuickContainerMenuPerk || link.linkedMappingName != kChoice ||
             (link.linkFromName != "Jump" && link.linkFromName != "VATS")) continue;
         const auto device = link.device.get();
-        // Keyboard and mouse are one: a control sits on either.
-        const char* from = (device == Device::kGamepad ? bound(device) : bound(Device::kKeyboard) || bound(Device::kMouse)) ? "VATS" : "Jump";
+        const char* from = (device == Device::kGamepad ? onPad : onKey) ? "VATS" : "Jump";
         link.linkFromName = from;
         for (auto& mapping : perk->deviceMappings[std::to_underlying(device)])
             if (mapping.eventID == link.linkedMappingName)
                 mapping.inputKey = static_cast<std::int32_t>(controls->GetMappedKey(from, device));
     }
 }
-
-using ButtonsFn = void (*)(const RE::BSFixedString&, RE::BSFixedStringCS&, RE::BSFixedStringCS&);
-ButtonsFn originalButtons{};
 
 // Runs as the HUD is built and after every remap, "reset to defaults" (which reloads the control map's links) included.
 void ChoiceHintButtons(const RE::BSFixedString&, RE::BSFixedStringCS& key, RE::BSFixedStringCS& pad)
@@ -120,7 +145,7 @@ void ChoiceHintButtons(const RE::BSFixedString&, RE::BSFixedStringCS& key, RE::B
     // The caller passes the strings Transfer's keys are still in, and a control on no key leaves them there.
     key = "";
     pad = "";
-    originalButtons("QuickContainerPerk", key, pad);
+    originalButtons(kChoice, key, pad);
 }
 
 void InstallChoiceKey()

@@ -9,7 +9,7 @@ rules in `ConditionRules.h`.
 - **Storage.** Condition is the stack's `ExtraHealth`: 0 broken, 1 full, up to 2 overrepaired; a stack without one
   reads 1. `SelectEquipment` / `RefreshSelection` capture a stack, `WriteCondition` writes it and follows the engine's
   split or merge to the stack that now holds it.
-- **Broken items.** `Actor::EquipObject` refuses a stack at 0, and `UnequipBroken` takes it off with the break
+- **Broken items.** `ActorEquipManager::EquipObject` refuses a stack at 0, and `UnequipBroken` takes it off with the break
   sound. Both work only while rules are registered.
 - **Attacks.** Shots (the engine's weapon-fired event), melee swings and hits (`TESHitEvent`, explosions traced back to
   their projectile) are matched to the player's weapon stack and to the worn armor on the limb that was hit. Each

@@ -23,6 +23,7 @@ namespace fusionfixes {
         bool shapeBatch = false;
         bool scaleformFirstInit = true;
         bool menuWaitsForRenderer = true;
+        bool scaleformHeap = true;
         bool autoCalcHealth = true;
         bool combatAttackLocation = true;
         bool interiorCoordinateLimit = true;
@@ -39,6 +40,7 @@ namespace fusionfixes {
         bool contactSearch = false;
         bool jointAngleWrap = true;
         bool wetnessMaterialFlag = true;
+        bool spellPreload = true;
         bool stuckLod = true;
         bool overloadedLand = true;
         bool englishText = true;
@@ -65,6 +67,7 @@ namespace fusionfixes {
         s.shapeBatch = a_doc.GetBool("Fixes", "devShapeBatch", s.shapeBatch);
         s.scaleformFirstInit = a_doc.GetBool("Fixes", "bScaleformFirstInit", s.scaleformFirstInit);
         s.menuWaitsForRenderer = a_doc.GetBool("Fixes", "bMenuWaitsForRenderer", s.menuWaitsForRenderer);
+        s.scaleformHeap = a_doc.GetBool("Fixes", "bScaleformHeap", s.scaleformHeap);
         s.autoCalcHealth = a_doc.GetBool("Fixes", "bAutoCalcHealth", s.autoCalcHealth);
         s.combatAttackLocation = a_doc.GetBool("Fixes", "bCombatAttackLocation", s.combatAttackLocation);
         s.interiorCoordinateLimit = a_doc.GetBool("Fixes", "bInteriorCoordinateLimit", s.interiorCoordinateLimit);
@@ -81,6 +84,7 @@ namespace fusionfixes {
         s.contactSearch = a_doc.GetBool("Fixes", "bContactSearch", s.contactSearch);
         s.jointAngleWrap = a_doc.GetBool("Fixes", "bJointAngleWrap", s.jointAngleWrap);
         s.wetnessMaterialFlag = a_doc.GetBool("Fixes", "bWetnessMaterialFlag", s.wetnessMaterialFlag);
+        s.spellPreload = a_doc.GetBool("Fixes", "bSpellPreload", s.spellPreload);
         s.stuckLod = a_doc.GetBool("Fixes", "bStuckLOD", s.stuckLod);
         s.overloadedLand = a_doc.GetBool("Fixes", "bOverloadedLand", s.overloadedLand);
         s.englishText = a_doc.GetBool("Fixes", "bEnglishText", s.englishText);

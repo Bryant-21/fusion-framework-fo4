@@ -642,7 +642,8 @@ namespace fusionui::modern::w::skin {
             Box(dl, mn.x, mn.y, mx.x, mx.y, p.faint);
         }
         const ImU32 ink = !selected ? p.text : p.inkOnSel;
-        Words(dl, mn.x + S(kNavTextX), (mn.y + mx.y) / 2, kTextSize, label, ink, true, Al::Left, 0, !selected);
+        const auto shown = Shortened(label, mx.x - mn.x - S(kNavTextX), [](std::string_view text) { return TextW(kTextSize, text, true); });
+        Words(dl, mn.x + S(kNavTextX), (mn.y + mx.y) / 2, kTextSize, shown, ink, true, Al::Left, 0, !selected);
         NavRowFocus(selected ? p.inkOnSel : p.accent);
         return pressed;
     }

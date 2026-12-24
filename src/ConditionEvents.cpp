@@ -454,20 +454,23 @@ void InitializeEnemy(RE::Actor& actor)
     }
     const auto* current = rules.load();
     if (!current || !current->startingCondition) return;
+    std::unordered_set<RE::TESBoundObject*> unreachable;
     for (;;) {
         RE::TESBoundObject* object{};
+        const RE::BGSInventoryItem::Stack* bare{};
         std::uint32_t stackID{};
         {
             RE::BSAutoReadLock inventoryLock{actor.inventoryList->rwLock};
             std::lock_guard stateLock(stateMutex);
             for (auto& item : actor.inventoryList->data) {
                 if (!item.object || !item.object->As<RE::TESObjectWEAP>() || !IsEligibleEquipment(item.object) ||
-                    ledger.Protected(id, item.object->formID)) continue;
+                    unreachable.contains(item.object) || ledger.Protected(id, item.object->formID)) continue;
                 std::uint32_t index{};
                 for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get(), ++index) {
                     if (!stack->count || (stack->extra && stack->extra->GetByType<RE::ExtraHealth>())) continue;
                     object = item.object;
                     stackID = index;
+                    bare = stack;
                     break;
                 }
                 if (object) break;
@@ -475,6 +478,11 @@ void InitializeEnemy(RE::Actor& actor)
         }
         if (!object) break;
         const auto selected = SelectEquipment(actor, object, stackID);
+        // An inventory can list one item twice. Lookups stop at the first entry, so the second would be tried forever.
+        if (selected && selected->stack.get() != bare) {
+            unreachable.insert(object);
+            continue;
+        }
         const auto health = selected ? current->startingCondition(actor, *selected) : std::nullopt;
         const bool written = selected && health && WriteCondition(*selected, *health);
         if (!written) {

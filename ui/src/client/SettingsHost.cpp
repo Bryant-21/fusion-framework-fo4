@@ -201,12 +201,17 @@ namespace fusionui::client {
     void SettingsHost::DrawResetAll() {
         namespace w = modern::w;
         namespace sk = modern::w::skin;
+        // It belongs to the page's header: once the page scrolls, it would cover the settings under it.
+        const auto& pages = ImGui::GetCurrentWindow()->DC.ChildWindows;
+        if (std::any_of(pages.begin(), pages.end(), [](const ImGuiWindow* page) { return page->Scroll.y > 0; })) return;
         const auto label = localization::Text("Reset all");
         const bool skinned = sk::Active();
         const ImVec2 pad = ImGui::GetStyle().FramePadding;
         const float width = skinned ? sk::ButtonWidth(label) : ImGui::CalcTextSize(label.c_str()).x + pad.x * 2;
         const float height = skinned ? sk::S(sk::kButtonH) : ImGui::GetFrameHeight();
-        const float inset = modern::theme::Px(24);
+        // A page that can scroll has its scrollbar in the corner.
+        const bool bar = std::any_of(pages.begin(), pages.end(), [](const ImGuiWindow* page) { return page->ScrollbarY; });
+        const float inset = modern::theme::Px(24) + (bar ? ImGui::GetStyle().ScrollbarSize + w::Gaps().row : 0.0F);
         ImGui::SetCursorPos({std::max(0.0F, ImGui::GetWindowContentRegionMax().x - width - inset), modern::theme::Px(20)});
         ImGui::BeginChild("##settingsResetAll", {width, height}, ImGuiChildFlags_NavFlattened,
                           ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -218,7 +223,7 @@ namespace fusionui::client {
                 reset_();
                 ImGui::CloseCurrentPopup();
             }
-            ImGui::SameLine(0, skinned ? sk::S(sk::kButtonGap) : modern::theme::Px(8));
+            ImGui::SameLine(0, w::Gaps().button);
             if (w::Button(localization::Text("Cancel").c_str())) ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }
@@ -355,7 +360,7 @@ namespace fusionui::client {
                 settingsnav::BeginSidebar();
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 0});
             } else {
-                const float sidebarWidth = std::min(theme::Px(270), ImGui::GetContentRegionAvail().x * 0.3F);
+                const float sidebarWidth = std::min(theme::Px(w::kNavigationWidth), ImGui::GetContentRegionAvail().x * 0.3F);
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, theme::Translucent(theme::Sidebar));
                 ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {theme::Px(14), theme::Px(20)});
                 ImGui::BeginChild("##settingsMods", {sidebarWidth, 0}, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
@@ -402,11 +407,13 @@ namespace fusionui::client {
                     ImGui::TableSetupColumn("mod", ImGuiTableColumnFlags_WidthStretch);
                     ImGui::TableSetupColumn("favorite", ImGuiTableColumnFlags_WidthFixed, side + theme::Px(4));
                     ImGui::TableNextColumn();
+                    const float top = ImGui::GetCursorPosY();
                     if (w::NavigationItem("##mod", panelLabel.c_str(), panel.icon, panel.selected != 0,
                                           panel.selected && modPages_.value_or(false) ? &navigationExpanded_ : otherPages ? &peek : nullptr)) OpenSettings(panel.id);
                     if (peek != (otherPages && peeked.contains(panel.id))) togglePeek(panel.id);
+                    const float height = ImGui::GetCursorPosY() - top - ImGui::GetStyle().ItemSpacing.y;
                     ImGui::TableNextColumn();
-                    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (theme::Px(44) - side) / 2);
+                    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (height - side) / 2);
                     if (w::Icon("favorite", modern::icon::Star, (favorite ? localization::Text("Remove from favorites") : localization::Text("Add to favorites")).c_str(), favorite))
                     {
                         favorites_[favoriteKey(panel)] = !favorite;
@@ -496,6 +503,8 @@ namespace fusionui::client {
                     found->second = !collapsed;
                     theme::SaveWindowFlag("FUSIONUI_Settings", key, !collapsed);
                 }
+                // As far from the heading's line as the mods are from each other.
+                if (!skinned) ImGui::SetCursorPosY(ImGui::GetCursorPosY() + theme::Px(4));
                 return collapsed;
             };
             if (std::ranges::any_of(panels, isFavorite)) {
@@ -529,7 +538,8 @@ namespace fusionui::client {
                 for (const auto& panel : panels) if (listed(panel) && (!collapsed || searchFinds(panel))) drawPanel(panel);
                 ImGui::Dummy({0, theme::Px(12)});
             }
-            const float strip = helpStrip_ ? settingshelp::StripHeight() : 0.0F;
+            // As far from the window's bottom as from the page. A skinned pane keeps its own gap below that.
+            const float strip = helpStrip_ ? settingshelp::StripHeight() + (skinned ? gap : theme::Px(16)) : 0.0F;
             if (skinned) {
                 ImGui::PopStyleVar();
                 ImGui::EndChild();
@@ -577,7 +587,7 @@ namespace fusionui::client {
             ImGui::EndChild();
             if (helpStrip_) {
                 const float inset = theme::Px(24), x0 = bodyMin.x + inset, y0 = bodyMin.y + bodySize.y;
-                settingshelp::DrawStrip(help, {x0, y0}, {bodyMin.x + bodySize.x - inset, y0 + strip - theme::Px(8)});
+                settingshelp::DrawStrip(help, {x0, y0}, {bodyMin.x + bodySize.x - inset, y0 + settingshelp::StripHeight()});
             }
             helpStrip_ = helpStrip_ || help.used;
             ReadNextPage(panels, frame);

@@ -96,4 +96,15 @@ bool DrainSome(int budget, Next next, Run run)
     }
     return true;
 }
+
+// The room a cell's list of grass groups needs before a build adds `fullGroups` to it. The groups of that list still
+// queued count too: the main thread can append them between this and the engine's own check.
+template <class Queue, class List>
+std::uint32_t RoomForGroups(const Queue& queue, const List* list, std::uint32_t size, std::uint32_t fullGroups)
+{
+    auto room = size + fullGroups;
+    for (const auto& entry : queue)
+        if (entry.list == list) ++room;
+    return room;
+}
 }

@@ -48,7 +48,7 @@ namespace fusionui::client::settingshelp {
         return std::exchange(page, {});
     }
 
-    float StripHeight() { return modern::theme::Px(76); }
+    float StripHeight() { return modern::theme::Px(68); }
 
     void DrawStrip(const Page& help, ImVec2 min, ImVec2 max) {
         namespace theme = modern::theme;

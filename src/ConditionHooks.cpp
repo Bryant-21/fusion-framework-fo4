@@ -38,6 +38,9 @@ float ScaleAt(float health)
 
 using EquipActor = void (*)(RE::Actor*, const RE::BGSObjectInstance&, RE::ObjectEquipParams&);
 EquipActor originalEquip{};
+using EquipObject = bool (*)(RE::ActorEquipManager*, RE::Actor*, const RE::BGSObjectInstance&, std::uint32_t, std::uint32_t,
+    const RE::BGSEquipSlot*, bool, bool, bool, bool, bool);
+EquipObject originalEquipObject{};
 
 bool SelectedStackIsBroken(RE::Actor& actor, const RE::BGSObjectInstance& object, std::uint32_t stackID)
 {
@@ -55,21 +58,38 @@ bool SelectedStackIsBroken(RE::Actor& actor, const RE::BGSObjectInstance& object
             if (index == stackID) return !CanEquip(InstanceHealth(stack->extra.get()));
             if (!firstMatch) firstMatch = stack;
         }
-        // Actor::EquipObject falls back to the first matching instance when the supplied stack ID is stale.
+        // The engine falls back to the first matching instance when the supplied stack ID is stale.
         return firstMatch && !CanEquip(InstanceHealth(firstMatch->extra.get()));
     }
     return false;
 }
 
+bool RefusesEquip(RE::Actor& actor, const RE::BGSObjectInstance& object, std::uint32_t stackID)
+{
+    RE::BGSObjectInstance item{object.object, object.instanceData.get()};
+    // Most callers leave the instance out and name the stack, and the engine looks it up only after this.
+    if (!item.instanceData)
+        if (const auto selected = SelectEquipment(actor, object.object->As<RE::TESBoundObject>(), stackID))
+            item.instanceData = selected->instance;
+    bool blocked{};
+    blockers.ForEach([&](EquipBlocker blocker) { blocked = blocked || blocker(actor, item); });
+    if (blocked) return true;
+    if (!Ready() || !SelectedStackIsBroken(actor, item, stackID)) return false;
+    spdlog::info("condition: blocked equip of broken item {:08X} on actor {:08X}", object.object->formID, actor.formID);
+    return true;
+}
+
+// By the time the engine calls Actor::EquipObject it has put the old weapon away and made the new one current, so a
+// refusal there leaves the actor holding a weapon that works and cannot be seen.
+bool GuardEquip(RE::ActorEquipManager* manager, RE::Actor* actor, const RE::BGSObjectInstance& object, std::uint32_t stackID,
+    std::uint32_t number, const RE::BGSEquipSlot* slot, bool queueEquip, bool forceEquip, bool playSounds, bool applyNow, bool locked)
+{
+    if (actor && object.object && RefusesEquip(*actor, object, stackID)) return false;
+    return originalEquipObject(manager, actor, object, stackID, number, slot, queueEquip, forceEquip, playSounds, applyNow, locked);
+}
+
 void Equip(RE::Actor* actor, const RE::BGSObjectInstance& object, RE::ObjectEquipParams& parameters)
 {
-    bool blocked{};
-    if (actor) blockers.ForEach([&](EquipBlocker blocker) { blocked = blocked || blocker(*actor, object); });
-    if (blocked) return;
-    if (Ready() && actor && SelectedStackIsBroken(*actor, object, parameters.stackID)) {
-        spdlog::info("condition: blocked equip of broken item {:08X} on actor {:08X}", object.object->formID, actor->formID);
-        return;
-    }
     originalEquip(actor, object, parameters);
     ForgetWornArmor();
     if (Ready() && actor && actor->IsPlayerRef()) NotifyChanged();
@@ -78,9 +98,12 @@ void Equip(RE::Actor* actor, const RE::BGSObjectInstance& object, RE::ObjectEqui
 bool InstallEquipGuard()
 {
     if (originalEquip) return true;
-    if (!hooks::Install({ids::Condition::ActorEquipObject, reinterpret_cast<void*>(&Equip), reinterpret_cast<void**>(&originalEquip)},
-            "condition equip guard")) return false;
-    spdlog::info("condition: equip guard installed on Actor::EquipObject");
+    const std::array<hooks::Hook, 2> hooks{ {
+        { RE::ID::ActorEquipManager::EquipObject, reinterpret_cast<void*>(&GuardEquip), reinterpret_cast<void**>(&originalEquipObject) },
+        { ids::Condition::ActorEquipObject, reinterpret_cast<void*>(&Equip), reinterpret_cast<void**>(&originalEquip) },
+    } };
+    if (!hooks::Install(hooks, "condition equip guard")) return false;
+    spdlog::info("condition: equip guard installed on ActorEquipManager::EquipObject");
     return true;
 }
 
