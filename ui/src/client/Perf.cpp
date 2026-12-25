@@ -173,11 +173,11 @@ namespace fusionui::perf {
         void Graph(const char* id, const std::vector<float>& values, const std::vector<float>& series, const char* caption,
                    float height) {
             if (values.empty() || series.empty()) {
-                w::Muted(std::format("{}: no samples yet", caption));
+                w::Muted(localization::Format("{}: no samples yet", caption));
                 return;
             }
             const auto stats = Compute(values);
-            const auto overlay = std::format("{}  avg {:.2f}  p99 {:.2f}  max {:.2f}", caption, stats.average, stats.p99, stats.maximum);
+            const auto overlay = localization::Format("{}  avg {:.2f}  p99 {:.2f}  max {:.2f}", caption, stats.average, stats.p99, stats.maximum);
             const float peak = *std::ranges::max_element(series);
             ImGui::PushStyleColor(ImGuiCol_PlotLines, common::HudColor());
             ImGui::PlotLines(id, series.data(), static_cast<int>(series.size()), 0, overlay.c_str(), 0.0F, GraphTop(peak, 16.7F),
@@ -241,7 +241,7 @@ namespace fusionui::perf {
             slider(opacity.c_str(), "##overlayOpacity", settings.overlayOpacity);
 
             w::Heading(localization::Text("Frame time (ms)"));
-            Graph("##frameGraph", frames, GraphSeries(h, frame ? frame->id : 0, frames), "frame", theme::Px(140));
+            Graph("##frameGraph", frames, GraphSeries(h, frame ? frame->id : 0, frames), localization::Text("Frame").c_str(), theme::Px(140));
             Graph("##gpuGraph", gpu, GraphSeries(h, gpuRow ? gpuRow->id : 0, gpu), "GPU", theme::Px(100));
         }
 
@@ -396,7 +396,7 @@ namespace fusionui::perf {
             ImGui::SameLine();
             ImGui::AlignTextToFramePadding();
             const auto stateText = status.state == FUSIONUI_CAPTURE_RECORDING
-                ? std::format("{}  {:.1f} s  {} frames", StateName(status.state), status.elapsedSeconds, status.frames)
+                ? localization::Format("{}  {:.1f} s  {} frames", StateName(status.state), status.elapsedSeconds, status.frames)
                 : std::string(StateName(status.state));
             w::Mono(stateText, status.state == FUSIONUI_CAPTURE_RECORDING ? theme::Error : theme::Muted);
 

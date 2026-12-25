@@ -202,7 +202,7 @@ void ShowSettingsProblems()
     if (text.empty()) return;
     F4SE::GetTaskInterface()->AddUITask([text] {
         if (auto* manager = RE::MessageMenuManager::GetSingleton())
-            manager->Create("", text.c_str(), new DismissSettingsNotice, RE::WARNING_TYPES::kDefault, "OK");
+            manager->Create("", text.c_str(), new DismissSettingsNotice, RE::WARNING_TYPES::kDefault, fusionframework::translations::Text("OK").c_str());
     });
 }
 

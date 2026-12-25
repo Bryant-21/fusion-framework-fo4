@@ -361,7 +361,7 @@ namespace fusionui::modern::w {
         else
             Glyph(window->DrawList, collapsed ? icon::Right : icon::Down, {right - size, (min.y + max.y) / 2}, size,
                   ImGui::IsItemHovered() ? theme::Text : theme::Muted);
-        Tooltip(collapsed ? "Show" : "Hide");
+        Tooltip(collapsed ? localization::Text("Show").c_str() : localization::Text("Hide").c_str());
         EndHeading();
         return pressed;
     }
@@ -602,7 +602,7 @@ namespace fusionui::modern::w {
             ImGui::SetCursorScreenPos({end.x - height + inset, pos.y + inset});
             ImGui::PushID(id);
             if (IconTinted("pages", *expanded ? icon::Down : icon::Right,
-                           *expanded ? "Hide pages" : "Show pages", false, true,
+                           *expanded ? localization::Text("Hide pages").c_str() : localization::Text("Show pages").c_str(), false, true,
                            skin::Active() ? 0 : selected ? theme::SelectionText() : theme::Muted)) *expanded = !*expanded;
             ImGui::PopID();
             ImGui::EndGroup();
@@ -768,7 +768,7 @@ namespace fusionui::modern::w {
         const float padding = ImGui::GetStyle().FramePadding.x;
         if (!layout::SliderLimitsFit(frameMax.x - frameMin.x, width(minText), width(maxText), valueWidth, padding)) {
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetItemTooltip("%s to %s", minText, maxText);
+                ImGui::SetItemTooltip("%s", localization::Format("{} to {}", minText, maxText).c_str());
             return;
         }
         auto* list = ImGui::GetWindowDrawList();
@@ -1064,7 +1064,7 @@ namespace fusionui::modern::w {
             ImGui::SameLine();
         }
         if (Button(localization::Text("Reset").c_str(), !same(rgb, fallback))) rgb = fallback;
-        Tooltip(std::format("Default #{:02X}{:02X}{:02X}", std::lround(fallback[0] * 255), std::lround(fallback[1] * 255), std::lround(fallback[2] * 255))
+        Tooltip(localization::Format("Default #{:02X}{:02X}{:02X}", std::lround(fallback[0] * 255), std::lround(fallback[1] * 255), std::lround(fallback[2] * 255))
                     .c_str());
         ImGui::PopID();
         return rgb != before;
@@ -1424,7 +1424,7 @@ namespace fusionui::modern::w {
     bool PeekButton(const char* id, Peek& peek) {
         const bool active = peek.Active();
         Icon(id, active ? icon::EyeSlash : icon::Eye,
-             active ? "Show the window (click)" : "Peek through the window: click to toggle, hold to peek", active);
+             active ? localization::Text("Show the window (click)").c_str() : localization::Text("Peek through the window: click to toggle, hold to peek").c_str(), active);
         if (ImGui::IsItemActivated()) peek.Press();
         if (ImGui::IsItemDeactivated()) peek.Release(ImGui::GetIO().MouseDownDurationPrev[ImGuiMouseButton_Left]);
         return peek.Active();
@@ -1522,7 +1522,7 @@ namespace fusionui::modern::w {
         const float width = ImGui::GetContentRegionAvail().x;
         ImGui::SetCursorPosX(compact ? std::floor((ImGui::GetWindowWidth() - ImGui::GetFrameHeight()) / 2) : theme::Px(14));
         if (Icon("burger", icon::Bars,
-                 forced ? "Labels come back when the window is wider" : compact ? "Show page names" : "Icons only")) {
+                 forced ? localization::Text("Labels come back when the window is wider").c_str() : compact ? localization::Text("Show page names").c_str() : localization::Text("Icons only").c_str())) {
             choice = !choice;
             theme::SaveWindowFlag(saveName, "SidebarCompact", choice);
         }

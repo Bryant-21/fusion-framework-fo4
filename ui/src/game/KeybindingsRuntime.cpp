@@ -2,6 +2,7 @@
 #include <F4SE/F4SE.h>
 #include <RE/Fallout.h>
 #include "game/KeybindingsRuntime.h"
+#include "kit/Localization.h"
 #include "game/McmRuntime.h"
 #include "game/MenuFramework.h"
 #include "fusionui/Common.h"
@@ -64,10 +65,11 @@ namespace fusionui::game::KeybindingsRuntime {
                     keys::Binding binding{mapping.eventID.c_str(),mapping.eventID.c_str(),"Fallout 4",key};
                     binding.contexts={contexts[context]};
                     keys::DescribeGameActivation(binding,contexts[context]);
+                    binding.conditions = localization::Text(binding.conditions);
                     if (context==0) for (const auto& hold : holds) if (binding.id==hold.event) binding.conditions+=hold.value;
                     if (context>=1 && context<=5) {
                         binding.contexts.push_back("Pip-Boy");
-                        binding.conditions+=" Shared menu controls; active menu priority determines which action receives input.";
+                        binding.conditions += " " + localization::Text("Shared menu controls; active menu priority determines which action receives input.");
                     }
                     result.push_back(std::move(binding));
                 }
@@ -142,7 +144,7 @@ namespace fusionui::game::KeybindingsRuntime {
                     const auto name=Lower(fusionframework::paths::AnsiName(dll.stem()));
                     if (std::ranges::any_of(next.sources,[&](const auto& source) { return Lower(source.id)==name; })) continue;
                     const bool loaded=::GetModuleHandleW(dll.filename().c_str())!=nullptr;
-                    next.undisclosed.push_back(fusionframework::paths::AnsiName(dll.filename()) + (loaded ? "" : " (not loaded)"));
+                    next.undisclosed.push_back(fusionframework::paths::AnsiName(dll.filename()) + (loaded ? "" : " " + localization::Text("(not loaded)")));
                 }
                 std::ranges::sort(next.undisclosed);
                 next.conflicts=keys::Conflicts(next.bindings);
