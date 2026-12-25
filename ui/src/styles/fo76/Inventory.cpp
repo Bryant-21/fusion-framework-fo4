@@ -1,3 +1,4 @@
+#include "fusionui/screens/RequirementCells.h"
 #include "styles/ConditionLabel.h"
 #include "styles/fo76/Inventory.h"
 #include "fusionui/Icons.h"
@@ -383,6 +384,20 @@ namespace fusionui::fo76 {
         void StatLine(const CardBox& box, float top, const StatRow& row) {
             float labelX = box.left + 6.1F;
             const float textY = top + 2.5F, cy = top + kCardRowH / 2;
+            const auto color = [](bool unmet) { return fusionui::screens::Delta{.text = {}, .good = !unmet}.Ink(); };
+            if (row.valueIcon.starts_with(requirements::prefix) &&
+                requirements::Draw(
+                    row.valueIcon, labelX + TextWidth(kCardText, row.label) + 9, box.right - 7.3F, kCardText,
+                    [](std::string_view t) { return TextWidth(kCardText, t); },
+                    [&](float end, float sz, std::string_view t, bool unmet) {
+                        ShadowText(end, textY + (kCardText - sz) / 2, sz, t, color(unmet), false, 0.f, Align::Right);
+                    },
+                    [&](float cx, float sz, const auto &runs, bool unmet) {
+                        core::iconruns::DrawRuns(Canvas(), runs, cx, cy, sz, color(unmet), Stage);
+                    })) {
+                ShadowText(labelX, textY, kCardText, row.label, theme::Hud(theme::Ink));
+                return;
+            }
             if (!row.labelIcon.empty()) {
                 ShadowIcon(row.labelIcon, labelX + 9.0F, cy, 18.0F, theme::Hud(theme::Ink));
                 labelX += 22.0F;
