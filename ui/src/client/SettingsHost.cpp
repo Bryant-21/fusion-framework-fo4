@@ -333,10 +333,15 @@ namespace fusionui::client {
                         };
                         ImGui::SetNextItemWidth(-1);
                         if (ImGui::BeginCombo("##fusionLanguage", name(chosen).c_str())) {
-                            auto options = host->languages();
-                            options.insert(options.begin(), "auto");
-                            for (const auto& option : options)
-                                if (ImGui::Selectable(name(option).c_str(), option == chosen) && option != chosen) host->choose(option);
+                            static std::vector<std::pair<std::string, std::string>> options;
+                            if (ImGui::IsWindowAppearing()) {
+                                auto codes = host->languages();
+                                codes.insert(codes.begin(), "auto");
+                                options.clear();
+                                for (const auto& code : codes) options.emplace_back(code, name(code));
+                            }
+                            for (const auto& [code, label] : options)
+                                if (ImGui::Selectable(label.c_str(), code == chosen) && code != chosen) host->choose(code);
                             ImGui::EndCombo();
                         }
                     }

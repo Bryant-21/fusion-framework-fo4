@@ -187,6 +187,18 @@ target("FusionFramework")
     end)
 target_end()
 
+if fusionframework_standalone then
+    target("fusion-settings-backups-test")
+        set_kind("binary")
+        set_default(false)
+        add_cxxflags("/utf-8", { force = true })
+        add_includedirs(path.join(fusionframework_root, "include"), path.join(fusionui_root, "src"))
+        add_files(path.join(fusionframework_root, "tests/SettingsBackups.cpp"), path.join(fusionframework_root, "src/Config.cpp"),
+            path.join(fusionframework_root, "src/ConfigStore.cpp"), path.join(fusionui_root, "src/core/SettingsBackups.cpp"))
+        add_packages("toml11", "spdlog")
+    target_end()
+end
+
 function fusionframework_use()
     add_includedirs(path.join(fusionframework_root, "include"))
     add_files(path.join(fusionframework_root, "src/consumer/*.cpp"))
