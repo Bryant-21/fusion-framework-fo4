@@ -1,4 +1,5 @@
-#include "core/SettingsBackups.h"
+#include "BackupLabels.h"
+#include "game/KeybindingsRuntime.h"
 #include "fusionframework/Config.h"
 #include "fusionframework/Paths.h"
 
@@ -14,7 +15,10 @@
 #include <ctime>
 #include <map>
 #include <string>
+#include <unordered_map>
 #include <vector>
+
+extern "C" std::uint32_t FusionFramework_TranslationsGeneration();
 
 namespace fusionframework::backupspage {
 namespace {
@@ -120,6 +124,7 @@ public:
                 if (w::Button(details.c_str(), true, {buttonWidth, 0})) {
                     if (selected_ == backup.name) {
                         selected_.clear();
+                        labels_.clear();
                         details_.clear();
                     } else {
                         selected_ = backup.name;
@@ -141,6 +146,11 @@ public:
             ImGui::EndTable();
         }
         if (!selected_.empty()) {
+            const auto generation = FusionFramework_TranslationsGeneration();
+            if (generation != labelGeneration_) {
+                labels_.clear();
+                labelGeneration_ = generation;
+            }
             w::Heading(Text("Stored settings"));
             ImGui::TextUnformatted(selected_.c_str());
             ImGui::Checkbox(Text("Only show saved settings").c_str(), &savedOnly_);
@@ -206,7 +216,10 @@ public:
                                 if (changedOnly_ && !value.Changed()) continue;
                                 ImGui::TableNextRow();
                                 ImGui::TableNextColumn();
-                                ImGui::TextWrapped("%s", value.key.c_str());
+                                const auto& label = Label(*file, value);
+                                ImGui::TextWrapped("%s", label.c_str());
+                                if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+                                    ImGui::SetTooltip("%s", value.key.c_str());
                                 ImGui::TableNextColumn();
                                 ImGui::TextWrapped("%s", value.saved ? value.saved->c_str() : "—");
                                 ImGui::TableNextColumn();
@@ -219,7 +232,7 @@ public:
                                     pending_ = selected_;
                                     pendingFile_ = file->file;
                                     pendingPath_ = value.path;
-                                    pendingLabel_ = value.key;
+                                    pendingLabel_ = label;
                                     pendingAction_ = action;
                                     open = "##editSetting";
                                 };
@@ -290,8 +303,19 @@ public:
     }
 
 private:
+    const std::string& Label(const backups::StoredSettings& file, const backups::SettingValue& value)
+    {
+        auto [it, added] = labels_.try_emplace(&value);
+        if (!added) return it->second;
+        if (file.mod == "FusionUI" && value.path.size() == 2 && value.path[0] == "Hotkeys")
+            it->second = fusionui::game::KeybindingsRuntime::HotkeyLabel(value.path[1]);
+        if (it->second.empty()) it->second = labels::Setting(file, value);
+        return it->second;
+    }
+
     void RefreshDetails()
     {
+        labels_.clear();
         if (!selected_.empty()) details_ = backups::Compare(Roots(), backups::FolderFor(Folder(), selected_));
     }
 
@@ -313,6 +337,7 @@ private:
         list_ = backups::List(Folder());
         if (!selected_.empty() && std::ranges::none_of(list_, [&](const auto& item) { return item.name == selected_; })) {
             selected_.clear();
+            labels_.clear();
             details_.clear();
         }
         std::error_code error;
@@ -381,6 +406,8 @@ private:
     bool savedOnly_ = true;
     bool changedOnly_ = false;
     std::vector<backups::StoredSettings> details_;
+    std::unordered_map<const backups::SettingValue*, std::string> labels_;
+    std::uint32_t labelGeneration_{};
     bool hasUndo_ = false;
     double nextList_ = 0;
     std::string pending_;
