@@ -130,6 +130,18 @@ rule("fusion.version_header")
     end)
 rule_end()
 
+if fusionframework_standalone then
+    target("fusion-backup-registration-test")
+        set_kind("binary")
+        set_default(false)
+        add_cxxflags("/utf-8", { force = true })
+        add_includedirs(path.join(fusionframework_root, "include"), path.join(fusionui_root, "src"))
+        add_files(path.join(fusionframework_root, "tests/SettingsBackupRegistration.cpp"), path.join(fusionframework_root, "src/Config.cpp"),
+            path.join(fusionframework_root, "src/ConfigStore.cpp"), path.join(fusionui_root, "src/core/SettingsBackups.cpp"))
+        add_packages("toml11", "spdlog")
+    target_end()
+end
+
 target("FusionFramework")
     add_rules("fusion.version_header")
     set_values("fusion.version_header", path.join(fusionframework_root, "include/fusionframework/Version.h"), "FUSIONFRAMEWORK_VERSION")

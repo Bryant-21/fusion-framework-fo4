@@ -177,6 +177,7 @@ private:
     static void Reread()
     {
         fusionframework::config::Reload();
+        backups::NotifyReload();
         // The HUD layers keep the saved layout in memory.
         fusionui::fo4::hud::layout::SetFile(fusionui::fo4::hud::layout::File());
     }
