@@ -115,7 +115,7 @@ inline void Load(std::string_view table, std::string_view language = {})
 }
 
 namespace detail {
-    // Nullopt while the translator is unavailable; the key's entry or `fallback` otherwise.
+    // A different DLL may load this key later without changing our cache generation.
     inline std::optional<std::string> Lookup(std::string_view key, std::string_view fallback)
     {
         auto* manager = RE::BSScaleformManager::GetSingleton();
@@ -126,7 +126,10 @@ namespace detail {
         std::wstring wideKey(static_cast<std::size_t>(std::max(wideCount, 0)), L'\0');
         ::MultiByteToWideChar(CP_UTF8, 0, key.data(), static_cast<int>(key.size()), wideKey.data(), wideCount);
         const auto& map = translator->translator.translationMap;
-        if (const auto found = map.find(RE::BSFixedStringWCS{wideKey.c_str()}); found != map.end()) {
+        if (const auto found = map.find(RE::BSFixedStringWCS{wideKey.c_str()}); found == map.end()) {
+            translator->Release();
+            return std::nullopt;
+        } else {
             const std::wstring_view value{found->second.c_str(), found->second.size()};
             const auto count = ::WideCharToMultiByte(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
             if (count > 0) {
