@@ -50,6 +50,16 @@ struct FusionWorld_Label {
     FusionWorld_LabelKind kind;
 };
 
+// A town the player has seen or a marked place they have been to.
+struct FusionWorld_Destination {
+    std::uint64_t key;  // the same in every session
+    const char* name;
+    double x, y;  // its atlas position in cells
+    FusionWorld_LabelKind kind;
+    std::uint16_t marker;  // the game's marker type
+    bool discovered;       // the player can travel there
+};
+
 struct FusionWorld_Api {
     std::uint32_t size;
     // Game thread after game data is ready. Only installed worlds appear in the returned array.
@@ -71,6 +81,14 @@ struct FusionWorld_Api {
     bool (*drawMap)(double west, double north, double cellsPerPixel, std::uint32_t width, std::uint32_t height, std::uint8_t* rgba, bool wait);
     // Game thread. The towns the player has been in sight of and the marked places they have been to. Valid until the next call.
     std::uint32_t (*labels)(const FusionWorld_Label** out);
+    // Newer still, all of the rest. Game thread. Like labels, with what it takes to travel there. Valid until the next call.
+    std::uint32_t (*destinations)(const FusionWorld_Destination** out);
+    // The map marker to hand to the game's own fast travel, and to ask its refusals about. Zero when the player has not
+    // discovered the destination, or when this game takes no markers from us. Ask again for every trip.
+    std::uint32_t (*destinationMarker)(std::uint64_t key);
+    // For the latter case: moves the player there without the game's fast travel and lets `minutes` of game time pass.
+    // Its refusals are the caller's. False when the player cannot be moved now.
+    bool (*travel)(std::uint64_t key, float minutes);
 };
 
 inline constexpr const char* kFusionWorldApi = "FusionWorld";

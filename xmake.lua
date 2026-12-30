@@ -20,8 +20,9 @@ end
 target("fusion-framework-minhook")
     set_kind("static")
     set_default(false)
-    add_files(path.join(fusionframework_minhook, "src/buffer.c"), path.join(fusionframework_minhook, "src/hook.c"),
+    add_files(path.join(fusionframework_minhook, "src/buffer.c"), path.join(fusionframework_root, "src/minhook/HookThreads.c"),
         path.join(fusionframework_minhook, "src/trampoline.c"), path.join(fusionframework_minhook, "src/hde/hde64.c"))
+    add_includedirs(path.join(fusionframework_minhook, "src"))
     add_includedirs(path.join(fusionframework_minhook, "include"), { public = true })
 target_end()
 
@@ -150,14 +151,15 @@ target("FusionFramework")
         path.join(fusionframework_root, "src/terrain/*.cpp"), path.join(fusionframework_root, "src/sky/*.cpp"),
         path.join(fusionframework_root, "src/origins/*.cpp"), path.join(fusionframework_root, "src/reputation/*.cpp"),
         path.join(fusionframework_root, "src/stash/*.cpp"), path.join(fusionframework_root, "src/powerarmor/*.cpp"),
-        path.join(fusionframework_root, "src/weather/*.cpp"), path.join(fusionframework_root, "src/lightlod/*.cpp"))
+        path.join(fusionframework_root, "src/weather/*.cpp"), path.join(fusionframework_root, "src/lightlod/*.cpp"),
+        path.join(fusionframework_root, "src/scenery/*.cpp"))
     add_files(path.join(fusionframework_root, "src/consumer/Hooks.cpp"),
         path.join(fusionframework_root, "src/consumer/Task.cpp"), path.join(fusionframework_root, "src/consumer/ActorValues.cpp"),
         path.join(fusionframework_root, "src/consumer/PapyrusCompat.cpp"))
     for _, pattern in ipairs(fusionui_game_sources) do add_files(path.join(fusionui_root, pattern)) end
     add_deps("fusion-framework-minhook")
     add_packages("toml11", "nlohmann_json", "imgui", "stb", "libdeflate")
-    add_syslinks("d3d11", "d3dcompiler", "dxgi", "user32", "psapi", "shell32", "ole32", "version", "shcore", "synchronization")
+    add_syslinks("d3d11", "d3dcompiler", "dxgi", "user32", "psapi", "shell32", "ole32", "version", "shcore", "synchronization", "advapi32")
     add_rules("utils.bin2c", { extensions = { ".toml", ".hlsl" } })
     add_files(path.join(fusionframework_root, "FusionFramework.toml"), path.join(fusionframework_root, "src/weather/*.hlsl"),
         path.join(fusionframework_root, "src/lightlod/*.hlsl"))
@@ -169,6 +171,7 @@ target("FusionFramework")
     add_installfiles(path.join(fusionframework_root, "FusionFramework.toml"), { prefixdir = "F4SE/Plugins" })
     add_installfiles(path.join(fusionframework_root, "assets/stash/Fallout4.esm.json"), { prefixdir = "F4SE/Plugins/FusionFramework/Stash" })
     add_installfiles(path.join(fusionframework_root, "assets/origins/FusionFramework.esl.json"), { prefixdir = "F4SE/Plugins/FusionFramework/Origins" })
+    add_installfiles(path.join(fusionframework_root, "assets/graphnames/*.json"), { prefixdir = "F4SE/Plugins/FusionFramework/GraphNames/Defaults" })
     for _, pack in ipairs({"fusion", "fo76", "fo4", "skyrim", "starfield", "fo3", "fnv", "map"}) do
         add_installfiles(path.join(fusionui_root, "assets/icons/" .. pack .. ".json"), path.join(fusionui_root, "assets/icons/" .. pack .. ".dds"),
             { prefixdir = "F4SE/Plugins/FusionUI/icons" })

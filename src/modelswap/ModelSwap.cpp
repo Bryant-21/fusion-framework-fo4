@@ -106,10 +106,10 @@ void RequestHandles(void* task)
 
 // A weapon or armor ref's own mesh loads outside the attachment scopes. Inventory, Pip-Boy and workbench
 // previews build their temporary ref with Load3D, which demands the base mesh, so a skin that only
-// swaps the base mesh (every fishing rod skin) needs this scope.
+// swaps the base mesh (every fishing rod skin) needs this scope. The preview gives that ref a temporary static as its
+// base when the weapon has a first-person mesh, so the base's form type cannot rule a skin out here.
 RE::NiAVObject* Load3D(RE::TESObjectREFR* ref, bool background)
 {
-    if (!HasSkinnableModel(ref)) return originalLoad3D(ref, background);
     Scope scope{InstanceSkins(*ref)};
     return originalLoad3D(ref, background);
 }
@@ -206,6 +206,14 @@ extern "C" __declspec(dllexport) const char* FusionFramework_PaintModel(std::uin
 {
     const auto found = modelsByPaint.find(paint);
     return found == modelsByPaint.end() ? nullptr : Replacement({&found->second, 1}, original);
+}
+
+// For a plugin that builds its own copy of a weapon: the item's own mesh, which loads outside the hooked scopes.
+extern "C" __declspec(dllexport) const char* FusionFramework_SkinnedModel(const RE::BGSObjectInstanceExtra* mods, const char* original)
+{
+    Active skins;
+    Add(skins, mods);
+    return Replacement({skins.models.data(), skins.count}, original);
 }
 
 void Install()

@@ -1,6 +1,7 @@
 #include "fusionframework/TextureArchive.h"
 
 #include "fusionframework/Archives.h"
+#include "fusionframework/Config.h"
 
 #include <algorithm>
 #include <array>
@@ -95,15 +96,13 @@ namespace fusionframework::archives
 		std::vector<std::string> pluginPrefixes;
 		pluginPrefixes.reserve(pluginsInLoadOrder.size());
 		for (const auto& plugin : pluginsInLoadOrder) {
-			const auto stem = std::string_view(plugin).substr(0, std::string_view(plugin).rfind('.'));
-			pluginPrefixes.push_back(Lower(stem) + " - ");
+			// The game's names are in the system code page, the archives' below in UTF-8.
+			pluginPrefixes.push_back(Lower(config::Utf8(std::filesystem::path(plugin).stem())) + " - ");
 		}
 
 		std::vector<std::pair<std::size_t, std::filesystem::path>> ranked;
 		for (const auto& archive : archivesInDataDir) {
-			// UTF-8: path::string() throws on a name the ANSI code page cannot hold.
-			const auto utf8 = archive.filename().u8string();
-			const auto name = Lower(std::string_view(reinterpret_cast<const char*>(utf8.data()), utf8.size()));
+			const auto name = Lower(config::Utf8(archive.filename()));
 			std::size_t rank = 0;
 			for (std::size_t i = 0; i < pluginPrefixes.size(); ++i) {
 				if (name.starts_with(pluginPrefixes[i])) {

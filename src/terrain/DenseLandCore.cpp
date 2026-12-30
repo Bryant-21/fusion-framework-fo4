@@ -490,6 +490,19 @@ namespace fusionframework::denseland {
         return slots;
     }
 
+    std::optional<std::array<LandVertex, kCoarseQuadVertexCount>> CoarseVertices(std::span<const LandVertex> a_mesh)
+    {
+        for (std::size_t step = 1; step <= 8; step *= 2) {
+            const std::size_t side = (kCoarseQuadVerts - 1) * step + 1;
+            if (a_mesh.size() != side * side) continue;
+            std::array<LandVertex, kCoarseQuadVertexCount> coarse{};
+            for (std::size_t i = 0; i < coarse.size(); ++i)
+                coarse[i] = a_mesh[i / kCoarseQuadVerts * step * side + i % kCoarseQuadVerts * step];
+            return coarse;
+        }
+        return std::nullopt;
+    }
+
     std::vector<LandVertex> BuildQuadrantVertices(int a_quadrant, const std::array<LandVertex, kCoarseQuadVertexCount>& a_coarse, const QuadrantInputs& a_inputs)
     {
         const auto& apron = *a_inputs.apron;

@@ -1,15 +1,21 @@
 #include "fusionframework/PrecombinedParts.h"
 
+#include "fusionframework/FileSize.h"
 #include "fusionframework/PlayerUpdate.h"
 #include "fusionframework/precombined/MeshIndex.h"
 #include "fusionframework/precombined/PreVisRuntime.h"
 
+#include "CellScenery.h"
 #include "GameIDs.h"
+#include "ModelShapes.h"
 #include "PrecombinedInternal.h"
+#include "fixes/PatchRuntime.h"
 
 #include <F4SE/Interfaces.h>
 #include <spdlog/spdlog.h>
 
+#include <chrono>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -166,33 +172,91 @@ struct Entry {
     std::vector<Edit> edits;
     // The roots the edits are for. Others: the cell came back with new buffers.
     std::vector<const void*> roots;
+    // An older version of the reference, which itself may be anywhere.
+    std::optional<internal::Baked> baked;
+    std::optional<std::vector<DrawnShape>> shapes;
+    bool open = false;
 };
 // Never destroyed: at exit the engine is already gone.
 auto& hidden = *new std::unordered_map<RE::TESFormID, Entry>;
 bool awake = false;
 float sinceDrop = 0;
 
+std::mutex bakedLock;
+// By cell: what was asked for since the last frame. Forgetting comes first.
+auto& asked = *new std::unordered_map<std::uint32_t, std::pair<bool, std::vector<internal::Baked>>>;
+std::atomic<bool> anyAsked{};
+
 Place PlaceOf(const RE::TESObjectREFR& ref)
 {
     return {ToVec(ref.data.location), RefRotation(ToVec(ref.data.angle)), ref.refScale ? static_cast<float>(ref.refScale) / 100.0F : 1.0F};
 }
 
-Aabb BoundsOf(const RE::TESObjectREFR& ref)
+Aabb BoundsOf(const RE::TESBoundObject& base)
 {
-    const auto* base = ref.GetObjectReference();
-    const auto& b = base->boundData;
+    const auto& b = base.boundData;
     return {{static_cast<float>(b.boundMin.x), static_cast<float>(b.boundMin.y), static_cast<float>(b.boundMin.z)},
         {static_cast<float>(b.boundMax.x), static_cast<float>(b.boundMax.y), static_cast<float>(b.boundMax.z)}};
 }
 
-// Holds the reference's triangles open in the cell's mask, if they are not already. False when it has none there.
-bool HoldCollision(RE::TESObjectREFR& ref, const RE::TESObjectCELL& cell, Entry& entry)
+// Where an entry's merged copy stands.
+struct Subject {
+    RE::TESObjectCELL* cell = nullptr;
+    const RE::TESBoundObject* base = nullptr;
+    Place place;
+};
+
+std::optional<Subject> SubjectOf(RE::TESFormID id, const Entry& entry)
 {
-    const auto id = ref.GetFormID();
+    Subject at;
+    if (entry.baked) {
+        at = {RE::TESForm::GetFormByID<RE::TESObjectCELL>(entry.baked->cell), RE::TESForm::GetFormByID<RE::TESBoundObject>(entry.baked->base), entry.baked->place};
+    } else if (auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id)) {
+        at = {ref->GetParentCell(), ref->GetObjectReference(), PlaceOf(*ref)};
+    }
+    return at.cell && at.base ? std::optional{at} : std::nullopt;
+}
+
+// Whether a newer version of a baked object no longer fills its old place.
+bool Gone(RE::TESFormID id, const internal::Baked& baked)
+{
+    auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
+    const auto* base = ref ? ref->GetObjectReference() : nullptr;
+    if (!base || base->GetFormID() != baked.base || ref->IsDisabled() || ref->IsDeleted()) return true;
+    const auto now = PlaceOf(*ref);
+    return !((now.origin - baked.place.origin).Length() < 1 && std::abs(now.scale - baked.place.scale) < 0.01F &&
+        (now.rotation.c0 - baked.place.rotation.c0).Length() + (now.rotation.c2 - baked.place.rotation.c2).Length() < 0.02F);
+}
+
+// The bounds of a building hold everything in it. What belongs to a smaller merged object inside stays solid.
+void SpareOthers(std::vector<std::uint32_t>& keys, const MeshIndex& index, RE::TESFormID id, const RE::TESObjectCELL& cell, const Place& place, const Aabb& bounds)
+{
+    const auto* combined = cell.extraList ? cell.extraList->GetByType<CombinedRefs>() : nullptr;
+    if (!combined || keys.empty()) return;
+    const auto around = place.Around(bounds);
+    const float size = (bounds.max - bounds.min).Length() * place.scale;
+    std::unordered_set<std::uint32_t> spared;
+    for (const auto* other : combined->loaded) {
+        const auto* base = other ? other->GetObjectReference() : nullptr;
+        if (!base || other->GetFormID() == id) continue;
+        const auto its = BoundsOf(*base);
+        const auto at = PlaceOf(*other);
+        if ((its.max - its.min).Length() * at.scale >= size || !around.Meets(at.Around(its))) continue;
+        spared.insert_range(index.Inside(at, std::span(&its, 1), kCollisionSlack));
+    }
+    std::erase_if(keys, [&](std::uint32_t key) { return spared.contains(key); });
+}
+
+// Holds the reference's triangles open in the cell's mask, if they are not already. False when it has none there.
+bool HoldCollision(RE::TESFormID id, const Subject& at, Entry& entry)
+{
+    const auto& cell = *at.cell;
     const auto merged = MergedOf(cell);
     if (merged && !entry.keys) {
-        const Aabb bounds = BoundsOf(ref);
-        entry.keys = MeshIndex(merged->mesh, merged->origin).Inside(PlaceOf(ref), std::span(&bounds, 1), kCollisionSlack);
+        const Aabb bounds = BoundsOf(*at.base);
+        const MeshIndex index(merged->mesh, merged->origin);
+        entry.keys = index.Inside(at.place, std::span(&bounds, 1), kCollisionSlack);
+        if (entry.baked) SpareOthers(*entry.keys, index, id, cell, at.place, bounds);
         spdlog::info("precombined: {:08X}: {} triangles of its cell's merged collision", id, entry.keys->size());
     }
     if (entry.keys && !entry.keys->empty()) {
@@ -211,13 +275,12 @@ bool HoldCollision(RE::TESObjectREFR& ref, const RE::TESObjectCELL& cell, Entry&
     // Looked for once a set of roots: the walk is too long for every frame.
     auto roots = Roots(cell);
     if (roots == entry.bodyRoots) return entry.body;
-    const auto place = PlaceOf(ref);
-    entry.body = SetBodyPassable(cell, place, place.Around(BoundsOf(ref)), true);
+    entry.body = SetBodyPassable(cell, at.place, at.place.Around(BoundsOf(*at.base)), true);
     entry.bodyRoots = std::move(roots);
     return entry.body;
 }
 
-void ReleaseCollision(RE::TESFormID id, Entry& entry, const RE::TESObjectCELL* cell)
+void ReleaseCollision(RE::TESFormID id, Entry& entry, const std::optional<Subject>& at)
 {
     for (auto& mask : masks) {
         if (!entry.keys || !std::ranges::contains(mask.holders, id)) continue;
@@ -227,11 +290,10 @@ void ReleaseCollision(RE::TESFormID id, Entry& entry, const RE::TESObjectCELL* c
         const WriteLock lock(*mask.world->m_worldNP.get());
         Commit(mask, *entry.keys);
     }
-    auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
-    if (entry.body && cell && ref && Roots(*cell) == entry.bodyRoots) {
-        const auto place = PlaceOf(*ref);
-        SetBodyPassable(*cell, place, place.Around(BoundsOf(*ref)), false);
-    }
+    if (entry.body && at && Roots(*at->cell) == entry.bodyRoots)
+        SetBodyPassable(*at->cell, at->place, at->place.Around(BoundsOf(*at->base)), false);
+    entry.body = false;
+    entry.bodyRoots.clear();
 }
 
 void CloseView(RE::TESFormID id, Entry& entry)
@@ -242,10 +304,9 @@ void CloseView(RE::TESFormID id, Entry& entry)
 void Unhide(RE::TESFormID id, Entry& entry)
 {
     CloseView(id, entry);
-    auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
-    const auto* cell = ref ? ref->GetParentCell() : nullptr;
-    if (cell && Roots(*cell) == entry.roots) Show(entry.edits);
-    ReleaseCollision(id, entry, cell);
+    const auto at = SubjectOf(id, entry);
+    if (at && Roots(*at->cell) == entry.roots) Show(entry.edits);
+    ReleaseCollision(id, entry, at);
 }
 
 bool OwnerLoaded(const std::string& owner)
@@ -254,24 +315,65 @@ bool OwnerLoaded(const std::string& owner)
     return data && (data->LookupLoadedModByName(owner) || data->LookupLoadedLightModByName(owner));
 }
 
+std::vector<std::byte> ModelBytes(const char* model)
+{
+    const auto path = std::string(_strnicmp(model, "meshes", 6) == 0 ? "" : "Meshes\\") + model;
+    std::vector<std::byte> bytes;
+    if (!files::Size(path.c_str())) return bytes;
+    RE::BSResourceNiBinaryStream stream(path.c_str());
+    if (!stream) return bytes;
+    std::array<std::byte, 65536> chunk;
+    while (const auto got = stream.DoRead(chunk.data(), chunk.size())) bytes.insert(bytes.end(), chunk.data(), chunk.data() + got);
+    return bytes;
+}
+
+// What the search looks for: an old version by its model's own shapes, since its bounds can hold other objects.
+std::optional<Look> LookOf(RE::TESFormID id, const Subject& at, Entry& entry)
+{
+    if (!entry.baked) return Look{BoundsOf(*at.base), {}, false, true};
+    if (!entry.shapes) {
+        const auto* model = fallout_cast<const RE::TESModel*>(at.base);
+        entry.shapes = model && model->GetModel() ? LitShapes(ModelBytes(model->GetModel())) : std::vector<DrawnShape>{};
+        if (entry.shapes->empty()) spdlog::warn("precombined: {:08X}: the model of its old copy cannot be read; the copy stays in sight", id);
+    }
+    if (entry.shapes->empty()) return {};
+    Look look{.shapes = *entry.shapes};
+    for (const auto& shape : look.shapes) {
+        look.bounds.Add(shape.bounds.min);
+        look.bounds.Add(shape.bounds.max);
+    }
+    return look;
+}
+
 // Once a frame, while anything is hidden: what its cell brings back is hidden again.
 void Upkeep()
 {
+    static std::uint32_t frame = 0;
+    ++frame;
     for (auto& [id, entry] : hidden) {
-        auto* ref = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
-        auto* cell = ref ? ref->GetParentCell() : nullptr;
-        if (!cell || !cell->IsAttached() || !ref->GetObjectReference()) {
+        // Whole load orders of old copies: each is looked at a few times a second.
+        if (entry.baked && !entry.search && (id + frame) % 16) continue;
+        const auto at = SubjectOf(id, entry);
+        if (!at || !at->cell->IsAttached()) {
             CloseView(id, entry);
             continue;
         }
-        if (cell->loadedData && cell->loadedData->combinedObjectsAttached.load_unchecked()) HoldCollision(*ref, *cell, entry);
+        auto* cell = at->cell;
+        const bool open = !entry.baked || Gone(id, *entry.baked);
+        if (open && cell->loadedData && cell->loadedData->combinedObjectsAttached.load_unchecked()) HoldCollision(id, *at, entry);
+        if (!open && entry.open) {
+            CloseView(id, entry);
+            ReleaseCollision(id, entry, at);
+        }
+        entry.open = open;
         auto roots = Roots(*cell);
         if (roots != entry.roots) {
             CloseView(id, entry);
             if (!Ready(*cell)) continue;
             entry.edits.clear();
             entry.roots = std::move(roots);
-            entry.search.emplace(*cell, PlaceOf(*ref), Look{BoundsOf(*ref), {}, false, true});
+            entry.search.reset();
+            if (auto look = LookOf(id, *at, entry)) entry.search.emplace(*cell, at->place, std::move(*look));
             continue;
         }
         if (entry.search) {
@@ -282,12 +384,63 @@ void Upkeep()
             spdlog::info("precombined: {:08X}: {} drawn copies hidden", id, entry.edits.size());
             if (entry.edits.empty()) spdlog::warn("precombined: {:08X}: its drawn copy was not found in the cell's meshes; it stays in sight", id);
         }
-        if (!entry.revealed && !entry.edits.empty()) {
-            if (const auto hole = previs::Opening::ForRemoval(PlaceOf(*ref), BoundsOf(*ref)))
+        if (open && !entry.revealed && !entry.edits.empty()) {
+            if (const auto hole = previs::Opening::ForRemoval(at->place, BoundsOf(*at->base)))
                 previs::runtime::Set(&hidden, id, &*hole, 1);
             entry.revealed = true;
         }
     }
+}
+
+// --- Moving things behind an opening -----------------------------------------------------------------------------
+
+using SeesBoxFn = std::uint32_t (*)(const void*, const Vec3*, const Vec3*, std::uint32_t, float*);
+SeesBoxFn seesBox = nullptr;
+std::atomic<std::uint32_t> movingShown{};
+
+// The camera's openings as of now, for the main thread and the game's three jobs.
+bool ThroughOpening(const Vec3& min, const Vec3& max)
+{
+    using Clock = std::chrono::steady_clock;
+    struct View {
+        RE::NiTransform camera;
+        Clock::time_point made{};
+        std::vector<previs::Cone> cones;
+    };
+    thread_local View view;
+    auto* camera = RE::Main::WorldRootCamera();
+    if (!camera) return false;
+    const auto now = Clock::now();
+    if (std::memcmp(&view.camera, &camera->world, sizeof(RE::NiTransform)) != 0 || now - view.made > std::chrono::milliseconds(50)) {
+        view.camera = camera->world;
+        view.made = now;
+        previs::runtime::GatherCones(camera, view.cones);
+    }
+    if (view.cones.empty()) return false;
+    const Vec3 centre = (min + max) * 0.5F, relative = centre - ToVec(view.camera.translate);
+    const float radius = (max - min).Length() / 2;
+    return std::ranges::any_of(view.cones, [&](const previs::Cone& c) { return c.Meets(relative, radius); }) &&
+        camera->PointInFrustum({centre.x, centre.y, centre.z}, radius);
+}
+
+// The game tests the box of everything that moves against the depth of the baked walls, also of one that is gone.
+std::uint32_t SeesBox(const void* picture, const Vec3* min, const Vec3* max, std::uint32_t flags, float* share)
+{
+    const auto seen = seesBox(picture, min, max, flags, share);
+    if (seen || !previs::runtime::active.load(std::memory_order_relaxed) || !internal::movingThings.load(std::memory_order_relaxed) ||
+        !ThroughOpening(*min, *max))
+        return seen;
+    movingShown.fetch_add(1, std::memory_order_relaxed);
+    return 1;
+}
+
+void InstallMovingThings()
+{
+    // The same on 1.10.163, 1.10.984, 1.11.221 and 1.11.240.
+    constexpr std::array<std::uint8_t, 18> expected{0x48, 0x89, 0x5C, 0x24, 0x18, 0x48, 0x89, 0x74, 0x24, 0x20, 0x57, 0x41, 0x56, 0x41, 0x57, 0x48, 0x83, 0xEC};
+    const REL::Relocation<std::uintptr_t> target{ids::SunShadowCasters::SeesBox};
+    if (fusionfixes::VerifiedRuntime("people behind openings") && fusionfixes::VerifySite("people behind openings", target.address(), expected))
+        hooks::Install({target.address(), reinterpret_cast<void*>(&SeesBox), reinterpret_cast<void**>(&seesBox)}, "people behind openings");
 }
 
 void Tick(RE::PlayerCharacter*, float delta)
@@ -313,13 +466,14 @@ bool Hide(RE::TESObjectREFR& ref, std::string_view owner)
 {
     const auto id = ref.GetFormID();
     auto* cell = ref.GetParentCell();
-    if (hidden.contains(id)) return true;
+    if (Hidden(id)) return true;
     if (!cell || !cell->IsAttached() || !ref.GetObjectReference() || !Combined(ref)) return false;
     Entry entry;
     entry.owner = owner;
-    if (!HoldCollision(ref, *cell, entry)) {
+    const Subject at{cell, ref.GetObjectReference(), PlaceOf(ref)};
+    if (!HoldCollision(id, at, entry)) {
         spdlog::info("precombined: {:08X}: no collision of its own found in its cell's; not hidden", id);
-        ReleaseCollision(id, entry, cell);
+        ReleaseCollision(id, entry, at);
         return false;
     }
     hidden.emplace(id, std::move(entry));
@@ -330,13 +484,21 @@ bool Hide(RE::TESObjectREFR& ref, std::string_view owner)
 
 void Show(RE::TESFormID ref)
 {
-    if (const auto found = hidden.find(ref); found != hidden.end()) {
-        Unhide(ref, found->second);
-        hidden.erase(found);
+    const auto found = hidden.find(ref);
+    if (found == hidden.end()) return;
+    if (found->second.baked) {
+        found->second.owner.clear();
+        return;
     }
+    Unhide(ref, found->second);
+    hidden.erase(found);
 }
 
-bool Hidden(RE::TESFormID ref) { return hidden.contains(ref); }
+bool Hidden(RE::TESFormID ref)
+{
+    const auto found = hidden.find(ref);
+    return found != hidden.end() && !found->second.baked;
+}
 
 std::optional<Merged> MergedOf(const RE::TESObjectCELL& cell)
 {
@@ -423,6 +585,68 @@ void InstallVisibility()
 {
     // Older Destructible World DLLs own these hooks. Newer ones acquire the shared service at data ready.
     if (!::GetModuleHandleW(L"B21_DestructibleWorld.dll")) FusionFramework_GetPreVisV1();
+    InstallMovingThings();
+}
+
+void Report(float delta)
+{
+    static float since = 0;
+    if ((since += delta) < 30) return;
+    const float seconds = std::exchange(since, 0.0F);
+    const auto moving = movingShown.exchange(0);
+    if (const auto stats = previs::runtime::Stats(); stats.active)
+        spdlog::info("precombined: {} openings: {} still objects added in {} us a pass, {:.0f} moving boxes shown a second",
+            previs::runtime::opened.load(), stats.added, stats.micros, static_cast<float>(moving) / seconds);
+}
+
+void SetWideInteriors(bool on) { previs::runtime::wideInteriors = on; }
+
+float OpeningCost() { return CostOfOne(previs::runtime::opened.load(), previs::runtime::micros.load()); }
+
+void HideBaked(const Baked& baked)
+{
+    const std::scoped_lock guard(bakedLock);
+    asked[baked.cell].second.push_back(baked);
+    anyAsked = true;
+}
+
+void ForgetBaked(std::uint32_t cell)
+{
+    const std::scoped_lock guard(bakedLock);
+    asked[cell] = {true, {}};
+    anyAsked = true;
+}
+
+void TakeBaked()
+{
+    if (!anyAsked.load(std::memory_order_relaxed)) return;
+    const std::scoped_lock guard(bakedLock);
+    anyAsked = false;
+    for (auto& [cell, wanted] : asked) {
+        if (wanted.first) {
+            std::erase_if(hidden, [&](auto& item) {
+                auto& [id, entry] = item;
+                if (!entry.baked || entry.baked->cell != cell) return false;
+                Unhide(id, entry);
+                if (entry.owner.empty()) return true;
+                entry = Entry{.owner = std::move(entry.owner)};
+                return false;
+            });
+        }
+        for (const auto& baked : wanted.second) {
+            // One the player's save hides already keeps its owner.
+            if (const auto [at, added] = hidden.try_emplace(baked.ref); added) at->second.baked = baked;
+        }
+        if (!wanted.second.empty()) Wake();
+    }
+    asked.clear();
+}
+
+void OpenViews(std::vector<previs::Cone>& cones)
+{
+    cones.clear();
+    if (!previs::runtime::active.load()) return;
+    if (auto* camera = RE::Main::WorldRootCamera()) previs::runtime::GatherCones(camera, cones);
 }
 
 void Wake()
@@ -433,8 +657,9 @@ void Wake()
 
 void Save(const F4SE::SerializationInterface* serial)
 {
-    if (hidden.empty() || !serial->OpenRecord(kRecord, 1)) return;
+    if (std::ranges::all_of(hidden, [](const auto& item) { return item.second.owner.empty(); }) || !serial->OpenRecord(kRecord, 1)) return;
     for (const auto& [ref, entry] : hidden) {
+        if (entry.owner.empty()) continue;
         const auto length = static_cast<std::uint16_t>(entry.owner.size());
         serial->WriteRecordData(ref);
         serial->WriteRecordData(length);
@@ -460,6 +685,7 @@ bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::u
             ++dropped;
             continue;
         }
+        // An object that left the merged scenery since is an ordinary one now. The save keeps its owner for when it is back.
         hidden[*id].owner = std::move(owner);
     }
     spdlog::info("precombined: {} hidden references in this save ({} dropped)", hidden.size(), dropped);
@@ -469,8 +695,15 @@ bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::u
 
 void Revert()
 {
-    for (auto& [id, entry] : hidden) Unhide(id, entry);
-    hidden.clear();
+    std::erase_if(hidden, [](auto& item) {
+        auto& [id, entry] = item;
+        if (entry.baked) {
+            entry.owner.clear();
+            return false;
+        }
+        Unhide(id, entry);
+        return true;
+    });
 }
 }
 }

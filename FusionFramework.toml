@@ -30,14 +30,71 @@ devAdaptiveReferenceBudget = false
 devPredictiveGeometryLoading = false
 # Group graphics resource notifications while the worker already has a wake pending. Requires restart.
 devResourceBatch = false
-# Let scenery workers prepare a second shape while the first waits for graphics buffers. Requires restart.
+# Let scenery workers ask for the graphics buffers of all shapes of a model before they wait for them. Requires restart.
 devShapeBatch = false
+# bFlightDetail: Draw far land in more detail while the camera is more than 40 m above the ground and moving. It works on the
+# game's copy of fSplitDistanceMult:TerrainManager, never on the setting, and a higher value of your own stays. Requires restart.
+bFlightDetail = true
+# With bFlightDetail, draw the better versions of far buildings up to half as far again from the air. Requires restart.
+devFlightObjects = false
 # bScaleformFirstInit: Bind the frame buffer when the first frame starts the Scaleform renderer with no render target
 # (a crash before the main menu). Requires restart.
 bScaleformFirstInit = true
 # bMenuWaitsForRenderer: Keep menus queued until the Scaleform image loader exists, so a main menu opened on the
 # first frame (intro skipped) does not crash on its DLC banners. Requires restart.
 bMenuWaitsForRenderer = true
+# bMaterialRelease: Two threads can no longer free the same material (a rare crash while models load, more likely with mods
+# that load models on their own threads). Requires restart.
+bMaterialRelease = true
+# bTextureUploadWait: The pixels of a texture stay in memory until the graphics thread has copied them. The game can stop
+# waiting too early and free them (a rare crash while textures load). Requires restart.
+bTextureUploadWait = true
+# bTextureRequests: The game can ask for 2048 textures at a time. With all of them open, the thread that loads textures could
+# wait for itself, and the loading screen never ended. Requires restart.
+bTextureRequests = true
+# bVisibilityChanges: When the game runs short of memory, it can unload a cell while it updates the list of objects to check for
+# visibility. It then waited for itself, and the picture froze for good. Requires restart.
+bVisibilityChanges = true
+# bMissingCollision: An object whose model has collision data the game cannot read (a file made for another game) loads without
+# collision. Without the fix the game crashes as you come near it. Requires restart.
+bMissingCollision = true
+# bRipePlants: Crops and wild plants that are ripe again stay ripe when you load a save. The game remembers every plant that
+# was ever picked and shows it as picked after a load. Requires restart.
+bRipePlants = false
+# bWornEffects: Companions, and settlers you dressed, get the effects of what they wear back (legendary armor, clothes with
+# SPECIAL bonuses). The game drops them when the person is far away or you change one piece in the trade menu. Requires restart.
+bWornEffects = false
+# bMissingMasters: A plugin whose master is missing is left out and named in the main menu, and all others load. Without the fix
+# the game loads no plugin at all and closes at the start. Plugins.txt stays as it is. Also, an NPC whose race is in a mod that
+# is missing or too old becomes a human instead of crashing the game. Requires restart.
+bMissingMasters = true
+# bNamelessActorValues: An actor value without a name in its plugin gets one, so mods that look actor values up by name no longer
+# crash the game at the start. The log names each one. Requires restart.
+bNamelessActorValues = true
+# bMergedScenery: Scenery whose merged files (precombines) are missing leaves a gap, and an object built from parts leaves out a part
+# without a model, instead of crashing the game. A damaged visibility (previs) file is left out instead of making scenery vanish in the
+# area around it. The log names the files. Requires restart.
+bMergedScenery = true
+# bBrokenFiles: Mod files that are missing, damaged or made for another game no longer crash the game: the model of a shell
+# casing, debris, a note or a lamp glow, a mesh with a bad name or without its skin, clothes whose bones are freed too early, a
+# cut-off material, and thunder with a lightning frequency of zero. FusionFramework.log names the file. Requires restart.
+bBrokenFiles = true
+# bPathAndPowerGuards: Three guards against crashes on data that is gone. A path request that lost its list of extra start points saves with
+# none; an NPC's way through a place without navmesh data is given up; a settlement power item whose number now belongs to another
+# record counts as gone. Saves load the same without it. Requires restart.
+bPathAndPowerGuards = true
+# bWorldCrashes: Stops six crashes and freezes of the game's world: an object whose base object a plugin lost (the log names the
+# plugin; an object that an earlier plugin placed well stays), the player thrown far outside the map (he goes back to where he was),
+# a floating object that a script moves into a room that is not loaded, a quest that stops while its objects still load, a save
+# while an object of a plugin has lost its cell (the log names it), and a
+# count of an object that could go wrong when the object is deleted. Requires restart.
+bWorldCrashes = true
+# bDrawPackets: A model marked as having bones without any, or the other way round, is corrected as it loads. Without the fix the
+# game writes over other memory each frame such a model moves and crashes sooner or later. Requires restart.
+bDrawPackets = true
+# bFaceShapeRace: The game keeps one list of face settings for all NPCs and changes it from several threads at once while a
+# save or an area loads, which can crash it. One thread at a time changes it now. Requires restart.
+bFaceShapeRace = true
 # bScaleformHeap: Menus and the HUD can use more than 128 MB of memory without crashing the game (Fallout 4 1.10.163 only;
 # later versions have this right). Requires restart.
 bScaleformHeap = true
@@ -45,6 +102,14 @@ bScaleformHeap = true
 bAutoCalcHealth = true
 # bCombatAttackLocation: Reload a stale array pointer in the combat attack-location navmesh search (a freed-memory read). Requires restart.
 bCombatAttackLocation = true
+# bPeopleCrashes: Stop five crashes with people and creatures: hair with cloth when its actor is gone before the head is
+# ready, ant swarms killed by a script, power armor on an actor whose body data lacks a limb value, aimed spells without a
+# projectile, and a ricochet whose shooter is gone. Requires restart.
+bPeopleCrashes = true
+# bAnimationSets: The game has numbers for 127 animation sets at once (kinds of people and creatures, each with its kinds of
+# weapons) and crashes at the next one. With this fix that set shares a number with another one. Changes nothing while numbers
+# are free. Requires restart.
+bAnimationSets = true
 # bInteriorCoordinateLimit: Large interiors keep objects placed past 30,000 units instead of moving them to the arrival point. Requires restart.
 bInteriorCoordinateLimit = true
 # bObjectCloth: Placed objects, furniture, held weapons and worn mod parts (backpack flairs) simulate their cloth instead of crashing or staying rigid. Requires restart.
@@ -68,6 +133,35 @@ bClosestLocAlias = false
 # bInputDeviceSwitch: The game follows the device in use. Without it, a connected controller turns off the keyboard and
 # mouse. Stands down when Addictol (its own bInputSwitch does this) or WattzIO - Input Swapper is loaded. Requires restart.
 bInputDeviceSwitch = true
+# bPadSearch: Without a controller the game looks for one every frame; this makes it look once a second. A controller that is
+# plugged in works within a second. Acts at once.
+bPadSearch = true
+# bKeyTaps: A key or mouse button pressed and released between two frames is no longer lost. Acts at once.
+bKeyTaps = false
+# bSoundDelay: The game's sound thread sleeps 5 ms instead of 33 between two looks for new sounds, so a sound starts about
+# 40 ms sooner. Acts at once.
+bSoundDelay = false
+# bSeeThroughShine: See-through things shine as their material says. The game draws them all as if polished; most seen on items
+# in the Pip-Boy and on things that fade in or out. Acts at once.
+bSeeThroughShine = false
+# bLayerOrder: See-through layers of one object less than 1.4 cm apart are drawn from back to front. The game takes them for equally deep.
+# Acts at once.
+bLayerOrder = false
+# bLineResets: Repeatable speech challenges and lines that come back after some hours do so on time. The game takes a day for 23 hours, so
+# those come an hour late, and one used after 23:00 with a reset of 24 hours never comes back. Helps saves that have such lines too. Acts at once.
+bLineResets = false
+# bJobThreadPriority: The thread that hands out half of each frame's work gets the same priority as the threads that do it. May help while other
+# programs keep the processor busy; does nothing with Addictol's bThreads, which raises it too. Acts at once.
+bJobThreadPriority = false
+# bIdleQuests: Running quests without a scene are left out of the work of each frame. The game asks every one of them. Acts at once.
+bIdleQuests = false
+# bLoadingWait: While a place or a saved game loads, the game's main thread asks without a pause whether it is done, which
+# keeps one processor core busy. This makes it sleep until the loading is done or Windows has a message for it. The log has the
+# length of every wait of 20 ms or more, with the switch on and off. Acts at once.
+bLoadingWait = false
+# bVideosFillScreen: The intro, the main menu's video and every other video fill the screen at any shape, such as 21:9. What does not
+# fit is cut off, at the top and bottom on a wide screen. The game shows the whole video with black bars. Requires restart.
+bVideosFillScreen = false
 # bGrassShapeRace: Keep a shared grass shape alive while a fast grid shift builds and removes its cells' grass, and keep
 # two threads from growing a cell's list of grass groups at once. Requires restart.
 bGrassShapeRace = true
@@ -76,7 +170,16 @@ bGrassShapeRace = true
 bCollisionMarkerOverlap = true
 # bContactSearch: Stop a rare freeze when many small loose objects touch (Fallout 4 1.11 only). On whatever this says while
 # a mod that needs it is installed, such as Destructible World. Requires restart.
-bContactSearch = false
+bContactSearch = true
+# bLooseItemCollision: Stop the most common crash of the game: two copies of a loose item, such as a cigarette carton, share
+# one collision object, and the game crashes when one unloads and the other moves. Each copy gets its own. Requires restart.
+bLooseItemCollision = true
+# bHandPoses: Weapon mods whose hand pose files were packed with the wrong size no longer crash the game when the weapon is
+# drawn; the hand with the wrong data keeps its normal pose. Requires restart.
+bHandPoses = true
+# bArchiveFolders: A folder in Data that has the Windows attribute "archive" (set by backup tools and some mod managers) no
+# longer crashes the game at the start. Requires restart.
+bArchiveFolders = true
 # bJointAngleWrap: Stop a freeze when the physics of a ragdoll or a jointed object breaks down and a joint angle becomes
 # infinite or NaN (Fallout 4 1.11 only); that angle becomes 0. Requires restart.
 bJointAngleWrap = true
@@ -93,9 +196,121 @@ bStuckLOD = true
 # longer renders black: the three heaviest layers stay and the rest is spread over them and the base. Turn off if another
 # black landscape fix is installed. Requires restart.
 bOverloadedLand = true
+# bSunShadowCasters: Experimental. Outdoors, leave out sun shadows you cannot see, which the game draws too: more frames per
+# second in cities. With Fusion Shaders, Faster Shadows or Draw Calls Reducer it only keeps the shadows behind removed walls. Acts at once.
+bSunShadowCasters = false
+# bBeamsAlwaysDrawn: Experimental. Laser beams and bullet tracers that start at the same moment are all drawn; without it one is missing
+# now and then. Acts at once.
+bBeamsAlwaysDrawn = false
+# bWorldStaysVisible: Experimental. The world no longer disappears while the free camera is inside a wall or under the ground. Acts at once.
+bWorldStaysVisible = false
+# bFewerCellStops: Experimental. Walking into an outdoor cell no longer opens a loading screen only because its visibility data has not
+# loaded yet, or because a mod came without the files of its merged scenery. Acts at once.
+bFewerCellStops = false
+# bFinerVisibility: Experimental. Outside downtown and in interiors the game hides more of what stands behind walls. Acts at once.
+bFinerVisibility = false
+# iSkipTinyObjects: Experimental. Objects smaller than this many pixels (counted on a 1920 x 1080 picture) are not drawn: 0 draws all, 16 is
+# hard to notice, 64 is the most. Works where a place has visibility data. Acts at once.
+iSkipTinyObjects = 0
+# bSkipFadedLamps: Experimental. Lamps whose fixture has faded out completely in the distance are no longer drawn. Acts at once.
+bSkipFadedLamps = false
+# bMoreReflections: Experimental. Room for 128 different reflections on metal, glass and eyes instead of 42, so none shows another
+# material's. Takes 45 MB of video memory. Requires restart.
+bMoreReflections = false
+# For testing: every 10 seconds one line in FusionFramework.log about visible objects, lamps, beams, waits and the rain map. Acts at once.
+devDrawReport = false
 # bEnglishText: Show curly quotes, dashes and accented letters in English text that was saved in an old Windows format
 # (a few lines of Fallout 4, about 470 of Fallout: London) instead of broken characters. Requires restart.
 bEnglishText = true
+# bPapyrusNoWait: Experimental. A script that only asks the game something, such as whether a quest runs or how long a list is, gets the
+# answer at once instead of one frame later. Acts at once.
+bPapyrusNoWait = false
+# bOwnThreadHooks: Fusion mods hook into the game faster while it starts, by looking only at the game's own threads instead
+# of every program's. Requires restart.
+bOwnThreadHooks = true
+# bHandleWatch: The game has 2,097,152 handles for objects and says nothing when they run out. Counts them after each load and every
+# 3 minutes, writes the count and the plugins that keep the most objects in memory to FusionFramework.log, and shows a
+# message before they run out. Also warns when a mod keeps too many references to the player (the game can count 1,023). Counts
+# neither with Addictol's bRefExtended, which changes both limits. Also writes how many plugins, archives (without texture archives) and animation sets are in
+# use, and warns once for each of these limits at 90%. Acts at once.
+bHandleWatch = true
+# iHandleWarnPercent: How much of the handles may be in use before the message (50 to 99). Acts at once.
+iHandleWarnPercent = 80
+# bInterfaceArchiveOnDisk: The game reads "Fallout4 - Interface.ba2" when it needs something from it, like its other
+# archives, instead of keeping all of it in memory (489 MB). Requires restart.
+bInterfaceArchiveOnDisk = false
+# bSaveWriteCheck: When a save does not reach the disk whole (full disk, a drive that drops out), or the game could not save its
+# scripts, it is removed, the older save stays and a message tells you. Without this the game says nothing and deletes the older
+# save. Each save takes a little longer. Requires restart.
+bSaveWriteCheck = false
+# bCutOffSaves: A save file whose end is missing is refused with the game's own message, by Continue too, instead of freezing
+# the game. Requires restart.
+bCutOffSaves = false
+# bFreezeReports: When the game freezes for more than 10 seconds, write what each of its threads was doing to
+# FusionFramework_freeze_<date>.txt, next to the F4SE logs. Send that file with a bug report. The last five are kept. Requires restart.
+bFreezeReports = false
+# bStartOrder: Stop a crash while the game starts when plugins bring many thousands of hair and face parts, as several big
+# conversions together do. Characters wait until all of these parts are ready. Requires restart.
+bStartOrder = true
+# bAttachPoints: Stop a crash at the workbench when a weapon, armor or attachment of a mod names an attach point that does not
+# exist, as when a patch is missing or out of date. Once all plugins are loaded such points are taken out, in memory only, and
+# FusionFramework.log names the record and its plugin. Requires restart.
+bAttachPoints = true
+# bRecordCheck: Experimental. Once all plugins are loaded, look through attachments for values that crash the game later: an
+# ammo list for NPCs that is not a leveled list, and values that should be a record but are not. Repairs them in memory, never
+# in the plugin, and writes the record and its plugin to FusionFramework.log. Requires restart.
+bRecordCheck = false
+# bPluginLimit: A message in the main menu when more than 254 full plugins (.esm, .esp) are active, with the
+# names of those past the limit. The game says nothing, but saves lose data and can crash. Changes no plugin. Requires restart.
+bPluginLimit = true
+# bLongArchiveLists: The game reads only the first 1,023 characters of a list in Fallout4.ini or Fallout4Custom.ini, so the last
+# archives (.ba2) of a long sResourceArchiveList2 or sResourceIndexFileList are never loaded. This reads 4,095 characters; the
+# log names a list that is still longer. Requires restart.
+bLongArchiveLists = true
+# bSilentExits: Some errors in a DLL close the game with no crash log: a text too long for its buffer, a call of a function an
+# object no longer has, abort(). This writes the DLL and the place to FusionFramework.log. The game still closes. Requires restart.
+bSilentExits = true
+# bMixedTints: Experimental. Stop a crash at the start of the game when a character's face tint is a color but its race has a
+# texture under the same number, as when two mods change the same race. Requires restart.
+bMixedTints = false
+# bPluginLists: With several hundred plugins the game starts faster: which plugins have a record is found through a table, not by
+# going through all combinations for each record. Requires restart.
+bPluginLists = false
+# bRecordParts: The game starts faster: which parts a kind of record has is looked up once, not again for each record. Requires restart.
+bRecordParts = false
+# bCellSearch: Outdoor places load faster with many plugins: the game remembers where each plugin keeps its places instead of
+# reading the plugin from its start for each one. Acts at once.
+bCellSearch = false
+# bEnableParentRace: While the game starts, two of its threads can no longer change the same list of objects that appear and vanish
+# together with another object; one could get lost until the next start. Requires restart.
+bEnableParentRace = false
+# bPercentInPluginName: A plugin with a percent sign in its file name, such as "100% Stealth.esp", can no longer crash the start.
+# Requires restart.
+bPercentInPluginName = false
+# Test feature: write to the log how long the parts of the start take and how often the game asks an object for its type. Requires restart.
+devStartTimes = false
+# bSmallPluginCache: The game keeps parts of the plugin files (.esm, .esp) in 312 MB of memory while it runs; this makes it 128 MB.
+# A line uESMPageCacheMaxPageCount of your own in Fallout4.ini or Fallout4Custom.ini wins. Requires restart.
+bSmallPluginCache = false
+# devMemoryLog: Write to FusionFramework.log every ten seconds how full the game's caches for plugins, files and meshes are.
+# For testing. Acts at once.
+devMemoryLog = false
+# bKnownQuestPlaces: Loading a save is faster: the game remembers where each quest is in each plugin instead of reading
+# through the plugin again. Requires restart.
+bKnownQuestPlaces = false
+# bQuestLinesOnce: Loading a save is faster with many quests: the game looks up whether it already has a dialogue topic in a table
+# instead of going through all of them. Acts at the next load.
+bQuestLinesOnce = false
+# bQuickLoadCleanup: Loading a save is faster with many mods: the last step looks only at objects made while playing. Acts at the
+# next load.
+bQuickLoadCleanup = false
+# bQuickPipboySort: The Pip-Boy changes its inventory pages faster when you carry very many things. Acts at once.
+bQuickPipboySort = false
+# bLongEffects: Effects with conditions, such as perks and armor bonuses, still switch on and off after 36 hours of play and more.
+# Leaves it to Addictol or MGEFConditionFix when they do this. Acts at once.
+bLongEffects = false
+# devFurnitureTiming: For testing only. Writes to the log how long people search for furniture. Requires restart.
+devFurnitureTiming = false
 
 [Physics]
 # iHavokWorkers: Threads for physics, animation and cloth: 5 or 6; 0 = the game's 4. May help where very many loose objects
@@ -107,6 +322,34 @@ iHavokWorkers = 0
 # CDX::Register) gets a separate index instead; its rows for Fallout4.esm CELLs are dropped. Every plugin's
 # "<plugin> - Exterior.cdx" loads either way. Requires restart.
 bOverflowIndex = true
+# bKeepPrevis: Experimental. A cell keeps its merged scenery and previs when a mod only saved its objects or its ground again
+# without a visible change; settlements and real changes follow the game's rule. Acts as a cell loads; for .esp mods after a restart.
+bKeepPrevis = false
+# bKeepPrevisWithScripts: With bKeepPrevis, also when the mod added or changed a script on the object. The merged object ignores
+# what that script does to it, such as hiding it.
+bKeepPrevisWithScripts = false
+# bKeepPrevisChangedObjects: With bKeepPrevis, also when a mod moved, removed, replaced or changed an object, or gave it a script. Only
+# that object leaves the merged scenery and is loaded by itself. It goes before bKeepPrevisWithScripts when both are on.
+bKeepPrevisChangedObjects = false
+# fKeepPrevisHoleTime: How long the views through removed walls of one cell may take each frame, in milliseconds. A cell with more
+# removed walls follows the game's rule.
+fKeepPrevisHoleTime = 3.0
+# bKeepPrevisNewGround: With bKeepPrevis, also when a mod changed the shape of the ground. The cell keeps its merged scenery, and its
+# previs too where the ground was only raised.
+bKeepPrevisNewGround = false
+# bKeepPrevisCellRecords: With bKeepPrevis, also when a mod's cell record comes without the merged scenery, as the Creation Kit saves it
+# after an edit. A few authors leave it out on purpose. Works for outdoor cells while the game runs; for interiors restart the game.
+bKeepPrevisCellRecords = false
+# bPeopleBehindOpenings: People and other moving things show up behind a wall that was scrapped or removed. Acts at once.
+bPeopleBehindOpenings = false
+# bRestorePrevisDates: Cells whose previs an official add-on switched off without changing their merged scenery get it back.
+bRestorePrevisDates = false
+# bMatchPrevisObjects: Single objects of add-ons and converted worlds find their place in the previs data. Acts as a cell loads.
+bMatchPrevisObjects = false
+# bLightPluginScenery: Cells added by a light plugin (ESL) find their merged scenery and previs files. Acts as a cell loads.
+bLightPluginScenery = false
+# bLargeInteriors: Interiors with more than 16,384 pieces of merged scenery show all of them. Acts as you enter one.
+bLargeInteriors = false
 # Test rotation matching, packed object tables and GPU restoration for hidden objects. Requires restart.
 bDevObjectTables = false
 
@@ -160,6 +403,14 @@ bEnabled = true
 # bEnabled: Loads into a converted world show that world's loading screens, and its screens never show anywhere else
 # (catalogs in Data/F4SE/Plugins/FusionFramework/LoadScreens/); off, every screen can show everywhere. Requires restart.
 bEnabled = true
+# One switch per game: false hides that game's loading screens and tips in every world. With all of them off, loading screens
+# are black. Fallout 76's are Tales from Appalachia's bFO76LoadingScreens. Requires restart.
+bFallout4 = true
+bNewVegas = true
+bFallout3 = true
+bSkyrim = true
+bStarfield = true
+bLondon = true
 
 [Clouds]
 # bEnabled: Converted worlds' weathers draw their clouds on their own game's cloud shapes (catalogs in

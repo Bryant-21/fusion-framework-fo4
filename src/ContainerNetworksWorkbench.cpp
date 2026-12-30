@@ -37,10 +37,12 @@ const std::unordered_set<const RE::TESForm*>& RecipeInputs()
 }
 
 // The shared container copies the player's, workshop's and network homes' whole inventories, and each AddItem
-// scans the growing list for a matching stack: quadratic, and repeated after every craft. Only inputs count.
+// scans the growing list for a matching stack: quadratic, and repeated after every craft. Only inputs count, and aid
+// items: another mod may let an open recipe take food no recipe names.
 void AddSharedItem(RE::BGSInventoryList* list, const RE::BGSInventoryItem& item)
 {
-    if (buildingShared && item.object && !item.object->Is(RE::ENUM_FORM_ID::kMISC) && !RecipeInputs().contains(item.object)) return;
+    if (buildingShared && item.object && !item.object->Is(RE::ENUM_FORM_ID::kMISC) && !item.object->Is(RE::ENUM_FORM_ID::kALCH) &&
+        !RecipeInputs().contains(item.object)) return;
     originalAddItem(list, item);
 }
 

@@ -1,5 +1,6 @@
 #include "game/HudElementMove.h"
 #include "core/HudElements.h"
+#include "fusionframework/Config.h"
 #include "fusionui/Common.h"
 #include "fusionui/FusionUI.h"
 #include "fusionui/Tasks.h"
@@ -102,7 +103,7 @@ namespace fusionui::game::hudmove {
                 auto saved = fo4::hud::layout::SavedElements(family_);
                 saved[key_] = working_;
                 if (!hl::Update(fo4::hud::layout::File(), [&](hl::cfg::Document& document) { hl::WriteExt(document, family_, saved); })) {
-                    spdlog::error("HUD element '{}': could not save {}", key_, fo4::hud::layout::File().string());
+                    spdlog::error("HUD element '{}': could not save {}", key_, fusionframework::config::Utf8(fo4::hud::layout::File()));
                     return;
                 }
                 fo4::hud::layout::SetSavedElements(family_, saved);

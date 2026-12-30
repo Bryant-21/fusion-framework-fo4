@@ -8,6 +8,7 @@
 #include "../GameIDs.h"
 #include "../fixes/OverloadedLand.h"
 #include "../fixes/PatchRuntime.h"
+#include "fusionframework/Config.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/Hooks.h"
 #include "fusionframework/LandDrawer.h"
@@ -16,7 +17,6 @@
 #include <algorithm>
 #include <atomic>
 #include <bitset>
-#include <cstring>
 #include <list>
 #include <map>
 #include <mutex>
@@ -154,7 +154,7 @@ const Btd4File* SidecarOf(const RE::TESWorldSpace* world)
     const std::lock_guard lock(g_worldLock);
     if (const auto it = g_worldSidecar.find(world); it != g_worldSidecar.end()) return it->second;
     const auto* file = world->GetFile(0);
-    const std::string_view plugin = file ? file->GetFilename() : std::string_view{};
+    const auto plugin = config::Utf8(file ? file->GetFilename() : std::string_view{});
     const std::string_view editorId = world->editorID.c_str() ? std::string_view{ world->editorID.c_str() } : std::string_view{};
     const auto match = std::ranges::find_if(g_sidecars, [&](const auto& sidecar) { return SidecarMatchesWorldspace(*sidecar, editorId, plugin); });
     const auto* sidecar = match != g_sidecars.end() ? match->get() : nullptr;
@@ -295,11 +295,13 @@ void BuildQuadrant(RE::TESObjectLAND::LoadedLandData& data, std::uint32_t quad)
     if (!cell) return;
     auto* shape = data.geom[quad].get();
     const auto* engine = shape ? static_cast<RE::BSGraphics::TriShape*>(shape->rendererData) : nullptr;
-    if (!engine || !engine->vertexBuffer || !engine->vertexBuffer->data || shape->numVertices != kCoarseQuadVertexCount ||
-        shape->numTriangles != 512 || shape->vertexDesc.desc != kLandVertexDesc ||
-        engine->vertexBuffer->dataSize < kCoarseQuadVertexCount * sizeof(LandVertex)) {
-        return WarnLimited("dense land: cell ({},{}) quadrant {} is not the game's own land mesh ({} vertices, desc {:#x}); left alone",
-            data.cellX, data.cellY, quad, shape ? shape->numVertices : 0, shape ? shape->vertexDesc.desc : 0);
+    const auto* buffer = engine ? engine->vertexBuffer : nullptr;
+    const auto coarse = buffer && buffer->data && shape->vertexDesc.desc == kLandVertexDesc ?
+                            CoarseVertices({ static_cast<const LandVertex*>(buffer->data), buffer->dataSize / sizeof(LandVertex) }) :
+                            std::nullopt;
+    if (!coarse) {
+        return WarnLimited("dense land: cell ({},{}) quadrant {} is not a land mesh it knows ({} bytes, desc {:#x}); left alone",
+            data.cellX, data.cellY, quad, buffer ? buffer->dataSize : 0, shape ? shape->vertexDesc.desc : 0);
     }
     const auto origin = file->UsesExternalMaterials() ? ZOrigin{ data.baseHeight, 0.0f, 0, true } :
                                                         LandZOrigin(*file, *cell, data.heights, data.baseHeight, kMaxAnchorResidual);
@@ -325,9 +327,7 @@ void BuildQuadrant(RE::TESObjectLAND::LoadedLandData& data, std::uint32_t quad)
             }
         }
     }
-    std::array<LandVertex, kCoarseQuadVertexCount> coarse{};
-    std::memcpy(coarse.data(), engine->vertexBuffer->data, sizeof(coarse));
-    auto vertices = BuildQuadrantVertices(static_cast<int>(quad), coarse, inputs);
+    auto vertices = BuildQuadrantVertices(static_cast<int>(quad), *coarse, inputs);
     if (drawing) {
         const auto bank = file->RawMaterialBank();
         const bool external = file->UsesExternalMaterials();
@@ -345,8 +345,8 @@ void CreateGeometry(RE::TESObjectLAND::LoadedLandData* data, std::uint32_t quad)
 {
     if (data && quad < 4) {
         // A quadrant shape outlives its buffers: the engine refills it for the next cell without resetting the counts a
-        // dense build left, and would draw 9216 triangles over 289 vertices.
-        if (auto* shape = data->geom[quad].get(); shape && shape->numVertices == kQuadVertexCount) {
+        // dense build or a terrain mod left, and would draw 9216 triangles over 289 vertices.
+        if (auto* shape = data->geom[quad].get()) {
             shape->numVertices = static_cast<std::uint16_t>(kCoarseQuadVertexCount);
             shape->numTriangles = 512;
         }
@@ -594,6 +594,7 @@ void Install()
     }
     if (!hooks::Install({ RE::ID::TESObjectLAND::CreateGeometry, &CreateGeometry, reinterpret_cast<void**>(&g_createGeometry) }, "dense land")) return;
     g_landHooked = true;
+    if (GetModuleHandleW(L"SmoothTerrainF4.dll")) spdlog::info("dense land: replaces Smooth Terrain F4SE's land in these worlds");
     for (const auto& file : g_sidecars)
         if (Drawn(file.get())) spdlog::info("dense land: {} draws worldspace {}", DrawerDraws(file.get()) ? "Fusion Shaders" : "the game's shader", file->WorldspaceEditorId());
     const std::array grass{

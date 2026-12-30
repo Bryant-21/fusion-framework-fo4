@@ -616,7 +616,8 @@ namespace bridge::clips
                         keys.push_back({ Scope::Form, form, {}, false, {} });
                     }
                 } else {
-                    keys.push_back({ entry.scope, 0, entry.plugin, false, {} });
+                    const auto* plugin = entry.scope == Scope::Plugin ? fusionframework::forms::LoadedFile(entry.plugin) : nullptr;
+                    keys.push_back({ entry.scope, 0, plugin ? NormalizePath(plugin->GetFilename()) : entry.plugin, false, {} });
                 }
                 for (auto key : keys) {
                     for (const auto& [source, firstPerson] : entry.sources) {

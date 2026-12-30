@@ -175,13 +175,14 @@ namespace fusionui::fo76 {
             if (full <= width) return {std::string(s), size};
             const float fitted = std::max(size * kMinScale, size * width / full);
             if (TextWidth(fitted, s, bold, -0.1F) <= width) return {std::string(s), fitted};
-            std::string text(s);
-            while (!text.empty() && TextWidth(fitted, text + "...", bold, -0.1F) > width) {
-                text.pop_back();
-                while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0) == 0x80) text.pop_back();
-                if (!text.empty() && static_cast<unsigned char>(text.back()) >= 0xC0) text.pop_back();
+            const auto cut = [&](std::size_t chars) { return std::string(s.substr(0, inv::Utf8Prefix(s, chars))) + "..."; };
+            std::size_t low = 0, high = inv::Utf8Length(s);
+            while (low < high) {
+                const auto middle = (low + high + 1) / 2;
+                if (TextWidth(fitted, cut(middle), bold, -0.1F) <= width) low = middle;
+                else high = middle - 1;
             }
-            return {text + "...", fitted};
+            return {cut(low), fitted};
         }
 
         void TradeRow(float listX, float top, const Item& item, bool selected, bool prices, float width = 445.9F, float cellW = kCellW,
@@ -461,7 +462,23 @@ namespace fusionui::fo76 {
             }
         }
 
-        // Item name 36 bold gold (spacing -0.4) at 36.8; the legendary description 24 #FFFFCB centred from 79.
+        // Each effect's text in the lines `width` asks for, its stars and icon (`iconRoom`) after the last.
+        std::vector<Effect> WrapEffects(std::span<const Effect> effects, float size, float width, bool bold, float spacing, float starRadius,
+                                        float starPitch, float iconRoom) {
+            std::vector<Effect> lines;
+            for (const auto& e : effects) {
+                const float marks = (e.stars > 0 ? 8.0F + StarsWidth(e.stars, starRadius, starPitch) : 0.0F) + (e.icon.empty() ? 0.0F : iconRoom);
+                const auto wrapped = Wrap(e.text, size, width - marks, bold, spacing);
+                for (std::size_t i = 0; i < wrapped.size(); ++i) {
+                    const bool last = i + 1 == wrapped.size();
+                    lines.push_back({.text = wrapped[i], .stars = last ? e.stars : 0, .icon = last ? e.icon : std::string{}, .inactive = e.inactive});
+                }
+            }
+            return lines;
+        }
+
+        // Item name 36 bold gold (spacing -0.4) at 36.8; the legendary description 24 #FFFFCB centred from 79. A recipe's
+        // description can be pages long: it ends above the workbench's unlock count (483.6).
         void TitleBlock(std::string_view name, int stars, bool unique, std::span<const Effect> effects) {
             constexpr float kTitle = 36.0F;
             const float titleW = TextWidth(kTitle, name, true, -0.4F);
@@ -470,8 +487,14 @@ namespace fusionui::fo76 {
                 const float end = Stars(stars, 960.0F + titleW / 2 + 14.0F, 38.8F + 22.0F, 22.0F, 26.0F, theme::Hud(theme::Gold), true);
                 if (unique) ShadowIcon("item.unique", (stars > 0 ? end : 960.0F + titleW / 2) + 22.0F, 38.8F + 22.0F, 28.0F, theme::Hud(theme::Gold));
             }
+            constexpr std::size_t kMaxLines = 13;
+            auto lines = WrapEffects(effects, 24.0F, 1200.0F, false, 0.0F, 14.0F, 16.0F, 28.0F);
+            if (lines.size() > kMaxLines) {
+                lines.resize(kMaxLines);
+                lines.back().text += "...";
+            }
             float y = 81.0F;
-            for (const auto& e : effects) {
+            for (const auto& e : lines) {
                 const float w = TextWidth(24.0F, e.text), sw = StarsWidth(e.stars, 14.0F, 16.0F);
                 const float starsEnd = w + (e.stars > 0 ? 8.0F + sw : 0.0F);
                 const float left = 960.0F - (starsEnd + (e.icon.empty() ? 0.0F : 28.0F)) / 2;
@@ -824,15 +847,7 @@ namespace fusionui::fo76 {
         // 22 bold #FFFFCB, centred, letter spacing 0.2.
         constexpr float kSize = 22.0F, kPitch = 28.0F;
         constexpr float kIcon = 20.0F, kIconGap = 6.0F;
-        std::vector<Effect> lines;
-        for (const auto& e : effects) {
-            const float marks = (e.stars > 0 ? 8.0F + StarsWidth(e.stars, 13.0F, 15.0F) : 0.0F) + (e.icon.empty() ? 0.0F : kIconGap + kIcon);
-            const auto wrapped = Wrap(e.text, kSize, maxWidth - marks, true, 0.2F);
-            for (std::size_t i = 0; i < wrapped.size(); ++i) {
-                const bool last = i + 1 == wrapped.size();
-                lines.push_back({.text = wrapped[i], .stars = last ? e.stars : 0, .icon = last ? e.icon : std::string{}, .inactive = e.inactive});
-            }
-        }
+        const auto lines = WrapEffects(effects, kSize, maxWidth, true, 0.2F, 13.0F, 15.0F, kIconGap + kIcon);
         const float top = bottom - static_cast<float>(lines.size()) * kPitch;
         float y = top;
         for (const auto& e : lines) {

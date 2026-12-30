@@ -1,4 +1,5 @@
 #include "fusionframework/Game.h"
+#include "fusionframework/Config.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/PluginCatalog.h"
 #include "../FrameworkToml.h"
@@ -165,7 +166,7 @@ void Install()
 {
     for (const auto& document : catalog::LoadDocuments("FusionFramework", "Origins")) {
         std::vector<std::string> errors;
-        auto origins = Parse(document.plugin, document.json, errors);
+        auto origins = Parse(config::Utf8(document.plugin), document.json, errors);
         for (const auto& error : errors) spdlog::error("origins: {}: {}", document.plugin, error);
         spdlog::info("origins: {} offers {}", document.plugin, origins.size());
         for (auto& origin : origins) loaded.push_back({document.plugin, std::move(origin)});

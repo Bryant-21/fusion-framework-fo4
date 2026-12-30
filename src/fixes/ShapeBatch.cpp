@@ -8,56 +8,50 @@
 
 #include <REL/Trampoline.h>
 #include <atomic>
+#include <chrono>
+#include <vector>
 
 namespace fusionfixes::streaming {
 namespace {
 using Buffer = RE::BSGraphics::Buffer;
-static_assert(offsetof(Buffer, pendingRequests) == 0x44);
-using TraverseFn = unsigned (*)(void*, void**);
-using ProcessFn = void (*)(void*, void*);
+using TraverseFn = unsigned (*)(RE::NiAVObject*, void**);
 using WaitFn = void (*)(Buffer*, bool);
 TraverseFn traverse{};
-ProcessFn processShape{};
 WaitFn waitBuffer{};
+bool childByChild{};
 REL::Trampoline trampoline{ "FusionFixes_ShapeBatch" };
-thread_local ShapeBatch* current{};
-std::atomic<std::uint64_t> pairs{};
+thread_local bool unpacking{};
+thread_local std::vector<Buffer*> asked;
+std::atomic<std::uint64_t> models{}, buffers{}, microseconds{};
 
-unsigned Unpack(void* root, void** capture)
-{
-    // ThreadProc keeps the source tree alive until this call returns and only then signals completion.
-    ShapeBatch batch{ *capture };
-    struct Restore {
-        ShapeBatch* previous;
-        ~Restore() { current = previous; }
-    } restore{ current };
-    current = restore.previous ? nullptr : &batch;
-    const auto result = traverse(root, capture);
-    current = nullptr;
-    batch.Finish(processShape);
-    return result;
-}
-
-void VisitShape(void* task, void* shape)
-{
-    if (!current) return processShape(task, shape);
-    current->Visit(task, shape, processShape);
-}
-
+// The builder only stores the buffers in its shape after a wait, and the worker reports the model when the last call for it
+// returns: until then nothing else sees the shapes, and the load task holds them.
 void WaitShape(Buffer* buffer, bool escalate)
 {
-    if (current && buffer && !escalate) {
-        if (current->nested) {
-            current->submitted = true;
-        } else if (current->partner &&
-                   std::atomic_ref{ buffer->pendingRequests.load_unchecked() }.load(std::memory_order_relaxed) &&
-                   current->WhilePending(processShape)) {
-            const auto count = pairs.fetch_add(1, std::memory_order_relaxed) + 1;
-            if (count == 1 || count % 4096 == 0)
-                spdlog::info("shape batching: {} pairs reached buffer waits", count);
-        }
+    if (!unpacking || escalate || !buffer) return waitBuffer(buffer, escalate);
+    asked.push_back(buffer);
+}
+
+unsigned Unpack(RE::NiAVObject* object, void** task)
+{
+    unpacking = true;
+    const auto result = traverse(object, task);
+    unpacking = false;
+    // 1 ends the worker's walk early.
+    if (childByChild && result != 1) {
+        const auto* model = object ? object->parent : nullptr;
+        if (!object || (model && !LastChild(std::span{ model->children.data(), model->children.capacity() }, object))) return result;
     }
-    waitBuffer(buffer, escalate);
+    if (asked.empty()) return result;
+    const auto start = std::chrono::steady_clock::now();
+    for (auto* buffer : asked) waitBuffer(buffer, false);
+    const auto waited = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+    const auto allBuffers = buffers.fetch_add(asked.size(), std::memory_order_relaxed) + asked.size();
+    const auto allMicroseconds = microseconds.fetch_add(waited, std::memory_order_relaxed) + waited;
+    asked.clear();
+    if (const auto count = models.fetch_add(1, std::memory_order_relaxed) + 1; count == 1 || count % 1024 == 0)
+        spdlog::info("shape batching: {} models with {} buffers waited {} ms", count, allBuffers, allMicroseconds / 1000);
+    return result;
 }
 
 bool Calls(std::uintptr_t site, std::uintptr_t target)
@@ -74,23 +68,19 @@ void InstallShapeBatch()
     using namespace fusionframework::ids::WorldStreaming;
     const auto worker = REL::Relocation<std::uintptr_t>{ UnpackerThread }.address() + (*og ? 0x16B : 0xCE);
     const auto visit = REL::Relocation<std::uintptr_t>{ TraverseGeometry }.address();
-    const auto leaf = visit + (*og ? 0x41 : 0x3E);
-    const auto process = REL::Relocation<std::uintptr_t>{ ProcessTriShape }.address();
     const auto plain = REL::Relocation<std::uintptr_t>{ BuildTriShapeData }.address() + (*og ? 0xFD2 : 0xF0D);
     const auto merged = REL::Relocation<std::uintptr_t>{ BuildMergeInstancedTriShapeData }.address() + (*og ? 0x9A2 : 0xA9F);
     const auto wait = REL::Relocation<std::uintptr_t>{ WaitBufferUntilReady }.address();
-    if (!Calls(worker, visit) || !Calls(leaf, process) ||
-        !Calls(plain, wait) || !Calls(plain + 11, wait) || !Calls(merged, wait) || !Calls(merged + 11, wait)) {
+    if (!Calls(worker, visit) || !Calls(plain, wait) || !Calls(plain + 11, wait) || !Calls(merged, wait) || !Calls(merged + 11, wait)) {
         spdlog::warn("{} unchanged: unexpected unpacker or buffer wait site", name);
         return;
     }
     traverse = reinterpret_cast<TraverseFn>(visit);
-    processShape = reinterpret_cast<ProcessFn>(process);
     waitBuffer = reinterpret_cast<WaitFn>(wait);
+    childByChild = *og;
     trampoline.create(128);
     for (const auto site : { plain, plain + 11, merged, merged + 11 })
         trampoline.write_call<5>(site, &WaitShape);
-    trampoline.write_call<5>(leaf, &VisitShape);
     trampoline.write_call<5>(worker, &Unpack);
     spdlog::info("{}: installed for combined scenery workers", name);
 }

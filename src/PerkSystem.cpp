@@ -11,7 +11,9 @@
 #include "fusionui/modern/Widgets.h"
 #include "kit/Localization.h"
 
+#include <array>
 #include <atomic>
+#include <cmath>
 #include <mutex>
 #include <string>
 #include <unordered_set>
@@ -38,7 +40,15 @@ struct Baseline {
     std::int32_t perkPoints{};
     std::vector<std::pair<RE::BGSPerk*, std::uint8_t>> perks;
     std::vector<RE::BGSPerk*> granted;
+    std::optional<Special> special;
 };
+
+// BGSQuestPerkEntry isn't in CommonLib; its slots, rank and type are the same in every runtime.
+using ApplyEntry = void(void*, RE::Actor*);
+constexpr std::size_t kEntryRank = 0x8;
+constexpr std::size_t kEntryGetType = 4;
+constexpr std::size_t kEntryApply = 11;
+constexpr std::uint32_t kQuestStageEntry = 0;
 
 std::mutex lock;
 std::vector<Entry> systems;  // appended at kGameDataReady only, then read from any thread
@@ -49,6 +59,9 @@ std::atomic<bool> owning{};
 ConditionFunction* originalHasPerk{};
 ConditionFunction* originalDialogueHasPerk{};
 PapyrusHasPerk* originalPapyrusHasPerk{};
+ApplyEntry* originalApplyQuestStage{};
+std::mutex stagesLock;
+std::unordered_set<const void*> stagesDone;
 
 RE::PlayerCharacter* Player() { return RE::PlayerCharacter::GetSingleton(); }
 
@@ -126,12 +139,48 @@ void SetAside(RE::PlayerCharacter& player)
     spdlog::info("perk system: {} Fallout 4 perks and {} perk points set aside", baseline.perks.size(), player.perkCount);
 }
 
+void ApplyQuestStage(void* entry, RE::Actor* actor)
+{
+    {
+        const std::scoped_lock guard(stagesLock);
+        if (actor == Player() && stagesDone.erase(entry)) return;
+    }
+    originalApplyQuestStage(entry, actor);
+}
+
+// The perk ran its quest stage when it was taken. Run again, a S.P.E.C.I.A.L. training perk would add another point.
+void GiveBack(RE::PlayerCharacter& player, RE::BGSPerk& perk, std::uint8_t rank)
+{
+    for (auto* entry : perk.perkEntries) {
+        // Taking a rank runs that rank's entries only.
+        if (!entry || reinterpret_cast<const std::uint8_t*>(entry)[kEntryRank] + 1 != rank) continue;
+        auto** table = *reinterpret_cast<void***>(entry);
+        if (reinterpret_cast<std::uint32_t (*)(void*)>(table[kEntryGetType])(entry) != kQuestStageEntry) continue;
+        if (!originalApplyQuestStage)
+            originalApplyQuestStage = reinterpret_cast<ApplyEntry*>(
+                REL::Relocation<std::uintptr_t>{ reinterpret_cast<std::uintptr_t>(table) }.write_vfunc(kEntryApply, &ApplyQuestStage));
+        const std::scoped_lock guard(stagesLock);
+        stagesDone.insert(entry);
+    }
+    player.AddPerk(&perk, rank);
+}
+
+void SetSpecial(RE::PlayerCharacter& player, const Special& special)
+{
+    const auto* av = RE::ActorValue::GetSingleton();
+    if (!av) return;
+    const std::array values{ av->strength, av->perception, av->endurance, av->charisma, av->intelligence, av->agility, av->luck };
+    for (std::size_t i = 0; i < values.size(); ++i)
+        if (values[i]) player.SetBaseActorValue(*values[i], special[i]);
+}
+
 void Restore(RE::PlayerCharacter& player)
 {
     for (auto* perk : baseline.granted)
         if (Owns(player, perk)) player.RemovePerk(perk);
     for (const auto& [perk, rank] : baseline.perks)
-        if (!Owns(player, perk)) player.AddPerk(perk, rank);
+        if (!Owns(player, perk)) GiveBack(player, *perk, rank);
+    if (baseline.special) SetSpecial(player, *baseline.special);
     player.perkCount = static_cast<std::int8_t>(std::clamp<std::int32_t>(player.perkCount + baseline.perkPoints, 0, 127));
     spdlog::info("perk system: {} Fallout 4 perks and {} perk points given back", baseline.perks.size(), baseline.perkPoints);
     baseline = {};
@@ -288,6 +337,12 @@ void SetGrants(const char* id, std::span<RE::BGSPerk* const> perks)
     Refresh();
 }
 
+void HoldSpecial(const Special* special)
+{
+    const std::scoped_lock guard(lock);
+    baseline.special = special ? std::optional(*special) : std::nullopt;
+}
+
 void Keep(RE::BGSPerk* perk)
 {
     const std::scoped_lock guard(lock);
@@ -309,8 +364,9 @@ void Refresh()
 
 void Revert()
 {
-    const std::scoped_lock guard(lock);
+    const std::scoped_lock guard(lock, stagesLock);
     baseline = {};
+    stagesDone.clear();
 }
 
 void Save(const F4SE::SerializationInterface* serial)
@@ -323,6 +379,7 @@ void Save(const F4SE::SerializationInterface* serial)
     for (const auto& [perk, rank] : baseline.perks) ok = ok && serial->WriteRecordData(perk->GetFormID()) && serial->WriteRecordData(rank);
     ok = ok && serial->WriteRecordData(count(baseline.granted));
     for (auto* perk : baseline.granted) ok = ok && serial->WriteRecordData(perk->GetFormID());
+    if (baseline.special) ok = ok && serial->WriteRecordData(*baseline.special);
     if (!ok) spdlog::error("perk system: co-save write failed");
 }
 
@@ -351,6 +408,9 @@ bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::u
         baseline = {};
         return true;
     }
+    // Older records end here.
+    if (Special special{}; read(special) && std::ranges::all_of(special, [](float value) { return std::isfinite(value); }))
+        baseline.special = special;
     baseline.active = true;
     return true;
 }

@@ -132,7 +132,7 @@ namespace fusionui::styles::inventory {
                 if (ImGui::IsKeyPressed(ImGuiKey_GamepadRStickUp)) scroll.offset -= 28;
             }
             scroll.offset = std::clamp(scroll.offset, 0.0F, std::max(0.0F, full - height));
-            frames::Panel(left, top, width, height, ink);
+            frames::Panel(left, top, width, height, ink, mode != CardMode::Interactive);
             kit::Canvas()->PushClipRect(At(left + 6, top + 5), At(left + width - 6, bottom - 5), true);
             float y = top + 12 - scroll.offset;
             ItemIcon(item.iconRuns, item.iconKey, left + width - 18, y + 10, 20, IconInk(item.iconTint, ink));
@@ -860,11 +860,11 @@ namespace fusionui::styles::inventory {
             const bool titled = !item.typeLine.empty();
             const float head = !titled ? 16.0F : frames::ClassicFrame() ? 34.0F : 60.0F;
             const float height = std::min(495.0F, head + WrappedHeight(16, width - 48, item.description) + 16);
-            const float body = titled ? frames::TitledPanel(x, 130, width, height, item.typeLine, ink) + 8 : (frames::Panel(x, 130, width, height, ink), 130 + head);
+            const float body = titled ? frames::TitledPanel(x, 130, width, height, item.typeLine, ink, true) + 8 : (frames::Panel(x, 130, width, height, ink, true), 130 + head);
             Wrapped(x + 24, body, 16, width - 48, item.description, ink, false, Align::Left);
         }
         if (item.mods.empty()) return ScreenHints(hints, ink);
-        frames::Panel(x, 130, width, 495, ink);
+        frames::Panel(x, 130, width, 495, ink, true);
         Text(x + width / 2, 142, 20, localization::Text("CURRENT MODS"), ink, Align::Center, true, width - 24);
         float full = 0;
         for (const auto& mod : item.mods) full += WrappedHeight(15, width - 30 - std::max(0, mod.stars) * 15, mod.text) + 10;
@@ -981,9 +981,13 @@ namespace fusionui::styles::inventory {
 
     view::RepairPress ConfirmPanel(const view::RepairModal& modal, int& selected, const view::Nav& nav, float threshold) {
         const int count = static_cast<int>(modal.options.size());
-        const auto available = [&](int i) { return modal.options[static_cast<std::size_t>(i)].enabled; };
-        selected = MoveOption(selected, nav.dy, count, available);
-        const auto* option = selected >= 0 ? &modal.options[static_cast<std::size_t>(selected)] : nullptr;
+        const auto enabled = [&](int i) { return modal.options[static_cast<std::size_t>(i)].enabled; };
+        const auto shown = [&](int i) {
+            const auto& way = modal.options[static_cast<std::size_t>(i)];
+            return way.enabled || !way.components.empty() || !way.costs.empty();
+        };
+        selected = rules::MoveRepairWay(selected, nav.dy, count, enabled, shown);
+        const auto* option = count > 0 ? &modal.options[static_cast<std::size_t>(selected)] : nullptr;
         const bool condition = modal.before >= 0;
         const float width = ModalWidth();
         constexpr float kLine = 20;
@@ -1014,10 +1018,13 @@ namespace fusionui::styles::inventory {
             const auto text = i == selected ? Fade(frames::OnHighlight(ink), choice.enabled ? 1.0F : 0.3F) : color;
             Text(row.x + 8, TextTop(y, row.height, 16, false), 16, choice.label, text, Align::Left, false, row.width - 75);
             Text(row.x + row.width - 8, TextTop(y, row.height, 15, false), 15, choice.target, text, Align::Right, false, 65);
-            if (choice.enabled && Click(row)) selected = i, press = view::RepairPress::Confirm;
+            if (shown(i) && Click(row)) {
+                selected = i;
+                if (choice.enabled) press = view::RepairPress::Confirm;
+            }
             y += 32;
         }
-        option = selected >= 0 ? &modal.options[static_cast<std::size_t>(selected)] : nullptr;
+        option = count > 0 ? &modal.options[static_cast<std::size_t>(selected)] : nullptr;
         if (condition) EquipmentCondition(Width() / 2 + 25, box.y + 51 + subtitle + 17, (width - 110) / 2, option && option->enabled ? option->after : modal.before, ink, threshold);
 
         const Rect content{box.x + 20, y, width - 40, std::max(1.0F, box.y + box.height - 12 - y)};
@@ -1056,13 +1063,13 @@ namespace fusionui::styles::inventory {
         const bool ready = count == 0 || (option && option->enabled);
         std::array<view::Hint, 4> hints{};
         std::array<view::RepairPress, 4> meaning{};
-        std::size_t shown = 0;
-        const auto add = [&](view::Hint hint, view::RepairPress what) { hints[shown] = hint, meaning[shown++] = what; };
+        std::size_t used = 0;
+        const auto add = [&](view::Hint hint, view::RepairPress what) { hints[used] = hint, meaning[used++] = what; };
         add({FUSIONUI_PAD_A, "Space", modal.confirm, ready}, view::RepairPress::Confirm);
         if (modal.alt) add({FUSIONUI_PAD_X, "R", modal.alt}, view::RepairPress::Alt);
         if (modal.alt2) add({FUSIONUI_PAD_Y, "T", modal.alt2}, view::RepairPress::Alt2);
         if (modal.cancel) add({FUSIONUI_PAD_B, "Tab", modal.cancel}, view::RepairPress::Cancel);
-        const int clicked = ScreenHints(std::span(hints.data(), shown), ink);
+        const int clicked = ScreenHints(std::span(hints.data(), used), ink);
         if (clicked >= 0) press = meaning[static_cast<std::size_t>(clicked)];
         else if (modal.cancel && nav.cancel) press = view::RepairPress::Cancel;
         else if (nav.accept || ImGui::IsKeyPressed(ImGuiKey_Space, false)) press = view::RepairPress::Confirm;

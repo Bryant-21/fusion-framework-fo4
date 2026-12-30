@@ -274,6 +274,19 @@ Hand HandOf(RE::Actor& actor, std::uint32_t index)
     return { item.object, item.instanceData };
 }
 
+// The left hand's weapon as the inventory has it worn. When one of two alike is dropped, the one that stays is
+// worn, with other instance data than the hand's.
+Hand WornLeft(RE::Actor& actor, Hand hand)
+{
+    auto* list = actor.inventoryList;
+    if (!list || HandOf(actor, kRightIndex).form == hand.form || EquippedStack(actor, hand) != kAnyStack) return hand;
+    RE::BSAutoLock<RE::BSReadWriteLock, RE::BSAutoLockReadLockPolicy> guard(list->rwLock);
+    for (const auto& item : list->data)
+        for (auto* stack = item.object == hand.form ? item.stackData.get() : nullptr; stack; stack = stack->nextStack.get())
+            if (stack->IsEquipped()) return { hand.form, InstanceOf(*stack) };
+    return hand;
+}
+
 OffhandCopy CopyAt(RE::Actor& actor, const RE::TESForm* object, std::uint32_t stackID)
 {
     auto* list = stackID != kAnyStack ? actor.inventoryList : nullptr;
@@ -324,8 +337,12 @@ bool IsOffhand(const RE::TESForm* item, const OffhandCopy& copy)
     return !copy.known || !offhandCopy.known || InRow(copy, offhandCopy.instance) || copy.mods == offhandCopy.mods;
 }
 
+constexpr std::size_t kLeftSpell = 0;  // Actor::selectedSpell, by casting source
+
 bool LeftHolds(RE::Actor& actor, const RE::TESForm* item, const OffhandCopy& copy)
 {
+    // The engine records a spell in either hand at the right hand's equip index.
+    if (item && item->Is(RE::ENUM_FORM_ID::kSPEL)) return actor.selectedSpell[kLeftSpell] == item;
     const auto left = HandOf(actor, kLeftIndex);
     return left.form == item && (!copy.known || InRow(copy, left.instance));
 }
@@ -485,7 +502,12 @@ bool Equip(RE::Actor& actor, RE::TESBoundObject* object, std::uint32_t stackID)
     // Read back, not EquipObject's return: an equip that lands in the right hand also reports success.
     const bool held = Equipped(actor, kLeftIndex).object == object;
     if (!held) RecordRightSlot(actor, false);
-    else displaced.erase(actor.GetFormID());
+    else {
+        displaced.erase(actor.GetFormID());
+        // Now, not once Maintain has seen it: a weapon picked in the Pip-Boy can be displaced before the game runs again.
+        lastLeft[actor.GetFormID()] = HandOf(actor, kLeftIndex);
+        lastRight[actor.GetFormID()] = HandOf(actor, kRightIndex);
+    }
     spdlog::info("left hand: {:08X} <- {:08X} stack {} ({}); {}", actor.GetFormID(), object->GetFormID(), stackID, held ? "ok" : "refused", Hands(actor));
     return held;
 }
@@ -509,7 +531,7 @@ void Unequip(RE::Actor& actor, bool takenOver)
     // taken-over left weapon gets the short unequip too: its worn flag is cleared first and its 3D now.
     // A shield's own equip type finds its stack, so it always takes the full unequip.
     const bool weapon = Weapon(left->item.object);
-    const Hand hand{ left->item.object, left->item.instanceData }, right = HandOf(actor, kRightIndex);
+    const Hand hand = WornLeft(actor, { left->item.object, left->item.instanceData }), right = HandOf(actor, kRightIndex);
     const bool sameForm = right.form == hand.form;
     const auto stackID = weapon && (sameForm || takenOver) ? kAnyStack : EquippedStack(actor, hand);
     // Two copies of one form are two stacks, each with its own worn flag.
@@ -542,6 +564,27 @@ bool Redirected(RE::Actor* actor, const RE::TESForm* object, bool namesLeftSlot)
     return true;
 }
 
+// The engine took the left weapon out itself (the right hand got an item whose slot conflicts, or a shield took
+// index 1): that unequip leaves the stack's worn flag behind, which makes the old left weapon the right hand's item,
+// or a worn item in no hand.
+void PutRightDisplaced(RE::Actor& actor)
+{
+    const auto id = actor.GetFormID();
+    const auto last = lastLeft.find(id);
+    const auto left = HandOf(actor, kLeftIndex), right = HandOf(actor, kRightIndex);
+    if (last == lastLeft.end() || last->second.form == left.form) return;
+    const auto was = lastRight[id];
+    if (last->second == right && was.form && was != right) {
+        EquipDefault(actor, was);
+        spdlog::info("left hand: {:08X} displaced left weapon took the right hand; {:08X} equipped there again", id, was.form->GetFormID());
+    } else if (const auto worn = WornLeft(actor, last->second); last->second != right && EquippedStack(actor, worn) != kAnyStack) {
+        ClearWornFlag(actor, worn);
+        spdlog::info("left hand: {:08X} left weapon {:08X} displaced; worn flag cleared", id, last->second.form->GetFormID());
+    }
+    if (!left.form) displaced.insert(id);
+    lastLeft.erase(id);
+}
+
 // The Pip-Boy's equip toggle on the left weapon comes here (index 1 named): the engine's full unequip removes the right
 // weapon's geometry with it.
 void UnequipItem(RE::ActorEquipManager* manager, RE::Actor* actor, const RE::EquippedItem* item, bool queue)
@@ -554,7 +597,13 @@ bool UnequipObject(RE::ActorEquipManager* manager, RE::Actor* actor, const RE::B
     const RE::BGSEquipSlot* slot, std::uint32_t stackID, bool queue, bool force, bool sounds, bool now, const RE::BGSEquipSlot* replaced)
 {
     if (object && Redirected(actor, object->object, slot == leftSlot)) return true;
-    return originalUnequip(manager, actor, object, number, slot, stackID, queue, force, sounds, now, replaced);
+    const bool done = originalUnequip(manager, actor, object, number, slot, stackID, queue, force, sounds, now, replaced);
+    // At once for the player: Maintain does not run in the Pip-Boy, whose list kept showing the weapon as worn. Not
+    // while the right hand holds the same copy: PutRightDisplaced may equip then, and this can be inside an equip.
+    if (!ownUnequip && slot == leftSlot && actor && IsPlayer(*actor))
+        if (const auto last = lastLeft.find(actor->GetFormID()); last != lastLeft.end() && last->second != HandOf(*actor, kRightIndex))
+            PutRightDisplaced(*actor);
+    return done;
 }
 
 using DetachModParentsFn = void (*)(RE::NiPointer<RE::NiAVObject>*, RE::NiNode*);
@@ -613,7 +662,7 @@ void Maintain(RE::Actor& actor)
         else if (now - *loadSettling >= 2 * kSettle) {
             drawAfterLoad = false;
             loadSettling.reset();
-            if (const auto* item = offhand.load(); item && Equipped(actor, kLeftIndex).object != item) Draw(actor, item);
+            if (const auto* item = offhand.load(); item && !LeftHolds(actor, item, {})) Draw(actor, item);
         }
     }
     const auto leftHand = HandOf(actor, kLeftIndex), rightHand = HandOf(actor, kRightIndex);
@@ -624,21 +673,7 @@ void Maintain(RE::Actor& actor)
         spdlog::info("left hand: {:08X} hands now: {}{}", id, Hands(actor), has3D ? "left 3D" : "no left 3D");
     }
 
-    // The engine took the left weapon out itself (the right hand got an item whose slot conflicts, or a shield took
-    // index 1): that unequip leaves the stack's worn flag behind, which makes the old left weapon the right hand's item,
-    // or a worn item in no hand.
-    if (const auto last = lastLeft.find(id); last != lastLeft.end() && last->second.form != left) {
-        const auto was = lastRight[id];
-        if (last->second == rightHand && was.form && was != rightHand) {
-            EquipDefault(actor, was);
-            spdlog::info("left hand: {:08X} displaced left weapon took the right hand; {:08X} equipped there again", id, was.form->GetFormID());
-        } else if (last->second != rightHand && EquippedStack(actor, last->second) != kAnyStack) {
-            ClearWornFlag(actor, last->second);
-            spdlog::info("left hand: {:08X} left weapon {:08X} displaced; worn flag cleared", id, last->second.form->GetFormID());
-        }
-        if (!left) displaced.insert(id);
-        lastLeft.erase(last);
-    }
+    PutRightDisplaced(actor);
     // Remembered while the left weapon's 3D is in place: the hands as their owner set them.
     if (Weapon(left) && has3D) {
         lastLeft[id] = leftHand;
@@ -844,7 +879,10 @@ void Designate(const RE::TESForm* item, std::uint32_t stackID)
     const bool held = LeftHolds(*player, item, copy);
     if (PressClears(IsOffhand(item, copy), held)) {
         offhand = nullptr;
-        Unequip(*player);
+        // Only its own rule takes a spell out of the hand.
+        const auto rule = std::ranges::find_if(offhandRules, [&](const OffhandRule& one) { return one.toggle && one.takes(*player, item); });
+        if (item->Is(RE::ENUM_FORM_ID::kSPEL) && rule != offhandRules.end()) rule->toggle(*player, item);
+        else Unequip(*player);
         return Report(translations::Format("Offhand cleared: {}", Name(*item)));
     }
     {
@@ -907,7 +945,8 @@ void BeforeSave()
         auto* actor = RE::TESForm::GetFormByID<RE::Actor>(id);
         // A copy both hands share (one stack of two) keeps its flag: the right hand needs it.
         if (!actor || HandOf(*actor, kLeftIndex) != hand || HandOf(*actor, kRightIndex) == hand) continue;
-        FindWornCopy worn{ hand.instance.get() };
+        const auto wornHand = WornLeft(*actor, hand);
+        FindWornCopy worn{ wornHand.instance.get() };
         TakeWorn take;
         actor->FindAndWriteStackDataForInventoryItem(static_cast<RE::TESBoundObject*>(const_cast<RE::TESForm*>(hand.form)), worn, take);
         if (take.stack) unworn.push_back({ actor, hand.form, take.stack, take.flags });
@@ -934,7 +973,7 @@ void Save(const F4SE::SerializationInterface* serial)
         std::scoped_lock guard(copyLock);
         copy = offhandCopy;
     }
-    std::vector<std::uint32_t> words{ item->GetFormID(), Equipped(*player, kLeftIndex).object == item, copy.known };
+    std::vector<std::uint32_t> words{ item->GetFormID(), LeftHolds(*player, item, {}), copy.known };
     for (const auto mod : copy.mods) words.push_back(static_cast<std::uint32_t>(mod >> 24)), words.push_back(static_cast<std::uint32_t>(mod & 0xFFFFFF));
     if (!serial->OpenRecord(kSaveTag, kSaveVersion) || !serial->WriteRecordData(words.data(), static_cast<std::uint32_t>(words.size() * sizeof(std::uint32_t))))
         spdlog::error("left hand: offhand save failed");

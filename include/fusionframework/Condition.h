@@ -112,5 +112,9 @@ struct Listeners {
 };
 // Listeners add up and run in registration order. Installs the events.
 bool AddListeners(const Listeners& listeners);
+// The player's weapon, armor or power armor piece just broke and came off. Not part of Listeners, which installed mods
+// pass at its present size. Null removes it. One at a time. Game thread.
+using BreakListener = void (*)(const EquipmentSelection& item);
+void SetBreakListener(BreakListener listener);
 
 }  // namespace fusionframework::condition

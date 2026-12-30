@@ -15,6 +15,7 @@
 namespace fusionframework::condition {
 void ForgetWornArmor();
 const Rules* CurrentRules();
+void NotifyBroke(const EquipmentSelection& item);
 std::vector<RE::TESForm*> HitDamageTypes(const RE::HitData& hit);
 float ArmorHitDamage(RE::Actor& wearer, float damage, std::span<RE::TESForm* const> damageTypes, const EquipmentSelection& armor);
 
@@ -187,6 +188,7 @@ struct NativeHit {
     RE::Actor& actor;
     std::vector<PreparedHit> prepared;
     std::optional<float> health;
+    std::optional<EquipmentSelection> broke;
 };
 thread_local NativeHit* nativeHit{};
 
@@ -232,6 +234,7 @@ void WriteNativeArmorHealth(RE::BGSInventoryItem::SetHealthFunctor* writer,
     }
     writeHealth(writer, object, stack);
     if (writer->health != originalHealth) context->health = InstanceHealth(stack.extra.get());
+    if (found != context->prepared.end() && InstanceHealth(stack.extra.get()) <= 0) context->broke = found->selected;
     writer->health = originalHealth;
 }
 
@@ -271,6 +274,7 @@ void DamageExternalLimb(RE::Actor& actor, const RE::HitData& hit, RE::BGSBodyPar
     // Native break/unequip reads ExtraHealth after the write, but its final limb
     // actor-value update uses the earlier local float. Synchronize that same AV.
     if (context.health && part.data.actorValue) actor.SetActorValue(*part.data.actorValue, *context.health * 100.0F);
+    if (context.broke) F4SE::GetTaskInterface()->AddTask([item = std::move(*context.broke)] { NotifyBroke(item); });
 }
 
 bool InstallPowerArmor()

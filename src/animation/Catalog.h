@@ -65,6 +65,14 @@ namespace bridge::catalog
         float offGain{ 0.05F };
     };
 
+    // The pose an actor linked to this furniture keeps until it wakes, and its way out of it.
+    struct Rest
+    {
+        FormKey furniture;
+        std::filesystem::path idle;
+        std::filesystem::path exit;
+    };
+
     struct Creature
     {
         FormKey race;
@@ -82,6 +90,7 @@ namespace bridge::catalog
         std::vector<ClipEntry> clips;
         // FNV/FO3 talking.kf, relative to clipRoot (empty = none). Not a clip role: an older framework rejects unknown roles.
         std::filesystem::path talk;
+        std::vector<Rest> rests;  // kept out of `clips`, where an untagged ActionIdle would pick them
         SoundSlots sounds;
         std::vector<ActorOverride> actors;
     };

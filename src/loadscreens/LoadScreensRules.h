@@ -4,12 +4,39 @@
 // Contract: docs/load-screens.md.
 #include "../music/BattleMusicRules.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fusionframework::loadscreens {
+
+inline constexpr std::array<std::string_view, 7> kFallout4Plugins{"Fallout4.esm", "DLCRobot.esm", "DLCworkshop01.esm",
+    "DLCCoast.esm", "DLCworkshop02.esm", "DLCworkshop03.esm", "DLCNukaWorld.esm"};
+inline constexpr std::array<std::string_view, 1> kNewVegasPlugins{"FNV.esm"};
+inline constexpr std::array<std::string_view, 1> kFallout3Plugins{"FO3.esm"};
+inline constexpr std::array<std::string_view, 1> kSkyrimPlugins{"Skyrim.esm"};
+inline constexpr std::array<std::string_view, 1> kStarfieldPlugins{"Starfield.esm"};
+inline constexpr std::array<std::string_view, 1> kLondonPlugins{"LondonWorldSpace.esm"};
+
+// A game whose load screens [LoadScreens] <key> = false hides everywhere. Fallout 76's are no records: Tales draws them
+// and has their switch.
+struct Game {
+    const char* key;
+    const char* name;
+    std::span<const std::string_view> plugins;
+};
+inline constexpr std::array<Game, 6> kGames{{
+    {"bFallout4", "Fallout 4", kFallout4Plugins},
+    {"bNewVegas", "Fallout: New Vegas", kNewVegasPlugins},
+    {"bFallout3", "Fallout 3", kFallout3Plugins},
+    {"bSkyrim", "Skyrim", kSkyrimPlugins},
+    {"bStarfield", "Starfield", kStarfieldPlugins},
+    {"bLondon", "Fallout: London", kLondonPlugins},
+}};
 
 struct World {
     std::vector<catalog::FormKey> worldspaces;            // empty: every location the catalog's plugin owns

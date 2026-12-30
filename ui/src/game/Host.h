@@ -75,6 +75,7 @@ namespace fusionui::game {
         void ApplyGameState();
         // Under mutex_: a modal is focused and the pause / title menu does not hide it (core::hud::ShowsOverMenus).
         bool HoldsGameState();
+        bool AllowsSaving();  // under mutex_
         Client* Find(FUSIONUI_ClientId id);
 
         std::mutex mutex_;

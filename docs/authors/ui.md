@@ -97,6 +97,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* f4se)
 
 - `modal = true` (the default) takes the input and shows the cursor. `pausesGame` stops the world as well. The sample has
   one, opened by a button on the Pip-Boy: see [hint-bars.md](hint-bars.md).
+- `allowsSaving = true` lets the game save while the window is open; without it the game refuses, as under its own menus.
 - `modal = false` is an overlay: it only draws, and the game keeps the input. Open it once at `kGameDataReady`.
 - `settings = true` is a page in Fusion Settings: see [settings.md](settings.md).
 

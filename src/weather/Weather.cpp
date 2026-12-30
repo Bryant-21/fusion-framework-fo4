@@ -485,23 +485,6 @@ void RenderMask()
     maskDrawn = KeepMask();
 }
 
-using DoQueryFn = void (*)(void*, void*, void*, void*, bool, const RE::NiPoint3*, float, void*, void*, bool, const RE::NiPoint3*, float, void*, void*);
-DoQueryFn originalDoQuery{};
-
-// With precomputed visibility the mask draws only what this query finds along the rain, and the game skips that when it is dry.
-void DoQuery(void* self, void* camera, void* ids, void* objects, bool shadows, const RE::NiPoint3* light, float shadowFar, void* shadowIds,
-             void* shadowObjects, bool rain, const RE::NiPoint3* direction, float distance, void* rainIds, void* rainObjects)
-{
-    RE::NiPoint3 own;
-    if (!rain && WantsMask()) {
-        rain = true;
-        own = FallDirection();
-        direction = &own;
-        distance = kMaskWidth / 2;
-    }
-    originalDoQuery(self, camera, ids, objects, shadows, light, shadowFar, shadowIds, shadowObjects, rain, direction, distance, rainIds, rainObjects);
-}
-
 // Eased, so a cliff's edge does not switch the haze on and off.
 float HeightOverLand(const RE::NiPoint3& eye, float dt)
 {
@@ -931,8 +914,7 @@ void Start()
     std::call_once(once, [] {
         const hooks::Hook wanted[]{{RE::ID::DrawWorld::Forward, &Forward, reinterpret_cast<void**>(&originalForward)},
                                    {RE::ID::Precipitation::RenderOcclusionMap, &RenderMask, reinterpret_cast<void**>(&originalRenderMask)},
-                                   {RE::ID::DrawWorld::DeferredLightsImpl, &Lights, reinterpret_cast<void**>(&originalLights)},
-                                   {ids::Weather::DoQuery, &DoQuery, reinterpret_cast<void**>(&originalDoQuery)}};
+                                   {RE::ID::DrawWorld::DeferredLightsImpl, &Lights, reinterpret_cast<void**>(&originalLights)}};
         if (!hooks::Install(wanted, "weather")) return;
         std::thread([] {
             try {
@@ -973,6 +955,14 @@ void Strike(std::uint32_t world, const Bolt& bolt)
     const std::scoped_lock lock(mutex);
     bolts.push_back({world, bolt});
 }
+}
+
+bool AskForRain(RE::NiPoint3& direction, float& distance)
+{
+    if (!WantsMask()) return false;
+    direction = FallDirection();
+    distance = kMaskWidth / 2;
+    return true;
 }
 
 Settings ReadSettings()

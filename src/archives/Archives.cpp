@@ -1,4 +1,5 @@
 #include "fusionframework/Archives.h"
+#include "Lz4Inflate.h"
 
 #include <algorithm>
 #include <cstring>
@@ -28,64 +29,6 @@ namespace fusionframework::archives
 		void Write(std::byte* bytes, T value) noexcept
 		{
 			std::memcpy(bytes, &value, sizeof(T));
-		}
-
-		bool ReadLength(std::span<const std::byte> src, std::size_t& ip, std::size_t& length) noexcept
-		{
-			std::uint8_t more = 255;
-			while (more == 255) {
-				if (ip >= src.size()) {
-					return false;
-				}
-				more = static_cast<std::uint8_t>(src[ip++]);
-				length += more;
-			}
-			return true;
-		}
-
-		// Decodes one LZ4 block into `dst` from `op`; a match may reach back into everything before `op` (a linked
-		// frame block's history). Returns the end of the output.
-		std::optional<std::size_t> DecodeBlock(std::span<const std::byte> src, std::span<std::byte> dst, std::size_t op) noexcept
-		{
-			std::size_t ip = 0;
-			while (ip < src.size()) {
-				const auto token = static_cast<std::uint8_t>(src[ip++]);
-				std::size_t literals = token >> 4;
-				if (literals == 15 && !ReadLength(src, ip, literals)) {
-					return std::nullopt;
-				}
-				if (literals > src.size() - ip || literals > dst.size() - op) {
-					return std::nullopt;
-				}
-				std::memcpy(dst.data() + op, src.data() + ip, literals);
-				ip += literals;
-				op += literals;
-				if (ip == src.size()) {
-					break;  // the last sequence has literals only
-				}
-				if (src.size() - ip < 2) {
-					return std::nullopt;
-				}
-				const std::size_t distance = Read<std::uint16_t>(src.data() + ip);
-				ip += 2;
-				std::size_t match = token & 0xF;
-				if (match == 15 && !ReadLength(src, ip, match)) {
-					return std::nullopt;
-				}
-				match += 4;
-				if (distance == 0 || distance > op || match > dst.size() - op) {
-					return std::nullopt;
-				}
-				if (distance >= match) {
-					std::memcpy(dst.data() + op, dst.data() + op - distance, match);  // source ends at or before op: no overlap
-					op += match;
-					continue;
-				}
-				for (std::size_t i = 0; i < match; ++i, ++op) {
-					dst[op] = dst[op - distance];  // byte by byte: a match may overlap its own output
-				}
-			}
-			return op;
 		}
 	}
 
@@ -176,7 +119,7 @@ namespace fusionframework::archives
 
 	bool Lz4DecompressBlock(std::span<const std::byte> src, std::span<std::byte> dst) noexcept
 	{
-		const auto end = DecodeBlock(src, dst, 0);
+		const auto end = Lz4DecodeBlock(src, dst, 0);
 		return end && *end == dst.size();
 	}
 
@@ -222,7 +165,7 @@ namespace fusionframework::archives
 				std::memcpy(dst.data() + op, block.data(), size);
 				op += size;
 			} else {
-				const auto end = DecodeBlock(block, dst, op);
+				const auto end = Lz4DecodeBlock(block, dst, op);
 				if (!end) {
 					return false;
 				}

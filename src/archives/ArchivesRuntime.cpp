@@ -2,6 +2,7 @@
 #include "fusionframework/Archives.h"
 #include "fusionframework/Hooks.h"
 #include "ArchiveSettings.h"
+#include "Lz4Inflate.h"
 #include "../fixes/PatchRuntime.h"
 #include "../GameIDs.h"
 
@@ -596,6 +597,17 @@ namespace fusionframework::archives
 			return true;
 		}
 
+		using Inflate_t = int (*)(InflateStream*, int);
+		Inflate_t g_inflate = nullptr;
+
+		int InflateHook(InflateStream* a_stream, int a_flush)
+		{
+			// Never destroyed: loader threads still inflate while the game shuts down.
+			static auto& lz4 = *new Lz4Inflate;
+			const auto next = [=] { return g_inflate(a_stream, a_flush); };
+			return a_stream ? lz4(*a_stream, next) : next();
+		}
+
 		std::uintptr_t Address(const REL::VariantID& a_id) { return REL::Relocation<std::uintptr_t>{ a_id }.address(); }
 	}
 
@@ -618,6 +630,7 @@ namespace fusionframework::archives
 		bool known = VerifySite("[Archives] ReaderStream::DoOpen", g_doOpenAddress, og ? std::span<const std::uint8_t>(doOpenOg) : doOpenNgAe);
 		std::vector<hooks::Hook> list{ { g_doOpenAddress, reinterpret_cast<void*>(&DoOpenHook), reinterpret_cast<void**>(&g_doOpen) } };
 
+		constexpr std::uint8_t kVersion3 = 3;
 		std::uintptr_t gate = 0;
 		if (starfield) {
 			const auto notify = Address(gid::Notify);
@@ -628,12 +641,21 @@ namespace fusionframework::archives
 			constexpr std::array<std::uint8_t, 9> readMipsOg{ 0x48, 0x8B, 0x41, 0x18, 0x48, 0x85, 0xC0, 0x74, 0x0E };
 			constexpr std::array<std::uint8_t, 9> readMipsNgAe{ 0x40, 0x53, 0x57, 0x41, 0x56, 0x48, 0x83, 0xEC, 0x20 };
 			// OG Register: `cmp dword [rsp+0x74], 1; ja reject` on the header version; the immediate becomes 3.
-			constexpr std::array<std::uint8_t, 7> versionGateOg{ 0x83, 0x7C, 0x24, 0x74, 0x01, 0x0F, 0x87 };
+			std::array<std::uint8_t, 7> versionGateOg{ 0x83, 0x7C, 0x24, 0x74, 0x01, 0x0F, 0x87 };
 			known = VerifySite("[Archives] RegisteredEvent notify", notify, og ? std::span<const std::uint8_t>(notifyOg) : notifyNgAe) && known;
 			known = VerifySite("[Archives] ReadMipsToTexture", readMips, og ? std::span<const std::uint8_t>(readMipsOg) : readMipsNgAe) && known;
 			if (og) {
 				gate = Address(gid::Register) + gid::kRegisterVersionGateOg;
+				// Plugins that read next-gen archives on OG (BackportedBA2Support) raise the immediate themselves.
+				const auto newest = reinterpret_cast<const std::uint8_t*>(gate)[4];
+				const bool raised = newest >= kVersion3;
+				if (raised) {
+					versionGateOg[4] = newest;
+				}
 				known = VerifySite("[Archives] Register version check", gate, versionGateOg) && known;
+				if (raised) {
+					gate = 0;
+				}
 			}
 			list.emplace_back(notify, reinterpret_cast<void*>(&NotifyHook), reinterpret_cast<void**>(&g_notify));
 			list.emplace_back(readMips, reinterpret_cast<void*>(&ReadMipsHook), reinterpret_cast<void**>(&g_readMips));
@@ -655,11 +677,29 @@ namespace fusionframework::archives
 			return;
 		}
 		if (gate) {
-			constexpr std::uint8_t kVersion3 = 3;
 			if (!REL::WriteSafe(gate + 4, &kVersion3, 1)) {
 				spdlog::warn("[Archives] cannot patch the archive version check; Starfield v2/v3 archives stay rejected");
 			}
 		}
 		spdlog::info("[Archives] enabled:{}{}", starfield ? " Starfield BA2 (v2/v3, LZ4)" : "", skyrim ? " Skyrim SE BSA (v105, LZ4)" : "");
+	}
+
+	void InstallLz4Frames()
+	{
+		if (::GetModuleHandleW(L"FasterArchives.dll")) {
+			spdlog::info("[Archives] Faster Archives is loaded; it reads the LZ4 archives");
+			return;
+		}
+		const auto entry = RE::ID::inflate.address();
+		constexpr std::array<std::uint8_t, 16> vanilla{ 0x89, 0x54, 0x24, 0x10, 0x48, 0x89, 0x4C, 0x24, 0x08, 0x55, 0x41, 0x54,
+			0x41, 0x55, 0x48, 0x8B };
+		// Another plugin's inflate (Addictol's) stays in place and gets everything that is not LZ4.
+		const auto owner = fusionfixes::JumpOwner(entry);
+		if (owner == "none" && !fusionfixes::VerifySite("[Archives] inflate", entry, vanilla)) {
+			return;
+		}
+		if (hooks::Install({ entry, reinterpret_cast<void*>(&InflateHook), reinterpret_cast<void**>(&g_inflate) }, "[Archives] inflate")) {
+			spdlog::info("[Archives] LZ4 archives (Faster Archives) can be read; inflate was hooked before by: {}", owner);
+		}
 	}
 }

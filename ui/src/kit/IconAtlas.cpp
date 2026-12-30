@@ -29,7 +29,7 @@ namespace fusionui {
         text << in.rdbuf();
         auto data = kit::ParseIconAtlas(text.str());
         if (!data) return false;
-        auto texture = LoadDds(device, jsonFile.parent_path() / data->texture);
+        auto texture = LoadDds(device, jsonFile.parent_path() / std::u8string(data->texture.begin(), data->texture.end()));
         if (!texture) return false;
         impl_->data = std::move(*data);
         impl_->texture = *texture;

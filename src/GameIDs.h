@@ -37,6 +37,28 @@ namespace LeftHand {
     // 0x828D0, AE 1.11.240 0x276290. Neither list may be null.
     inline constexpr REL::VariantID CompareListForUI{ 744864, 2190100 };
 }
+namespace Graph {
+    inline constexpr REL::VariantID OncePerLoad{ 960849, 2258055 };        // BShkbUtils::PerformOncePerLoadBehaviorOperations
+    inline constexpr REL::VariantID SubgraphLoaded{ 1368301, 2258198 };    // BSSubBehaviorGraphSingletonData::OnLoadFinished
+    inline constexpr REL::VariantID BehaviorActivate{ 1419303, 2260425 };  // hkbBehaviorGraph::activate(const hkbContext&)
+    inline constexpr std::size_t ContextRootBehavior = 0x08, ContextBehavior = 0x10;  // hkbContext
+    inline constexpr std::size_t CharacterBehavior = 0x80;                            // hkbCharacter::m_behaviorGraph
+    // BShkbAnimationGraph::CharacterInstance, sphkbBehaviorGraph, uiHolderID (an actor's own graph: its TESObjectREFR*)
+    inline constexpr std::size_t GraphCharacter = 0x1C8, GraphRootBehavior = 0x378, GraphHolder = 0x380;
+    // hkbBehaviorGraph::m_data, m_variableValueSet, m_internalToRootVariableIdMap
+    inline constexpr std::size_t BehaviorData = 0xC8, BehaviorValues = 0x110, BehaviorToRootVariable = 0x178;
+    // hkbBehaviorGraphData::m_variableInfos, m_characterPropertyInfos, m_eventInfos, m_variableInitialValues, m_stringData
+    inline constexpr std::size_t DataVariableInfos = 0x20, DataPropertyInfos = 0x30, DataEventInfos = 0x40, DataInitialValues = 0x60,
+                                 DataStrings = 0x68;
+    // hkbBehaviorGraphStringData
+    inline constexpr std::size_t StringsEventNames = 0x10, StringsVariableNames = 0x30, StringsPropertyNames = 0x40;
+    // hkbVariableValueSet::m_wordVariableValues, m_variantVariableValues
+    inline constexpr std::size_t ValueWords = 0x10, ValueVariants = 0x30;
+    // BSSmallArray of behaviours (BSSubBehaviorGraphSingletonData::SharedData.LoadedSubBehaviorA and OncePerLoad's first
+    // argument): capacity word, storage (inline while the capacity is negative), count.
+    inline constexpr std::size_t LoadedBehaviors = 0x108;
+    inline constexpr std::size_t SmallArrayStorage = 0x08, SmallArrayCount = 0x10;
+}
 namespace WorkshopJournal {
     // Workshop::UpdateAttachedSplines(const ContextData&, TESObjectREFR*): the wires of a moved object follow it, as
     // CancelActiveEdit calls it after putting a held object back (OG 1.10.163 0x20D930; AE 1.11.240 0x399C90, the call at
@@ -106,6 +128,13 @@ namespace ActivateChoices {
     // OG exact_match; AE: HUDQuickContainer::UpdateDisplayObject's same callee, same body.
     inline constexpr REL::VariantID RefreshQuickLootHints{ 1159721, 2221575 };
     inline constexpr REL::Offset ChoiceHintCall{ 0x126, 0xD5 };
+    // void HUDRollover::RefreshRolloverIconsFromMappings(): the same for the activate prompt; its second call is ReadyWeapon's.
+    // OG 0xAB1F30, NG 1.10.984 0x9C9570, AE 1.11.240 0xA1D120, the call at the same offset on NG and AE.
+    inline constexpr REL::VariantID RefreshRolloverHints{ 172977, 2222002 };
+    inline constexpr REL::Offset SecondHintCall{ 0xC3, 0x96 };
+    // The reference ActivateHandler and ReadyWeaponHandler act on.
+    inline constexpr REL::VariantID ViewCaster{ 1261078, 2690449, 4797738 };
+    inline constexpr REL::VariantID QActivatePickRef{ 345895, 2219544 };
     inline constexpr REL::VariantID GetAllButtonsForUserEvent{ 653484, 2249715, 4483347 };
 }
 namespace CrosshairPick {
@@ -146,10 +175,120 @@ namespace PrecombineIndex {
     inline constexpr REL::VariantID CursorGoto{ 939871, 2199354 };     // BPTree::CursorGoto
 }
 // Fusion Fixes (src/fixes); each is byte-verified before patching.
+namespace FlightDetail {
+    // BGSTerrainNode::RefreshSettings: copies the [TerrainManager] settings into the statics below, the block distances
+    // squared. It opens every BGSTerrainManager::Update. 1.10.163 0x7C7070, 1.10.984 0x788630, 1.11.221 0x7DBDA0,
+    // 1.11.240 0x7DC0B0. The static between maximum and split is the tree distance.
+    inline constexpr REL::VariantID RefreshSettings{ 18053, 2213671 };
+    inline constexpr REL::VariantID BlockLevel0Distance{ 153295, 2693307, 4800599 };
+    inline constexpr REL::VariantID BlockLevel1Distance{ 1053900, 2693308, 4800600 };
+    inline constexpr REL::VariantID BlockLevel2Distance{ 372452, 2693309, 4800601 };
+    inline constexpr REL::VariantID BlockMaximumDistance{ 1273374, 2693310, 4800602 };
+    inline constexpr REL::VariantID SplitDistance{ 1492995, 2693312, 4800604 };
+}
+namespace PrevisGuard {
+    // TESDataHandler::ConstructObject's test of a loaded reference or LAND against its cell's bake date; a newer record
+    // drops the cell's precombines and previs. (TESFile* const* const* file, TESForm* child, TESObjectCELL* cell): 1.10.163 0x11EDC0,
+    // 1.10.984 0x29CE20, 1.11.240 0x2F1370; the same first 59 bytes on all three.
+    inline constexpr REL::VariantID ClearOutOfDateData{ 230522, 2192406 };
+    // The rest in the order 1.10.163, 1.10.984, 1.11.221, 1.11.240.
+    // TESObjectCELL::Load(TESFile*), one CELL record of one plugin: 0x3AD0E0, 0x46E5E0, 0x4C2460, 0x4C2780. TESWorldSpace::LoadCell
+    // reads all of them again each time an outdoor cell loads, an interior's are read once, at startup.
+    inline constexpr REL::VariantID LoadCellRecord{ 165674, 2200163 };
+    // TESObjectCELL::ClearPreCalcedData(): 0x3BCFC0, 0x47FC30, 0x4D3AB0, 0x4D3DD0. Called by the check above, and by LoadCell when
+    // the last plugin is no master and the cell had no bake date before the load.
+    inline constexpr REL::VariantID ClearPreCalcedData{ 1444398, 2200368 };
+    // BGSCombinedCellGeometryDB::ModelDB::QueuedHandles::AddRequest(const char* path, const ArgsType&) -> error code:
+    // 0x35C540, 0x42F090, 0x482EC0, 0x4831E0
+    inline constexpr REL::VariantID RequestMergedMesh{ 838348, 2199257 };
+    // TESObjectCELL::AddReference(TESObjectREFR*, bool on top): 0x3DF920, 0x494880, 0x4E87D0, 0x4E8AF0
+    inline constexpr REL::VariantID AddReference{ 128520, 2200618 };
+}
+namespace MergedScenery {
+    // Order of the addresses: 1.10.163, 1.10.984, 1.11.221, 1.11.240. The last three hold the same code.
+    // BGSCombinedCellGeometryDB::LoadTask::CreateData() -> Data*: 0x369150, 0x436D90, 0x48ABC0, 0x48AEE0
+    inline constexpr REL::VariantID CreateCombinedData{ 1419696, 2199353 };
+    // TESObjectCELL::RegisterCombinedObjectVisibility(): 0x3B46B0, 0x476610, 0x4CA490, 0x4CA7B0
+    inline constexpr REL::VariantID RegisterCombinedVisibility{ 1274329, 2200258 };
+    // TESObjectCELL::UnregisterCombinedObjectVisibility(): 0x3B4830, 0x476770, 0x4CA5F0, 0x4CA910
+    inline constexpr REL::VariantID UnregisterCombinedVisibility{ 728859, 2200259 };
+    // BSPreCulledObjects::UpdateIDto3DMap(uint32 id, NiAVObject*), null removes: 0x2809160, 0x20503C0, 0x21A5B30, 0x21AD560
+    inline constexpr REL::VariantID UpdateIDto3DMap{ 1162647, 2317305 };
+    // MultiCellVisibilityData* (a pointer): 0x58D0AA8, 0x2E66610, 0x30DDAC0, 0x30E8B40
+    inline constexpr REL::VariantID MultiCellVisibilityData{ 787073, 2689095, 4796381 };
+    // MultiCellVisibilityData::RegisterDynamicObject(NiAVObject*): 0x27AF460, 0x2055DE0, 0x21AB550, 0x21B2F80
+    inline constexpr REL::VariantID RegisterDynamicObject{ 272586, 2317373 };
+    // MultiCellVisibilityData::UnregisterDynamicObject(NiAVObject*): 0x27AF590, 0x2055F10, 0x21AB680, 0x21B30B0
+    inline constexpr REL::VariantID UnregisterDynamicObject{ 697930, 2317374 };
+    // void (const TESObjectREFR*): has an attached reference checked for visibility each frame, unless the visibility file lists it.
+    inline constexpr REL::VariantID RegisterForVisibility{ 1423547, 2201027 };
+    // BSFadeNode's constructor.
+    inline constexpr REL::VariantID FadeNodeCtor{ 668955, 2316455 };
+    // The step of BGSStaticCollection::Build3D that adds all copies of one part: 0x2FEBA0, 0x3E9D90, 0x43DBC0, 0x43DEE0
+    inline constexpr REL::VariantID CollectionPart{ 1568735, 2197684 };
+    // BSModelDB::Demand(const char* file, handle&, const args&): 0x1C8DF60, 0x16990B0, 0x17B3E30, 0x17B4240
+    inline constexpr REL::VariantID DemandModel{ 1066398, 2275153 };
+    // 1.10.163: BSVisDB::DBTraits::Create(stream&, const char* name, const args&, CellVisibilityData smart pointer&), 0x27B6540. Later versions
+    // never call theirs (2318159); all four loaders call the database's copy of it instead, (db, stream&, name, args, entry): 0x2088FA0, 0x21DE710, 0x21E6140
+    inline constexpr REL::VariantID CreateVisibility{ 1529677, 2318178 };
+    // BSTSmartPointer<CellVisibilityData>::operator=(CellVisibilityData*): 0x27B84D0, 0x2088D00, 0x21DE470, 0x21E5EA0
+    inline constexpr REL::VariantID AssignVisibility{ 294, 2318174 };
+    // TESObjectCELL::LoadAndAttachVisibilityData(): 0x3BE5F0, 0x481440, 0x4D52C0, 0x4D55E0
+    inline constexpr REL::VariantID AttachVisibility{ 558001, 2200383 };
+    // TESObjectCELL::AttachToWorld(NiNode*): 0x3B1AF0, 0x4737A0, 0x4C7620, 0x4C7940
+    inline constexpr REL::VariantID AttachCell{ 1105920, 2200231 };
+}
 namespace StuckLod {
     // TES::GetExteriorBufferSize (iExteriorBufferSize:General), called, never hooked: 1.10.163 0xFCF00, 1.10.984 0x2822B0,
     // 1.11.221 0x2D5E80, 1.11.240 0x2D61A0. The same 7 bytes everywhere, called by SkipVisibleDistantFadeForLoadedCells.
     inline constexpr REL::VariantID ExteriorBufferSize{ 185983, 2192113 };
+}
+namespace VisibilityChanges {
+    // MultiCellVisibilityData::Update(bool): 1.10.163 0x27AF6C0, 1.10.984 0x2056040, 1.11.221 0x21AB7B0, 1.11.240 0x21B31E0.
+    // Holds the lock at +0x38 that RegisterDynamicObject and UnregisterDynamicObject (MergedScenery) take too.
+    inline constexpr REL::VariantID Update{ 1122344, 2317375 };
+}
+namespace SunShadowCasters {
+    // Builds the receiver mask that decides which objects can cast a sun (or rain) shadow the camera sees: 1.10.163
+    // 0x28AA810, 1.10.984 0x2106F20, 1.11.221 0x225C600, 1.11.240 0x2264030. Its only callers are two calls in
+    // MultiCellVisibilityData::DoQuery: 0x27AE4B0 / 0x2054DE0 / 0x21AA550 / 0x21B1F80.
+    inline constexpr REL::VariantID BuildMask{ 615165, 2319585 };
+    inline constexpr REL::VariantID DoQuery{ 903843, 2317368 };
+    // Tests a box against the depth picture, the third pointer of the mask call's visibility argument: 1.10.163 0x28B8BA0,
+    // 1.10.984 0x2111D50, 1.11.221 0x2267430, 1.11.240 0x226EE60. 0 = hidden.
+    inline constexpr REL::VariantID SeesBox{ 29920, 2319633 };
+    inline constexpr std::ptrdiff_t kSunCallOg = 0x50D;
+    inline constexpr std::ptrdiff_t kSunCallAe = 0x5C2;
+    inline constexpr std::ptrdiff_t kRainCallOg = 0x83B;
+    inline constexpr std::ptrdiff_t kRainCallAe = 0x8F7;
+}
+namespace SceneRepairs {
+    // All read on 1.10.163, 1.10.984, 1.11.221 and 1.11.240.
+    // MultiCellVisibilityData::DoQuery: what the frame draws with precomputed visibility, and what its rain mask does when
+    // asked for rain. Its caller asks BSPreCulledObjects::QEnabled again right after it.
+    inline constexpr REL::VariantID DoQuery{ 903843, 2317368 };
+    // BSPreCulledObjects, end of DrawWorld::End: empties the lists of visible objects.
+    inline constexpr REL::VariantID EndFrame{ 786766, 2317312 };
+    // BSTaskJobber::AttachTask(Task*): false when another thread holds the queue.
+    inline constexpr REL::VariantID AttachTask{ 1327994, 2269113 };
+    // BSPrecomputedVisibility::SetAccurateOcclusionThreshold(float), called by PlayerCharacter::UpdateCamera.
+    inline constexpr REL::VariantID SetFineReach{ 532593, 2317395 };
+    // Query::queryPortalVisibility; the game passes no object limits.
+    inline constexpr REL::VariantID SearchVisibility{ 92791, 2319614 };
+    // Main::OnIdle asks once for each cell the player enters whether its merged scenery and its visibility are there, and
+    // on a no opens the loading menu and empties the load queue.
+    inline constexpr REL::VariantID OnIdle{ 633524, 2228917 };
+    // 0 ready, 6 on its way, 1 missing or never asked for.
+    inline constexpr REL::VariantID CheckCombinedGeometry{ 580132, 2199266 };
+    // BSGraphics::Renderer::ProcessCommandBuffer(char**).
+    inline constexpr REL::VariantID ProcessCommandBuffer{ 673619, 2276979 };
+    // BSDFCompositeShaderEnvmapAccumulator::Init and its table of cubes.
+    inline constexpr REL::VariantID InitReflections{ 826782, 2318983 };
+    inline constexpr REL::VariantID ReflectionSlots{ 968076, 2713245 };
+    // The frame in which a list of recorded draws was last full.
+    inline constexpr REL::VariantID DrawOverflowFrame{ 1508868, 2713111 };
+    // Six counters of objects for the early depth pass, one behind the other, set to 0 at Swap.
+    inline constexpr REL::VariantID EarlyDepthCounts{ 844802, 2704458 };
 }
 namespace InteriorCell {
     // TESObjectCELL::CalcRefCenterPoint's calcMinMaxFunc lambda; docs/fixes/interior-coordinate-limit.md.
@@ -179,7 +318,6 @@ namespace WorldStreaming {
     inline constexpr REL::VariantID CombinedPostProcess{ 93205, 2199412 };
     inline constexpr REL::VariantID UnpackerThread{ 795382, 2199447 };
     inline constexpr REL::VariantID TraverseGeometry{ 1399489, 2199295 };
-    inline constexpr REL::VariantID ProcessTriShape{ 1050164, 2199414 };
     inline constexpr REL::VariantID BuildTriShapeData{ 503821, 2318210 };
     inline constexpr REL::VariantID BuildMergeInstancedTriShapeData{ 657056, 2318211 };
     inline constexpr REL::VariantID WaitBufferUntilReady{ 21070, 2276803 };
@@ -204,6 +342,24 @@ namespace WorldStreaming {
     inline constexpr REL::VariantID ResourceCreatorCtor{ 1550816, 2277414 };
     inline constexpr REL::VariantID CreateEventImport{ 432912, 2729421, 4823405 };
     inline constexpr REL::VariantID CreateBuffer{ 1579954, 2277441 };
+}
+namespace FaceShapeRace {
+    // The table of the NPCs' face bone slider strengths, TESNPC to float (OG 0x3715370, AE 1.11.240 0x2F092B0);
+    // docs/fixes/face-shape-race.md. Erase and Insert are functions of their own from 1.10.984 on (AE 0x667430 / 0x6637B0).
+    inline constexpr REL::ID Erase{ 2207675 };
+    inline constexpr REL::ID Insert{ 2207568 };
+    // TESNPC::ClearData, 1.10.163 only (0x5AEF10): it holds a copy of Erase.
+    inline constexpr REL::ID ClearData{ 988487 };
+}
+namespace ConvertedFaces {
+    // BSFaceGenManager::CheckNPCUsesPreCalcFace(TESNPC*): OG 163 0x679B20, NG 984 0x68B900, AE 221 0x6DF080, AE 240 0x6DF3A0.
+    inline constexpr REL::VariantID UsesReadyFace{ 969238, 2209308 };
+}
+namespace Mannequins {
+    // TESObjectARMA::AddToBiped(armor instance, biped, sex); only TESObjectARMO::AddToBiped calls it. OG 163 0x32EE10, NG 984 0x40B120, AE 240 0x45F270.
+    inline constexpr REL::VariantID AddToBiped{ 323600, 2198458 };
+    // GameScript::ObjectBindPolicy::ResolveNPCTemplate(handle): an NPC takes the scripts of its script template.
+    inline constexpr REL::VariantID ResolveScriptTemplate{ 215062, 2250485 };
 }
 namespace GrassRace {
     // BGSGrassManager / TES (OG 0x18FF20 / 0x1915B0 / 0xF5D60, AE 1.11.240 0x33A690 / 0x33BFE0 /
@@ -238,6 +394,15 @@ namespace LegacyForceGreet {
     inline constexpr REL::VariantID QueueActorGreetPlayer{ 1509889, 2229206 };
     // Actor::StartGreetingPlayer(info, activated): OG 163 0xD7E0E0, AE 221 0xC67B90, AE 240 0xC67F20.
     inline constexpr REL::VariantID StartGreetingPlayer{ 993108, 2229774 };
+}
+namespace TalkingObjects {
+    // TESObjectREFR::VoiceSoundFunction(sound, topic, target, output, category): OG 163 0x3EE470, NG 984 0x4A0640, AE 240 0x4F48A0.
+    inline constexpr REL::VariantID Speak{ 152447, 2200742 };
+}
+namespace PlayerNameInLines {
+    // DialogueResponse::DialogueResponse(topic, info, speaker, response, quest): OG 163 0xCA1BF0, NG 984 0xB3ACD0, AE 240 0xBAE620.
+    // Its only caller is DialogueItem's constructor.
+    inline constexpr REL::VariantID ConstructLine{ 755245, 2227131 };
 }
 namespace LegacyTerminals {
     // ViewCaster::IsActivatable(ViewCaster*, const TESObjectREFR*) -> bool: OG 163 0x9DFEC0, AE 240 0x996E30.
@@ -279,15 +444,93 @@ namespace SaveRefusal {
     // ExtraDataList::GetPowerArmorState: OG 163 0x99C90, AE 240 0x2909C0.
     inline constexpr REL::VariantID GetPowerArmorState{ 1297723, 2190605 };
 }
+namespace SafeSaves {
+    // BGSSaveLoadManager::SaveGameOnMemory(BGSSaveLoadFile*, int, uint32, bool): writes the whole save to <name>.fos.tmp.
+    // RVAs: 1.10.163 0xCED400, 1.10.984 0xB77C30, 1.11.221 0xBF91A0, 1.11.240 0xBF9530.
+    inline constexpr REL::VariantID SaveGameOnMemory{ 488418, 2228037 };
+    // BGSSaveLoadManager::CloseSaveFile(BGSSaveLoadFile*, bool): closes and frees the file; true also moves it to its final
+    // name. 0xCECD40, 0xB77680, 0xBF8BF0, 0xBF8F80.
+    inline constexpr REL::VariantID CloseSaveFile{ 571227, 2228032 };
+    // BGSSaveLoadManager::DeleteSaveFile(const char*, int, bool); F4SE replaces its entry and deletes the co-save there.
+    // 0xCECF50, 0xB77870, 0xBF8DE0, 0xBF9170.
+    inline constexpr REL::VariantID DeleteSaveFile{ 809711, 2228033 };
+    // BGSSaveLoadManager::GetFullPath(const char*, char(&)[260], bool temporary). 0xCECB70, 0xB774B0, 0xBF8A20, 0xBF8DB0.
+    inline constexpr REL::VariantID GetFullPath{ 505311, 2228030 };
+    // BGSSaveLoadManager::SetMostRecentSaveGame(const char*, int). 0xCF0060, 0xB7B2C0, 0xBFD440, 0xBFD7D0.
+    inline constexpr REL::VariantID SetMostRecentSaveGame{ 297422, 2228072 };
+    // BGSSaveLoadManager::DoLoadGame(const char*, int, uint32, bool, bool). 0xCED6F0, 0xB78080, 0xBF95F0, 0xBF9980.
+    inline constexpr REL::VariantID DoLoadGame{ 540706, 2228040 };
+    // BGSSaveLoadFileEntry::IsCorrupt(). 0xCDAD50, 0xB69100, 0xBEA410, 0xBEA7A0.
+    inline constexpr REL::VariantID IsCorrupt{ 1366239, 2227870 };
+    // NiFile::Flush(): false when the disk did not take the whole buffer. 0x1B3ED00, 0x155ED00, 0x16790F0, 0x1679410.
+    inline constexpr REL::VariantID FlushFile{ 526864, 2268568 };
+    // BGSSaveLoadFile: its name without a folder at 0, its BSFile* here.
+    inline constexpr std::ptrdiff_t kSaveStream = 0x108;
+}
 namespace RaceSwitchTints {
     // BGSCharacterTint::Entries::MakeContiguous(const Template::Groups*): OG 163 0x2A48E0, AE 221 0x3FE650, AE 240 0x3FE970.
     inline constexpr REL::VariantID MakeContiguous{ 1452043, 2196510 };
+}
+namespace MixedTints {
+    // TESNPC::InitItemImpl(): OG 163 0x5B76B0, NG 984 0x603700, AE 221 0x6570B0, AE 240 0x6573D0.
+    inline constexpr REL::VariantID InitItemImpl{ 561320, 2207446 };
+    // TESRace::GetTintingTemplateEntryByID(id): OG 163 0x604140, NG 984 0x6390C0, AE 221 0x68CA60, AE 240 0x68CD80.
+    inline constexpr REL::VariantID GetTintingTemplateEntryByID{ 420022, 2208167 };
+    // Its only call in InitItemImpl (capstone 163/984/221/240).
+    inline constexpr std::ptrdiff_t kFindCallOffsetOg = 0x7E9;
+    inline constexpr std::ptrdiff_t kFindCallOffsetAe = 0x761;
+}
+namespace MissingMasters {
+    // TESDataHandler::CompileFiles(bool): OG 163 0x116C20, NG 984 0x294110, AE 221 0x2E7D00, AE 240 0x2E8020.
+    inline constexpr REL::VariantID CompileFiles{ 57137, 2192321 };
+    // Its only two callers. Main::InitTES: 0xD379E0, 0xBAC850, 0xC32060, 0xC323F0. Main::PerformGameReset: 0xD3B800, 0xBB1350,
+    // 0xC36BA0, 0xC36F30. Offsets of the calls: OG, NG, both AE.
+    inline constexpr REL::VariantID InitTES{ 708657, 2228911 };
+    inline constexpr std::array<std::ptrdiff_t, 3> kInitTESCall{ 0x2EF, 0x2F4, 0x2F9 };
+    inline constexpr REL::VariantID PerformGameReset{ 124452, 2228946 };
+    inline constexpr std::array<std::ptrdiff_t, 3> kResetCall{ 0x5A9, 0x27D, 0x2A1 };
+    // PluginsFile::WriteOut(const BSTArray<TESFile*>&): 0x46330, 0x1F87C0, 0x24CE90, 0x24D1B0.
+    inline constexpr REL::VariantID WriteOut{ 420121, 2189106 };
+    // PluginsFile::CollectFiles(BSTArray<BSFixedString>&, bool onlySwitchedOn): 0x46610, 0x1F8D70, 0x24D440, 0x24D760. Called, not hooked.
+    inline constexpr REL::VariantID CollectFiles{ 33174, 2189108 };
+    // Actor::InitItemImpl: 0xDADAE0, 0xC14950, 0xC9A590, 0xC9A920.
+    inline constexpr REL::VariantID ActorInitItem{ 643034, 2230233 };
 }
 namespace CollisionMarkerOverlap {
     // vtable slot 0x85 (addrlib on 1.10.163 / 1.11.221 / 1.11.240): TESObjectREFR::InitHavok OG 0x402680,
     // AE 0x50A120; Actor::InitHavok OG 0xD76000, AE 0xC5F600. docs/fixes/collision-marker-overlap.md.
     inline constexpr REL::VariantID RefrInitHavok{ 1576827, 2201042 };
     inline constexpr REL::VariantID ActorInitHavok{ 1338178, 2229704 };
+}
+// Missing, damaged and foreign files, src/fixes/BrokenFiles.cpp: bytes and call targets read on 1.10.163, 1.10.984, 1.11.221 and
+// 1.11.240 (docs/fixes/broken-files.md has the addresses).
+namespace BrokenFiles {
+    // NiObject::Clone(NiCloningProcess&).
+    inline constexpr REL::VariantID CloneWithProcess{ 418201, 2269855 };
+    // The functions that ask for a model and copy the answer unseen, with those two calls.
+    struct ModelCalls {
+        std::ptrdiff_t demand;
+        std::ptrdiff_t clone;
+    };
+    // BSTempEffectDebris's constructor: shell casings and the debris of destroyed objects.
+    inline constexpr REL::VariantID TempEffectDebris{ 1075623, 2212059 };
+    inline constexpr ModelCalls kDebrisOg{ 0x70, 0x11B }, kDebrisAe{ 0x71, 0x128 };
+    // TESObjectREFR::AddAddonNodes, the light of an add-on node.
+    inline constexpr REL::VariantID AddAddonNodes{ 1019425, 2200840 };
+    inline constexpr ModelCalls kAddonLightOg{ 0x240, 0x249 }, kAddonLightAe{ 0x246, 0x24F };
+    // BookMenu::LoadBook.
+    inline constexpr REL::VariantID LoadBook{ 690599, 2248517 };
+    inline constexpr ModelCalls kBookOg{ 0x73, 0x7C }, kBookAe{ 0x6F, 0x78 };
+    // NiStream::LoadFixedString(BSFixedString&).
+    inline constexpr REL::VariantID LoadFixedString{ 1374106, 2270583 };
+    // BSMaterialDB::DBTraits::Create's one call of BSShaderData::LoadBinary, and DBTraits::Destroy(BSShaderData*&).
+    inline constexpr std::ptrdiff_t kLoadBinaryCallOg = 0x1C8, kLoadBinaryCallAe = 0x1C0;
+    inline constexpr REL::VariantID DestroyMaterial{ 1169751, 2274955 };
+    // BSMaterialDB::Demand that answers with the database entry; every other way to a material goes through it.
+    inline constexpr REL::VariantID DemandMaterialEntry{ 676316, 2274962 };
+    // Sky::UpdateSound: the random number divided by thunder sounds * lightning frequency.
+    inline constexpr REL::VariantID UpdateSkySound{ 361549, 2208852 };
+    inline constexpr std::ptrdiff_t kThunderChanceOg = 0x403, kThunderChanceAe = 0x365;
 }
 // redb al/decomp + original bytes on 1.10.163 /
 // 1.11.221 / 1.11.240, each byte-gated before patching (docs/fixes/streamer-stability.md and the papyrus/scaleform docs).
@@ -297,6 +540,32 @@ namespace StreamerSlots {
     // Original RunControl lookup: redb/capstone 163 / 221 / 240; AE has an inlined FindSlot.
     inline constexpr std::ptrdiff_t kLookupOgOffset = 0x148;
     inline constexpr std::ptrdiff_t kLookupAeOffset = 0x4F6;
+}
+namespace StreamerCache {
+    // The BSSystemFileStreamer::Streamer itself (OG 163 0x5BE7DE0, NG 984 0x3171250, AE 240 0x3422150), same layout on all.
+    inline constexpr REL::VariantID Streamer{ 1031271, 2703288 };
+    inline constexpr std::ptrdiff_t kServed = 0x1A8;
+    inline constexpr std::ptrdiff_t kMissed = 0x1B0;
+    inline constexpr std::ptrdiff_t kEntries = 0x1F0;
+    inline constexpr std::ptrdiff_t kNextNew = 0x200;
+    inline constexpr std::ptrdiff_t kEnd = 0x208;
+    inline constexpr std::size_t kEntrySize = 0x60;
+}
+namespace MeshMemory {
+    // BSD3DResourceCreator's BufferAllocator*, and its eight D3DBufferHeaps: same offsets on 163 / 984 / 221 / 240.
+    inline constexpr std::ptrdiff_t kAllocator = 0x99120;
+    inline constexpr std::size_t kPieceSize = 0x130;
+    inline constexpr std::ptrdiff_t kUsed = 0x12C;
+}
+namespace PluginPages {
+    // The value of uESMPageCacheMaxPageCount:General; the setting's name pointer follows at +8. Only Main::StartUp and
+    // Main::PerformGameReset read it. OG 163 0x378E9C0, NG 984 0x2CC0F90, AE 221 0x2F27570, AE 240 0x2F32560.
+    inline constexpr REL::VariantID MaxPageCount{ 189229, 189229 };
+    // The TESPageCache in use, null between two of them. OG 163 0x58D3360, NG 984 0x2E68E40, AE 221 0x30E0300, AE 240 0x30EB380.
+    inline constexpr REL::VariantID Current{ 245093, 2689140, 4796427 };
+    // BSFile::PageCache, 0xD0 bytes on all four.
+    inline constexpr std::ptrdiff_t kPageCount = 0x70;
+    inline constexpr std::ptrdiff_t kReadStates = 0xC8;
 }
 namespace StreamerColdList {
     // OG GetEntry (RE::ID::BSSystemFileStreamer::GetEntry) is inlined into AE RunControl.
@@ -355,6 +624,34 @@ namespace ScaleformHeap {
     inline constexpr REL::ID SegmentAllocOg{ 517428 };
     inline constexpr std::ptrdiff_t kNotFoundTestOffsetOg = 0x2E1;
 }
+namespace RipePlants {
+    // OG 163 / NG 984 / AE 221 / AE 240 for every address here, read from the four executables.
+    // TESProduceForm::SetHarvested(TESObjectREFR*, bool): 0x162870 / 0x2c8780 / 0x31cb50 / 0x31ce70.
+    inline constexpr REL::VariantID SetHarvested{ 1177, 2193332 };
+    // TESObjectCELL::HandleExpiredReferences: 0x3bbb30 / 0x47e3d0 / 0x4d2250 / 0x4d2570. Fusion World hooks its entry.
+    inline constexpr REL::VariantID HandleExpiredReferences{ 1080467, 2200352 };
+    // TESForm::SetEmpty(bool): 0x1540d0 / 0x2be710 / 0x312b20 / 0x312e40.
+    inline constexpr REL::VariantID SetEmpty{ 548496, 2193130 };
+    // The one `call rel32` to SetEmpty in each of the two; the first is at the same offset on all four.
+    inline constexpr std::ptrdiff_t kScriptCallOffset = 0x44;
+    inline constexpr std::ptrdiff_t kResetCallOffsetOg = 0x5E9, kResetCallOffsetNg = 0x64B, kResetCallOffsetAe = 0x644;
+}
+namespace WornEffects {
+    // OG 163 / NG 984 / AE 221 / AE 240 for every address here, read from the four executables.
+    // Actor::CastPermanentMagic(bool, bool): 0xe12980 / 0xc59f90 / 0xcdfbd0 / 0xcdff60.
+    inline constexpr REL::VariantID CastPermanentMagic{ 64341, 2231287 };
+    // Actor::DispelPermanentMagic(bool, bool, bool, bool worn, bool now): 0xe12c50 / 0xc5a280 / 0xcdfec0 / 0xce0250.
+    inline constexpr REL::VariantID DispelPermanentMagic{ 821197, 2231288 };
+    // ContainerMenu::ToggleItemEquipped: 0x1265f40 / 0xfb9500 / 0x103f1d0 / 0x103f560, and its one call to
+    // DispelPermanentMagic, at the same offset on all four.
+    inline constexpr REL::VariantID ToggleItemEquipped{ 1085355, 2248618 };
+    inline constexpr std::ptrdiff_t kDispelCallOffset = 0x16B;
+    // bool Actor::CanCastWornEnchantment(EnchantmentItem*): 0xe12560 / 0xc59900 / 0xcdf540 / 0xcdf8d0.
+    inline constexpr REL::VariantID CanCastWornEnchantment{ 1169679, 2231283 };
+    // void MagicCaster::CastWornEnchantment(MagicItem*, TESBoundObject* item, bool loadCast):
+    // 0xc63450 / 0xb0eb10 / 0xb82530 / 0xb824b0.
+    inline constexpr REL::VariantID CastWornEnchantment{ 670784, 2226291 };
+}
 namespace SpellPreload {
     // MagicItem::Preload: OG 163 0x78140, NG 984 0x217610, AE 221 0x26b920, AE 240 0x26bc40.
     inline constexpr REL::VariantID MagicItemPreload{ 68426, 2189833 };
@@ -370,6 +667,16 @@ namespace SpellPreload {
     inline constexpr std::ptrdiff_t kQueueMeCallOffsetOg = 0x170;
     inline constexpr std::ptrdiff_t kQueueMeCallOffsetAe = 0x239;
 }
+namespace CrashGuards {
+    // NiObject::CreateClone returns its own object; bhkNPCollisionProxyObject inherits it.
+    inline constexpr REL::VariantID NiObjectCreateClone{ 6533, 2269847 };
+    inline constexpr REL::VariantID HandIkControlsModify{ 1396369, 2284321 };  // hkbHandIkControlsModifier::modifyInternal
+    inline constexpr REL::VariantID TraversePath{ 628689, 2269662 };  // lists the loose files under a folder
+    inline constexpr REL::VariantID GetCurrentFurniture{ 1428702, 2232400 };  // AIProcess
+    // Actor::SetAnimationGraphManagerImpl calls both on a loading thread.
+    inline constexpr REL::VariantID AddActorWeaponsToTargetKeywords{ 9003, 2232588 };  // MiddleHighUtil
+    inline constexpr REL::VariantID SetAnimationGraphManager{ 1535818, 2232317 };  // AIProcess
+}
 namespace WetnessMaterialFlag {
     // BSShaderData::SetupDataLightingShader: OG 163 0x27be6f0, NG 984 0x200e470, AE 221 0x2163be0, AE 240 0x216b610.
     inline constexpr REL::VariantID SetupDataLightingShader{ 559354, 2316342 };
@@ -381,6 +688,32 @@ namespace MenuWaitsForRenderer {
     // UI::ProcessMessages: OG 163 0x2042430, AE 240 0x1a80610 (redb; called from the loading-screen loop before
     // LoadingMenu::Render reaches BSScaleformRenderer::Initialize on both).
     inline constexpr REL::VariantID ProcessMessages{ 239710, 2284754 };
+}
+namespace MaterialRelease {
+    // BSMaterialManager::UnregisterMaterial: OG 163 0x285ffa0, NG 984 0x20a4d20, AE 221 0x21fa490, AE 240 0x2201ec0.
+    inline constexpr REL::VariantID UnregisterMaterial{ 1393394, 2318459 };
+    // Whether the table of shared materials is in use, and what stands in the slot of a removed one.
+    inline constexpr REL::VariantID TableActive{ 1347787, 2712958 };
+    inline constexpr REL::VariantID RemovedSlot{ 110705, 2678008, 4784676 };
+}
+namespace TextureUploadWait {
+    // BSGraphics::WaitTextureUntilReady: OG 163 0x1d09930, NG 984 0x16fa960, AE 221 0x1815730, AE 240 0x1815c00. One call
+    // on each, at the end of BSGraphics::LoadTextureData.
+    inline constexpr REL::VariantID WaitTextureUntilReady{ 1057917, 2276806 };
+}
+namespace TextureRequests {
+    // BSTextureStreamer::Manager::Request: OG 163 0x1cb9760, NG 984 0x16b28b0, AE 221 0x17cd650, AE 240 0x17cdb00.
+    inline constexpr REL::VariantID Request{ 995300, 2275564 };
+    // Next on the manager's list of free requests: OG 163 0x1cb8210, NG 984 0x16b1230, AE 221 0x17cbfd0, AE 240 0x17cc530.
+    inline constexpr REL::VariantID NextFree{ 113318, 2275554 };
+    // BSTextureStreamer::TextureRequest::TextureRequest(bool): OG 163 0x1cb2b80, NG 984 0x16add30, AE 221 0x17c8ad0, AE 240 0x17c91e0.
+    inline constexpr REL::VariantID Construct{ 28579, 2275507 };
+    // In Request, the same on all four: the second try after a wait, `lea rcx, [manager + list]; call NextFree`, and the first
+    // instruction that names a field of the request (OG its handle, later the link 0x10 before it).
+    inline constexpr std::ptrdiff_t kListLoad = 0x63, kRetryCall = 0x6A, kLayout = 0x82;
+    // The entry's handle, with the texture after it. 1.11.240 has 8 more bytes before them than 163, 984 and 221.
+    inline constexpr std::uint8_t kHandle = 0xC0, kHandle240 = 0xC8;
+    inline constexpr std::size_t kSizeAfterHandle = 0x50;
 }
 namespace ScaleformFirstInit {
     // Main::Swap's first statement calls BSScaleformRenderer::Initialize while the renderer is uninitialised:
@@ -394,6 +727,9 @@ namespace Archives {
     // Register (OG 163): `cmp dword [rsp+74h], 1; ja` rejects BTDX version > 1 (163 0x1b6fa9b). AE checks `<= 8`
     // through its DataLoader and needs no patch.
     inline constexpr std::ptrdiff_t kRegisterVersionGateOg = 0x3DB;
+    // BSResource::RegisterArchiveMemoryCacheList(const char*): the archives Register reads whole into memory. Called once, by
+    // Main::StartUp: OG 163 0x1b6f410, NG 984 0x1581000, AE 240 0x169be00.
+    inline constexpr REL::VariantID RegisterMemoryCacheList{ 104471, 2269263 };
     // BSTEventSource<Archive2::RegisteredEvent>::Notify, called only by Register: OG 0x1b79d80, AE 240 0x16a3960.
     inline constexpr REL::VariantID Notify{ 1285198, 2269412 };
     // Archive2::DataReader::DataLoader::GetData(loader, const BSTSmartPointer<Stream>&, void*, size): OG 0x1b78970, AE 240 0x16a2a60.
@@ -469,8 +805,28 @@ namespace Magic {
     inline constexpr REL::VariantID EffectItemGetCost{ 1575288, 2189610 };
     inline constexpr REL::VariantID AdjustMagicSpellCost{ 899491, 2209092 };
 }
+namespace PeopleCrashes {
+    // The code that builds the cloth of the hair for BSFaceGenUtils::AttachHeadHelper: OG 163 0x6907f0 (its own function),
+    // NG 984 0x69d800, AE 221 0x6f0fd0, AE 240 0x6f12e0 (inside AttachHeadHelper). Offsets: the call to CreateClothFor3d.
+    inline constexpr REL::VariantID AttachHeadCloth{ 288620, 2209556 };
+    inline constexpr std::ptrdiff_t kHeadClothCallOg = 0x62;
+    inline constexpr std::ptrdiff_t kHeadClothCallNg = 0x160;
+    // Behind Actor.Kill and Actor.KillSilent: OG 163 0x13899a0, NG 984 0x1082e00, AE 221 0x11089e0, AE 240 0x1108d30.
+    inline constexpr REL::VariantID KillHelper{ 113828, 2251955 };
+    // OG 163 0x9d3590, NG 984 0x93f320, AE 221 0x992ab0, AE 240 0x992dc0.
+    inline constexpr REL::VariantID GetPowerArmorConditionProtectedByArmor{ 294836, 2219523 };
+    // BGSBodyPartData::GetBodyPart: OG 163 0x55f620, 0x55f600; AE 240 0x617b60, 0x617b40.
+    inline constexpr REL::VariantID GetBodyPartByValue{ 1521196, 2206216 };
+    inline constexpr REL::VariantID GetBodyPartByLimb{ 643681, 2206215 };
+    // Projectile::ProcessImpacts: OG 163 0xfcc660, NG 984 0xdbe800, AE 221 0xe445a0, AE 240 0xe44930.
+    inline constexpr REL::VariantID ProcessImpacts{ 1011918, 2236980 };
+    // MagicItem::GetAVEffect: OG 163 0x78040, NG 984 0x217510, AE 221 0x26b820, AE 240 0x26bb40.
+    inline constexpr REL::VariantID GetAVEffect{ 959596, 2189832 };
+}
 namespace Player {
     inline constexpr REL::VariantID SetLevel{ 1165377, 2232966 };
+    // void ProcessLists::StopCombatandAlarmonActor(Actor*, bool dontEndAlarm)
+    inline constexpr REL::VariantID StopCombatAndAlarmOnActor{ 676054, 2234049 };
 }
 namespace AnimationBridge {
     inline constexpr REL::ID SystemTimeClock{ 689807, 2234046, 2234046 };
@@ -627,8 +983,6 @@ namespace HandCasting {
     // CombatInventory::VerifyEquippedItems, once a second for every fighter. AE unnamed in redb: the one function that
     // calls AIProcess::GetEquippedItem, Actor::GetUnarmedWeapon and BGSEquipType::GetEquipSlotForForm, as in OG.
     inline constexpr REL::VariantID VerifyEquippedItems{ 986368, 2238372 };
-    // Actor::GetFireLocationOffset. AE callgraph-named: the first call of CalculateFireLocationOffset, as in OG.
-    inline constexpr REL::VariantID FireLocationOffset{ 210509, 2231168 };
     inline constexpr REL::VariantID HandleRightAttack{ 300076, 2234896 };   // AttackBlockHandler::HandleRightAttackEvent; AE same body in redb
     // Projectile::Launch(handle*, const ProjectileLaunchData&). AE has no name in redb: it is the call
     // TESDataHandler::CreateProjectileAtLocation (2192305) makes after building the launch data, as OG, with the
@@ -645,6 +999,10 @@ namespace HandCasting {
     inline constexpr REL::VariantID CastingSourceForSlot{ 1255266, 2718366 };
     inline constexpr REL::VariantID CastingSourceForIndex{ 111722, 2718367 };
     inline constexpr REL::VariantID MagicEquipSlot{ 377702, 2231265 };
+    // ActorEquipManager::EquipSpell / UnequipSpell(Actor*, SpellItem*, const BGSEquipSlot*). The EquipSpell taking a
+    // casting source calls this one.
+    inline constexpr REL::VariantID EquipSpell{ 867284, 2231393 };
+    inline constexpr REL::VariantID UnequipSpell{ 919397, 2231396 };
     // Actor::CombatHit's per-enchantment lambda (closure: Actor*, BGSEquipIndex*, target**, weapon**). Manual95 both.
     inline constexpr REL::VariantID StrikeEnchantment{ 945838, 2231208 };
     // ExtraDataList::SetCurrentCharge(float). OG exact_match (1.10.163 0x87160). AE 2190127 (1.11.240 0x27B710) is unnamed in
@@ -756,10 +1114,156 @@ inline constexpr std::ptrdiff_t kWorkersAe = 0x13E;
 inline constexpr REL::VariantID BuildJacobiansNotContact{ 0, 2263389 };
 inline constexpr std::array<std::ptrdiff_t, 2> kAngleWrapBranches{ 0x2376, 0x3045 };
 }
+namespace Papyrus {
+// BSScript::NF_util::NativeFunctionBase::CanBeCalledFromTasklets(), the same entry in the table of every native function class
+// of the game.
+inline constexpr REL::VariantID CanBeCalledFromTasklets{ 1275642, 2314778 };
+}
+namespace Input {
+// BSPCGamepadDeviceHandler::FindConnectedGamepadID(), and the controller it has (-1: none).
+inline constexpr REL::VariantID FindConnectedGamepad{ 345528, 2268502 };
+inline constexpr std::ptrdiff_t kDeviceId = 0xC;
+// ProcessWinPCRawInput(const RAWINPUT*) and Poll(float) of BSPCKeyboardDevice and BSPCMouseDevice. Both keep the keys as
+// of the last poll at the same place, a byte for each key and a bit for each button.
+inline constexpr REL::VariantID KeyboardReport{ 789103, 2268457 };
+inline constexpr REL::VariantID KeyboardPoll{ 191391, 2268454 };
+inline constexpr REL::VariantID MouseReport{ 42661, 2268463 };
+inline constexpr REL::VariantID MousePoll{ 588810, 2268460 };
+inline constexpr std::ptrdiff_t kPolledKeys = 0x70;
+inline constexpr std::ptrdiff_t kKeysDown = 0x170;
+inline constexpr std::ptrdiff_t kButtonsDown = 0x71;
+}
+namespace FreezeReporter {
+    // BSSystemMonitor's timers, 0x18 bytes each: a performance counter value first. Main::Run starts timer 0 in every round, also
+    // while the window is inactive; Renderer::End starts timer 1 after every picture, the loading screen's too. StartTimer (OG
+    // 0x2926D80, NG 0x2152180, 1.11.221 0x22A7860, 1.11.240 0x22AF290) and its callers read in all four.
+    inline constexpr REL::VariantID Timers{ 40823, 2713402 };
+    inline constexpr std::ptrdiff_t kPictureTimer = 0x18;
+    // `mov rdi, rcx` in the engine's three lock functions: from there the lock's address stays in RDI for the whole wait.
+    inline constexpr std::ptrdiff_t kLockReadToRdi = 0x6;
+    inline constexpr std::ptrdiff_t kLockWriteToRdi = 0xA;
+    inline constexpr std::ptrdiff_t kSpinLockToRdi = 0xA;
+}
+namespace PluginLists {
+// TESFileArray::GetOrCreate(TESFile* const*, uint32), TESFileArray::Add(TESFile*) const: the shared list of the plugins that
+// have a record, and the same list with one more. All is the array of all lists.
+inline constexpr REL::VariantID GetOrCreate{ 687524, 2193047 };
+inline constexpr REL::VariantID Add{ 517502, 2193036 };
+inline constexpr REL::VariantID All{ 908576, 2689170, 4796457 };
+}
+namespace RecordParts {
+// FormComponentCollection::InitFormComponentArray(TESForm*) and TESForm::GetFormComponent(uint32 type).
+inline constexpr REL::VariantID InitFormComponentArray{ 1548994, 2192862 };
+inline constexpr REL::VariantID GetFormComponent{ 331224, 2193155 };
+}
+namespace CellSearch {
+// TESFile::FindForm(TESForm*), TESFile::TESRewindChunk() and TESWorldSpace::GetOffsetData(TESFile*).
+inline constexpr REL::VariantID FindForm{ 1324254, 2192521 };
+inline constexpr REL::VariantID RewindChunk{ 737725, 2192526 };
+inline constexpr REL::VariantID GetOffsetData{ 1384464, 2202941 };
+// BSFile: whether it is open, as FindForm asks.
+inline constexpr std::ptrdiff_t kFileOpen = 0x4C;
+}
+namespace EnableParent {
+// ExtraDataList::AddEnableStateChild(const ObjectRefHandle&), ExtraDataList::InitItem(TESForm*) and what makes a reference's handle.
+inline constexpr REL::VariantID AddEnableStateChild{ 1506805, 2190271 };
+inline constexpr REL::VariantID InitItem{ 639449, 2190102 };
+inline constexpr REL::VariantID CreateHandle{ 0, 2188676 };
+}
+namespace PluginName {
+// LoadInStartsEnabledQuestsForFile(TESFile*), called only by ConstructObjectList, which ignores its result.
+inline constexpr REL::VariantID LoadStartsEnabledQuests{ 170998, 2192454 };
+}
+namespace StartTimes {
+// TESDataHandler::ConstructObjectList(TESFile*, bool), once for each plugin; TESDataHandler::InitAllForms();
+// AnimationSystemUtils::PreloadAnimationData(), at the end of InitAllForms.
+inline constexpr REL::VariantID ConstructObjectList{ 1043280, 2192326 };
+inline constexpr REL::VariantID InitAllForms{ 189223, 2192344 };
+inline constexpr REL::VariantID PreloadAnimationData{ 277120, 2214331 };
+}
+namespace StartOrder {
+// BSJobs::JobList::AddJob(void (*)(void*), void*, const char*) and InsertSyncPoint(SyncType), as InitAllForms calls them.
+inline constexpr REL::VariantID AddJob{ 546314, 2268875 };
+inline constexpr REL::VariantID InsertSyncPoint{ 625755, 2268876 };
+}
+namespace QuestLoad {
+// void TESQuest::SetOffsetForFile(TESFile*, uint32). TESQuest::FindInFileFast, which the search for a record in a plugin asks
+// first, reads what it files.
+inline constexpr REL::VariantID SetOffsetForFile{ 136318, 2207717 };
+// static void TESQuest::LoadAllChildDataForAllQuests(), only called by BGSStoryTeller::LoadGame, and
+// void TESQuest::LoadAllChildDataFromFile(TESFile*, BSScrapArray<TESForm*>&).
+inline constexpr REL::VariantID LoadAllChildDataForAllQuests{ 1214813, 2207829 };
+inline constexpr REL::VariantID LoadAllChildDataFromFile{ 520558, 2207831 };
+}
+namespace LoadCleanup {
+// The last step of a save load (called by BGSSaveLoadManager::EndLoadGame), and where it takes a record from an entry of the
+// table of all records.
+inline constexpr REL::VariantID LoadGameCleanUp{ 1337074, 2228163 };
+inline constexpr std::ptrdiff_t kReadOffsetOg = 0x107;
+inline constexpr std::ptrdiff_t kReadOffsetAe = 0x115;
+}
+namespace PipboySort {
+// PipboyInventoryData::SortItems(SORT_ON_FIELD), the game's sort of its entries (array, sorter, first, last) and the sorter's
+// int operator()(PipboyObject*, PipboyObject*). Only these call each other.
+inline constexpr REL::VariantID SortItems{ 1292464, 2225244 };
+inline constexpr REL::VariantID Sort{ 623506, 2225289 };
+inline constexpr REL::ID PartitionOg{ 371035 };
+inline constexpr REL::VariantID Compare{ 105424, 2225349 };
+}
+namespace LongEffects {
+// The last four bytes of an ActiveEffect, which the game leaves alone.
+inline constexpr std::ptrdiff_t kUnused = 0x94;
+}
+namespace FurnitureTiming {
+// BGSProcedureSandboxExecState::ScanWorld: a person looks for something to do. BGSAnimationSubGraphDataSingleton::
+// RetrieveSubGraphDataHelper(race, id): the search through a race's animation sets.
+inline constexpr REL::VariantID ScanWorld{ 8222, 2211233 };
+inline constexpr REL::VariantID FindAnimationSet{ 584453, 2188868 };
+}
+namespace Sound {
+// BSAudioManagerThread: what it sleeps between two rounds.
+inline constexpr std::ptrdiff_t kThreadSleepMs = 0x64;
+}
+// The bytes of both were compared on 1.10.163, 1.10.984, 1.11.221 and 1.11.240.
+namespace EngineErrors {
+// BSLightingShader::SetupGeometry (163 0x289DD10, 984 0x20DE120, 221 0x2233810, 240 0x223B240) and where it limits the smoothness
+// of a forward pass.
+inline constexpr REL::VariantID LightingSetupGeometry{ 1163207, 2318996 };
+inline constexpr std::ptrdiff_t kShineOg = 0x313;
+inline constexpr std::ptrdiff_t kShineAe = 0x5FB;
+// The comparison BSBatchRenderer::SortGroupingAlphaGroups hands to qsort: 163 0x2882280, 984 0x20C5670, 221 0x221ADE0, 240 0x2222810.
+inline constexpr REL::VariantID CompareLayers{ 333047, 2318735 };
+inline constexpr std::ptrdiff_t kLayerDepth = 0x18;
+// PlayerCharacter::UpdateTopicInfoSayOnce (163 0xEB82A0, 984 0xCEF6A0, 221 0xD75350, 240 0xD756E0), the lock it takes, and
+// UpdateRepeatableSpeechChallengeTopicInfo (163 0xEB86D0, 984 0xCEFA70, 221 0xD75720, 240 0xD75AB0), which takes none.
+inline constexpr REL::VariantID UpdateSayOnce{ 726645, 2233177 };
+inline constexpr REL::VariantID SayOnceLock{ 251267, 2698641 };
+inline constexpr REL::VariantID UpdateSpeechRepeat{ 59684, 2233179 };
+}
+namespace JobThreads {
+// JobListManager::ServingThread::ThreadProc: 163 0xCC0720, 984 0xB57AE0, 221 0xBD70A0, 240 0xBD7430. RunJobLists is no place to hook:
+// NG and AE inline it here and never call the copy with its own id.
+inline constexpr REL::VariantID ServingThreadProc{ 1166392, 2227631 };
+// TESQuest::AddQuestUpdateJob(TESQuest*, BSJobs::JobList*), one caller: 163 0x5D7B20, 984 0x6182A0, 221 0x66BC50, 240 0x66BF70.
+inline constexpr REL::VariantID AddQuestUpdateJob{ 1015399, 2207751 };
+}
+// The main thread's three waits for loading. Checked on 1.10.163, 1.10.984, 1.11.221 and 1.11.240.
+namespace LoadingWait {
+// bool BSJobs::JobList::TryWait(): 163 0x1b50540, 984 0x156dd90, 221 0x16881a0, 240 0x16884c0.
+inline constexpr REL::VariantID TryWait{ 1143753, 2268880 };
+// PositionPlayerJob (console travel, doors, fast travel, new game) and LoadGameJob: each one's list and its job.
+inline constexpr REL::VariantID PlacePlayerList{ 37289, 2698078 };
+inline constexpr REL::VariantID PlacePlayerJob{ 222694, 2228997 };
+inline constexpr REL::VariantID LoadSaveList{ 276364, 2697809 };
+inline constexpr REL::VariantID LoadSaveJob{ 646554, 2228109 };
+// InitGameDataThread::WaitFinished: 163 0xd53d10, 984 0xbbc4c0, 221 0xc420e0, 240 0xc42470. Two places in its loop, and the
+// thread's event for being done.
+inline constexpr REL::VariantID WaitForData{ 377973, 2229119 };
+inline constexpr std::ptrdiff_t kAskThread = 0x14;
+inline constexpr std::ptrdiff_t kSleepZero = 0x28;
+inline constexpr std::ptrdiff_t kDataThreadDone = 0x50;
+}
 namespace Weather {
-// BSPrecomputedVisibility::MultiCellVisibilityData::DoQuery: what the frame draws with precomputed visibility, and what its rain
-// mask does when asked for rain.
-inline constexpr REL::VariantID DoQuery{ 903843, 2317368 };
 // bool TESObjectLAND::GetLandHeight(const NiPoint3&, float&).
 inline constexpr REL::VariantID GetLandHeight{ 174422, 2200056 };
 }
@@ -767,6 +1271,110 @@ namespace LightLOD {
 // DrawWorld::pCamera, the camera the world is drawn with, and whether TAA jitters it.
 inline constexpr REL::VariantID WorldCamera{ 1444212, 2712877 };
 inline constexpr REL::VariantID EnableTAA{ 460417, 2704658 };
+}
+namespace WorldCrashes {
+// Arrays run {1.10.163, 1.10.984, 1.11.221 and 1.11.240}; an offset of 0 means that build does not have the place.
+using Offsets = std::array<std::ptrdiff_t, 3>;
+// TESObjectREFR::Load, where it stores the base object it looked up.
+inline constexpr REL::VariantID LoadReference{ 962336, 2200726 };
+inline constexpr Offsets kStoreBase{ 0x556, 0x568, 0x561 };
+// Reads of a reference's base object without a test, and where each goes when the object is not of the kind it looks for.
+struct BaseRead {
+    REL::VariantID function;
+    Offsets load;
+    std::array<std::uint8_t, 7> bytes;
+    Offsets skip;
+};
+inline constexpr std::array<BaseRead, 6> kBaseReads{ {
+    // TESObjectREFR::CanBeMoved; EnsureStartingPosition has a copy of it from 1.10.984 on.
+    { REL::VariantID{ 683719, 2200898 }, { 0x1C, 0x1C, 0x15 }, { 0x48, 0x8B, 0x83, 0xE0, 0x00, 0x00, 0x00 }, { 0x4D, 0x71, 0x6A } },
+    { REL::VariantID{ 1042536, 2200897 }, { 0, 0x1C, 0x15 }, { 0x48, 0x8B, 0x86, 0xE0, 0x00, 0x00, 0x00 }, { 0, 0x71, 0x6A } },
+    // TESObjectCELL::BuildTeleportDoorList, FindTeleportDoorsForLocation
+    { REL::VariantID{ 755119, 2200340 }, { 0x8F, 0x8F, 0x8F }, { 0x48, 0x8B, 0x86, 0xE0, 0x00, 0x00, 0x00 }, { 0xEE, 0xEE, 0xEE } },
+    { REL::VariantID{ 209268, 2200341 }, { 0x9B, 0x91, 0x91 }, { 0x48, 0x8B, 0x85, 0xE0, 0x00, 0x00, 0x00 }, { 0x10A, 0x100, 0x100 } },
+    // TESObjectREFR::GetVoiceType, LoadGame
+    { REL::VariantID{ 1122918, 2200741 }, { 0x2B, 0x2B, 0x2B }, { 0x48, 0x8B, 0x8B, 0xE0, 0x00, 0x00, 0x00 }, { 0x41, 0x41, 0x41 } },
+    { REL::VariantID{ 996018, 2200755 }, { 0x18F, 0x188, 0x188 }, { 0x48, 0x8B, 0x8E, 0xE0, 0x00, 0x00, 0x00 }, { 0x1C7, 0x1C0, 0x1C0 } },
+} };
+// Main::StartOfFrameUpdate, Main::OnIdle and what their check of the player's outdoor cell calls.
+inline constexpr REL::VariantID StartOfFrameUpdate{ 826184, 2228948 };
+inline constexpr REL::VariantID OnIdle{ 633524, 2228917 };
+inline constexpr REL::VariantID IsPointInCellExterior{ 1551575, 2200363 };
+inline constexpr REL::VariantID UpdateCurrentGridCell{ 500156, 2192024 };
+// The check's second read of the old cell's world: test byte [rbx+0x40], 1; jne; mov <world>, [rbx+0xC8].
+inline constexpr std::array<std::uint8_t, 13> kReadWorldFrame{ 0xF6, 0x43, 0x40, 0x01, 0x75, 0x07, 0x48, 0x8B, 0xBB, 0xC8, 0x00, 0x00, 0x00 };
+inline constexpr std::array<std::uint8_t, 16> kReadWorldIdle{ 0xF6, 0x43, 0x40, 0x01, 0x4C, 0x8B, 0xCE, 0x75, 0x07, 0x4C, 0x8B, 0x8B, 0xC8, 0x00, 0x00, 0x00 };
+// TES: a move of the loaded area waits for the next frame (bool), and where to (NiPoint3).
+inline constexpr REL::VariantID AreaMoveQueued{ 1431426, 2689036, 4796322 };
+inline constexpr REL::VariantID QueuedAreaPosition{ 1113200, 2689044, 4796330 };
+inline constexpr REL::VariantID ReturnToLastKnownGoodPosition{ 441922, 2232943 };  // PlayerCharacter
+inline constexpr REL::VariantID AddReference{ 128520, 2200618 };  // TESObjectCELL
+inline constexpr std::array<std::uint8_t, 10> kAddReferenceEntry{ 0x44, 0x88, 0x44, 0x24, 0x18, 0x48, 0x89, 0x54, 0x24, 0x10 };
+// GetSaveLocationFormForRef(TESObjectREFR*), called only by BGSSaveLoadInitialData::SaveInitialData:
+// 1.10.163 0xCEBF80, 1.10.984 0xB769F0, 1.11.221 0xBF7F60, 1.11.240 0xBF82F0.
+inline constexpr REL::VariantID SaveLocationForm{ 563500, 2228018 };
+inline constexpr std::array<std::uint8_t, 14> kSaveLocationFormEntry{ 0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0x48, 0x85, 0xC9, 0x74, 0x35 };
+// TESObjectREFR::ProcessInWater, its call of TESObjectCELL::GetbhkWorld; PlayerCharacter::ProcessInWater;
+// BGSWaterCollisionManager::ApplyCurrent (waterfalls).
+inline constexpr REL::VariantID ProcessInWater{ 180402, 2201190 };
+inline constexpr Offsets kInWaterWorldCall{ 0x27, 0x28, 0x28 };
+inline constexpr REL::VariantID PlayerProcessInWater{ 695975, 2232900 };
+inline constexpr std::array<std::uint8_t, 10> kPlayerInWaterEntryOg{ 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x18 };
+inline constexpr std::array<std::uint8_t, 10> kPlayerInWaterEntryAe{ 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10 };
+inline constexpr REL::VariantID ApplyCurrent{ 1244158, 2213884 };
+inline constexpr std::array<std::uint8_t, 11> kApplyCurrentEntryOg{ 0x48, 0x8B, 0xC4, 0x48, 0x89, 0x58, 0x10, 0x44, 0x89, 0x40, 0x18 };
+inline constexpr std::array<std::uint8_t, 11> kApplyCurrentEntryAe{ 0x48, 0x8B, 0xC4, 0x48, 0x89, 0x58, 0x10, 0x4C, 0x89, 0x48, 0x20 };
+// TESQuest::ClearAliases, its load of promoteTask (+0x3D) and its call of IOManager::CancelTask (+0x56).
+inline constexpr REL::VariantID ClearAliases{ 437508, 2207787 };
+inline constexpr std::array<std::uint8_t, 12> kClearAliasesEntry{ 0x48, 0x8B, 0xC4, 0x57, 0x48, 0x83, 0xEC, 0x60, 0x48, 0x89, 0x58, 0x18 };
+inline constexpr std::array<std::uint8_t, 7> kLoadPromoteTask{ 0x48, 0x8B, 0x96, 0xD0, 0x02, 0x00, 0x00 };
+inline constexpr REL::VariantID CancelTask{ 768217, 2275037 };
+inline constexpr REL::VariantID IOManager{ 510460, 2704140 };
+// Where the destruction of a reference's handle clears the handle bits: BSPointerHandleManagerInterface::Destroy (three
+// kinds of reference on 1.10.163) and, from 1.10.984 on, its many inlined copies.
+struct HandleClear {
+    REL::VariantID function;
+    Offsets offset;
+};
+inline constexpr std::array<HandleClear, 21> kHandleClears{ {
+    { REL::VariantID{ 290360, 2192436 }, { 0x63, 0x5B, 0x5B } },
+    { REL::VariantID{ 795578, 2207977 }, { 0x60, 0x54, 0x54 } },
+    { REL::VariantID{ 1105595, 0 }, { 0x60, 0, 0 } },
+    { REL::VariantID{ 217925, 0 }, { 0x60, 0, 0 } },
+    { REL::VariantID{ 0, 2192270 }, { 0, 0x124, 0x124 } },
+    { REL::VariantID{ 0, 2193921 }, { 0, 0x453, 0x453 } },
+    { REL::VariantID{ 0, 2194607 }, { 0, 0x32, 0x32 } },
+    { REL::VariantID{ 0, 2199154 }, { 0, 0x3BC, 0x3BC } },
+    { REL::VariantID{ 0, 2200617 }, { 0, 0x20E, 0x20E } },
+    { REL::VariantID{ 0, 2204591 }, { 0, 0x474, 0x474 } },
+    { REL::VariantID{ 0, 2206544 }, { 0, 0x7E, 0x7E } },
+    { REL::VariantID{ 0, 2207833 }, { 0, 0xAE2, 0xAE2 } },
+    { REL::VariantID{ 0, 2209322 }, { 0, 0x373, 0x373 } },
+    { REL::VariantID{ 0, 2222691 }, { 0, 0x58, 0x58 } },
+    { REL::VariantID{ 0, 2225003 }, { 0, 0x14CE, 0x14EB } },
+    { REL::VariantID{ 0, 2228212 }, { 0, 0x1D1, 0x1D1 } },
+    { REL::VariantID{ 0, 2231703 }, { 0, 0x1AA, 0x1AA } },
+    { REL::VariantID{ 0, 2232057 }, { 0, 0x172, 0x172 } },
+    { REL::VariantID{ 0, 2232884 }, { 0, 0x712, 0x712 } },
+    { REL::VariantID{ 0, 2236637 }, { 0, 0xA1, 0xA1 } },
+    { REL::VariantID{ 0, 2236793 }, { 0, 0x94, 0x94 } },
+} };
+}
+namespace DrawPackets {
+// BSLightingShaderProperty::MakeValidForRendering(BSGeometry*): OG 0x27CCB70, NG 0x201C250, 221 0x21719C0, 240 0x21793F0.
+inline constexpr REL::VariantID MakeLightingValid{ 226872, 2316421 };
+inline constexpr std::array<std::uint8_t, 10> kMakeLightingValid{ 0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C, 0x24, 0x18 };
+// BSEffectShaderProperty::SetupGeometry(BSGeometry*): OG 0x27CAB60, NG 0x201A3D0, 221 0x216FB40, 240 0x2177570.
+inline constexpr REL::VariantID SetupEffectGeometry{ 1409621, 2316385 };
+inline constexpr std::array<std::uint8_t, 10> kSetupEffectGeometryOg{ 0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C, 0x24, 0x18 };
+inline constexpr std::array<std::uint8_t, 10> kSetupEffectGeometryAe{ 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10 };
+// BSGeometry::SetSkinInstance(BSSkin::Instance*): OG 0x1BB14C0, NG 0x15BA9C0, 221 0x16D5670, 240 0x16D5A70.
+inline constexpr REL::VariantID SetSkinInstance{ 457872, 2270413 };
+inline constexpr std::array<std::uint8_t, 16> kSetSkinInstance{ 0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0x48, 0x8B, 0x89, 0x40, 0x01, 0x00, 0x00 };
+// BSBatchRenderer::RegisterPassGeometryGroup(BSRenderPass*, group, bool): OG 0x28809B0, NG 0x20C3CD0, 221 0x2219440, 240 0x2220E70.
+inline constexpr REL::VariantID RegisterPassGeometryGroup{ 197098, 2318719 };
+inline constexpr std::array<std::uint8_t, 15> kRegisterPassOg{ 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x18, 0x44, 0x88, 0x4C, 0x24, 0x20 };
+inline constexpr std::array<std::uint8_t, 15> kRegisterPassAe{ 0x48, 0x89, 0x5C, 0x24, 0x08, 0x44, 0x88, 0x4C, 0x24, 0x20, 0x55, 0x56, 0x57, 0x41, 0x54 };
 }
 namespace StoreHudColors {
 // The title menu calls these as the Creations menu opens and closes (AE 1.11.240 0xB08AB0 / 0xB08BE0): keep the HUD and
@@ -778,6 +1386,8 @@ namespace InventoryPreview {
 // Inventory3DManager's constructor/destructor.
 inline constexpr REL::VariantID Construct{ 544927, 2249082 };
 inline constexpr REL::VariantID Destroy{ 1035292, 2249083 };
+// Inventory3DManager::UnloadInventoryItem: cancels the load in flight, or animates the shown model out.
+inline constexpr REL::VariantID Unload{ 524897, 2249089 };
 // Inventory3DManager::RotateModel(const NiPoint2&).
 inline constexpr REL::VariantID RotateModel{ 1210026, 2249111 };
 // nsInventory3DManager::CalcWorldBound(NiAVObject*, NiBound&).
@@ -802,5 +1412,106 @@ namespace PowerArmor {
 // (GameScript MoveObjectTo) after writing a loaded object's root transform. OG: exact match on 1.10.163; AE: exact
 // match on 1.11.240, same body on both.
 inline constexpr REL::VariantID ResetSim{ 358157, 2277966 };
+}
+namespace MissingPathData {
+// BSPathingRequest::Write(BSPathingStreamWrite*), BSPathBuilder::FindEntryPoint / FindExitPoint(place, place, result&) and
+// BSPathingLocation's two questions. Same bodies on 1.10.163, 1.10.984, 1.11.221 and 1.11.240.
+inline constexpr REL::VariantID PathingRequestWrite{ 171896, 2301157 };
+inline constexpr REL::VariantID FindEntryPoint{ 175803, 2302472 };
+inline constexpr REL::VariantID FindExitPoint{ 1302168, 2302473 };
+inline constexpr REL::VariantID GetBestNavMeshInfo{ 914517, 2300645 };
+inline constexpr REL::VariantID ResolveNavMeshInfoOnly{ 124266, 2300659 };
+// The navmeshes an obstacle touches (NiPointer<BSNavmeshObstacleData>&, BSScrapArray<NiPointer<NavMesh>>&).
+inline constexpr REL::VariantID GetNavMeshListForObstacle{ 109049, 2212532 };
+}
+namespace PowerGridItems {
+// Every call of TESForm::GetFormByNumericID in the workshop and power grid code whose answer is used as a placed object
+// without a look at its kind. All of them take "nothing" for an answer. The second list holds on 1.10.984 and 1.11.x.
+struct LookupSite {
+    std::uint64_t function;
+    std::ptrdiff_t offset;
+};
+inline constexpr std::array<LookupSite, 47> kLookupsOg{ {
+    { 1456203, 0x105 }, { 1456203, 0x213 }, { 1456203, 0x21D }, { 523652, 0x1E4 }, { 523652, 0x232 },
+    { 800489, 0x102 }, { 958345, 0x162 }, { 958345, 0x177 }, { 129789, 0xC }, { 1218581, 0xF }, { 33183, 0x14 },
+    { 112998, 0xB }, { 724885, 0xF }, { 1509060, 0x8 }, { 1415292, 0x8 }, { 617603, 0x10 }, { 151390, 0xB },
+    { 389648, 0x26 }, { 304789, 0x88 }, { 692371, 0x186 }, { 692371, 0x192 }, { 294604, 0x17 }, { 1331135, 0x10 },
+    { 288976, 0x95 }, { 700885, 0x70 }, { 952698, 0x70 }, { 1099610, 0x79 }, { 1524720, 0x62 }, { 899301, 0x62 },
+    { 274048, 0x62 }, { 1231127, 0x62 }, { 605860, 0x82 }, { 325960, 0x62 }, { 1282957, 0x62 }, { 658021, 0x62 },
+    { 210259, 0x8 }, { 642290, 0xB }, { 549051, 0xB }, { 883758, 0x23 }, { 883758, 0x2D }, { 883758, 0x128 },
+    { 883758, 0x140 }, { 312135, 0x32 }, { 480883, 0x3E3 }, { 1315683, 0x8 },
+    { 978104, 0x62 }, { 352891, 0x62 },
+} };
+inline constexpr std::array<LookupSite, 43> kLookupsAe{ {
+    { 2194920, 0x802 }, { 2194950, 0xC3 }, { 2194997, 0x1A5 }, { 2194997, 0x317 }, { 2194997, 0x321 },
+    { 2195068, 0xB2 }, { 2195070, 0x82 }, { 2195072, 0x82 }, { 2195074, 0x72 }, { 2195088, 0x122 },
+    { 2195088, 0x137 }, { 2195123, 0x226 }, { 2195152, 0x1DA }, { 2195157, 0x99 }, { 2195159, 0x8A2 },
+    { 2195212, 0x223 }, { 2195212, 0x233 }, { 2195213, 0x502 }, { 2195244, 0x154 }, { 2195249, 0x9B },
+    { 2195263, 0x57 }, { 2195264, 0x79 }, { 2195301, 0xF8 }, { 2195301, 0x102 }, { 2195301, 0x25E },
+    { 2195301, 0x292 }, { 2195475, 0xC }, { 2195475, 0x196 }, { 2195476, 0xC5 }, { 2195482, 0x19F },
+    { 2195485, 0xC5 }, { 2195556, 0x1B7 }, { 2195567, 0x53 }, { 2195569, 0xC03 }, { 2195569, 0x104C },
+    { 2195652, 0x284 }, { 2195668, 0x198 }, { 2195691, 0x8 }, { 2195692, 0xF }, { 2195693, 0xF }, { 2195695, 0x17 },
+    { 2195696, 0xF }, { 2195697, 0x10 },
+} };
+// WorkshopMenu::UpdateRequirements, the wires of the selected item: 1.10.984, then 1.11.x.
+inline constexpr std::array<LookupSite, 2> kMenuLookupsNg{ { { 2225003, 0x372 }, { 2225003, 0x474 } } };
+inline constexpr std::array<LookupSite, 2> kMenuLookupsAe{ { { 2225003, 0x362 }, { 2225003, 0x464 } } };
+}
+namespace HandlePool {
+// The reference handles: 0x200000 entries of 16 bytes (next free / age / in-use word, object), as CreateHandle
+// (224532 / 2188375) reads them. OG: the entries themselves. NG and AE: a pointer to them, set in Main::StartUp, null
+// again as the game closes.
+// OG 0x38CD030, NG 0x2E63010, 1.11.221 0x30DA410, 1.11.240 0x30E5490.
+inline constexpr REL::VariantID Table{ 1103816, 2688744, 4796008 };
+// Its BSReadWriteLock, 8 bytes before the table on all four.
+inline constexpr REL::VariantID Lock{ 884415, 2688743, 4796007 };
+}
+
+namespace Videos {
+// MoviePlayer::CalculateScale(uint width, uint height, bool byWidth), CalculateXOffset(float scale, uint width, bool) and
+// CalculateYOffset(float scale, uint height, bool), called once when a video opens. OG 0x2484580 / 0x24845D0 / 0x2484630,
+// 1.11.240 0x1DEC720 / 0x1DEC770 / 0x1DEC7D0.
+inline constexpr REL::VariantID CalculateScale{ 509142, 2300567 };
+inline constexpr REL::VariantID CalculateXOffset{ 1120535, 2300568 };
+inline constexpr REL::VariantID CalculateYOffset{ 588879, 2300569 };
+}
+
+namespace Limits {
+// BSResource::Archive2::Manager*, its archive table at +8. OG 0x5C05FE8, NG 0x318F3E8, 1.11.221 0x3435288, 1.11.240 0x3440308.
+inline constexpr REL::VariantID ArchiveManager{ 455726, 2703380 };
+}
+
+namespace AnimationSets {
+// BSSubBehaviorGraphSingleton*. OG 0x5B03590, 1.11.240 0x33474B8.
+inline constexpr REL::VariantID Singleton{ 992609, 2702806 };
+// BSBehaviorGraphSwapSingleton::InitializeSubGraph, the only caller of Load.
+// OG 0x16F3890, NG 0x1273660, 1.11.221 0x138D9D0, 1.11.240 0x138DCF0.
+inline constexpr REL::VariantID Request{ 649876, 2257933 };
+// BSSubBehaviorGraphSingleton::LoadSubGraph. OG 0x1710AE0, NG 0x1286090, 1.11.221 0x13A0400, 1.11.240 0x13A0720.
+inline constexpr REL::VariantID Load{ 486161, 2258154 };
+// BSSubBehaviorGraphSingleton::RemoveSubGraph. OG 0x1710DC0, NG 0x12862D0, 1.11.221 0x13A0640, 1.11.240 0x13A0960.
+inline constexpr REL::VariantID Remove{ 99403, 2258155 };
+}
+
+namespace IniSettings {
+// INISettingCollection::ReadSetting(Setting&). OG 0x1C93410, NG 0x1685970, 1.11.221 0x17A0600, 1.11.240 0x17A0A00.
+inline constexpr REL::VariantID ReadSetting{ 646608, 2274839 };
+}
+
+namespace SurvivalFood {
+// Papyrus Form.GetGoldValue(vm, stackID, form). OG 0x13EDF20, NG 0x10BE030, 1.11.240 0x1143F60.
+inline constexpr REL::VariantID FormGetGoldValue{ 350097, 2253094 };
+}
+
+namespace BoughtDisplayItems {
+// ExtraDataList::SetOwnership(TESForm* owner, bool noCrime). OG 0x86740, NG 0x2265D0, 1.11.221 0x27A8E0, 1.11.240 0x27AC00.
+inline constexpr REL::VariantID SetOwnership{ 772604, 2190115 };
+}
+
+namespace TorchHand {
+// ActorEquipManager::GetDesiredEquipSlot(Actor*, const BGSObjectInstance*): same body on OG, NG 1.10.984 and 1.11.240.
+inline constexpr REL::VariantID GetDesiredEquipSlot{ 1207145, 2231406 };
+// TESObjectREFR::SetTorchTimer(float), called by BipedAnim::AttachBipedTorch for the player only; same three versions.
+inline constexpr REL::VariantID SetTorchTimer{ 188649, 2200989 };
 }
 }

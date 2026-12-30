@@ -1,3 +1,4 @@
+#include <fusionframework/Config.h>
 #include <fusionframework/Paths.h>
 #include <F4SE/F4SE.h>
 #include <RE/Fallout.h>
@@ -141,10 +142,10 @@ namespace fusionui::game::KeybindingsRuntime {
                     else ++source->count;
                 }
                 for (const auto& dll : PluginDlls()) {
-                    const auto name=Lower(fusionframework::paths::AnsiName(dll.stem()));
+                    const auto name=Lower(fusionframework::config::Utf8(dll.stem()));
                     if (std::ranges::any_of(next.sources,[&](const auto& source) { return Lower(source.id)==name; })) continue;
                     const bool loaded=::GetModuleHandleW(dll.filename().c_str())!=nullptr;
-                    next.undisclosed.push_back(fusionframework::paths::AnsiName(dll.filename()) + (loaded ? "" : " " + localization::Text("(not loaded)")));
+                    next.undisclosed.push_back(fusionframework::config::Utf8(dll.filename()) + (loaded ? "" : " " + localization::Text("(not loaded)")));
                 }
                 std::ranges::sort(next.undisclosed);
                 next.conflicts=keys::Conflicts(next.bindings);
@@ -232,6 +233,15 @@ namespace fusionui::game::KeybindingsRuntime {
         const keys::Chord pressed{code,code>=266 ? keys::HeldModifiersBut(code) : modifiers};
         for (auto& run : hotkeys.PressedBy(pressed))
             QueueGameTask([run=std::move(run)] { if (McmRuntime::HotkeysAllowed()) run(); });
+    }
+    std::string HotkeyLabel(std::string_view key) {
+        for (const auto& own : hotkeys.All()) {
+            if (own.Key() != key) continue;
+            const auto action = localization::Text(own.hotkey.label);
+            if (action.empty() || action.starts_with('$')) return {};
+            return own.provider + " · " + action;
+        }
+        return {};
     }
     void Start() {
         RegisterHotkey("FusionFramework","Fusion Framework",{"OpenSettings","Open Fusion Settings"},[] { OpenSettings(); });

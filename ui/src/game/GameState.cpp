@@ -20,6 +20,7 @@ namespace fusionui::game::GameState {
         RE::BSTSmartPointer<RE::BSInputEnableLayer> lock;
         std::atomic<bool> active{};
         const char* shownMenu{};
+        std::atomic<bool> allowsSaving{};
         std::atomic<bool> atTitle{};
         std::atomic<bool> pauseMenu{};
         std::atomic<bool> saveLoading{};
@@ -34,6 +35,8 @@ namespace fusionui::game::GameState {
                 menuFlags.set(RE::UI_MENU_FLAGS::kUsesCursor, RE::UI_MENU_FLAGS::kUpdateUsesCursor,
                               RE::UI_MENU_FLAGS::kCustomRendering);
                 if constexpr (Pauses) menuFlags.set(RE::UI_MENU_FLAGS::kPausesGame);
+                // The engine counts this flag as the menu opens and closes, so an open one never changes it.
+                if (allowsSaving) menuFlags.set(RE::UI_MENU_FLAGS::kAllowSaving);
                 menuName = Pauses ? kPauseMenuName : kMenuName;
                 inputEventHandlingEnabled = false;
             }
@@ -76,9 +79,10 @@ namespace fusionui::game::GameState {
         }
     }
 
-    void Enter(bool pauseGame) {
+    void Enter(bool pauseGame, bool saving) {
         if (active) return;
         active = true;
+        allowsSaving = saving;
         shownMenu = pauseGame ? kPauseMenuName : kMenuName;
         Message(shownMenu, RE::UI_MESSAGE_TYPE::kShow);
         if (auto* manager = RE::BSInputEnableManager::GetSingleton(); manager && !lock) {
@@ -108,8 +112,13 @@ namespace fusionui::game::GameState {
         SetGameCursorVisible(true);
     }
 
-    void SetPausesGame(bool pausesGame) {
+    void Change(bool pausesGame, bool saving) {
         if (!active) return;
+        if (saving != allowsSaving) {
+            Leave();
+            Enter(pausesGame, saving);
+            return;
+        }
         const auto* nextMenu = pausesGame ? kPauseMenuName : kMenuName;
         if (shownMenu == nextMenu) return;
         Message(nextMenu, RE::UI_MESSAGE_TYPE::kShow);
@@ -149,6 +158,8 @@ namespace fusionui::game::GameState {
                 .saveLoading = saveLoading,
                 .mainMenu = atTitle};
     }
+
+    bool ConsoleOpen() { return fusionui::fo4::menurefs::IsOpen(RE::Console::MENU_NAME); }
 
     // Modals read and drive the loaded game: at the main menu the player exists but is not set up,
     // so reading its actor values crashes.

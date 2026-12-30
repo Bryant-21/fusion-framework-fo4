@@ -1,4 +1,6 @@
 #pragma once
+#include "fusionui/PadText.h"
+
 #include <algorithm>
 #include <string_view>
 #include <vector>
@@ -8,7 +10,10 @@
 namespace fusionui::core::linebreak {
     inline bool Continuation(char c) { return (static_cast<unsigned char>(c) & 0xC0) == 0x80; }
 
+    // A pad button's token (fusionui/PadText.h) is one character.
     inline const char* Next(const char* p, const char* end) {
+        if (*p == padtext::kMark)
+            if (const char* close = std::find(p + 1, end, padtext::kMark); close < end) return close + 1;
         for (++p; p < end && Continuation(*p); ++p) {}
         return p;
     }

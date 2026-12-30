@@ -19,8 +19,9 @@ enum { FUSIONUI_KIND_MODAL = 0, FUSIONUI_KIND_OVERLAY = 1 };
 enum { FUSIONUI_FLAG_PAUSES_GAME = 1u << 0, FUSIONUI_FLAG_SETTINGS = 1u << 1, FUSIONUI_FLAG_CAPTURES_CHARACTERS = 1u << 2,
        FUSIONUI_FLAG_DRAWS_DURING_LOAD = 1u << 3 /* overlay keeps drawing under a load or fade (the load screen) */,
        FUSIONUI_FLAG_OPENS_AT_TITLE = 1u << 4 /* modal may open, and any client shows, over the title menu */,
-       FUSIONUI_FLAG_OVER_PAUSE_MENU = 1u << 5 /* shows and keeps input over the pause menu; others hide until it closes */ };
-enum { FUSIONUI_FRAME_DRAW_CURSOR = 1u << 0 };
+       FUSIONUI_FLAG_OVER_PAUSE_MENU = 1u << 5 /* shows and keeps input over the pause menu; others hide until it closes */,
+       FUSIONUI_FLAG_ALLOWS_SAVING = 1u << 6 /* modal: the game may save while it is open; others make it refuse */ };
+enum { FUSIONUI_FRAME_DRAW_CURSOR = 1u << 0, FUSIONUI_FRAME_HIDE_HUD = 1u << 1 /* HUD pieces draw as usual but stay off the screen */ };
 
 enum FUSIONUI_EventType {
     FUSIONUI_EV_MOUSE_BUTTON = 1, /* code = button 0..4, down */

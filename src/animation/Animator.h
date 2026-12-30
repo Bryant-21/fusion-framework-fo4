@@ -183,6 +183,7 @@ namespace bridge::anim
     class ClipSet
     {
     public:
+        // Clips past the last info play only by index (Animator::Rest / Wake).
         ClipSet(std::vector<kf::Clip> clips, std::vector<ClipInfo> infos);
 
         const std::vector<kf::Clip>& Clips() const { return clips; }
@@ -249,6 +250,9 @@ namespace bridge::anim
         Output Update(const Inputs& inputs);
         bool Request(Role role, const Style& style, std::string_view event = {});
         void StopAction();
+        // Loops the clip as the actor's whole pose until Wake (or a request) replaces it; Wake plays its clip once from there.
+        void Rest(std::size_t clip);
+        void Wake(std::size_t clip);
         Transform Evaluate(const std::string& bone, const Transform& rest) const;
         bool HeadTrack() const;
         // Highest priority among the playing clips' tracks on the bone (0xFF counts as 0, as in Evaluate); 0 without one.
@@ -307,6 +311,7 @@ namespace bridge::anim
         bool deathStopSeen{};
         bool cancelling{};  // a special idle fading out because the actor moves
         bool anchored{};
+        bool resting{};
         float baseRate{ 1 };
     };
 

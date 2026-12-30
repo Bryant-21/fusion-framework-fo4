@@ -4,6 +4,7 @@
 #include "Settings.h"
 
 #include "fusionui/FusionUI.h"
+#include "fusionui/Tasks.h"
 #include "fusionui/modern/Theme.h"
 #include "fusionui/modern/Widgets.h"
 #include "kit/Localization.h"
@@ -48,7 +49,7 @@ void Reload()
 void ApplyChange()
 {
     Reload();
-    if (auto* tasks = F4SE::GetTaskInterface()) tasks->AddTask([] { registry::ReconcileHostility(); });
+    fusionui::QueueGameTask([] { registry::ReconcileHostility(); });
 }
 
 class Page final : public fusionui::Client

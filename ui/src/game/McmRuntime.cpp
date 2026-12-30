@@ -1,4 +1,4 @@
-#include <fusionframework/Paths.h>
+#include <fusionframework/Config.h>
 #include <F4SE/F4SE.h>
 #include "kit/Localization.h"
 #include <RE/Fallout.h>
@@ -156,7 +156,7 @@ namespace fusionui::game::McmRuntime {
             std::ranges::sort(files);
             for (const auto& suffix : {std::string("_en"), "_" + language}) {
                 for (const auto& file : files) {
-                    auto stem = fusionframework::paths::AnsiName(file.stem());
+                    auto stem = fusionframework::config::Utf8(file.stem());
                     std::ranges::transform(stem, stem.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                     auto wanted = suffix;
                     std::ranges::transform(wanted, wanted.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -259,7 +259,11 @@ namespace fusionui::game::McmRuntime {
                 } else if (source.contains("path")) {
                     values = Json::array({"None"});
                     WIN32_FIND_DATAW found{};
-                    const auto pattern = std::filesystem::path(source.value("path", "")) / source.value("mask", "*");
+                    const auto utf8 = [&](const char* key, const char* fallback) {
+                        const auto text = source.value(key, fallback);
+                        return std::u8string(text.begin(), text.end());
+                    };
+                    const auto pattern = std::filesystem::path(utf8("path", "")) / utf8("mask", "*");
                     const auto handle = ::FindFirstFileW(pattern.c_str(), &found);
                     if (handle != INVALID_HANDLE_VALUE) {
                         do { if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) values.push_back(Utf8(found.cFileName)); }

@@ -1,4 +1,5 @@
 #include "fusionframework/Game.h"
+#include "fusionframework/InputFlags.h"
 #include "fusionframework/PapyrusCompat.h"
 #include "fusionui/fo4/MenuRefs.h"
 #include "GameplayInput.h"
@@ -49,8 +50,7 @@ bool Available(const char* ownedMenu, bool ownsCapture)
     std::uint32_t required = std::to_underlying(Flag::kMenu);
     if (!ownsCapture) required |= std::to_underlying(Flag::kMovement) | std::to_underlying(Flag::kLooking) |
         std::to_underlying(Flag::kActivate) | std::to_underlying(Flag::kFighting);
-    const RE::BSAutoLock lock{input->cacheLock};
-    return ((input->cachedInputUserEventsFlags.underlying() |
-        input->forceEnableInputUserEventsFlags.underlying()) & required) == required;
+    const auto flags = fusionframework::input::ReadFlags(*input);
+    return ((flags.user | flags.forcedUser) & required) == required;
 }
 }

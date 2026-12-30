@@ -1,4 +1,5 @@
 #include "KfClip.h"
+#include "fusionframework/Config.h"
 
 #include <algorithm>
 #include <cmath>
@@ -762,7 +763,7 @@ namespace bridge::kf
     {
         std::ifstream input(path, std::ios::binary | std::ios::ate);
         if (!input) {
-            throw std::runtime_error("Cannot open KF: " + path.string());
+            throw std::runtime_error("Cannot open KF: " + fusionframework::config::Utf8(path));
         }
         const auto length = input.tellg();
         if (length <= 0 || length > 16 * 1024 * 1024) {
@@ -771,7 +772,7 @@ namespace bridge::kf
         std::vector<std::byte> bytes(static_cast<std::size_t>(length));
         input.seekg(0);
         if (!input.read(reinterpret_cast<char*>(bytes.data()), length)) {
-            throw std::runtime_error("Cannot read KF: " + path.string());
+            throw std::runtime_error("Cannot read KF: " + fusionframework::config::Utf8(path));
         }
         return ParseAll(bytes);
     }

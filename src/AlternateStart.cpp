@@ -3,14 +3,18 @@
 #include "fusionframework/PapyrusCompat.h"
 #include "fusionframework/AlternateStart.h"
 #include "fusionframework/Config.h"
+#include "fusionframework/FileSize.h"
+#include "fusionframework/FormLookup.h"
 #include "fusionframework/Hooks.h"
 #include "fusionframework/InputHandlers.h"
 #include "fusionframework/Paths.h"
+#include "fusionframework/PlayerUpdate.h"
 #include "fusionui/fo4/MenuRefs.h"
 #include "FrameworkToml.h"
 #include "GameIDs.h"
 
 #include <atomic>
+#include <intrin.h>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -148,6 +152,11 @@ public:
     void operator()(std::uint8_t button) override { sexChoice = button == 1 ? 1 : 0; }
 };
 
+class DismissCallback final : public RE::IMessageBoxCallback {
+public:
+    void operator()(std::uint8_t) override {}
+};
+
 // SexChoice() reads -1 until a button is pressed.
 void ShowSexChoice(std::monostate)
 {
@@ -186,6 +195,32 @@ constexpr unsigned char kShipped[] = {
 
 std::mutex registryMutex;
 std::map<std::string, std::string, std::less<>> registry;
+std::map<std::string, std::string, std::less<>> startMods;   // start id -> the name of the DLL that registered it
+std::map<std::string, std::string, std::less<>> switchedOff; // start id -> SwitchedOffPlugin, from CheckSelection on
+
+std::string ModuleName(void* address)
+{
+    HMODULE module{};
+    wchar_t path[MAX_PATH]{};
+    if (!::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              static_cast<const wchar_t*>(address), &module) ||
+        !::GetModuleFileNameW(module, path, MAX_PATH))
+        return {};
+    return std::filesystem::path{path}.stem().string();
+}
+
+// A start is a script: the framework's come with FusionFramework.esl, the start's own quest with its mod's plugin, which
+// has the DLL's name. With one of them off, only the intro would change and Fallout 4's opening would follow it.
+std::string SwitchedOffPlugin(const std::string& mod)
+{
+    if (!files::Size("Scripts\\FusionFramework\\AlternateStartQuest.pex")) return "FusionFramework.esl";
+    for (const auto* extension : {".esp", ".esm", ".esl"}) {
+        const auto plugin = mod + extension;
+        std::error_code error;
+        if (std::filesystem::exists(paths::GameRoot() / "Data" / plugin, error)) return forms::LoadedFile(plugin) ? "" : plugin;
+    }
+    return {};
+}
 
 config::Store& Store()
 {
@@ -199,9 +234,87 @@ RE::BSFixedString SelectedNative(std::monostate)
     return RE::BSFixedString(Selected());
 }
 
+constexpr std::uint32_t kMQ101 = 0x01ED86;
+constexpr std::uint32_t kMirrorScene = 0x0A7D3C;
+constexpr std::uint32_t kBathroomTap = 0x1EB9AA;
+constexpr std::uint32_t kFaceGenSinkAlias = 79;
+constexpr std::uint16_t kLeftMirrorStage = 10;
+constexpr std::uint32_t kSceneActive = 1u << 0;
+constexpr std::uint32_t kSceneChanged = 1u << 31;
+constexpr float kMirrorWait = 2.0f;
+constexpr float kTakeOverWait = 15.0f;  // a start that runs is done with MQ101 by then
+std::atomic_bool startAsked{};          // the selected start's own script has asked whether it is its turn
+bool atMirror{};
+float mirrorWait{};
+float stuck{};
+
 bool IsSelectedNative(std::monostate, RE::BSFixedString id)
 {
-    return IsSelected(id.c_str());
+    if (!IsSelected(id.c_str())) return false;
+    startAsked = true;
+    return true;
+}
+
+void ShowNotBegun(const std::string& id)
+{
+    spdlog::error("alternate start: {} did not begin, its scripts did not run; Fallout 4's own start goes on", id);
+    auto label = id;
+    {
+        const std::scoped_lock lock(registryMutex);
+        if (const auto found = registry.find(id); found != registry.end()) label = found->second;
+    }
+    using namespace fusionframework::translations;
+    F4SE::GetTaskInterface()->AddUITask([text = Format("The start you chose, \"{}\", did not begin: its scripts are missing. The game goes on with Fallout 4's own start.", Text(label))] {
+        if (auto* manager = RE::MessageMenuManager::GetSingleton())
+            manager->Create("", text.c_str(), new DismissCallback, RE::WARNING_TYPES::kDefault, Text("OK").c_str());
+    });
+}
+
+// MQ101 seats the player at the bathroom sink right after the intro and starts its mirror scene, which brings the spouse and
+// opens the character menu. The game does neither while the player is in combat, and it never tries again. With converted games
+// installed an actor far away can hold the player as its enemy from the first moment of a new game.
+void HelpMirrorScene(RE::PlayerCharacter* player, float delta)
+{
+    if (!atMirror) return;
+    auto* quest = RE::TESForm::GetFormByID<RE::TESQuest>(kMQ101);
+    auto* scene = RE::TESForm::GetFormByID<RE::BGSScene>(kMirrorScene);
+    auto* tap = RE::TESForm::GetFormByID<RE::TESObjectREFR>(kBathroomTap);
+    if (!quest || !scene || !tap) return;
+    if (quest->currentStage >= kLeftMirrorStage) {
+        atMirror = false;
+        return;
+    }
+    if (player->IsInCombat()) {
+        static const REL::Relocation<void (*)(RE::ProcessLists*, RE::Actor*, bool)> stopCombat{ids::Player::StopCombatAndAlarmOnActor};
+        spdlog::info("alternate start: somebody fights the player at the start of the new game; ending the fight");
+        stopCombat(RE::ProcessLists::GetSingleton(), player, false);
+    }
+    // MQ101 turns the tap on once it has tried to seat the player.
+    if (tap->IsDisabled()) return;
+    if (mirrorWait == 0.0f) {
+        const auto id = Selected();
+        const bool takesOver = id != kVanilla && startAsked;
+        mirrorWait = takesOver ? kTakeOverWait : kMirrorWait;
+        if (id != kVanilla && !takesOver) ShowNotBegun(id);
+    }
+    const bool stageRuns = (quest->data.flags & static_cast<std::uint16_t>(RE::QuestFlag::kStageWait)) != 0;
+    const bool seated = player->currentProcess && player->DoGetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal;
+    const bool plays = (scene->niFlags.flags & kSceneActive) != 0;
+    if (stageRuns || !player->Get3D() || (seated && plays)) {
+        stuck = 0.0f;
+        return;
+    }
+    if ((stuck += delta) < mirrorWait) return;
+    stuck = 0.0f;
+    if (!seated) {
+        spdlog::info("alternate start: the player is not at the mirror; seating them again");
+        if (const auto sink = quest->GetAliasedRef(kFaceGenSinkAlias).get()) sink->ActivateRef(player, nullptr, 1, true, true, false);
+        return;
+    }
+    // What Scene.Start does.
+    spdlog::info("alternate start: the mirror scene does not play; starting it again");
+    scene->AddChange(kSceneChanged);
+    scene->niFlags.flags |= kSceneActive;
 }
 
 // UI thread.
@@ -310,6 +423,16 @@ void InstallIntroRoute()
     input::Register(&movieSkip);
 }
 
+void WatchMirror(bool newGame)
+{
+    static std::once_flag once;
+    std::call_once(once, [] { player::OnUpdate(0, &HelpMirrorScene); });
+    atMirror = newGame;
+    startAsked = false;
+    mirrorWait = 0.0f;
+    stuck = 0.0f;
+}
+
 // Main thread (F4SE messages). Quests already started in a save are unaffected. The flag only gates the new-game start.
 void ApplySuppression()
 {
@@ -354,6 +477,7 @@ void Register(std::string_view id, std::string_view label)
     }
     const std::scoped_lock lock(registryMutex);
     registry.insert_or_assign(std::string{id}, std::string{label});
+    startMods.insert_or_assign(std::string{id}, ModuleName(_ReturnAddress()));
     spdlog::info("alternate start: registered {} ({})", id, label);
 }
 
@@ -381,9 +505,22 @@ void FinishCharacterStep()
     stepPending = false;
 }
 
-std::string Selected()
+std::string Chosen()
 {
     return ParseStart(Store().LoadShared()->GetString("AlternateStart", "sStart", std::string{kVanilla}));
+}
+
+std::string SwitchedOff(std::string_view id)
+{
+    const std::scoped_lock lock(registryMutex);
+    const auto found = switchedOff.find(id);
+    return found == switchedOff.end() ? std::string{} : found->second;
+}
+
+std::string Selected()
+{
+    auto id = Chosen();
+    return SwitchedOff(id).empty() ? id : std::string{kVanilla};
 }
 
 bool IsSelected(std::string_view id)
@@ -397,6 +534,11 @@ void CheckSelection()
     const auto raw = Store().Load().GetString("AlternateStart", "sStart", std::string{kVanilla});
     const auto selected = ParseStart(raw);
     const std::scoped_lock lock(registryMutex);
+    for (const auto& [id, mod] : startMods)
+        if (auto plugin = SwitchedOffPlugin(mod); !plugin.empty()) {
+            spdlog::warn("alternate start: {} cannot run, {} is not active", id, plugin);
+            switchedOff.insert_or_assign(id, std::move(plugin));
+        }
     if (!IsValidId(Normalize(raw))) {
         spdlog::warn("alternate start: [AlternateStart] sStart=\"{}\" is not a start id; new games use the vanilla start",
                      raw);
@@ -408,6 +550,24 @@ void CheckSelection()
         spdlog::warn("alternate start: [AlternateStart] sStart=\"{}\" is provided by no loaded mod; new games use the "
                      "vanilla start", selected);
     }
+}
+
+// At the main menu, before the player starts a game that would not begin where they chose.
+void ShowSwitchedOff()
+{
+    const auto id = Chosen();
+    const auto plugin = SwitchedOff(id);
+    if (plugin.empty()) return;
+    std::string label;
+    {
+        const std::scoped_lock lock(registryMutex);
+        label = registry[id];
+    }
+    using namespace fusionframework::translations;
+    F4SE::GetTaskInterface()->AddUITask([text = Format("The start you chose, \"{}\", can't run: {} is not active. Turn it on in the plugin list of your mod manager. Until then a new game begins with Fallout 4's own start.", Text(label), plugin)] {
+        if (auto* manager = RE::MessageMenuManager::GetSingleton())
+            manager->Create("", text.c_str(), new DismissCallback, RE::WARNING_TYPES::kDefault, Text("OK").c_str());
+    });
 }
 
 bool RegisterPapyrus()

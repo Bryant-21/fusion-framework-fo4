@@ -1,8 +1,8 @@
 #include "fusionframework/Game.h"
-#include "fusionframework/Paths.h"
 #include "fusionframework/tes/ChildWorldLodRules.h"
 
 #include "ChildWorldLod.h"
+#include "ConvertedPlugins.h"
 #include "../GameIDs.h"
 #include "../fixes/PatchRuntime.h"
 #include "../fixes/ScaleformFirstInit.h"
@@ -12,9 +12,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
-#include <fstream>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace fusionframework::tes::childlod {
@@ -50,25 +48,12 @@ RE::TESWorldSpace* LodOffsetWorld(RE::TES* tes)
     auto* world = g_getWorldSpace(tes);
     return Contains(g_offsetOwners, world) ? reinterpret_cast<RE::TESWorldSpace*>(noOffset) : world;
 }
-
-bool IsConvertedPlugin(const RE::TESFile& file, std::unordered_map<std::string, bool>& known)
-{
-    const std::string name{file.GetFilename()};
-    if (const auto it = known.find(name); it != known.end()) return it->second;
-    std::vector<std::uint8_t> header(64 * 1024);
-    std::ifstream stream{paths::GameRoot() / "Data" / name, std::ios::binary};
-    stream.read(reinterpret_cast<char*>(header.data()), static_cast<std::streamsize>(header.size()));
-    header.resize(static_cast<std::size_t>(stream.gcount()));
-    const auto author = rules::PluginAuthor(header);
-    return known[name] = author && rules::IsConvertedPluginAuthor(*author);
-}
 }
 
 void Install()
 {
     auto* data = RE::TESDataHandler::GetSingleton();
     if (!data) return;
-    std::unordered_map<std::string, bool> converted;
     for (const auto* world : data->GetFormArray<RE::TESWorldSpace>()) {
         if (!world) continue;
         const bool hasParent = world->parentWorld != nullptr;
@@ -79,7 +64,7 @@ void Install()
             !rules::MapOffsetMovesOwnLod(hasParent, usesParentLod, offset.mapOffsetX, offset.mapOffsetY, offset.mapOffsetZ))
             continue;
         const auto* file = world->GetFile(0);
-        if (file && IsConvertedPlugin(*file, converted)) (borrows ? g_borrowers : g_offsetOwners).push_back(world);
+        if (file && IsConvertedPlugin(*file)) (borrows ? g_borrowers : g_offsetOwners).push_back(world);
     }
     if (g_borrowers.empty() && g_offsetOwners.empty()) return;
 

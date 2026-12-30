@@ -571,13 +571,17 @@ namespace bridge::anim
 
     ClipSet::ClipSet(std::vector<kf::Clip> source, std::vector<ClipInfo> sourceInfos) : clips(std::move(source)), infos(std::move(sourceInfos))
     {
-        if (infos.size() != clips.size()) {
-            throw std::invalid_argument("one ClipInfo per clip");
+        const auto listed = infos.size();
+        if (listed > clips.size()) {
+            throw std::invalid_argument("more ClipInfos than clips");
         }
+        infos.resize(clips.size(), { Role::SpecialIdle });
         for (std::size_t index = 0; index < clips.size(); ++index) {
             const auto& info = infos[index];
-            byRole[static_cast<std::size_t>(info.role)].push_back(index);
-            byKey[{ info.role, info.set, info.variant }].push_back(index);
+            if (index < listed) {
+                byRole[static_cast<std::size_t>(info.role)].push_back(index);
+                byKey[{ info.role, info.set, info.variant }].push_back(index);
+            }
             speeds.push_back(LoopSpeed(clips[index]));
             auto& tracks = trackIndex.emplace_back();
             for (std::size_t track = 0; track < clips[index].tracks.size(); ++track) {
@@ -864,7 +868,25 @@ namespace bridge::anim
         deathStopSeen = false;
         cancelling = false;
         anchored = role == Role::SpecialIdle && named;
+        resting = false;
         return true;
+    }
+
+    void Animator::Rest(std::size_t clip)
+    {
+        Wake(clip);
+        resting = true;
+    }
+
+    void Animator::Wake(std::size_t clip)
+    {
+        action = { clip, set->Clips()[clip].start };
+        actionRole = Role::SpecialIdle;
+        actionWeight = 1;
+        deathStopSeen = false;
+        cancelling = false;
+        anchored = true;
+        resting = false;
     }
 
     void Animator::StopAction()
@@ -975,14 +997,14 @@ namespace bridge::anim
             // Only attacks hold their loop region in reach; a looping special idle (CrouchLoop) would never end.
             const bool attack = actionRole == Role::Attack || actionRole == Role::PowerAttack || actionRole == Role::AttackRanged;
             const auto region = inputs.sustain && attack ? set->LoopRegion(action.clip) : std::nullopt;
-            Advance(action, seconds, 1, false, &output, true, 1, region);
+            Advance(action, seconds, 1, resting, &output, !resting, 1, region);
             deathStopSeen |= std::any_of(output.cues.begin() + static_cast<std::ptrdiff_t>(first), output.cues.end(),
                 [](const Cue& cue) { return cue.kind == Cue::Kind::DeathStop; });
             // A special idle is a standing fidget: moving fades it out, or its in-place legs slide over the ground.
             cancelling |= !anchored && actionRole == Role::SpecialIdle && baseRole != Role::Idle && baseRole != Role::Hover;
             actionWeight = cancelling ? actionWeight - seconds / blendOut : std::min(1.0F, actionWeight + seconds / blendIn);
             // A held loop that runs to the clip's end (AttackLoop) wraps there instead of fading out and ending every cycle.
-            const bool heldToEnd = region && region->second >= clip.stop;
+            const bool heldToEnd = resting || (region && region->second >= clip.stop);
             if (actionRole != Role::Death && !heldToEnd) {
                 actionWeight = std::min(actionWeight, (clip.stop - action.time) / clip.frequency / blendOut);
             }

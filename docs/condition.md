@@ -129,5 +129,6 @@ repair looks, are up to your mod.
 - `AddArmorRatingModifier`: add to an armor's rating bonus.
 - `AddListeners`: the player's attacks as tokens (`weaponFired`, `directHit`) and `actorReset`. They run without
   any rules registered.
+- `SetBreakListener`: the player's weapon, armor or power armor piece that just broke and came off (B21_CND names it on the HUD).
 
 Log lines go to FusionFramework's log as `condition: ...`.

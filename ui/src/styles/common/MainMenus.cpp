@@ -529,7 +529,7 @@ namespace fusionui::styles::menus {
         // Drawn on the HUD layer, which BeginMenu's one text shadow per style does not reach.
         const ShadowScope menuShadow(CurrentFamily() == Family::Fallout4 ? TextShadow::None : TextShadow::Style);
         const auto ink = Fade(fo76::theme::Hud(model.ink), alpha), title = Fade(fo76::theme::Hud(model.titleColor), alpha);
-        const bool ready = model.seconds <= 0;
+        const bool ready = core::death::FrameFor(model.seconds) == core::death::Frame::List;
         const bool skyrim = CurrentFamily() == Family::Skyrim;
         const float top = skyrim ? 420.0F : 535.0F, width = skyrim ? 410.0F : 420.0F;
         if (ready) {
@@ -537,7 +537,7 @@ namespace fusionui::styles::menus {
             ScreenHints({&hint, 1}, ink, false);
             return;
         }
-        frames::Panel((1280 - width) / 2, top, width, 150, ink, true);
+        frames::Panel((1280 - width) / 2, top, width, model.seconds < 0 ? 62 : 150, ink, true);
         Text(640, top + 14, 28, model.title, title, kit::Align::Center, true, width - 30);
         Text(640, top + 63, 48, core::death::CountdownText(model.seconds), ink, kit::Align::Center);
     }

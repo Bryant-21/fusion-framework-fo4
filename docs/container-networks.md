@@ -16,6 +16,13 @@ member. The framework's shared stash, scrapbox and ammo box (moved in from B21_S
   catches up when the crosshair rests on it, its container menu opens or it loads, and all of them before a save. A
   move between two members reconciles both. A closed crafting bench, workshop or container menu reconciles the members
   the bench read and a `workbenchSource` network's home and workshop members.
+- The first time a box joins, what it holds goes into the network, past the weight limit if need be (nothing more fits
+  until it is below again); what `accepts` refuses stays in the box. The co-save lists the boxes that have joined: later
+  loads only mirror into them. A box missing from the list of a save without one, or of a network whose home changed,
+  may hold an old mirror, so it adds only what the network lacks.
+- A network that is off keeps its list: every save writes it again. What goes into a listed box meanwhile is counted per
+  item, and the network takes that much from the box when it is on again, past the limit if need be. What comes out of a
+  box while its network is off never comes off the network. The limits of this are in `docs/status/container-networks.md`.
 - Items keep their mods, legendary effects, custom names and condition.
 - `accepts` filters deposits; a refused item goes back to the player with `rejectMessage`. `weightLimit` (pounds)
   hands back what would go over it, with `fullMessage`. A filter never deletes what an old box already held.

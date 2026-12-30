@@ -157,7 +157,8 @@ inline std::vector<StartChoice> StartChoices(std::span<const StartChoice> regist
 void Register(std::string_view id, std::string_view label);
 // Every registered start, sorted by id.
 std::vector<StartChoice> Registered();
-// [AlternateStart] sStart, parsed by ParseStart. Read on each call: an edit applies to the next new game.
+// [AlternateStart] sStart, parsed by ParseStart. Read on each call: an edit applies to the next new game. "vanilla" while
+// the chosen start cannot run: FusionFramework.esl, or the plugin named like the DLL that registered it, is not active.
 std::string Selected();
 bool IsSelected(std::string_view id);
 // From plugin load on: start-game-enabled quests of a converted plugin (found by EditorID) that start id replaces.

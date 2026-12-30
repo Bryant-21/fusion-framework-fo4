@@ -20,6 +20,7 @@ namespace {
 struct Profile {
     RE::BGSKeyword* equipment;
     RE::BGSKeyword* active;
+    RE::BGSKeyword* bare;  // null in a conversion made before the shield had animations beside a spell or a bare hand
 };
 std::vector<Profile> profiles;
 std::mutex queueLock;
@@ -46,6 +47,13 @@ bool OneHanded(const RE::TESForm* form)
 {
     const auto* weapon = form ? form->As<RE::TESObjectWEAP>() : nullptr;
     return weapon && weapon->IsOneHandedWeapon();
+}
+
+// Fists are a weapon to the engine; a spell in the hand is not.
+bool NoWeapon(const RE::Actor& actor, const RE::TESForm* form)
+{
+    const auto* weapon = form ? form->As<RE::TESObjectWEAP>() : nullptr;
+    return !weapon || (actor.race && weapon == actor.race->unarmedWeapon);
 }
 
 bool Converted(const RE::TESObjectARMO& armor)
@@ -98,7 +106,8 @@ void Update(RE::Actor& actor)
 {
     if (!actor.currentProcess || !actor.Get3D()) return;
     const bool player = &actor == RE::PlayerCharacter::GetSingleton();
-    const bool oneHanded = OneHanded(Equipped(actor, 0).object);
+    const auto* right = Equipped(actor, 0).object;
+    const bool oneHanded = OneHanded(right);
     auto* shield = EquippedShield(actor);
     if (player) ClearStaleBlock(actor, shield && Converted(*shield));
     if (rules::EquipShield(player, actor.GetWeaponMagicDrawn(), oneHanded,
@@ -107,12 +116,17 @@ void Update(RE::Actor& actor)
         shield = EquippedShield(actor);
     }
     bool changed = false;
-    for (const auto& profile : profiles) {
-        const bool active = oneHanded && shield && shield->HasKeyword(profile.equipment);
-        if (active == actor.HasKeywordHelper(profile.active, nullptr)) continue;
-        if (active) actor.AddKeyword(profile.active);
-        else actor.RemoveKeyword(profile.active);
+    const auto mark = [&](RE::BGSKeyword* keyword, bool on) {
+        // Not HasKeywordHelper: it reads the base form and never sees what AddKeyword put on the actor.
+        if (!keyword || on == actor.HasKeyword(keyword)) return;
+        if (on) actor.AddKeyword(keyword);
+        else actor.RemoveKeyword(keyword);
         changed = true;
+    };
+    for (const auto& profile : profiles) {
+        const bool held = shield && shield->HasKeyword(profile.equipment);
+        mark(profile.active, held && oneHanded);
+        mark(profile.bare, held && NoWeapon(actor, right));
     }
     const auto id = actor.GetFormID();
     {
@@ -157,15 +171,17 @@ void Load()
     auto* data = RE::TESDataHandler::GetSingleton();
     constexpr std::string_view equipmentName = "B21_TES_ShieldEquipment";
     constexpr std::string_view activeName = "B21_TES_WeaponShieldActive";
+    constexpr std::string_view bareName = "B21_TES_BareShieldActive";
     for (auto* equipment : data->GetFormArray<RE::BGSKeyword>()) {
         if (!equipment || !equipment->formEditorID.c_str() || std::string_view(equipment->formEditorID.c_str()) != equipmentName) continue;
-        for (auto* active : data->GetFormArray<RE::BGSKeyword>()) {
-            if (active && active->GetFile(0) == equipment->GetFile(0) && active->formEditorID.c_str() &&
-                std::string_view(active->formEditorID.c_str()) == activeName) {
-                profiles.push_back({equipment, active});
-                break;
-            }
+        Profile profile{equipment, nullptr, nullptr};
+        for (auto* keyword : data->GetFormArray<RE::BGSKeyword>()) {
+            if (!keyword || keyword->GetFile(0) != equipment->GetFile(0) || !keyword->formEditorID.c_str()) continue;
+            const std::string_view name(keyword->formEditorID.c_str());
+            if (name == activeName) profile.active = keyword;
+            if (name == bareName) profile.bare = keyword;
         }
+        if (profile.active) profiles.push_back(profile);
     }
     if (!profiles.empty()) {
         fusionframework::actors::OnUpdate(Queue);

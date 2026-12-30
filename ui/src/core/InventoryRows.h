@@ -136,6 +136,20 @@ namespace fusionui::core::inventory {
     inline std::string SourceText(std::string_view name, std::uint32_t count) {
         return count > 1 ? std::format("{} ({})", name, count) : std::string(name);
     }
+    // The repair confirm's highlight: `shown` rows can be highlighted, which a priced way is even while the player is short,
+    // so its costs can be read. It opens on an enabled one when there is any.
+    template <class Enabled, class Shown>
+    int MoveRepairWay(int selected, int direction, int count, Enabled enabled, Shown shown) {
+        selected = std::clamp(selected, 0, std::max(0, count - 1));
+        for (int step = 1; direction != 0 && step <= count; ++step) {
+            const int next = (selected + (direction > 0 ? step : count - step)) % count;
+            if (shown(next)) return next;
+        }
+        if (count == 0 || shown(selected)) return selected;
+        for (int i = 0; i < count; ++i) if (enabled(i)) return i;
+        for (int i = 0; i < count; ++i) if (shown(i)) return i;
+        return selected;
+    }
     inline int ScrollTop(int top, int lines, int visible) { return std::clamp(top, 0, std::max(0, lines - visible)); }
 
     // Returns the slot (-2..2) tab `index` takes, or 3 when it is off the carousel.

@@ -65,6 +65,11 @@ namespace fusionui {
         // The tail padding 1.2 headers ended with. Their size argument covers it, so it is never read as an option.
         std::uint8_t reservedPadding[7]{};
         bool showsOverPauseMenu = false;
+        // The tail padding 4.0 headers ended with, for the same reason as above.
+        std::uint8_t reservedPadding2[7]{};
+        // The game refuses every save while a modal is open, as it does for most of its own menus. Opt in only for a
+        // window the player saves from (the console); the game's other reasons to refuse still hold.
+        bool allowsSaving = false;
         // New fields go here, at the end: Register reads only as much of this struct as the caller's headers had.
     };
 
@@ -110,7 +115,8 @@ namespace fusionui {
     // A Pip-Boy screen look (scanlines, glow, a rolling bar, a gentle flicker) over what HUD clients draw: FusionHUD.toml
     // [General] bCrtEffect. It never moves a pixel, so crosshairs and markers stay on target. Any thread.
     void SetHudCrt(bool on);
-    // Call from Draw on each frame the client draws HUD pieces, so they get the look above while it is on. Render thread.
+    // Call from Draw on each frame the client draws HUD pieces: they get the look above while it is on, and stay off the
+    // screen while the game's console is open, whose text they would cover. Render thread.
     void DrawsHud();
 
     // F4SE plugin message (no data) asking the receiving mod to open its main FusionUI window, as its

@@ -152,6 +152,7 @@ namespace fusionui::client {
                 io.MouseDrawCursor = false;
         }
         ImGui::Render();
+        if (hudDrawn && (frame.flags & FUSIONUI_FRAME_HIDE_HUD) != 0) DropDrawing(ImGui::GetDrawData());
         if (auto* drawData = ImGui::GetDrawData(); NeedsRenderDrawData(drawData))
             if (!hudDrawn || !hudCrt || !common::RenderCrtHud(frame.device, frame.context, drawData)) ImGui_ImplDX11_RenderDrawData(drawData);
         ImGui::SetCurrentContext(previous);

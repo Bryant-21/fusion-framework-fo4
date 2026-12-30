@@ -3,6 +3,7 @@
 #include <spdlog/spdlog.h>
 #include "fusionframework/tes/HandCasting.h"
 #include "fusionframework/tes/HandCastingRules.h"
+#include "../FireLocation.h"
 #include "../FrameworkToml.h"
 #include "../GameIDs.h"
 #include "HandCastingRuntime.h"
@@ -13,6 +14,7 @@
 #include "fusionframework/InputHandlers.h"
 #include "fusionframework/MouseButtons.h"
 #include "fusionframework/Projectiles.h"
+#include "fusionframework/tes/ShieldEquipment.h"
 
 #include <algorithm>
 #include <array>
@@ -80,6 +82,7 @@ struct StrikeContext {
     RE::TESObjectREFR** target;
     RE::TESBoundObject** weapon;
 };
+using EquipSpellFn = bool (*)(RE::ActorEquipManager*, RE::Actor*, RE::SpellItem*, const RE::BGSEquipSlot*);
 using StrikeFn = std::uint64_t (*)(StrikeContext*, RE::MagicItem*);
 
 using MagicNodeFn = RE::NiNode* (*)(Caster*);
@@ -99,15 +102,17 @@ struct CombatInventoryLayout {
 static_assert(offsetof(CombatInventoryLayout::Controller, attacker) == 0x68);
 using VerifyEquippedItemsFn = void (*)(CombatInventoryLayout*);
 VerifyEquippedItemsFn originalVerifyEquippedItems{};
-using FireLocationOffsetFn = bool (*)(RE::Actor*, std::uint32_t, const void*, const RE::NiPoint2*, RE::NiPoint3*);
-FireLocationOffsetFn originalFireLocationOffset{};
 LaunchFn originalLaunch{};
 MagicNodeFn originalMagicNode{};
 RightAttackFn originalRightAttack{};
 SourceForSlotFn originalSourceForSlot{};
 EquipSlotFn originalEquipSlot{};
+EquipSpellFn originalEquipSpell{};
 StrikeFn originalStrike{};
 RE::BGSEquipSlot* leftHand{};
+RE::BGSEquipSlot* rightHand{};
+RE::BGSEquipSlot* eitherHand{};
+RE::BGSEquipSlot* bothHands{};
 
 // Appended on the game thread, read on any thread.
 std::array<CasterOwner, 4> owners{};
@@ -159,6 +164,25 @@ std::int32_t SourceForSlot(RE::Actor* actor, const RE::BGSEquipSlot* slot)
 RE::BGSEquipSlot* EquipSlot(RE::Actor* actor, std::int32_t source)
 {
     return source == 0 ? leftHand : originalEquipSlot(actor, source);
+}
+
+// ActorEquipManager::Equip drops the requested slot when the race has flags2 bit 19 (CanUseCrippledLimbs; HumanRace has
+// it) and records the spell's own slot, EitherHand. A right-hand spell and a shield then took each other off. Clearing
+// the bit instead would bring back the check that refuses an equip with a crippled arm.
+bool EquipSpell(RE::ActorEquipManager* manager, RE::Actor* actor, RE::SpellItem* spell, const RE::BGSEquipSlot* slot)
+{
+    auto* player = RE::PlayerCharacter::GetSingleton();
+    if (!spell || actor != player || !eitherHand || spell->equipSlot != eitherHand) return originalEquipSpell(manager, actor, spell, slot);
+    if (slot == leftHand) {
+        const bool equipped = originalEquipSpell(manager, actor, spell, slot);
+        // The engine notes the shield this takes off and puts it back with the next one-handed weapon, over the spell.
+        player->lastOneHandItems.clear();
+        return equipped;
+    }
+    spell->equipSlot = rightHand;
+    const bool equipped = originalEquipSpell(manager, actor, spell, slot);
+    spell->equipSlot = eitherHand;
+    return equipped;
 }
 
 template <class Match>
@@ -298,11 +322,10 @@ void VerifyEquippedItems(CombatInventoryLayout* inventory)
 
 // The engine knows firing points for guns only. Without one the combat AI took a spell's line of fire from its caster's
 // feet, where the ground is in the way, and never released an aimed spell.
-bool FireLocationOffset(RE::Actor* actor, std::uint32_t equipIndex, const void* stance, const RE::NiPoint2* aim, RE::NiPoint3* offset)
+bool SpellFireLocation(RE::Actor& actor, std::uint32_t, RE::NiPoint3& offset)
 {
-    if (originalFireLocationOffset(actor, equipIndex, stance, aim, offset)) return true;
-    if (actor == RE::PlayerCharacter::GetSingleton() || (!Castable(actor->selectedSpell[0]) && !Castable(actor->selectedSpell[1]))) return false;
-    offset->z = actor->GetCurrentEyeLevel() * kCastingHandHeight;
+    if (&actor == RE::PlayerCharacter::GetSingleton() || (!Castable(actor.selectedSpell[0]) && !Castable(actor.selectedSpell[1]))) return false;
+    offset.z = actor.GetCurrentEyeLevel() * kCastingHandHeight;
     return true;
 }
 
@@ -314,6 +337,37 @@ bool BareRightHand(RE::Actor& actor)
     const auto* weapon = item.object ? item.object->As<RE::TESObjectWEAP>() : nullptr;
     return !weapon || (actor.race && weapon == actor.race->unarmedWeapon);
 }
+
+// The hand slots a shield (in the left hand) or a two-handed weapon (in the right) takes, a spell in the left hand too.
+bool LeftHandTaken(RE::Actor& player)
+{
+    if (EquippedShield(player)) return true;
+    RE::BGSObjectInstance item{ nullptr, nullptr };
+    if (player.currentProcess) player.GetEquippedItem(&item, RE::BGSEquipIndex{ 0 });
+    const auto* weapon = item.object ? item.object->As<RE::TESObjectWEAP>() : nullptr;
+    return weapon && bothHands && weapon->GetEquipSlot(item.instanceData.get()) == bothHands;
+}
+
+// FO4 records one item per equip index and a spell in either hand takes the right hand's, so the next thing in the right
+// hand replaces the left spell's record. A shield or a two-handed weapon equipped after that finds no spell to take off.
+void FreeLeftHand()
+{
+    auto* player = RE::PlayerCharacter::GetSingleton();
+    auto* spell = player && Castable(player->selectedSpell[0]) ? static_cast<RE::SpellItem*>(player->selectedSpell[0]) : nullptr;
+    if (!spell || !LeftHandTaken(*player)) return;
+    static REL::Relocation<void (*)(RE::ActorEquipManager*, RE::Actor*, RE::SpellItem*, const RE::BGSEquipSlot*)> unequip{ ids::HandCasting::UnequipSpell };
+    unequip(RE::ActorEquipManager::GetSingleton(), player, spell, leftHand);
+    spdlog::info("hand casting: the left hand's spell {:08X} made way for a shield or a two-handed weapon", spell->GetFormID());
+}
+
+// Actor updates stop while the Pip-Boy is open, tasks do not.
+class EquipWatch final : public RE::BSTEventSink<RE::TESEquipEvent> {
+    RE::BSEventNotifyControl ProcessEvent(const RE::TESEquipEvent& event, RE::BSTEventSource<RE::TESEquipEvent>*) override
+    {
+        if (event.equipped && event.actor.get() == RE::PlayerCharacter::GetSingleton()) F4SE::GetTaskInterface()->AddTask(&FreeLeftHand);
+        return RE::BSEventNotifyControl::kContinue;
+    }
+} equipWatch;
 
 // The casting blocks match on actor keywords only, so they outrank every weapon block without actor keywords, the
 // 1st-person weapon graphs included: a hand keyword is on only while that hand holds a castable spell and the right
@@ -329,7 +383,7 @@ void UpdateHandKeywords(RE::Actor& actor)
     if (keywordChecked.insert(&actor).second) {
         // The keyword overrides are saved with the ref: one this session did not add is removed below.
         for (unsigned hand = 0; hand < 2; ++hand)
-            if (keywords[hand] && actor.HasKeywordHelper(keywords[hand], nullptr)) have |= 1U << hand;
+            if (keywords[hand] && actor.HasKeyword(keywords[hand])) have |= 1U << hand;
     }
     std::uint8_t want = 0;
     if ((Castable(actor.selectedSpell[0]) || Castable(actor.selectedSpell[1])) && BareRightHand(actor)) {
@@ -378,6 +432,8 @@ bool PlayBridgeHand(RE::Actor& actor, unsigned source)
 void Update(RE::Actor* actor, float delta)
 {
     const bool player = actor == RE::PlayerCharacter::GetSingleton();
+    // A save can hold a spell beside a shield.
+    if (player && Castable(actor->selectedSpell[0]) && LeftHandTaken(*actor)) F4SE::GetTaskInterface()->AddTask(&FreeLeftHand);
     UpdateHandKeywords(*actor);
     std::optional<bool> graph;
     for (unsigned source = 0; source < 3; ++source) {
@@ -628,6 +684,9 @@ bool Activate()
         return false;
     }
     leftHand = forms::LookupForm<RE::BGSEquipSlot>(0x013F43, "Fallout4.esm");
+    rightHand = forms::LookupForm<RE::BGSEquipSlot>(0x013F42, "Fallout4.esm");
+    eitherHand = forms::LookupForm<RE::BGSEquipSlot>(0x013F44, "Fallout4.esm");
+    bothHands = forms::LookupForm<RE::BGSEquipSlot>(0x013F45, "Fallout4.esm");
     if (!leftHand) {
         spdlog::error("hand casting: Fallout4.esm LeftHand equip slot missing; inactive");
         return false;
@@ -636,8 +695,8 @@ bool Activate()
         { ids::HandCasting::SourceActionDoAction, reinterpret_cast<void*>(&DoAction), reinterpret_cast<void**>(&originalDoAction) },
         { ids::HandCasting::CanCast, reinterpret_cast<void*>(&CanCast), reinterpret_cast<void**>(&originalCanCast) },
         { ids::HandCasting::VerifyEquippedItems, reinterpret_cast<void*>(&VerifyEquippedItems), reinterpret_cast<void**>(&originalVerifyEquippedItems) },
-        { ids::HandCasting::FireLocationOffset, reinterpret_cast<void*>(&FireLocationOffset), reinterpret_cast<void**>(&originalFireLocationOffset) },
         { ids::HandCasting::CastingSourceForSlot, reinterpret_cast<void*>(&SourceForSlot), reinterpret_cast<void**>(&originalSourceForSlot) },
+        { ids::HandCasting::EquipSpell, reinterpret_cast<void*>(&EquipSpell), reinterpret_cast<void**>(&originalEquipSpell) },
         { ids::HandCasting::MagicEquipSlot, reinterpret_cast<void*>(&EquipSlot), reinterpret_cast<void**>(&originalEquipSlot) },
         { ids::HandCasting::StrikeEnchantment, reinterpret_cast<void*>(&Strike), reinterpret_cast<void**>(&originalStrike) },
         { ids::HandCasting::HandleRightAttack, reinterpret_cast<void*>(&RightAttack), reinterpret_cast<void**>(&originalRightAttack) },
@@ -648,12 +707,15 @@ bool Activate()
         leftHand = nullptr;
         return false;
     }
+    if (!firelocation::Provide(100, &SpellFireLocation))
+        spdlog::error("hand casting: fire location hook failed; NPCs hold back aimed spells");
     // Ahead of Tales' real-time VATS steering (100), which turns the shot after it leaves the hand.
     if (!fusionframework::projectiles::AfterAim(0, &Aim))
         spdlog::error("hand casting: projectile aim hook failed; held flames and beams aim from the weapon bone");
     // Ahead of B21_DualWield (100), which dispatches by the renamed event.
     if (!fusionframework::input::AddButtonHandler(fusionframework::input::Button::kAttackBlock, 0, &AttackEvent))
         spdlog::error("hand casting: attack button hook failed; mouse buttons keep the engine's hands");
+    RE::TESEquipEvent::GetEventSource()->RegisterSink(&equipWatch);
     fusionframework::actors::OnUpdate(&Update);
     if (!fusionframework::actors::Install()) {
         spdlog::error("hand casting: actor update hook failed; casters are not driven");

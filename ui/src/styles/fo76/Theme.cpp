@@ -454,18 +454,11 @@ namespace fusionui::fo76 {
         const auto header = Upper(m.header);
         const int count = static_cast<int>(m.options.size());
         const auto usable = [&](int i) { return m.options[static_cast<std::size_t>(i)].enabled; };
-        selected = std::clamp(selected, 0, std::max(0, count - 1));
-        if (count > 0 && !usable(selected))
-            for (int i = 0; i < count; ++i)
-                if (usable(i)) { selected = i; break; }
-        if (nav.dy != 0 && count > 1) {
-            int next = selected;
-            for (int step = 0; step < count; ++step) {
-                next = (next + nav.dy + count) % count;
-                if (usable(next)) break;
-            }
-            if (usable(next)) selected = next;
-        }
+        const auto readable = [&](int i) {
+            const auto& way = m.options[static_cast<std::size_t>(i)];
+            return way.enabled || !way.components.empty() || !way.costs.empty();
+        };
+        selected = inv::MoveRepairWay(selected, nav.dy, count, usable, readable);
         const RepairOption* current = count > 0 ? &m.options[static_cast<std::size_t>(selected)] : nullptr;
         const bool ready = count == 0 || (current && current->enabled);
         const bool condition = m.before >= 0.0F;
@@ -562,11 +555,12 @@ namespace fusionui::fo76 {
                 const auto& option = m.options[static_cast<std::size_t>(i)];
                 const float top = y + static_cast<float>(i) * kPitch;
                 const bool hover = ImGui::IsMouseHoveringRect(Stage(listX, top), Stage(listX + rowW, top + kRowH));
-                if (hover && option.enabled) {
+                if (hover && readable(i)) {
                     if (MouseMoved()) selected = i;
-                    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) press = RepairPress::Confirm;
+                    if (option.enabled && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) press = RepairPress::Confirm;
                 }
                 const auto label = Upper(option.label);
+                if (i == selected && !option.enabled && readable(i)) Rect(listX, top, listX + rowW, top + kRowH, WithAlpha(ink, 0.15F));
                 if (i == selected && option.enabled) {
                     SelectionPlate(listX, top, listX + rowW, top + kRowH, 0.65F);
                     fo4::Text(listX + 10.0F, TextTop(top, kRowH, 26.0F), 26.0F, label, uicolors::OnHighlight(theme::DarkOnGold));

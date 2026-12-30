@@ -52,6 +52,9 @@ Fusion UI CJK SC, TC and JP are subsets of the Noto Sans SC, TC and JP variable 
 JIS X 0208 respectively plus every character of its UI translation table, built by
 `tools/localization/subset_ui_font.py`; the source fonts are not bundled.
 
+`src/fixes/CombatAttackLocationFix.cpp` is adapted from the Navmesh Location Crash module of
+[Addictol](https://github.com/Dear-Modding-FO4/Addictol) (Dear Modding FO4, GPL-3.0).
+
 MinHook (`vendor/minhook` in the public tree; the framework's shared detours) keeps its own BSD 2-Clause license,
 `vendor/minhook/LICENSE.txt`.
 

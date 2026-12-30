@@ -1,4 +1,5 @@
 #include "Catalog.h"
+#include "fusionframework/Config.h"
 
 #include <algorithm>
 #include <charconv>
@@ -41,10 +42,11 @@ namespace bridge::catalog
             if (!value.is_string()) {
                 throw std::runtime_error(std::string(field) + " must be a relative path");
             }
-            const std::filesystem::path path(value.get<std::string>());
+            const auto text = value.get<std::string>();
+            const std::filesystem::path path(std::u8string(text.begin(), text.end()));
             if (path.empty() || path.is_absolute() || path.has_root_name() || path.has_root_directory() ||
                 std::any_of(path.begin(), path.end(), [](const auto& part) { return part == ".."; })) {
-                throw std::runtime_error(std::string(field) + " must stay inside Data: " + path.string());
+                throw std::runtime_error(std::string(field) + " must stay inside Data: " + text);
             }
             return path;
         }
@@ -81,7 +83,7 @@ namespace bridge::catalog
                 clip.sequence = entry.value("sequence", "");
                 clip.role = RequireOneOf(entry, "role", roles, "");
                 if (clip.role.empty()) {
-                    throw std::runtime_error("clip without role: " + clip.file.string());
+                    throw std::runtime_error("clip without role: " + fusionframework::config::Utf8(clip.file));
                 }
                 clip.set = RequireOneOf(entry, "set", sets, "default");
                 clip.variant = RequireOneOf(entry, "variant", variants, "normal");
@@ -147,6 +149,12 @@ namespace bridge::catalog
             creature.clips = ParseClips(entry);
             if (const auto talk = entry.find("talk"); talk != entry.end()) {
                 creature.talk = RequireRelativePath(*talk, "talk");
+            }
+            if (const auto rests = entry.find("rests"); rests != entry.end()) {
+                for (const auto& rest : *rests) {
+                    creature.rests.push_back({ RequireFormKey(rest.at("furniture"), "rests.furniture"),
+                        RequireRelativePath(rest.at("idle"), "rests.idle"), RequireRelativePath(rest.at("exit"), "rests.exit") });
+                }
             }
             creature.sounds = ParseSlots(entry);
             if (const auto actors = entry.find("actors"); actors != entry.end()) {

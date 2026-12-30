@@ -76,6 +76,10 @@ RE::NiMatrix3 Rotation(const RE::NiQuaternion& q)
 // and sight glows, so fitting to it scaled items off that point and to the wrong size.
 RE::NiBound ItemBound(RE::NiAVObject* model)
 {
+    // A skinned shape takes its bound from its bones, and an update reaches it before the bones that come after it. After one
+    // update the bound is still where the model stood before: an outfit shown again was measured there and filled the screen.
+    RE::NiUpdateData update;
+    model->Update(update);
     using Calc = void (*)(RE::NiAVObject*, RE::NiBound&);
     static REL::Relocation<Calc> calc{ids::InventoryPreview::CalcWorldBound};
     RE::NiBound bound{};

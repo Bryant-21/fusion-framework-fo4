@@ -108,7 +108,7 @@ namespace fusionui::client {
                 read.insert(panel.id);
                 auto* client = SettingsClient(panel.id);
                 if (!client || (HasSettingsIndex(panel.id) && !listed.contains(panel.id))) continue;
-                listed.insert(panel.id);
+                const bool firstRead = listed.insert(panel.id).second;
                 const bool searched = searchRead;
                 ImGuiErrorRecoveryState stack;
                 ImGui::ErrorRecoveryStoreState(&stack);
@@ -136,7 +136,9 @@ namespace fusionui::client {
                 ImGui::PopID();
                 ImGui::End();
                 searchRead = searched;
-                SetSettingsIndex(*client, entries);
+                // A page that listed its settings itself while it drew knows more than this one read of it.
+                if (firstRead && HasSettingsIndex(panel.id)) listed.erase(panel.id);
+                else SetSettingsIndex(*client, entries);
                 return;
             }
         }
@@ -333,10 +335,15 @@ namespace fusionui::client {
                         };
                         ImGui::SetNextItemWidth(-1);
                         if (ImGui::BeginCombo("##fusionLanguage", name(chosen).c_str())) {
-                            auto options = host->languages();
-                            options.insert(options.begin(), "auto");
-                            for (const auto& option : options)
-                                if (ImGui::Selectable(name(option).c_str(), option == chosen) && option != chosen) host->choose(option);
+                            static std::vector<std::pair<std::string, std::string>> options;
+                            if (ImGui::IsWindowAppearing()) {
+                                auto codes = host->languages();
+                                codes.insert(codes.begin(), "auto");
+                                options.clear();
+                                for (const auto& code : codes) options.emplace_back(code, name(code));
+                            }
+                            for (const auto& [code, label] : options)
+                                if (ImGui::Selectable(label.c_str(), code == chosen) && code != chosen) host->choose(code);
                             ImGui::EndCombo();
                         }
                     }

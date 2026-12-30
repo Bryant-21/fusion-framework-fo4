@@ -38,6 +38,7 @@ constexpr const char*      kQuestScript{ "FusionFramework:PowerArmorStorage" };
 constexpr std::string_view kNativeScript{ "FusionFramework:PowerArmorNative" };
 constexpr const char*      kPauseMenu{ "PauseMenu" };
 constexpr std::uint32_t    kPowerArmorKeywordID{ 0x04D8A1 };  // ArmorTypePower
+constexpr std::uint32_t    kPlainFrameID{ 0x225A5F };  // PowerArmorFrameNoStealCore
 constexpr std::uint32_t    kWorkshopKeywordID{ 0x054BA7 };  // WorkshopKeyword
 constexpr const char*      kFallout4{ "Fallout4.esm" };
 // DLC05WorkshopPowerArmorDisplay*: frames on these stands are docked like at a power armor station.
@@ -257,10 +258,35 @@ bool Notify(std::monostate, std::int32_t a_notice, float a_seconds)
     return true;
 }
 
-// Only a name given by NameChassis or a player rename; the base "Power Armor" is not one.
+// What the game's own frames are called in its language; empty when a mod renamed them.
+std::string_view PlainFrameName()
+{
+    static const std::string plain = [] {
+        const auto* frame = fusionframework::forms::LookupForm<RE::TESFurniture>(kPlainFrameID, kFallout4);
+        const auto* file = frame ? frame->GetFile(-1) : nullptr;
+        const char* name = file && file->GetFilename() == kFallout4 ? frame->GetFullName() : nullptr;
+        return std::string{ name ? name : "" };
+    }();
+    return plain;
+}
+
+// The name a frame or chassis goes by: a rename, else the one a quest or another mod gave the frame. Empty for the
+// game's plain "Power Armor", which says nothing about the frame.
+std::string OwnName(RE::TESObjectREFR* a_ref)
+{
+    const std::string custom = CustomNameOf(a_ref ? a_ref->extraList.get() : nullptr);
+    const auto*       base = a_ref ? a_ref->GetObjectReference() : nullptr;
+    if (!custom.empty() || !base || !base->Is(RE::ENUM_FORM_ID::kFURN)) {
+        return custom;
+    }
+    const char*            shown = a_ref->GetDisplayFullName();
+    const std::string_view name{ shown ? shown : "" };
+    return name == PlainFrameName() || name == "Power Armor" || name == i18n::Text("Power Armor") ? std::string{} : std::string{ name };
+}
+
 RE::BSFixedString CustomName(std::monostate, RE::TESObjectREFR* a_ref)
 {
-    return RE::BSFixedString{ CustomNameOf(a_ref ? a_ref->extraList.get() : nullptr) };
+    return RE::BSFixedString{ OwnName(a_ref).c_str() };
 }
 
 // Player names are copied here rather than through Papyrus, whose pooled strings compare without
@@ -283,7 +309,7 @@ RE::BSFixedString NameChassis(std::monostate, RE::TESObjectREFR* a_token, RE::TE
     if (!a_token || !a_token->extraList) {
         return RE::BSFixedString{ "" };
     }
-    std::string name = CustomNameOf(a_frame ? a_frame->extraList.get() : nullptr);
+    std::string name = OwnName(a_frame);
     if (name.empty()) {
         name = a_fallback.c_str() ? a_fallback.c_str() : "";
     }

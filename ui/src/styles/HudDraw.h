@@ -6,6 +6,7 @@
 #include "fusionui/fo4/Hud.h"
 #include "fusionui/fo76/Filters.h"
 #include "fusionui/modern/Theme.h"
+#include "core/GlyphRun.h"
 #include "core/LineBreak.h"
 #include "core/StyleFonts.h"
 
@@ -143,15 +144,10 @@ namespace fusionui::styles::hudDraw {
                 kit::Canvas()->AddText(font, pixels, origin, ink, text.data(), text.data() + text.size());
                 return;
             }
-            int index = 0;
-            const auto* end = text.data() + text.size();
-            for (const char* at = text.data(); at < end; ++index) {
-                const char* next = at + 1;
-                while (next < end && (static_cast<unsigned char>(*next) & 0xC0) == 0x80) ++next;
-                const float before = at == text.data() ? 0 : font->CalcTextSizeA(pixels, FLT_MAX, 0, text.data(), at).x;
-                kit::Canvas()->AddText(font, pixels, {origin.x + before + Px(tracking) * static_cast<float>(index), origin.y}, ink, at, next);
-                at = next;
-            }
+            core::glyphrun::Place(text, [&](const char* at, const char* next) { return font->CalcTextSizeA(pixels, FLT_MAX, 0, at, next).x; },
+                                  [&](const char* at, const char* next, float before, int index) {
+                                      kit::Canvas()->AddText(font, pixels, {origin.x + before + Px(tracking) * static_cast<float>(index), origin.y}, ink, at, next);
+                                  });
         };
         TextShadowed(color, paint);
     }
@@ -215,30 +211,10 @@ namespace fusionui::styles::hudDraw {
     }
     template <class Line>
     void PadLines(float size, float width, std::string_view text, bool bold, Line&& line) {
-        const float space = TextWidth(size, " ", bold);
-        for (bool more = true; more;) {
-            const auto newline = text.find('\n');
-            more = newline != std::string_view::npos;
-            const auto paragraph = text.substr(0, newline);
-            text = more ? text.substr(newline + 1) : std::string_view{};
-            std::size_t start = 0, end = 0;
-            float used = -1;  // < 0: no word on the line yet
-            for (std::size_t i = paragraph.find_first_not_of(' '); i < paragraph.size(); i = paragraph.find_first_not_of(' ', end)) {
-                bool token = false;
-                std::size_t j = i;
-                for (; j < paragraph.size() && (token || paragraph[j] != ' '); ++j)
-                    if (paragraph[j] == padtext::kMark) token = !token;
-                const float word = PadTextWidth(size, paragraph.substr(i, j - i), bold);
-                if (used >= 0 && used + space + word > width) {
-                    line(paragraph.substr(start, end - start));
-                    used = -1;
-                }
-                if (used < 0) start = i;
-                used = used < 0 ? word : used + space + word;
-                end = j;
-            }
-            line(paragraph.substr(start, end - start));
-        }
+        for (const auto part : core::linebreak::Lines(text, width, [&](const char* a, const char* b) {
+                 return PadTextWidth(size, {a, static_cast<std::size_t>(b - a)}, bold);
+             }))
+            line(part);
     }
     inline float PadWrappedHeight(float size, float width, std::string_view text, bool bold = false) {
         if (!PadGlyphsShown(text)) return WrappedHeight(size, width, padtext::Plain(text), bold);

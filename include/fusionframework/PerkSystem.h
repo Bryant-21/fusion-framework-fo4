@@ -9,6 +9,7 @@
 //   active system's `satisfies` says so (it decides by its mode which perks it answers).
 // - Engine-gate perks (Locksmith, Hacker...) the owning system needs really added: SetGrants, kept by the framework.
 // Register at kGameDataReady, main thread. Modes are read once there, so a change applies on the next launch.
+#include <array>
 #include <cstdint>
 #include <span>
 
@@ -46,6 +47,10 @@ bool IsActive(const char* id);
 const char* ChartOwner();
 // The engine-gate perks `id` needs on the player now; applied while `id` owns the chart.
 void SetGrants(const char* id, std::span<RE::BGSPerk* const> perks);
+using Special = std::array<float, 7>;
+// For a system that sets its own base S.P.E.C.I.A.L.: the Fallout 4 values, kept in the co-save beside the perks and
+// given back with them, also when the system's mod is gone. Null: nothing to give back.
+void HoldSpecial(const Special* special);
 // Never set aside (a perk another runtime adds and removes itself).
 void Keep(RE::BGSPerk* perk);
 // The rank a set-aside FO4 perk had (0 when not set aside).

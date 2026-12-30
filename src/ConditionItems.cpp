@@ -201,9 +201,11 @@ bool UnequipBroken(const EquipmentSelection& selected)
     if (!stackID) return false;
     const RE::BGSObjectInstance object{selected.object, instance.get()};
     if (actor->IsPlayerRef()) PlayBreakSound(*selected.object);
-    const bool unequipped = manager->UnequipObject(actor, &object, 1, nullptr, *stackID, false, true, true, true, nullptr);
-    if (unequipped) NotifyChanged();
-    return unequipped;
+    // Its answer is whether extra data was deleted, not whether the item came off.
+    manager->UnequipObject(actor, &object, 1, nullptr, *stackID, false, true, true, true, nullptr);
+    if (selected.stack->IsEquipped()) return false;
+    NotifyChanged();
+    return true;
 }
 
 bool UnequipBroken(const WriteResult& written)

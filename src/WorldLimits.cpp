@@ -4,6 +4,7 @@
 #include "FrameworkToml.h"
 #include "GameIDs.h"
 #include "terrain/TerrainEdits.h"
+#include "fusionui/Tasks.h"
 
 #include <atomic>
 #include <cstring>
@@ -46,11 +47,26 @@ bool Warp(void* bound, const RE::hknpBSWorld* world, RE::hknpBodyId id, void* wa
         const auto& body = world->m_bodyManager.m_bodies[id.m_value];
         if (terrain::InPassage(body)) return false;
         const auto* f = reinterpret_cast<const float*>(&body.m_transform);
-        if (f[14] > box.max.z && f[12] >= box.min.x && f[12] <= box.max.x && f[13] >= box.min.y && f[13] <= box.max.y &&
+        // The game warps a body whose whole box is over the top, and its origin can be under that box. A body in the upper
+        // half that gets here is over the top, not under the floor.
+        if (f[14] * 2 > box.min.z + box.max.z && f[12] >= box.min.x && f[12] <= box.max.x && f[13] >= box.min.y && f[13] <= box.max.y &&
             (heightOff.load(std::memory_order_relaxed) || Exempt(world, id.m_value)))
             return false;
     }
     return originalWarp(bound, world, id, warped);
+}
+
+// Outdoor physics ends 64 cells from the middle of the world: beyond that the ground, the people and the scenery have no
+// collision, bodies fall out of the world and nothing can be aimed at. The number only bounds how far the game may move
+// its box of physics, whose size stays, and the game reads it once, when it starts.
+void WidenPhysics()
+{
+    constexpr std::int32_t kHalfCells = 256;  // from 128 cells on a position is only good to 1/16 of a unit
+    auto* setting = RE::GetINISetting("iNumCellWorldExtents:Havok");
+    if (!setting) return spdlog::error("world limits: no iNumCellWorldExtents setting; physics ends 64 cells out");
+    if (setting->GetInt() >= kHalfCells) return;
+    spdlog::info("world limits: outdoor physics reaches {} cells instead of {}", kHalfCells / 2, setting->GetInt() / 2);
+    setting->SetInt(kHalfCells);
 }
 
 void ApplyBorders(bool off)
@@ -76,6 +92,7 @@ void Apply()
 
 void Install()
 {
+    WidenPhysics();
     if (!hooks::Install(hooks::Hook{ ids::WorldLimits::WarpPhysicsBody, reinterpret_cast<void*>(&Warp),
                                      reinterpret_cast<void**>(&originalWarp) },
             "world limits: height"))
@@ -86,7 +103,7 @@ void Install()
 
 void Refresh()
 {
-    if (auto* tasks = F4SE::GetTaskInterface()) tasks->AddTask([] { Apply(); });
+    fusionui::QueueGameTask([] { Apply(); });
 }
 }
 

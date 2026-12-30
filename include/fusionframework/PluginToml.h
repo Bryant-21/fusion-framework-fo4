@@ -14,7 +14,8 @@ inline std::filesystem::path PluginTomlPath(std::string_view plugin)
 }
 
 // Parses PluginTomlPath(plugin); an empty document (every Get* returns its fallback) when it is missing or
-// malformed, logged either way.
+// malformed, logged either way. A plugin with a Store reads through that instead: only a Store puts the player's settings back
+// after an update.
 inline Document LoadPluginToml(std::string_view plugin)
 {
     const auto path = PluginTomlPath(plugin);

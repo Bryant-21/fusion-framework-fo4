@@ -1,4 +1,5 @@
 #include "BridgeClip.h"
+#include "fusionframework/Config.h"
 
 #include <cmath>
 #include <cstring>
@@ -147,19 +148,19 @@ namespace bridge::clip
         try {
             std::ifstream input(path, std::ios::binary | std::ios::ate);
             if (!input) {
-                throw std::runtime_error("Cannot open b21clip: " + path.string());
+                throw std::runtime_error("Cannot open b21clip: " + fusionframework::config::Utf8(path));
             }
             const auto length = input.tellg();
             if (length <= 0 || length > 16 * 1024 * 1024) {
-                throw std::runtime_error("Invalid b21clip file size: " + path.string());
+                throw std::runtime_error("Invalid b21clip file size: " + fusionframework::config::Utf8(path));
             }
             std::vector<std::byte> bytes(static_cast<std::size_t>(length));
             input.seekg(0);
             if (!input.read(reinterpret_cast<char*>(bytes.data()), length)) {
-                throw std::runtime_error("Cannot read b21clip: " + path.string());
+                throw std::runtime_error("Cannot read b21clip: " + fusionframework::config::Utf8(path));
             }
             auto clip = Parse(bytes);
-            clip.name = path.stem().string();
+            clip.name = fusionframework::config::Utf8(path.stem());
             return clip;
         } catch (const std::exception& error) {
             lastError = error.what();

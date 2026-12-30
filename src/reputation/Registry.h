@@ -7,7 +7,7 @@ namespace fusionframework::reputation::registry
 {
     // kGameDataReady: reads every catalog and resolves its forms; wakes the module when any names a loaded plugin.
     void Install();
-    // After a load and on a new game: adopts and mirrors karma, re-derives FNV threshold values, re-reads bounties.
+    // After a load and on a new game: adopts and mirrors karma, re-derives FNV threshold values.
     void Refresh();
     // kPreLoadGame: actor values the load restores are not changes.
     void BeforeLoad();

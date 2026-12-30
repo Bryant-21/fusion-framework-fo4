@@ -225,6 +225,10 @@ namespace fusionframework::denseland {
         LayerSlots slots{};
     };
 
+    // The engine's 17x17 vertices of a quadrant. A terrain mod may have subdivided the mesh while the engine built it, keeping
+    // every original point at an even step: 33, 65 or 129 vertices a side. Empty for any other mesh.
+    [[nodiscard]] std::optional<std::array<LandVertex, kCoarseQuadVertexCount>> CoarseVertices(std::span<const LandVertex> a_mesh);
+
     // x, y, uv and the tangent frame are interpolated from the engine's 17x17 vertices.
     [[nodiscard]] std::vector<LandVertex> BuildQuadrantVertices(int a_quadrant, const std::array<LandVertex, kCoarseQuadVertexCount>& a_coarse, const QuadrantInputs& a_inputs);
 

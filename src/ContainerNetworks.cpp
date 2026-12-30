@@ -24,6 +24,9 @@
 #include <cstddef>
 #include <map>
 #include <mutex>
+#include <optional>
+#include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -35,6 +38,11 @@ namespace {
 constexpr std::string_view kContainerMenu = "ContainerMenu";
 constexpr std::string_view kExamineMenu   = "ExamineMenu";
 constexpr std::string_view kWorkshopMenu  = "WorkshopMenu";
+
+constexpr std::uint32_t kMembersRecord  = 'CNET';
+constexpr std::uint32_t kMembersVersion = 2;  // 2 adds moved_while_off
+constexpr std::uint32_t kMaxName        = 256;
+constexpr std::uint32_t kPlayerRef      = 0x14;
 // The other WorkbenchMenuBase menus: they spend components as ExamineMenu does.
 constexpr std::array<std::string_view, 3> kBenchMenus{ "CookingMenu", "PowerArmorModMenu", "RobotModMenu" };
 
@@ -77,6 +85,9 @@ public:
 
     // Grows only at kGameDataReady, before any save loads, so queued tasks may hold an index.
     std::vector<Pool> pools;
+
+    // By network name, from the save being loaded. After OnGameLoaded only the networks that are off are left.
+    std::map<std::string, Membership> saved;
 
     std::vector<std::uint32_t> bench_sources;
 
@@ -569,12 +580,13 @@ void register_member(std::uint32_t form_id, bool absorb_existing_contents)
         pool->mirror.members.push_back(form_id);
     }
 
-    if (absorb_existing_contents && !pool->mirror.last_known.contains(form_id)) {
+    // A box that never held the mirror is taken in whole by its first pull.
+    if (absorb_existing_contents && pool->mirror.joined.contains(form_id) && !pool->mirror.last_known.contains(form_id)) {
         // Reached through a transfer into a container not mirrored yet: the first pull must adopt the deposit, but only the
         // part the shared state cannot already explain (after a load a box holding last session's mirror was adopted
         // twice, doubling the network).
         const auto live    = ref ? snapshot(ref) : StackMap{};
-        auto       overlap = mirror_overlap(live, pool->mirror.shared);
+        auto       overlap = mirror_overlap(diff(live, take_put_in(pool->mirror, form_id, live)), pool->mirror.shared);
 
         // On a restricted network the rejects are seeded as accounted for; pull_member's bounce removes them.
         if (pool->accepts) {
@@ -663,7 +675,26 @@ void poll_hover()
 void start_hover_watch()
 {
     static std::once_flag ticking;
-    std::call_once(ticking, [] { fusionframework::task::Every(kHoverInterval, []() -> bool { return Context::get().seeded; }, poll_hover); });
+    std::call_once(ticking, [] {
+        fusionframework::task::Every(
+            kHoverInterval, []() -> bool { return Context::get().seeded && !Context::get().pools.empty(); }, poll_hover);
+    });
+}
+
+void count_for_networks_off(const RE::TESContainerChangedEvent& evt, RE::TESObjectREFR* dst)
+{
+    const auto* base   = dst ? dst->GetObjectReference() : nullptr;
+    const bool  stored = evt.oldContainerFormID == kPlayerRef && base && base->Is(RE::ENUM_FORM_ID::kCONT);
+    for (auto& [name, saved] : Context::get().saved) {
+        if (counted_while_off(saved, evt.oldContainerFormID, false)) {
+            saved.moved_while_off[evt.oldContainerFormID][evt.baseObjectFormID] -= evt.itemCount;
+        }
+        if (dst && counted_while_off(saved, evt.newContainerFormID, stored)) {
+            // The engine sends the event after it added the items.
+            put_in_while_off(saved, evt.newContainerFormID, evt.baseObjectFormID, evt.itemCount,
+                             base_total(snapshot(dst), evt.baseObjectFormID));
+        }
+    }
 }
 
 class ContainerSink final : public RE::BSTEventSink<RE::TESContainerChangedEvent> {
@@ -685,6 +716,7 @@ public:
 
         auto* dst = RE::TESForm::GetFormByID<RE::TESObjectREFR>(evt.newContainerFormID);
         auto* src = RE::TESForm::GetFormByID<RE::TESObjectREFR>(evt.oldContainerFormID);
+        count_for_networks_off(evt, dst);
 
         auto* member = is_member(dst) ? dst : (is_member(src) ? src : nullptr);
         if (!member) {
@@ -891,9 +923,6 @@ std::optional<std::uint32_t> Add(Network network)
 void OnGameLoaded()
 {
     auto& ctx  = Context::get();
-    if (ctx.pools.empty()) {
-        return;
-    }
     ctx.seeded = false;
 
     for (auto& pool : ctx.pools) {
@@ -914,6 +943,8 @@ void OnGameLoaded()
         pool.mirror.shared                 = snapshot(home);
         pool.mirror.last_known[pool.home_id] = pool.mirror.shared;
         pool.mirror.mirrored[pool.home_id]   = pool.mirror.version;
+        const auto saved = ctx.saved.extract(pool.name);
+        restore(pool.mirror, pool.home_id, saved ? &saved.mapped() : nullptr);
         pool.live                            = true;
 
         spdlog::info("networks[{}]: seeded {} stack(s) from home {:08X}", pool.name,
@@ -921,7 +952,98 @@ void OnGameLoaded()
     }
 
     ctx.bench_sources.clear();
-    ctx.seeded = true;
+    ctx.seeded = !ctx.pools.empty() || (!ctx.saved.empty() && install_sinks());
+}
+
+void Save(const F4SE::SerializationInterface* serial)
+{
+    auto networks = Context::get().saved;
+    for (const auto& pool : Context::get().pools) {
+        if (pool.live) {
+            networks[pool.name] = pool.mirror;
+        }
+    }
+    if (networks.empty()) {
+        return;
+    }
+    const auto count = [](const auto& list) { return static_cast<std::uint32_t>(list.size()); };
+    bool       ok    = serial->OpenRecord(kMembersRecord, kMembersVersion) && serial->WriteRecordData(count(networks));
+    for (const auto& [name, saved] : networks) {
+        ok = ok && serial->WriteRecordData(count(name)) && serial->WriteRecordData(name.data(), count(name)) &&
+             serial->WriteRecordData(saved.home) && serial->WriteRecordData(saved.joined_unknown) &&
+             serial->WriteRecordData(count(saved.joined));
+        for (const auto form_id : saved.joined) {
+            ok = ok && serial->WriteRecordData(form_id);
+        }
+        ok = ok && serial->WriteRecordData(count(saved.moved_while_off));
+        for (const auto& [box, moves] : saved.moved_while_off) {
+            ok = ok && serial->WriteRecordData(box) && serial->WriteRecordData(count(moves));
+            for (const auto& [base, moved] : moves) {
+                ok = ok && serial->WriteRecordData(base) && serial->WriteRecordData(moved);
+            }
+        }
+    }
+    if (!ok) {
+        spdlog::error("networks: co-save write failed");
+    }
+}
+
+bool Load(const F4SE::SerializationInterface* serial, std::uint32_t type, std::uint32_t version, std::uint32_t)
+{
+    if (type != kMembersRecord) {
+        return false;
+    }
+    const auto read = [&](auto& value) { return serial->ReadRecordData(&value, sizeof(value)) == sizeof(value); };
+    std::uint32_t networks{};
+    bool          ok = version <= kMembersVersion && read(networks);
+    for (std::uint32_t i = 0; ok && i < networks; ++i) {
+        std::uint32_t length{}, members{};
+        std::string   name;
+        Membership    saved;
+        ok = read(length) && length <= kMaxName;
+        if (ok) {
+            name.resize(length);
+            ok = serial->ReadRecordData(name.data(), length) == length && read(saved.home) && read(saved.joined_unknown) && read(members);
+        }
+        saved.home = serial->ResolveFormID(saved.home).value_or(0);
+        for (std::uint32_t m = 0; ok && m < members; ++m) {
+            std::uint32_t form_id{};
+            ok = read(form_id);
+            if (const auto resolved = serial->ResolveFormID(form_id)) {
+                saved.joined.insert(*resolved);
+            }
+        }
+        std::uint32_t boxes{};
+        ok = ok && (version < 2 || read(boxes));
+        for (std::uint32_t b = 0; ok && b < boxes; ++b) {
+            std::uint32_t box{}, bases{};
+            ok = read(box) && read(bases);
+            for (std::uint32_t m = 0; ok && m < bases; ++m) {
+                std::uint32_t base{};
+                std::int64_t  moved{};
+                ok = read(base) && read(moved);
+                const auto resolved_box  = serial->ResolveFormID(box);
+                const auto resolved_base = serial->ResolveFormID(base);
+                if (resolved_box && resolved_base) {
+                    saved.moved_while_off[*resolved_box][*resolved_base] += moved;
+                }
+            }
+        }
+        if (ok) {
+            Context::get().saved[name] = std::move(saved);
+        }
+    }
+    if (!ok) {
+        spdlog::error("networks: co-save record v{} unreadable; boxes join anew", version);
+    }
+    return true;
+}
+
+void Revert()
+{
+    auto& ctx = Context::get();
+    ctx.saved.clear();
+    ctx.seeded = false;  // nothing is counted for the save being loaded before OnGameLoaded
 }
 
 void NoteBenchSource(std::uint32_t form_id)

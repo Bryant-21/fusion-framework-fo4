@@ -4,6 +4,7 @@
 #include "fusionframework/Paths.h"
 #include "fusionframework/Translations.h"
 #include "kit/Localization.h"
+#include "fusionui/Tasks.h"
 
 #include <algorithm>
 #include <atomic>
@@ -77,15 +78,12 @@ void Choose(std::string_view language)
     }
     FrameworkToml().Update([&](config::Document& doc) { doc.Set("Localization", "sLanguage", std::string{code}); });
     // The Scaleform translator is the game's: it changes on the main thread, between the frames that read it.
-    auto* tasks = F4SE::GetTaskInterface();
-    const auto reload = [] {
+    fusionui::QueueGameTask([] {
         const auto active = translations::ActiveLanguage();
         for (const auto& table : Tables()) translations::Load(table, active);
         generation.fetch_add(1);
         spdlog::info("languages: tables reloaded in {}", active);
-    };
-    if (tasks) tasks->AddTask(reload);
-    else reload();
+    });
 }
 }
 

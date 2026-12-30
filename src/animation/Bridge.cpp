@@ -1,6 +1,7 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/ActorUpdate.h"
 #include "fusionframework/Config.h"
+#include "fusionframework/FileSize.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/AnimationBridgeAPI.h"
 #include "AnimationBridge.h"
@@ -9,6 +10,7 @@
 #include "ClipOverrides.h"
 #include "Catalog.h"
 #include "FlightDirector.h"
+#include "../FireLocation.h"
 #include "../GameIDs.h"
 #include "KfClip.h"
 #include "TailRuntime.h"
@@ -73,6 +75,12 @@ namespace bridge
             std::unordered_map<std::string, std::vector<RE::BGSSoundDescriptorForm*>> slots;  // lower-case Enum: slot -> pick one
             std::vector<std::string> bones;
             std::unordered_set<std::string> propertyNodes;
+            struct Rest
+            {
+                std::size_t idle{};
+                std::size_t exit{};
+            };
+            std::unordered_map<RE::TESFormID, Rest> rests;  // by furniture base form
         };
 
         struct RaceProfiles
@@ -117,6 +125,11 @@ namespace bridge
             float lookPitch{};
             Phase phase{ Phase::Alive };
             float phaseTime{};
+            // In its catalog `rests` furniture; `waking` while the way out plays.
+            const Profile::Rest* rest{};
+            bool waking{};
+            RE::NiPoint3 restPosition;  // travels with the way out
+            float restHeading{};
             float still{};
             RE::NiPoint3 lastPelvis;
             std::vector<anim::Transform> snapshot;
@@ -343,7 +356,7 @@ namespace bridge
         const kf::Clip& LoadClip(const catalog::Creature& creature, const catalog::ClipEntry& entry, ClipCache& cache)
         {
             const auto path = std::filesystem::path("Data") / creature.clipRoot / entry.file;
-            const auto key = Lower(path.string());
+            const auto key = Lower(fusionframework::config::Utf8(path));
             auto found = cache.find(key);
             if (found == cache.end()) {
                 std::vector<kf::Clip> clips;
@@ -391,13 +404,28 @@ namespace bridge
                     infos.push_back({ *anim::RoleFromName(entry.role), entry.set, entry.variant, entry.event });
                 } catch (const std::exception& error) {
                     ++rejected;
-                    spdlog::warn("AnimationBridge: {}: skipped {}: {}", race.GetFormEditorID(), entry.file.string(), error.what());
+                    spdlog::warn("AnimationBridge: {}: skipped {}: {}", race.GetFormEditorID(), fusionframework::config::Utf8(entry.file), error.what());
                 }
             }
             if (const auto held = std::ranges::count_if(entries, [](const auto& entry) { return entry.file.empty(); })) {
                 spdlog::info("AnimationBridge: {}: {} hold-pose clip(s): fires without a source clip", race.GetFormEditorID(), held);
             }
             auto profile = std::make_unique<Profile>();
+            for (const auto& rest : creature.rests) {
+                const auto* furniture = fusionframework::forms::LookupForm<RE::TESForm>(rest.furniture.id, rest.furniture.plugin);
+                if (!furniture) {
+                    continue;
+                }
+                try {
+                    auto idle = LoadClip(creature, { .file = rest.idle }, cache);
+                    auto exit = LoadClip(creature, { .file = rest.exit }, cache);
+                    profile->rests.emplace(furniture->GetFormID(), Profile::Rest{ clips.size(), clips.size() + 1 });
+                    clips.push_back(std::move(idle));
+                    clips.push_back(std::move(exit));
+                } catch (const std::exception& error) {
+                    spdlog::warn("AnimationBridge: {}: skipped resting pose {}: {}", race.GetFormEditorID(), fusionframework::config::Utf8(rest.idle), error.what());
+                }
+            }
             profile->name = race.GetFormEditorID();
             profile->reach = creature.reach;
             profile->headBone = creature.headBone;
@@ -409,13 +437,13 @@ namespace bridge
             profile->walks = (race.data.flags & 0x100) != 0;  // "Walks"
             profile->clips.emplace(std::move(clips), std::move(infos));
             if (!profile->clips->Has(Role::Idle)) {
-                throw std::runtime_error("no idle clip under " + creature.clipRoot.string());
+                throw std::runtime_error("no idle clip under " + fusionframework::config::Utf8(creature.clipRoot));
             }
             if (!creature.talk.empty()) {
                 try {
                     profile->talk = LoadClip(creature, { .file = creature.talk }, cache);
                 } catch (const std::exception& error) {
-                    spdlog::warn("AnimationBridge: {}: skipped talk clip {}: {}", race.GetFormEditorID(), creature.talk.string(), error.what());
+                    spdlog::warn("AnimationBridge: {}: skipped talk clip {}: {}", race.GetFormEditorID(), fusionframework::config::Utf8(creature.talk), error.what());
                 }
             }
             std::unordered_set<std::string> bones;
@@ -851,8 +879,8 @@ namespace bridge
             }
         }
 
-        // Per gun (actor id << 32 | equip index): the fire node's actor-space offset, refreshed by the posing task for the
-        // GetFireLocationOffset detour (combat threads).
+        // Per gun (actor id << 32 | equip index): the fire node's actor-space offset, refreshed by the posing task for
+        // GunFireLocation (combat threads).
         std::mutex fireOffsetMutex;
         std::unordered_map<std::uint64_t, RE::NiPoint3> fireOffsets;
 
@@ -1727,6 +1755,33 @@ namespace bridge
             descents[id] = { -step.sinkRate, height.value_or(std::numeric_limits<float>::max()), goal };
         }
 
+        // Skyrim's ambushers wait in the furniture they are linked to until their script sets Variable01, which also ends their
+        // sleep package. Graphless, nothing seats them there.
+        bool Ambushing(RE::Actor& actor)
+        {
+            constexpr RE::TESFormID variable01 = 0x301;  // built into the engine, in no master
+            const auto* waiting = RE::TESForm::GetFormByID<RE::ActorValueInfo>(variable01);
+            return waiting && actor.GetActorValue(*waiting) == 0 && !actor.IsInCombat() && !actor.IsDead(false);
+        }
+
+        void LieDown(RE::Actor& actor, const Profile& profile, ActorPlayback& state, std::vector<Effect>& effects)
+        {
+            const auto* furniture = profile.rests.empty() || !Ambushing(actor) ? nullptr : actor.GetLinkedRef(nullptr);
+            const auto* base = furniture && furniture->parentCell == actor.parentCell ? furniture->GetObjectReference() : nullptr;
+            const auto rest = base ? profile.rests.find(base->GetFormID()) : profile.rests.end();
+            constexpr float reach = 1024;  // one that already left for another place stays there
+            if (rest == profile.rests.end() || furniture->GetPosition().GetDistance(actor.GetPosition()) > reach) {
+                return;
+            }
+            state.rest = &rest->second;
+            state.restPosition = furniture->GetPosition();
+            state.restHeading = furniture->data.angle.z;
+            state.animator->Rest(rest->second.idle);
+            effects.push_back({ Effect::Kind::Position, {}, {}, nullptr, 0, state.restPosition });
+            effects.push_back({ Effect::Kind::Heading, {}, {}, nullptr, 0, {}, state.restHeading });
+            spdlog::info("AnimationBridge: {:08X}: rests in {:08X} on '{}'", actor.GetFormID(), furniture->GetFormID(), state.animator->ActionClip()->name);
+        }
+
         void Play(RE::Actor& actor, const Profile& profile, float clock, std::vector<Effect>& effects)
         {
             auto* root = actor.Get3D();
@@ -1772,6 +1827,7 @@ namespace bridge
                         actor.allowFlying = 1;
                         spdlog::info("AnimationBridge: {:08X}: flying race: allowFlying set (fly state {})", id, static_cast<std::uint32_t>(actor.flyState));
                     }
+                    LieDown(actor, profile, state, effects);
                 } else if (BonesChanged(state)) {
                     if (const auto restored = RestoreSweptBones(state, actor)) {
                         spdlog::info("AnimationBridge: {:08X}: {} bones swept off a live parent put back", id, restored);
@@ -1823,6 +1879,20 @@ namespace bridge
                 }
                 auto& animator = *state.animator;
 
+                if (state.rest && (dead || state.phase != Phase::Alive || (state.waking && !animator.ActionRole()))) {
+                    state.rest = nullptr;
+                    state.waking = false;
+                }
+                if (state.rest && !state.waking) {
+                    if (!Ambushing(actor)) {
+                        state.waking = true;
+                        animator.Wake(state.rest->exit);
+                        spdlog::info("AnimationBridge: {:08X}: wakes on '{}'", id, animator.ActionClip()->name);
+                    } else if (actor.GetPosition().GetDistance(state.restPosition) > 8) {
+                        effects.push_back({ Effect::Kind::Position, {}, {}, nullptr, 0, state.restPosition });
+                    }
+                }
+
                 if (const auto request = requests.find(id); request != requests.end()) {
                     const auto wanted = request->second;
                     requests.erase(request);
@@ -1844,7 +1914,9 @@ namespace bridge
                         }
                     }
                     bool started{};
-                    if (wanted.stop) {
+                    if (wanted.stop && state.rest) {
+                        started = true;
+                    } else if (wanted.stop) {
                         // A stop ends its own kind only (IdleStop idles, ActionRightInterrupt attacks); dropping an attack on IdleStop
                         // would skip its attackStop.
                         const auto kind = [](Role role) { return role == Role::PowerAttack || role == Role::AttackRanged ? Role::Attack : role; };
@@ -1903,7 +1975,7 @@ namespace bridge
                             // it, and StyleFor picks this gun's clip set.
                             fireIndices[id] = *wanted.fireIndex;
                         }
-                        started = descend || (!airborne && animator.Request(wanted.role, StyleFor(actor, profile), event));
+                        started = descend || (!airborne && !state.rest && animator.Request(wanted.role, StyleFor(actor, profile), event));
                         if (started) {
                             state.released = false;
                             state.ceaseFire = false;
@@ -2198,7 +2270,13 @@ namespace bridge
                         effects.push_back({ Effect::Kind::Move, {}, {}, nullptr, 0, stale->delta, stale->seconds });
                     }
                     // In flight the movement controller's flight path places the actor (pitch included); clip travel would add to it.
-                    if (seconds > 0 && std::abs(delta[0]) + std::abs(delta[1]) > 1e-3F && !Flying(actor)) {
+                    if (state.waking) {
+                        // Walked out by the engine, the actor would drop into the niche and stop at its ledge.
+                        const auto turn = state.restHeading;
+                        state.restPosition += { delta[0] * std::cos(turn) + delta[1] * std::sin(turn), -delta[0] * std::sin(turn) + delta[1] * std::cos(turn), 0 };
+                        effects.push_back({ Effect::Kind::Position, {}, {}, nullptr, 0, state.restPosition });
+                        effects.push_back({ Effect::Kind::Heading, {}, {}, nullptr, 0, {}, state.restHeading });
+                    } else if (seconds > 0 && std::abs(delta[0]) + std::abs(delta[1]) > 1e-3F && !Flying(actor)) {
                         pendingMotion[id] = { { delta[0] * std::cos(heading) + delta[1] * std::sin(heading),
                                                   -delta[0] * std::sin(heading) + delta[1] * std::cos(heading), 0 },
                             seconds };
@@ -2367,6 +2445,7 @@ namespace bridge
                                 RE::NiPointer<RE::NiNode> model;
                                 std::uint32_t type{};
                                 if (error == RE::BSResource::ErrorCode::kNone && stream) create(stream, file.c_str(), RE::BSModelDB::DBTraits::ArgsType{}, model, type);
+                                fusionframework::files::Release(stream);
                                 std::size_t modelShapes{};
                                 if (model) {
                                     RE::BSVisit::TraverseScenegraphGeometries(model.get(), [&](RE::BSGeometry*) {
@@ -2407,8 +2486,10 @@ namespace bridge
                         animator.ActionClip() ? animator.ActionClip()->name : "", state.lookYaw, state.lookPitch, limbs);
                     // The skin reads flattened bones from the tree's array, not from the nodes we pose.
                     RE::BSFlattenedBoneTree* flat{};
+                    std::unordered_set<const RE::NiAVObject*> attached;
                     RE::BSVisit::TraverseScenegraphObjects(state.root.get(), [&](RE::NiAVObject* object) {
-                        auto* tree = netimmerse_cast<RE::BSFlattenedBoneTree*>(object);
+                        attached.insert(object);
+                        auto* tree = flat ? nullptr : netimmerse_cast<RE::BSFlattenedBoneTree*>(object);
                         if (!tree) {
                             return RE::BSVisitControl::kContinue;
                         }
@@ -2433,9 +2514,10 @@ namespace bridge
                         }
                         spdlog::info("AnimationBridge: {:08X}: flattened tree '{}' {} bones ({} with nodes): {} posed bones off their array entry, worst '{}' {:.0f}",
                             id, tree->name.c_str(), tree->boneCount, withNode, stale, worstName, worst);
-                        return RE::BSVisitControl::kStop;
+                        return RE::BSVisitControl::kContinue;
                     });
                     // What the rendered skin reads: BSSkin::Instance BoneA (+0x10) and BoneTransA (+0x28), BSTArray {buffer, capacity, size}.
+                    // Both are raw and can outlive their nodes: read only what is in the actor's tree.
                     RE::BSVisit::TraverseScenegraphGeometries(state.root.get(), [&](RE::BSGeometry* geometry) {
                         const auto skin = reinterpret_cast<std::uintptr_t>(geometry->skinInstance.get());
                         if (!skin) {
@@ -2459,8 +2541,7 @@ namespace bridge
                                 if (!flat || !target || address < first || index >= static_cast<std::size_t>(flat->boneCount) ||
                                     (address - first) % sizeof(RE::BSFlattenedBoneTree::FlattenedBone) != 0) {
                                     if (nullInfo.size() < 600) {
-                                        nullInfo += std::format(" [{} outside tree: ({:.0f}, {:.0f}, {:.0f})]", i, target ? target->translate.x - origin.x : 0.f,
-                                            target ? target->translate.y - origin.y : 0.f, target ? target->translate.z - origin.z : 0.f);
+                                        nullInfo += std::format(" [{} outside tree]", i);
                                     }
                                     continue;
                                 }
@@ -2489,7 +2570,7 @@ namespace bridge
                             if (!match) {
                                 ++other;
                                 if (others.size() < 200) {
-                                    others += std::format(" '{}'", node->name.c_str());
+                                    others += std::format(" '{}'", attached.contains(node) ? node->name.c_str() : "<not in the tree>");
                                 }
                                 continue;
                             }
@@ -2570,13 +2651,14 @@ namespace bridge
                     graph.firedGun = gun->equipIndex.index;
                 }
 
-                graph.busy = (action && anim::Busy(*action)) || state.phase == Phase::Recovering;
+                graph.busy = state.rest || (action && anim::Busy(*action)) || state.phase == Phase::Recovering;
                 // CanRangedAttack also asks IsAttackReady: a gun creature (sentry bot) has only attack_ranged clips.
                 const bool hasAttack = profile.clips->Has(Role::Attack) || (gun && profile.clips->Has(Role::AttackRanged));
                 graph.attackReady = !graph.busy && hasAttack;
                 state.gateReason = graph.attackReady ? std::string()
                     : !hasAttack ? "no attack clip"
                     : state.phase == Phase::Recovering ? "getting up"
+                    : state.rest ? "resting"
                     : std::format("busy with {} '{}'", anim::RoleName(*action), animator.ActionClip() ? animator.ActionClip()->name : "");
                 graph.blocking = action == Role::Block;
                 graph.mobile = inputs.style.variant != "hurt";
@@ -3144,7 +3226,8 @@ namespace bridge
                 return originalKnockExplosion(process, actor, source, magnitude);
             }
             // In the air there is no floor to fall on: the dynamic body would drop out of the sky and kill whoever stands below.
-            if (Flying(*actor)) {
+            // 0x400 is the race flag Not Pushable. Skyrim gives it to its dragons: nothing knocks them over, perched or standing.
+            if (Flying(*actor) || (actor->race && (actor->race->data.flags & 0x400) != 0)) {
                 return;
             }
             spdlog::info("AnimationBridge: {:08X}: knock explosion, magnitude {:.1f}: bridge knockdown", actor->GetFormID(), magnitude);
@@ -3297,22 +3380,18 @@ namespace bridge
         // with a sphere cast from there that hits the ground at once, so CheckProjectileAim passes only when that hit was within
         // the explosion radius of the target: the sentry bot fires rockets only at 80-260 u. The bridge answers with
         // the fire node's offset in actor space (heading only, as ApplyActorRotation undoes it).
-        using GetFireLocationOffsetFn = bool (*)(RE::Actor*, std::uint32_t, const void*, const void*, RE::NiPoint3*);
-        GetFireLocationOffsetFn originalGetFireLocationOffset{};
-
-        bool GetFireLocationOffset(RE::Actor* actor, std::uint32_t index, const void* stance, const void* aimAngles, RE::NiPoint3* offset)
+        bool GunFireLocation(RE::Actor& actor, std::uint32_t index, RE::NiPoint3& offset)
         {
-            const bool engine = originalGetFireLocationOffset(actor, index, stance, aimAngles, offset);
-            if (engine || !actor || !actor->race || !races.contains(actor->race)) {
-                return engine;
+            if (!actor.race || !races.contains(actor.race)) {
+                return false;
             }
             const std::lock_guard lock(fireOffsetMutex);
-            const auto found = fireOffsets.find((static_cast<std::uint64_t>(actor->GetFormID()) << 32) | index);
+            const auto found = fireOffsets.find((static_cast<std::uint64_t>(actor.GetFormID()) << 32) | index);
             if (found == fireOffsets.end()) {
                 return false;
             }
-            *offset = found->second;
-            CountGunQuery(actor->GetFormID(), index, GunQuery::Aimed);
+            offset = found->second;
+            CountGunQuery(actor.GetFormID(), index, GunQuery::Aimed);
             return true;
         }
 
@@ -3673,8 +3752,8 @@ namespace bridge
             // Not fatal: without it a weapon swap on a creature whose gun hangs from a bone sweeps that bone's children.
             Hook(ids::RemovePart, reinterpret_cast<void*>(RemovePart), reinterpret_cast<void**>(&originalRemovePart), "BipedAnim::RemovePart");
             // Not fatal: without it combat aims a bridged gun from the actor's feet (missiles only fire point blank).
-            Hook(ids::GetFireLocationOffset, reinterpret_cast<void*>(GetFireLocationOffset),
-                reinterpret_cast<void**>(&originalGetFireLocationOffset), "Actor::GetFireLocationOffset");
+            // Ahead of spells (100): a creature with a gun and a spell fires its gun from the muzzle.
+            fusionframework::firelocation::Provide(0, GunFireLocation);
             // Not fatal: without them bridged melee falls back to the reach-gated special attack (ActionRightSyncAttack) only.
             if (Hook(ids::GetAttackArray, reinterpret_cast<void*>(GetAttackArray), reinterpret_cast<void**>(&originalGetAttackArray),
                     "Actor::GetAttackArray")) {

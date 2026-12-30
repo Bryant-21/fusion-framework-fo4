@@ -1,3 +1,4 @@
+#include "fusionframework/FileSize.h"
 #include "fusionframework/PrecombinedParts.h"
 
 #include "PrecombinedInternal.h"
@@ -116,14 +117,14 @@ auto& tables = *new std::unordered_map<std::string, CachedTable>;
 
 std::vector<table::Shape> ReadTable(const std::string& name)
 {
-    RE::BSResourceNiBinaryStream stream(("Meshes\\PreCombined\\" + name + ".nif").c_str());
+    const auto path = "Meshes\\PreCombined\\" + name + ".nif";
+    // Too large is known before the file is opened: once open it must be read to its end.
+    if (const auto size = files::Size(path.c_str()); !size || *size > 1024 * 1024) return {};
+    RE::BSResourceNiBinaryStream stream(path.c_str());
     if (!stream) return {};
     std::string file;
     std::array<char, 16384> chunk;
-    while (auto got = stream.DoRead(chunk.data(), chunk.size())) {
-        if (file.size() + got > 1024 * 1024) return {};
-        file.append(chunk.data(), got);
-    }
+    while (auto got = stream.DoRead(chunk.data(), chunk.size())) file.append(chunk.data(), got);
     return table::Parse(file);
 }
 

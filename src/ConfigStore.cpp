@@ -199,6 +199,28 @@ DWORD Save(const std::filesystem::path& path, std::string_view text)
     }
 }
 
+// Every mod's archive holds its settings file, so an update puts the defaults over the player's. No archive holds this copy.
+std::filesystem::path KeptPath(const std::filesystem::path& path)
+{
+    return path.parent_path() / L"FusionUI" / L"LastSettings" / path.filename();
+}
+
+// `shipped` is empty for another mod's file, which that mod keeps itself.
+void Keep(const std::filesystem::path& path, std::string_view shipped, std::string_view text)
+{
+    if (shipped.empty()) return;
+    const auto kept = KeptPath(path);
+    std::error_code error;
+    if (text == shipped) {
+        std::filesystem::remove(kept, error);
+        return;
+    }
+    if (ReadFile(kept) == text) return;
+    std::filesystem::create_directories(kept.parent_path(), error);
+    if (const auto code = Replace(kept, text); code != ERROR_SUCCESS)
+        spdlog::warn("config: could not keep a copy of {} for the next update (error {})", Utf8(path), Describe(code));
+}
+
 std::string SaveProblem(const std::filesystem::path& path, DWORD code)
 {
     const std::string_view english =
@@ -239,8 +261,18 @@ void Store::EnsureCurrent()
     std::call_once(ensured_, [this] {
         std::lock_guard lock(fileMutex_);
         std::error_code error;
-        if (!std::filesystem::exists(path_, error) && !error && WriteFile(path_, shipped_))
-            spdlog::info("config: wrote default settings to {}", Utf8(path_));
+        if (!std::filesystem::exists(path_, error)) {
+            if (error) return;
+            if (WriteFile(path_, shipped_)) spdlog::info("config: wrote default settings to {}", Utf8(path_));
+            Keep(path_, shipped_, shipped_);  // deleting the file is how players reset it
+        } else if (!shipped_.empty() && ReadFile(path_) == shipped_) {
+            const auto kept = ReadFile(KeptPath(path_));
+            if (!kept) return;
+            std::string invalid;
+            Document::TryParse(*kept, &invalid);
+            if (invalid.empty() && WriteFile(path_, *kept))
+                spdlog::info("config: {} held the default settings, as after an update; put your last settings back", Utf8(path_));
+        }
     });
 }
 
@@ -293,6 +325,10 @@ std::shared_ptr<const Document> Store::LoadShared()
         doc = Document::Parse(shipped_, "shipped defaults");
     } else {
         Clear(path_, true);
+        if (text) {
+            std::lock_guard lock(fileMutex_);
+            Keep(path_, shipped_, *text);
+        }
     }
     auto shared = std::make_shared<const Document>(std::move(doc));
     std::scoped_lock lock(cacheMutex_, cachesMutex);
@@ -335,8 +371,12 @@ bool Store::Update(const std::function<void(Document&)>& edit)
     }
     const auto code = Save(path_, serialized);
     const bool written = code == ERROR_SUCCESS;
-    if (written) Clear(path_, false);
-    else Report(path_, SaveProblem(path_, code), false);
+    if (written) {
+        Clear(path_, false);
+        Keep(path_, shipped_, serialized);
+    } else {
+        Report(path_, SaveProblem(path_, code), false);
+    }
     return written;
 }
 
@@ -374,6 +414,7 @@ bool Store::Reset()
     if (written) {
         spdlog::info("config: reset {} to its defaults", Utf8(path_));
         Clear(path_, false);
+        Keep(path_, shipped_, shipped_);
     } else {
         Report(path_, SaveProblem(path_, code), false);
     }

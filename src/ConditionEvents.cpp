@@ -21,6 +21,7 @@
 
 namespace fusionframework::condition {
 bool InstallRuleHooks();
+void NotifyBroke(const EquipmentSelection& item);
 // The damage types a hit deals, and the durability points it costs the player's `armor`.
 std::vector<RE::TESForm*> HitDamageTypes(const RE::HitData& hit);
 float ArmorHitDamage(RE::Actor& wearer, float damage, std::span<RE::TESForm* const> damageTypes, const EquipmentSelection& armor);
@@ -35,6 +36,7 @@ constexpr std::uint32_t saveVersion = 1;
 std::atomic<const Rules*> rules{};
 std::atomic_bool rulesReady{};
 std::atomic<ArmorWear> armorWear{};
+std::atomic<BreakListener> breakListener{};
 std::mutex listenerMutex;
 std::vector<Listeners> listeners;
 
@@ -77,7 +79,7 @@ WriteResult Wear(const EquipmentSelection& selected, Rule&& rule)
     static std::atomic_uint loggedUses{};
     if (written.applied && (loggedUses.fetch_add(1) < 8 || used.broke))
         spdlog::info("condition: wear {:08X} {:.4f} -> {:.4f}, broken={}", selected.object->formID, selected.health, used.health, used.broke);
-    if (used.broke && written) UnequipBroken(written);
+    if (used.broke && written && UnequipBroken(written)) NotifyBroke(*written.selected);
     return written;
 }
 std::mutex stateMutex;
@@ -660,6 +662,13 @@ bool SetRules(const Rules* value)
 }
 
 void SetArmorWear(ArmorWear wear) { armorWear = wear; }
+
+void SetBreakListener(BreakListener listener) { breakListener = listener; }
+
+void NotifyBroke(const EquipmentSelection& item)
+{
+    if (const auto listener = breakListener.load()) listener(item);
+}
 
 bool AddListeners(const Listeners& value)
 {

@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace fusionframework::config {
@@ -116,10 +117,15 @@ void Reload();
 std::uint64_t Revision();
 
 // For messages: path::string() throws on a name the ANSI code page cannot hold (a CJK folder on a Western locale).
+// "?" for a name that is no valid UTF-16, on which path::u8string() throws too.
 inline std::string Utf8(const std::filesystem::path& path)
 {
-    const auto text = path.u8string();
-    return { reinterpret_cast<const char*>(text.data()), text.size() };
+    try {
+        const auto text = path.u8string();
+        return { reinterpret_cast<const char*>(text.data()), text.size() };
+    } catch (const std::system_error&) {
+        return "?";
+    }
 }
 
 // A settings file a Store could not read or save, in words for the player. It stays until the file saves cleanly

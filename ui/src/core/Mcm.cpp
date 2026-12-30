@@ -1,4 +1,5 @@
 #include "core/Mcm.h"
+#include "fusionframework/Config.h"
 
 #include <Windows.h>
 #include <algorithm>
@@ -7,9 +8,7 @@
 #include <cmath>
 #include <fstream>
 #include <optional>
-#include <spdlog/spdlog.h>
 #include <sstream>
-#include <system_error>
 
 namespace fusionui::mcm {
     namespace {
@@ -349,23 +348,15 @@ namespace fusionui::mcm {
         mods_.clear();
         overrides_.clear();
         std::error_code error;
-        // path::string() throws on a mod folder name the ANSI code page cannot hold; that mod is skipped, not the rest.
-        const auto name = [](const std::filesystem::path& path) -> std::optional<std::string> {
-            try {
-                return path.string();
-            } catch (const std::system_error&) {
-                spdlog::warn("MCM: skipped {}: its name is not in the system code page",
-                    reinterpret_cast<const char*>(path.u8string().c_str()));
-                return std::nullopt;
-            }
-        };
+        // UTF-8 like the mod names in config.json and in scripts, which ask for the settings by them.
+        using fusionframework::config::Utf8;
         for (const auto& entry : std::filesystem::directory_iterator(root / "Config", error))
             if (entry.is_directory())
-                if (const auto mod = name(entry.path().filename())) ReadIni(*mod, entry.path() / "settings.ini");
+                ReadIni(Utf8(entry.path().filename()), entry.path() / "settings.ini");
         error.clear();
         for (const auto& entry : std::filesystem::directory_iterator(root / "Settings", error))
             if (_wcsicmp(entry.path().extension().c_str(), L".ini") == 0)
-                if (const auto mod = name(entry.path().stem())) ReadIni(*mod, entry.path(), true);
+                ReadIni(Utf8(entry.path().stem()), entry.path(), true);
     }
     Json SettingsStore::Get(std::string_view mod, std::string_view id) const {
         std::scoped_lock guard(mutex_);
@@ -415,7 +406,7 @@ namespace fusionui::mcm {
                 text += key + "=" + (setting.is_boolean() ? setting.get<bool>() ? "1" : "0" :
                     setting.is_string() ? "\"" + String(setting) + "\"" : String(setting)) + "\n";
         }
-        if (!Save(root_ / "Settings" / (mod + ".ini"), text)) return false;
+        if (!Save(root_ / "Settings" / (std::u8string(mod.begin(), mod.end()) + u8".ini"), text)) return false;
         dirty_.erase(mod);
         return true;
     }

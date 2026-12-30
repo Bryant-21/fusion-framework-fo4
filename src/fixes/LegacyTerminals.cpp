@@ -66,12 +66,9 @@ namespace fusionfixes::legacyterminals {
         using UpdateSittingRotationFn = void (*)(FirstPersonState*);
         UpdateSittingRotationFn g_updateSittingRotation = nullptr;
 
-        float ScreenLookDown()
+        float ScreenLookDown(const RE::PlayerCharacter& a_player)
         {
-            const auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!player || !player->currentProcess || player->DoGetSitSleepState() != RE::SIT_SLEEP_STATE::kIsSitting)
-                return 0.0F;
-            const auto ref = player->currentProcess->GetOccupiedFurniture().get();
+            const auto ref = a_player.currentProcess->GetOccupiedFurniture().get();
             auto* model = ref && LegacyTerminal(ref.get()) ? ref->Get3D() : nullptr;
             static const RE::BSFixedString name{ "Screen:0" };
             const auto* screen = model ? model->GetObjectByName(name) : nullptr;
@@ -87,10 +84,16 @@ namespace fusionfixes::legacyterminals {
             const auto now = Clock::now();
             const float seconds = std::min(std::chrono::duration<float>(now - last).count(), 0.1F);
             last = now;
-            const float target = ScreenLookDown();
+            using enum RE::SIT_SLEEP_STATE;
+            const auto* player = RE::PlayerCharacter::GetSingleton();
+            const auto state = player && player->currentProcess ? player->DoGetSitSleepState() : kNormal;
+            const bool seated = state == kIsSitting;
+            const float target = seated || state == kWantToSit || state == kWaitingForSitAnim ? ScreenLookDown(*player) : 0.0F;
             if (shown == 0.0F && target == 0.0F)
                 return;
-            shown = EaseLook(shown, target, seconds);
+            // The terminal's menu opens as soon as the player sits and stops this update: the look goes down on the way and
+            // is whole by then.
+            shown = seated ? target : EaseLook(shown, target, seconds);
             a_state->sittingPitch = shown;
         }
     }

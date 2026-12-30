@@ -344,6 +344,15 @@ namespace fusionui::game {
         return client && core::hud::ShowsOverMenus(GameState::PauseMenu(), {.mainMenu = GameState::AtTitle()}, client->desc.flags);
     }
 
+    // A window under the focused one is still open, so it has to allow it too.
+    bool Host::AllowsSaving() {
+        const auto allows = [this](FUSIONUI_ClientId id) {
+            const auto* client = Find(id);
+            return client && (client->desc.flags & FUSIONUI_FLAG_ALLOWS_SAVING) != 0;
+        };
+        return allows(focus_.Focused()) && std::ranges::all_of(focus_.Below(), allows);
+    }
+
     // Main thread (menu open / close events). No focus callbacks: the hidden modal keeps its focus and state for when it
     // shows again, and some clients start over on focus.
     void Host::MenusChanged() {
@@ -421,20 +430,21 @@ namespace fusionui::game {
     // Main thread only (Open/Close are marshaled there). Never called under mutex_: the engine calls
     // below take input locks, and the input threads hold those locks while they call into the host.
     void Host::ApplyGameState() {
-        bool wanted{}, pause{};
+        bool wanted{}, pause{}, saving{};
         {
             std::scoped_lock guard(mutex_);
             wanted = HoldsGameState();
+            saving = AllowsSaving();
             // No world to pause at the title menu, where only MOD SETTINGS and FUSIONUI_FLAG_OPENS_AT_TITLE modals open.
             pause = focus_.WantsPause() && !GameState::AtTitle();
         }
         if (wanted && !GameState::Active()) {
             InputCapture::EnsureFront();
-            GameState::Enter(pause);
+            GameState::Enter(pause, saving);
         } else if (!wanted && GameState::Active()) {
             GameState::Leave();
         } else if (wanted) {
-            GameState::SetPausesGame(pause);
+            GameState::Change(pause, saving);
         }
     }
 
@@ -458,18 +468,20 @@ namespace fusionui::game {
     void Host::OnWindowFocus(bool focused) {
         bool reenter = false;
         bool pause = false;
+        bool saving = false;
         {
             std::scoped_lock guard(mutex_);
             if (!focused) translator_.ReleaseAll(pending_);
             pending_.push_back({FUSIONUI_EV_FOCUS, 0, focused ? 1u : 0u, 0.0F, 0.0F});
             reenter = focused && HoldsGameState();
             pause = focus_.WantsPause();
+            saving = AllowsSaving();
         }
         if (reenter)
-            QueueGameTask([pause] {
+            QueueGameTask([pause, saving] {
                 if (!GameState::Active()) return;
                 GameState::Leave();
-                GameState::Enter(pause);
+                GameState::Enter(pause, saving);
             });
     }
 
@@ -497,12 +509,16 @@ namespace fusionui::game {
         // holds the cursor and input, so it must stay visible. Both passes hide whatever does not opt in under the
         // pause and title menus (HoldsGameState). Read before mutex_: IsOpen takes the UI's menu lock.
         const bool pauseMenu = GameState::PauseMenu();
+        const bool console = !modalPass && GameState::ConsoleOpen();
         const auto load = modalPass ? core::hud::LoadState{.mainMenu = GameState::AtTitle()} : GameState::Load();
         {
             std::scoped_lock guard(mutex_);
             lastWidth_ = width;
             lastHeight_ = height;
             const auto focused = focus_.Focused();
+            // HUD pieces would cover the console's text. They still run, because Fusion HUD gives the game's own HUD back once
+            // its pieces stop drawing. A focused modal over the console (FusionTools' own) covers the HUD itself.
+            if (console && !focused) frameFlags |= FUSIONUI_FRAME_HIDE_HUD;
             const auto& below = focus_.Below();
             for (const auto id : focus_.RenderOrder()) {
                 if ((id == focused || std::ranges::contains(below, id)) != modalPass) continue;

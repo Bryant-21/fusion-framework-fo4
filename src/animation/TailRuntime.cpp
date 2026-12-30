@@ -28,7 +28,9 @@ namespace bridge::beasttail
 
     namespace
     {
-        // BSSkin::Instance / BSSkin::BoneData (the AE bone-resolve loop writes the same offsets).
+        // BSSkin::Instance / BSSkin::BoneData (the AE bone-resolve loop writes the same offsets). `bones` and `boneWorlds` are raw
+        // and never cleared: a shape that outlives one of its bones (a body overlay shares the skin of the part it was copied
+        // from) lists freed nodes. A bone is only compared with nodes found in the actor's tree, never read through the skin.
         template <class T>
         struct RawArray
         {
@@ -68,7 +70,8 @@ namespace bridge::beasttail
         {
             RE::NiPointer<RE::NiAVObject> root;
             RE::NiPointer<RE::BSGeometry> shape;
-            std::uint32_t pelvis{};
+            RE::NiPointer<RE::NiAVObject> pelvisOwner;  // the pelvis bone or the flattened tree it is folded into
+            const RE::NiTransform* pelvis{};
             std::vector<RE::NiPointer<RE::NiAVObject>> bones;
             tail::Chain chain;
             std::vector<tail::Bone> springs;
@@ -141,10 +144,13 @@ namespace bridge::beasttail
                 { native.translate[0], native.translate[1], native.translate[2] }, native.scale };
         }
 
-        const char* BoneName(const SkinInstance& skin, std::uint32_t index, const RE::BSFlattenedBoneTree* flat)
+        using Nodes = std::vector<RE::NiAVObject*>;
+
+        // "" for a bone that is neither one of `nodes` nor folded into `flat`.
+        const char* BoneName(const SkinInstance& skin, std::uint32_t index, const Nodes& nodes, const RE::BSFlattenedBoneTree* flat)
         {
             if (const auto* node = skin.bones.data[index]) {
-                return node->name.c_str();
+                return std::ranges::contains(nodes, node) ? node->name.c_str() : "";
             }
             const auto address = reinterpret_cast<std::uintptr_t>(skin.boneWorlds.data[index]);
             const auto first = flat ? reinterpret_cast<std::uintptr_t>(&flat->bone[0].world) : 0;
@@ -170,21 +176,30 @@ namespace bridge::beasttail
 
         std::unique_ptr<Live> Discover(RE::NiAVObject* root, std::string& report)
         {
-            const RE::BSFlattenedBoneTree* flat{};
+            RE::BSFlattenedBoneTree* flat{};
+            Nodes nodes;  // the tail bones and the pelvis
+            bool tail = false;
             RE::BSVisit::TraverseScenegraphObjects(root, [&](RE::NiAVObject* object) {
                 if (TailName(object->name.c_str())) {
                     report += std::format(" node '{}' under '{}';", object->name.c_str(), object->parent ? object->parent->name.c_str() : "<none>");
+                    nodes.push_back(object);
+                    tail = true;
+                } else if (_stricmp(object->name.c_str(), "Pelvis_skin") == 0) {
+                    nodes.push_back(object);
                 }
                 if (!flat) {
                     flat = netimmerse_cast<RE::BSFlattenedBoneTree*>(object);
                 }
                 return RE::BSVisitControl::kContinue;
             });
+            if (!tail) {
+                return nullptr;
+            }
             std::unique_ptr<Live> live;
             RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* shape) {
                 const auto* skin = reinterpret_cast<const SkinInstance*>(shape->skinInstance.get());
                 const std::uint32_t listed = skin ? std::min<std::uint32_t>(skin->bones.size, 128) : 0;
-                const auto listedName = [&](std::uint32_t i) { return i < skin->boneWorlds.size ? BoneName(*skin, i, flat) : ""; };
+                const auto listedName = [&](std::uint32_t i) { return i < skin->boneWorlds.size ? BoneName(*skin, i, nodes, flat) : ""; };
                 bool tailBones = false;
                 for (std::uint32_t i = 0; i < listed; ++i) {
                     tailBones |= TailName(listedName(i));
@@ -192,12 +207,10 @@ namespace bridge::beasttail
                 const bool interesting = tailBones || MentionsTail(shape->name.c_str());
                 const auto reject = [&](std::string_view why) {
                     if (interesting) {
-                        // Listed only for a tail-like shape: every skinned shape of every loaded actor is rescanned every few seconds.
                         std::string bones;
                         for (std::uint32_t i = 0; i < listed; ++i) {
                             const char* name = listedName(i);
-                            const auto* node = skin->bones.data[i];
-                            bones += std::format(" {}({})", *name ? name : "?", node ? (node->parent ? "node" : "detached") : "flat");
+                            bones += std::format(" {}({})", *name ? name : "?", skin->bones.data[i] ? "node" : "flat");
                         }
                         report += std::format(" shape '{}' bones [{} ] rejected: {};", shape->name.c_str(), bones, why);
                     }
@@ -214,10 +227,10 @@ namespace bridge::beasttail
                 tailIndex.fill(-1);
                 int pelvis = -1;
                 for (std::uint32_t i = 0; i < skin->bones.size; ++i) {
-                    const char* name = BoneName(*skin, i, flat);
+                    const char* name = BoneName(*skin, i, nodes, flat);
                     if (_stricmp(name, "Pelvis_skin") == 0) {
                         pelvis = static_cast<int>(i);
-                    } else if (std::strlen(name) == 10 && _strnicmp(name, "TailBone", 8) == 0 && skin->bones.data[i] && skin->bones.data[i]->parent) {
+                    } else if (std::strlen(name) == 10 && _strnicmp(name, "TailBone", 8) == 0 && skin->bones.data[i]) {
                         const int number = std::atoi(name + 8);
                         if (number >= 1 && number <= static_cast<int>(maxBones)) {
                             tailIndex[number - 1] = static_cast<int>(i);
@@ -227,13 +240,15 @@ namespace bridge::beasttail
                 if (tailIndex[0] < 0) {
                     return reject("no attached TailBone01");
                 }
-                if (pelvis < 0 || !skin->boneWorlds.data[pelvis]) {
+                if (pelvis < 0) {
                     return reject(flat ? "no Pelvis_skin" : "no Pelvis_skin (no flattened tree found)");
                 }
                 live = std::make_unique<Live>();
                 live->root.reset(root);
                 live->shape.reset(shape);
-                live->pelvis = static_cast<std::uint32_t>(pelvis);
+                auto* pelvisNode = skin->bones.data[pelvis];
+                live->pelvisOwner.reset(pelvisNode ? pelvisNode : flat);
+                live->pelvis = pelvisNode ? &pelvisNode->world : skin->boneWorlds.data[pelvis];
                 const auto rest = [&](int index) { return anim::Relative({}, ToNative(skin->boneData->data.data[index].transform)); };
                 std::vector<anim::Native> boneRest;
                 for (const int index : tailIndex) {
@@ -265,8 +280,7 @@ namespace bridge::beasttail
 
         void Step(RE::TESFormID id, Live& live, float seconds)
         {
-            const auto* skin = reinterpret_cast<const SkinInstance*>(live.shape->skinInstance.get());
-            const auto pelvis = ToNative(*skin->boneWorlds.data[live.pelvis]);
+            const auto pelvis = ToNative(*live.pelvis);
             const auto input = tail::Sense(live.motion, pelvis.translate, ToNative(live.root->world).rotate, seconds);
             if (live.wrote && (live.bones.back()->local.translate - live.writtenTip).Length() > 0.01F) {
                 ++live.overwritten;

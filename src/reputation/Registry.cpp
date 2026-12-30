@@ -12,6 +12,7 @@
 #include <RE/T/TESQuestStageEvent.h>
 #include <RE/T/TESTrackedStatsEvent.h>
 
+#include "fusionframework/Config.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/Paths.h"
 
@@ -66,8 +67,6 @@ namespace fusionframework::reputation::registry
             Rule rule;
         };
 
-        struct Bounty { std::uint32_t violent{}, nonViolent{}; };
-
         std::recursive_mutex lock;
         std::vector<std::unique_ptr<Faction>> factions;
         // Tier lists SetTiers replaced: queued changes and API callers hold their labels for the session.
@@ -93,7 +92,6 @@ namespace fusionframework::reputation::registry
         std::vector<KillRule> kills;
         std::unordered_map<std::string, std::vector<Rule>> stats;
         std::unordered_map<RE::TESFormID, std::vector<Rule>> affinity;
-        std::unordered_map<const RE::TESFaction*, Bounty> bounties;
         std::unordered_set<RE::TESFormID> killed;
         std::unordered_map<RE::TESFormID, float> actorKarma;   // catalogs' actor_karma
         std::unordered_set<RE::TESFormID> creatures;
@@ -412,8 +410,13 @@ namespace fusionframework::reputation::registry
                     kills.push_back({ victim, rule.unlessHostile, Rule{ rule.effects, label("kills", i) } });
                 else spdlog::warn("{}: victim {} is not a loaded FACT, NPC_ or ACHR", label("kills", i), rule.victim);
             }
-            for (std::size_t i = 0; i < source.stats.size(); ++i)
-                stats[source.stats[i].stat].push_back(Rule{ source.stats[i].effects, label("stats", i) });
+            for (std::size_t i = 0; i < source.stats.size(); ++i) {
+                // A tracked stat doesn't say where it happened: with several games loaded, one theft would cost each game's karma.
+                auto& rules = stats[source.stats[i].stat];
+                Rule rule{ source.stats[i].effects, label("stats", i) };
+                if (std::ranges::any_of(rules, [](const Rule& other) { return other.effects.karma != 0.0F; })) rule.effects.karma = 0.0F;
+                rules.push_back(std::move(rule));
+            }
             for (std::size_t i = 0; i < source.affinity.size(); ++i) {
                 const auto& rule = source.affinity[i];
                 if (auto* keyword = Lookup<RE::BGSKeyword>(rule.keyword)) affinity[keyword->GetFormID()].push_back(Rule{ rule.effects, label("affinity", i) });
@@ -436,7 +439,8 @@ namespace fusionframework::reputation::registry
                 else ++missing;
             }
             if (missing) spdlog::warn("{}: {} actor_karma / creatures entries are not loaded NPC_ records", file, missing);
-            if (source.killKarma) killKarma[Lower(source.plugin)] = *source.killKarma;
+            if (const auto* plugin = source.killKarma ? fusionframework::forms::LoadedFile(source.plugin) : nullptr)
+                killKarma[Lower(plugin->GetFilename())] = *source.killKarma;
             if (source.karmaTitles && titlesFrom.empty()) {
                 karmaTitles = *source.karmaTitles;
                 titlesFrom = file;
@@ -454,7 +458,7 @@ namespace fusionframework::reputation::registry
             std::vector<std::string> files;
             std::vector<catalog::Catalog> sources;
             for (const auto& path : paths) {
-                const auto file = path.filename().string();
+                const auto file = fusionframework::config::Utf8(path.filename());
                 std::ifstream stream(path, std::ios::binary);
                 const auto json = nlohmann::json::parse(stream, nullptr, false);
                 if (json.is_discarded()) {
@@ -506,41 +510,30 @@ namespace fusionframework::reputation::registry
             for (const auto& kill : kills) check(kill.rule);
         }
 
-        Bounty BountyWith(RE::PlayerCharacter* player, const RE::TESFaction* faction)
+        // The game calls this for the player once a witness reports the crime, with the crime's faction, also when that
+        // faction asks no bounty (every Fallout 4 town and every converted one).
+        std::uint32_t OnCrimeReported(RE::PlayerCharacter* player, RE::TESFaction* faction, bool violent, std::int32_t bounty);
+        decltype(&OnCrimeReported) originalModCrimeGoldValue{};
+        std::uint32_t OnCrimeReported(RE::PlayerCharacter* player, RE::TESFaction* faction, bool violent, std::int32_t bounty)
         {
-            return { player->GetViolentCrimeGoldValue(faction), player->GetNonViolentCrimeGoldValue(faction) };
-        }
-
-        void ResetBounties()
-        {
-            bounties.clear();
-            auto* player = Player();
-            if (!player) return;
-            for (const auto& f : factions)
-                for (const auto* faction : f->crimeFactions) bounties[faction] = BountyWith(player, faction);
-        }
-
-        // A new or larger bounty with a crime faction is a crime against it; paying one costs nothing.
-        // Each bounty is sampled once, so every group mapping a crime faction sees its rise, and the baselines
-        // keep moving while reputation is off, so turning it back on charges nothing from that time.
-        void PollCrimes()
-        {
-            auto* player = Player();
-            if (!player) return;
-            std::unordered_map<const RE::TESFaction*, Bounty> previous;
-            for (const auto& f : factions)
-                for (const auto* faction : f->crimeFactions)
-                    if (!previous.contains(faction)) previous[faction] = std::exchange(bounties[faction], BountyWith(player, faction));
-            if (!settings::Get().reputation) return;
-            const float scale = settings::Get().scale;
+            const auto total = originalModCrimeGoldValue(player, faction, violent, bounty);
+            const std::scoped_lock guard(lock);
+            const auto& config = settings::Get();
+            if (!faction || bounty < 0 || loading || !config.reputation) return total;
             for (const auto& f : factions) {
-                for (const auto* faction : f->crimeFactions) {
-                    const auto& now = bounties[faction];
-                    const auto& before = previous[faction];
-                    const float amount = (now.violent > before.violent ? f->def.crimeViolent : 0.0F) + (now.nonViolent > before.nonViolent ? f->def.crimeNonviolent : 0.0F);
-                    if (amount != 0.0F) AddTo(*f, amount * scale);
-                }
+                const float amount = violent ? f->def.crimeViolent : f->def.crimeNonviolent;
+                if (amount != 0.0F && std::ranges::find(f->crimeFactions, faction) != f->crimeFactions.end()) AddTo(*f, amount * config.scale);
             }
+            return total;
+        }
+
+        void HookCrimeReports()
+        {
+            constexpr std::size_t kModCrimeGoldValue = 0xD7;
+            REL::Relocation<std::uintptr_t> table{ RE::VTABLE::PlayerCharacter[0] };
+            // write_vfunc publishes the slot before it returns the original.
+            originalModCrimeGoldValue = reinterpret_cast<decltype(originalModCrimeGoldValue)>(reinterpret_cast<const std::uintptr_t*>(table.address())[kModCrimeGoldValue]);
+            table.write_vfunc(kModCrimeGoldValue, OnCrimeReported);
         }
 
         // JIP SetBaseKarma, kept by FusionPapyrus per base actor; absent when that library is not loaded.
@@ -657,11 +650,7 @@ namespace fusionframework::reputation::registry
             RE::BSEventNotifyControl ProcessEvent(const RE::TESTrackedStatsEvent& event, RE::BSTEventSource<RE::TESTrackedStatsEvent>*) override
             {
                 const std::string_view name = event.stat.c_str() ? event.stat.c_str() : "";
-                // Only a crime stat (Assaults, Murders, Items Stolen, Pockets Picked, Trespasses) can raise a bounty.
-                static constexpr std::array<std::string_view, 5> crimeStats{ "Assaults", "Murders", "Items Stolen", "Pockets Picked", "Trespasses" };
-                const bool crime = std::ranges::find(crimeStats, name) != crimeStats.end();
                 const std::scoped_lock guard(lock);
-                if (crime) PollCrimes();
                 static thread_local std::string key;
                 key.assign(name);
                 if (const auto found = stats.find(key); found != stats.end()) ApplyAll(found->second);
@@ -720,6 +709,7 @@ namespace fusionframework::reputation::registry
             REL::Relocation<Register*> registerStats{ fusionframework::ids::Reputation::RegisterForTrackedStatsEvent };
             registerStats(&events);
             RegisterPlayerSink();
+            HookCrimeReports();
             settings::RegisterPage();
             spdlog::info("karma and reputation: active, {} factions, karma {}", factions.size(), karmaValue ? "on the player" : "in the co-save");
         }
@@ -1045,7 +1035,6 @@ namespace fusionframework::reputation::registry
             WriteDerived(*f);
             UpdateHostility(*f);
         }
-        ResetBounties();
     }
 
     void Revert()

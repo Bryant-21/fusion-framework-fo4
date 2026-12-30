@@ -3,9 +3,9 @@
 
 namespace fusionui::game::GameState {
     void RegisterMenu();          // once, at kGameDataReady
-    void Enter(bool pauseGame);
+    void Enter(bool pauseGame, bool saving);
     void Leave();
-    void SetPausesGame(bool pausesGame);
+    void Change(bool pausesGame, bool saving);
     bool Active();
     // nullptr when a modal may open.
     const char* ModalBlockedReason();
@@ -24,6 +24,7 @@ namespace fusionui::game::GameState {
     void SetSaveLoading(bool loading);
     // LoadingMenu, FaderMenu and a save load in progress; safe on the render thread.
     core::hud::LoadState Load();
+    bool ConsoleOpen();
     // Around one frame's client draws (render thread): fo4::hud::Visible reads the menus once between them.
     void BeginDraw();
     void EndDraw();

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <utility>
 #include <vector>
@@ -42,7 +43,18 @@ struct StackKey {
 
 using StackMap = std::map<StackKey, std::int64_t>;
 
-struct Mirror {
+// What the co-save keeps of a network, also through saves made while it is off.
+struct Membership {
+    std::uint32_t home = 0;
+    // Members that have held the mirror. What any other box holds is the player's own.
+    std::set<std::uint32_t> joined;
+    // A box missing from `joined` may hold an old mirror: a save from before the list was kept, or a home that changed.
+    bool joined_unknown = false;
+    // Per box and base object, the net count that went in while the network was off, until the box's first pull.
+    std::map<std::uint32_t, std::map<std::uint32_t, std::int64_t>> moved_while_off;
+};
+
+struct Mirror : Membership {
     StackMap shared;
     // `changed` holds the `version` that last moved each base object.
     std::uint64_t                          version = 0;
@@ -54,6 +66,28 @@ struct Mirror {
     // Items moved out of a member before its first pull; that pull counts them as withdrawn.
     std::map<std::uint32_t, StackMap> unseen_withdrawals;
 };
+
+// After `shared` is read from the home.
+inline void restore(Mirror& mirror, std::uint32_t home, const Membership* saved)
+{
+    static_cast<Membership&>(mirror) =
+        saved && saved->home == home ? *saved : Membership{ .home = home, .joined_unknown = saved || !mirror.shared.empty() };
+    mirror.joined.insert(home);
+}
+
+// A box that is not listed joins with all it holds, so it needs a count only where the list is incomplete.
+inline bool counted_while_off(const Membership& saved, std::uint32_t form_id, bool stored_by_player)
+{
+    return saved.joined.contains(form_id) || saved.moved_while_off.contains(form_id) ||
+           (saved.joined_unknown && stored_by_player);
+}
+
+// `held` includes the `count` just put in. A box that had none of them left had lost its copies, so the count starts anew.
+inline void put_in_while_off(Membership& saved, std::uint32_t form_id, std::uint32_t base, std::int64_t count, std::int64_t held)
+{
+    auto& net = saved.moved_while_off[form_id][base];
+    net       = held > count ? net + count : count;
+}
 
 inline bool current(const Mirror& mirror, std::uint32_t form_id)
 {
@@ -119,6 +153,33 @@ inline std::vector<std::pair<StackKey, std::int64_t>> entries_for_base(const Sta
     for (auto it = map.lower_bound(StackKey{ base, {} });
          it != map.end() && it->first.base == base; ++it) {
         out.emplace_back(it->first, it->second);
+    }
+    return out;
+}
+
+// What a box got while its network was off. The count names no variant, so every variant the network lacks is taken
+// for the player's own: after a swap of two rifles the count is zero. An old copy of one taken out elsewhere comes back
+// with it; that is better than losing the player's.
+inline StackMap take_put_in(Mirror& mirror, std::uint32_t form_id, const StackMap& live)
+{
+    StackMap   out;
+    const auto moved = mirror.moved_while_off.extract(form_id);
+    if (!moved) {
+        return out;
+    }
+    const auto lacking = diff(live, mirror_overlap(live, mirror.shared));
+    for (auto [base, left] : moved.mapped()) {
+        const auto held = entries_for_base(live, base);
+        for (const auto& [key, count] : held) {
+            if (!key.extra.empty() && lacking.contains(key)) {
+                left -= out[key] = lacking.at(key);
+            }
+        }
+        for (const auto& [key, count] : held) {
+            const auto more = std::clamp<std::int64_t>(left, 0, count - out[key]);
+            out[key] += more;
+            left -= more;
+        }
     }
     return out;
 }
@@ -200,22 +261,42 @@ inline void absorb_rekeys(StackMap& ops, const Mirror& mirror, std::uint32_t for
     });
 }
 
+// What a box does not add to the network at its first pull. `rest` is what it did not get while the network was off.
+template <class World>
+StackMap first_baseline(const Mirror& mirror, const World& world, const StackMap& live, StackMap rest, bool joining)
+{
+    auto baseline = !joining              ? std::move(rest) :
+                    mirror.joined_unknown ? mirror_overlap(rest, mirror.shared) :
+                                            StackMap{};
+    for (const auto& [key, count] : live) {
+        if (!world.Keeps(key.base)) {
+            baseline[key] = count;
+        }
+    }
+    return baseline;
+}
+
 template <class World>
 void pull_member(Mirror& mirror, World& world, std::uint32_t form_id, StackMap live)
 {
-    auto it = mirror.last_known.find(form_id);
+    auto       it      = mirror.last_known.find(form_id);
+    const bool joining = mirror.joined.insert(form_id).second;
+    bool       settled = !joining;
     if (it == mirror.last_known.end()) {
-        // First sighting this session: mirror into it, never read out of it. A container that reset while unloaded would
-        // report its whole mirrored inventory as a withdrawal. Only a transfer seen leaving it is read out.
-        auto baseline = live;
-        if (auto pending = mirror.unseen_withdrawals.extract(form_id)) {
+        // First sighting this session of a box that held the mirror: mirror into it, never read out of it. A container
+        // that reset while unloaded would report its whole mirrored inventory as a withdrawal. Only a transfer seen
+        // leaving it, or into it while the network was off, is read out.
+        const auto put_in = take_put_in(mirror, form_id, live);
+        settled           = settled && put_in.empty();
+        auto baseline     = first_baseline(mirror, world, live, diff(live, put_in), joining);
+        if (auto pending = mirror.unseen_withdrawals.extract(form_id); pending && (!joining || mirror.joined_unknown)) {
             for (const auto& [key, count] : pending.mapped()) {
                 baseline[key] += count;
             }
         }
-        const bool withdrew = baseline != live;
+        const bool changed = baseline != live;
         it = mirror.last_known.emplace(form_id, std::move(baseline)).first;
-        if (!withdrew) {
+        if (!changed) {
             return;
         }
     }
@@ -227,7 +308,8 @@ void pull_member(Mirror& mirror, World& world, std::uint32_t form_id, StackMap l
         delta = diff(live, it->second);
     }
 
-    if (world.BounceOverLimit(form_id, delta)) {
+    // A joining box may take the network past its limit; the player would get its contents handed over from afar.
+    if (settled && world.BounceOverLimit(form_id, delta)) {
         live  = world.Read(form_id).value_or(StackMap{});
         delta = diff(live, it->second);
     }

@@ -150,7 +150,8 @@ namespace fusionui {
                 (r.options.capturesCharacters ? static_cast<std::uint32_t>(FUSIONUI_FLAG_CAPTURES_CHARACTERS) : 0u) |
                 (r.options.drawsDuringLoad ? static_cast<std::uint32_t>(FUSIONUI_FLAG_DRAWS_DURING_LOAD) : 0u) |
                 (r.options.opensAtTitle ? static_cast<std::uint32_t>(FUSIONUI_FLAG_OPENS_AT_TITLE) : 0u) |
-                (r.options.showsOverPauseMenu ? static_cast<std::uint32_t>(FUSIONUI_FLAG_OVER_PAUSE_MENU) : 0u),
+                (r.options.showsOverPauseMenu ? static_cast<std::uint32_t>(FUSIONUI_FLAG_OVER_PAUSE_MENU) : 0u) |
+                (r.options.allowsSaving ? static_cast<std::uint32_t>(FUSIONUI_FLAG_ALLOWS_SAVING) : 0u),
                 &r, &RenderThunk, &DeviceLostThunk, &FocusThunk, r.settingsLabel.c_str(), r.settingsIcon.c_str(),
                 r.settingsCategory.c_str()};
             r.id = host->registerClient(&desc);

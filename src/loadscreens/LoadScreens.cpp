@@ -2,12 +2,14 @@
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/Hooks.h"
 #include "fusionframework/PluginCatalog.h"
+#include "../FrameworkToml.h"
 #include "LoadScreens.h"
 #include "LoadScreensRules.h"
 #include "../GameIDs.h"
 
 #include <format>
 #include <unordered_map>
+#include <unordered_set>
 
 // FO4 picks a load screen from those whose conditions pass in LoadingMenu::PopulateLoadScreens; the hook sits on the
 // per-screen condition test, so the engine still splits art from defaults, sorts, and picks at random.
@@ -22,6 +24,8 @@ std::vector<std::string> plugins;
 std::vector<const RE::TESFile*> files;
 std::vector<std::vector<std::uint32_t>> worldLocations;
 std::unordered_map<std::uint32_t, int> screenCatalog;
+std::vector<const RE::TESFile*> hiddenFiles;
+std::unordered_set<std::uint32_t> hiddenScreens;
 
 // PopulateLoadScreens, CanDisplay's only caller, puts the load's destination location (LoadingMenu::loadLocation, set
 // by whoever opened the menu) in the player's current location while it tests the screens.
@@ -48,6 +52,8 @@ void LogDestination(const RE::BGSLocation* location, int destination)
 
 bool CanDisplay(RE::TESLoadScreen* screen)
 {
+    if (hiddenScreens.contains(screen->GetFormID())) return false;
+    if (files.empty()) return original(screen);
     const RE::BGSLocation* location{};
     const int destination = DestinationOfLoad(location);
     LogDestination(location, destination);
@@ -64,6 +70,8 @@ void Load(const catalog::CatalogDocument& document)
         spdlog::error("load screens: {}: {}", document.plugin, world ? "plugin is not loaded" : error);
         return;
     }
+    // Its world is claimed by nobody then, so it shows Fallout 4's screens.
+    if (std::ranges::find(hiddenFiles, file) != hiddenFiles.end()) return;
     std::vector<std::uint32_t> locations;
     for (const auto& key : world->worldspaces) {
         const auto* worldspace = forms::LookupForm<RE::TESWorldSpace>(key.id, key.plugin);
@@ -98,19 +106,37 @@ void Load(const catalog::CatalogDocument& document)
     files.push_back(file);
     worldLocations.push_back(std::move(locations));
 }
+
+void HideSwitchedOff(const config::Document& toml)
+{
+    for (const auto& game : kGames) {
+        if (toml.GetBool("LoadScreens", game.key, true)) continue;
+        for (const auto plugin : game.plugins)
+            if (const auto* file = forms::LoadedFile(plugin)) hiddenFiles.push_back(file);
+    }
+    if (hiddenFiles.empty()) return;
+    for (const auto* screen : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::TESLoadScreen>())
+        if (screen && std::ranges::any_of(hiddenFiles, [&](const auto* file) { return file->IsFormInMod(screen->GetFormID()); }))
+            hiddenScreens.insert(screen->GetFormID());
+    spdlog::info("load screens: {} screen(s) of switched off games hidden", hiddenScreens.size());
+}
 }
 
 void Install()
 {
     if (original) return;
-    for (const auto& document : catalog::LoadDocuments("FusionFramework", "LoadScreens")) Load(document);
-    if (files.empty()) return;
+    const auto toml = FrameworkToml().Load();
+    HideSwitchedOff(toml);
+    if (toml.GetBool("LoadScreens", "bEnabled", true))
+        for (const auto& document : catalog::LoadDocuments("FusionFramework", "LoadScreens")) Load(document);
+    if (files.empty() && hiddenScreens.empty()) return;
     if (!hooks::Install({ids::LoadScreens::CanDisplay, reinterpret_cast<void*>(CanDisplay), reinterpret_cast<void**>(&original)},
                         "load screens")) {
         plugins.clear();
         files.clear();
         worldLocations.clear();
         screenCatalog.clear();
+        hiddenScreens.clear();
     }
 }
 }

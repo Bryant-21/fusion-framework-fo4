@@ -442,17 +442,11 @@ namespace fusionui::fo4 {
         const float advance = AdvanceScale(bold);
         // ImGui has neither letter spacing nor FO4's advances, so each UTF-8 glyph is placed at the scaled width
         // of the text before it (one rounding, where per-glyph widths each round up a pixel) plus tracking.
-        const char* begin = text.data();
-        const char* end = begin + text.size();
         const auto origin = Stage(x, y);
-        int index = 0;
-        for (const char* p = begin; p < end; ++index) {
-            const char* next = p + 1;
-            while (next < end && (static_cast<unsigned char>(*next) & 0xC0) == 0x80) ++next;
-            const float before = p == begin ? 0.0F : font->CalcTextSizeA(px, FLT_MAX, 0.0F, begin, p).x;
-            list->AddText(font, px, {origin.x + before * advance + Px(spacing) * static_cast<float>(index), origin.y}, color, p, next);
-            p = next;
-        }
+        core::glyphrun::Place(text, [&](const char* p, const char* next) { return font->CalcTextSizeA(px, FLT_MAX, 0.0F, p, next).x; },
+                              [&](const char* p, const char* next, float before, int index) {
+                                  list->AddText(font, px, {origin.x + before * advance + Px(spacing) * static_cast<float>(index), origin.y}, color, p, next);
+                              });
     }
 
     float TextWidthIn(ImFont* font, float size, std::string_view text) {

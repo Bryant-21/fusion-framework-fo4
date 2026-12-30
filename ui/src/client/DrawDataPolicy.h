@@ -14,4 +14,10 @@ namespace fusionui::client {
         return drawData->Textures && std::any_of(drawData->Textures->begin(), drawData->Textures->end(),
             [](const ImTextureData* texture) { return texture->Status != ImTextureStatus_OK; });
     }
+
+    // Leaves the texture requests: the backend must still answer them, or the next frame asserts.
+    inline void DropDrawing(ImDrawData* drawData) {
+        drawData->CmdLists.clear();
+        drawData->CmdListsCount = drawData->TotalIdxCount = drawData->TotalVtxCount = 0;
+    }
 }

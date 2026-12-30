@@ -30,6 +30,15 @@ constexpr std::uint8_t kBow = 7;
 constexpr std::uint8_t kStaff = 8;
 constexpr std::uint8_t kCrossbow = 9;
 
+// Nock, draw and release of an NPC's shot. Converted bows have no times of their own and the engine fills in one frame. It
+// then rates them at ten shots a second, so archers never draw their melee weapon up close, and back away to shoot again.
+constexpr float kBowShotSeconds = 2.5F;
+
+// Combat AI's rating of a bow, so that it stays below an axe, mace or sword of the same tier. A fighter whose bow rates
+// higher backs out of every melee to shoot. He still shoots at a distance: a melee weapon out of reach counts a tenth.
+// Not a longer kBowShotSeconds: the VATS camera stays that long on each shot.
+constexpr float kBowRating = 0.4F;
+
 struct Ammo {
     bool nonBolt{};
     float damage{};
@@ -227,9 +236,28 @@ bool AddCompositeItem(void* inventory, const RE::BGSObjectInstance* item, RE::TE
     return added;
 }
 
+struct CombatItem {
+    std::byte base[0x10];
+    RE::BGSObjectInstance item;
+};
+static_assert(offsetof(CombatItem, item) == 0x10);
+using ScoreFn = float (*)(const CombatItem*, void* controller);
+ScoreFn originalScore{};
+
+float RangedScore(const CombatItem* self, void* controller)
+{
+    const float score = originalScore(self, controller);
+    const auto found = weapons.find(self->item.object ? self->item.object->As<RE::TESObjectWEAP>() : nullptr);
+    return found != weapons.end() && found->second.animationType == kBow ? score * kBowRating : score;
+}
+
 void InstallCombatAmmo()
 {
     if (std::ranges::none_of(weapons, [](const auto& entry) { return entry.second.animationType != kStaff; })) return;
+    REL::Relocation<std::uintptr_t> ranged{ RE::VTABLE::CombatInventoryItemRanged[0] };
+    // write_vfunc publishes the slot before it returns the original: combat AI can run in between.
+    originalScore = reinterpret_cast<const ScoreFn*>(ranged.address())[9];
+    ranged.write_vfunc(9, &RangedScore);
     const fusionframework::hooks::Hook hook{ fusionframework::ids::CombatInventory::AddCompositeItem,
         reinterpret_cast<void*>(&AddCompositeItem), reinterpret_cast<void**>(&originalComposite) };
     fusionframework::hooks::Install(hook, "bow combat ammo");
@@ -374,6 +402,8 @@ void Load()
             entry.animationType = type;
             entry.dwarven = row.value("dwarven_crossbow", false);
             dwarven += entry.dwarven;
+            if (auto& data = weapon->weaponData; type == kBow && data.rangedData)
+                data.attackSeconds = data.rangedData->fireSeconds = kBowShotSeconds;
             staffCasting |= staves && type == kStaff;
         }
         for (const auto& row : json.value("ammunition", nlohmann::json::array())) {

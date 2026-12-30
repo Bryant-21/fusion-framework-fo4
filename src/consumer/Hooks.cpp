@@ -1,5 +1,6 @@
 #include "fusionframework/Game.h"
 #include "fusionframework/Hooks.h"
+#include "HookEntry.h"
 
 #include <MinHook.h>
 
@@ -24,7 +25,7 @@ bool Install(std::span<const Hook> hooks, std::string_view feature)
     };
     for (const auto& hook : hooks) {
         auto* target = reinterpret_cast<void*>(hook.address);
-        auto status = MH_CreateHook(target, hook.detour, hook.original);
+        auto status = MH_CreateHook(target, MakeEntry(hook.detour), hook.original);
         if (status == MH_OK) {
             created.push_back(&hook);
             status = MH_QueueEnableHook(target);

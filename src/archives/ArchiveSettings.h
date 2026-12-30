@@ -19,4 +19,7 @@ namespace fusionframework::archives {
 
     // At plugin load, before the game registers its archives.
     void Install(const Settings& a_settings);
+
+    // At kPostLoad: Addictol swaps all of zlib while plugins load, and gives up if anything has hooked it before.
+    void InstallLz4Frames();
 }
