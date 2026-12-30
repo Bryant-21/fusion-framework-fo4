@@ -1,7 +1,10 @@
 #include "fusionframework/Game.h"
+#include "HandStacksGame.h"
+#include "fusionframework/LeftHand.h"
 #include "fusionframework/Condition.h"
 #include "fusionframework/FormLookup.h"
 #include "fusionframework/ItemInstance.h"
+#include <array>
 #include <atomic>
 
 namespace fusionframework::condition {
@@ -129,6 +132,9 @@ static WriteResult ApplyCondition(const EquipmentSelection& selected, float heal
     const auto owner = selected.owner.get();
     if (!owner || !owner->inventoryList) return {};
     const bool wasEquipped = selected.stack->IsEquipped();
+    const auto source = handstacks::Identify(*selected.stack);
+    const auto binding = handstacks::Lookup(owner->GetFormID(), selected.object);
+    const auto peer = binding.left.Same(source) ? binding.right : binding.left;
     MatchSelection match(selected);
     WriteHealth write(health);
     write.shouldSplitStacks = split;
@@ -138,14 +144,27 @@ static WriteResult ApplyCondition(const EquipmentSelection& selected, float heal
     // The engine can merge the written stack away after the callback. A missing
     // receipt does not undo the write and must never cause a consumed kit refund.
     RE::BSAutoReadLock lock{owner->inventoryList->rwLock};
+    auto receipt = [&](Stack& stack) -> WriteResult {
+        if (wasEquipped && stack.IsEquipped())
+            handstacks::Written(owner->GetFormID(), selected.object, source, handstacks::Identify(stack));
+        return {true, Capture(*owner, selected.object, stack)};
+    };
     for (auto& item : owner->inventoryList->data) {
         if (item.object != selected.object) continue;
+        Stack* fallback{};
+        bool ambiguous{};
         for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get()) {
             if (!stack->count || InstanceHealth(stack->extra.get()) != health) continue;
-            if (stack == write.written.get()) return {true, Capture(*owner, selected.object, *stack)};
-            if (wasEquipped && stack->IsEquipped() && Attachments(*stack) == selected.attachments &&
-                Instance(*stack) == selected.instance.get()) return {true, Capture(*owner, selected.object, *stack)};
+            // A twin can already have the new health. Always prefer the actual write receipt.
+            if (stack == write.written.get()) return receipt(*stack);
+            if (wasEquipped && stack->IsEquipped() && !peer.Same(handstacks::Identify(*stack)) &&
+                Attachments(*stack) == selected.attachments &&
+                Instance(*stack) == selected.instance.get()) {
+                ambiguous |= fallback != nullptr;
+                fallback = stack;
+            }
         }
+        if (fallback && !ambiguous) return receipt(*fallback);
     }
     return {true, std::nullopt};
 }
@@ -199,6 +218,16 @@ bool UnequipBroken(const EquipmentSelection& selected)
         }
     }
     if (!stackID) return false;
+    const auto binding = handstacks::Lookup(actor->GetFormID(), selected.object);
+    if (binding.left.Same(handstacks::Identify(*selected.stack)) &&
+        lefthand::Equipped(*actor, lefthand::kLeftIndex).object == selected.object) {
+        if (actor->IsPlayerRef()) PlayBreakSound(*selected.object);
+        lefthand::Unequip(*actor);
+        const bool cleared = !selected.stack->IsEquipped() &&
+            lefthand::Equipped(*actor, lefthand::kLeftIndex).object != selected.object;
+        if (cleared) NotifyChanged();
+        return cleared;
+    }
     const RE::BGSObjectInstance object{selected.object, instance.get()};
     if (actor->IsPlayerRef()) PlayBreakSound(*selected.object);
     // Its answer is whether extra data was deleted, not whether the item came off.
@@ -221,26 +250,35 @@ std::optional<EquipmentSelection> SelectEquippedWeapon(RE::Actor& actor, const R
 {
     auto* weapon = equipped.object ? equipped.object->As<RE::TESObjectWEAP>() : nullptr;
     if (!weapon || !actor.inventoryList) return std::nullopt;
-    std::vector<std::pair<std::uint32_t, RE::BSTSmartPointer<Stack>>> worn;
-    {
-        RE::BSAutoReadLock lock{actor.inventoryList->rwLock};
-        for (auto& item : actor.inventoryList->data) {
-            if (item.object != weapon) continue;
-            std::uint32_t current{};
-            for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get(), ++current) {
-                if (!stack->count || !stack->IsEquipped() || item.GetInstanceData(current) != equipped.instanceData.get()) continue;
-                worn.emplace_back(current, nullptr).second.reset(stack);
-            }
+    // A restored equip index may precede the left stack. Do not charge the right copy in that interval.
+    const bool sameForm = equipIndex == lefthand::kLeftIndex && lefthand::Equipped(actor, lefthand::kRightIndex).object == weapon;
+    std::array<bool, 2> matches{};
+    RE::BSAutoReadLock lock{actor.inventoryList->rwLock};
+    std::array<Stack*, 2> worn{};
+    std::array<std::uint32_t, 2> indices{};
+    std::size_t count{};
+    for (auto& item : actor.inventoryList->data) {
+        if (item.object != weapon) continue;
+        std::uint32_t current{};
+        for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get(), ++current) {
+            if (!stack->count || !stack->IsEquipped()) continue;
+            if (count == worn.size()) return std::nullopt;
+            matches[count] = item.GetInstanceData(current) == equipped.instanceData.get();
+            indices[count] = current;
+            worn[count++] = stack;
         }
     }
-    const auto hand = WornStack(worn.size(), equipIndex);
-    static std::atomic_uint logged{};
-    if (worn.size() > 1 && logged.fetch_add(1) < 8)
-        spdlog::info("condition: {} worn stacks of {:08X} share one instance; hand {} takes {}", worn.size(), weapon->formID, equipIndex,
-            hand ? std::format("stack {}", worn[*hand].first) : std::string{"none"});
+    if (handstacks::MissingLeft(sameForm, count) || (count == 1 && !matches[0])) return std::nullopt;
+    auto hand = WornStack(count, equipIndex);
+    if (count == 2) {
+        const std::array keys{handstacks::Identify(*worn[0]), handstacks::Identify(*worn[1])};
+        hand = handstacks::Lookup(actor.GetFormID(), weapon).ForWear(keys, equipIndex, matches[0], matches[1]);
+        static std::atomic_uint logged{};
+        if (logged.fetch_add(1) < 16)
+            spdlog::info("condition: twins {:08X} hand={} stack={} health={:.4f}", weapon->formID, equipIndex,
+                hand ? indices[*hand] : UINT32_MAX, hand ? InstanceHealth(worn[*hand]->extra.get()) : -1.0F);
+    }
     if (!hand) return std::nullopt;
-    auto selected = SelectEquipment(actor, weapon, worn[*hand].first);
-    if (!selected || selected->stack != worn[*hand].second || !selected->stack->IsEquipped()) return std::nullopt;
-    return selected;
+    return Capture(actor, weapon, *worn[*hand]);
 }
 }
