@@ -1,6 +1,7 @@
 #include "core/SettingsBackups.h"
 
 #include "fusionframework/Config.h"
+#include "fusionframework/SettingsBackup.h"
 
 #include <spdlog/spdlog.h>
 
@@ -9,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <system_error>
+#include <mutex>
 
 namespace fusionui::core::backups {
     namespace {
@@ -32,6 +34,23 @@ namespace fusionui::core::backups {
                 if (SameText(name, device)) return true;
             return name.size() == 4 && (SameText(name.substr(0, 3), "COM") || SameText(name.substr(0, 3), "LPT")) && name[3] >= '1' &&
                    name[3] <= '9';
+        }
+
+        struct Registration {
+            std::string name;
+            std::map<std::pair<std::string, std::string>, std::string> labels;
+            void (*reload)();
+            bool operator==(const Registration&) const = default;
+        };
+
+        std::mutex registryMutex;
+        std::map<std::string, Registration> registry;
+
+        bool RegisteredFile(std::string_view file) {
+            if (file.size() <= 5 || !SameText(file.substr(file.size() - 5), ".toml")) return false;
+            file.remove_suffix(5);
+            std::lock_guard lock(registryMutex);
+            return std::ranges::any_of(registry, [&](const auto& item) { return SameText(file, item.first); });
         }
 
         fs::path LivePath(const Roots& roots, const fs::path& relative) {
@@ -83,11 +102,63 @@ namespace fusionui::core::backups {
         return backups / fs::path(std::u8string(cleanName.begin(), cleanName.end()));
     }
 
+    using namespace fusionframework::backup;
+
+    extern "C" __declspec(dllexport) Result FusionFramework_RegisterSettingsBackupV1(const FileV1* request) noexcept {
+        try {
+            if (!request || request->size < sizeof(FileV1) || !request->id || request->count > 4096 ||
+                (request->count && !request->labels)) return Result::Rejected;
+            const std::string id = request->id;
+            if (id.empty() || id.size() > 96 || IsDeviceName(id) || SameText(id, "F4FS") || SameText(id.substr(0, 6), "Fusion") ||
+                id.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") != std::string::npos)
+                return Result::Rejected;
+            Registration entry{request->displayName ? request->displayName : id, {}, request->reload};
+            for (std::uint32_t i = 0; i < request->count; ++i) {
+                const auto& label = request->labels[i];
+                if (!label.section || !label.key || !*label.key || !label.text || !*label.text ||
+                    !entry.labels.emplace(std::make_pair(label.section, label.key), label.text).second)
+                    return Result::Rejected;
+            }
+            std::lock_guard lock(registryMutex);
+            for (const auto& [existing, registered] : registry)
+                if (SameText(id, existing))
+                    return id == existing && registered == entry ? Result::Registered : Result::Rejected;
+            registry.emplace(id, std::move(entry));
+            return Result::Registered;
+        } catch (...) {
+            return Result::Rejected;
+        }
+    }
+
+    std::string RegisteredLabel(std::string_view mod, const std::vector<std::string>& path) {
+        std::lock_guard lock(registryMutex);
+        const auto it = std::ranges::find_if(registry, [&](const auto& item) { return SameText(mod, item.first); });
+        if (it == registry.end()) return {};
+        if (path.empty()) return it->second.name;
+        if (path.size() > 2) return {};
+        const auto label = it->second.labels.find({path.size() == 2 ? path.front() : "", path.back()});
+        return label == it->second.labels.end() ? std::string{} : label->second;
+    }
+
+    void NotifyReload(std::string_view mod) {
+        std::vector<void (*)()> callbacks;
+        {
+            std::lock_guard lock(registryMutex);
+            for (const auto& [id, entry] : registry)
+                if (entry.reload && (mod.empty() || SameText(mod, id))) callbacks.push_back(entry.reload);
+        }
+        for (auto reload : callbacks) {
+            try { reload(); }
+            catch (...) { spdlog::error("settings backup: plugin reload failed"); }
+        }
+    }
+
     bool IsSettingsFile(const fs::path& relative) {
         std::vector<std::string> parts;
         for (const auto& part : relative) parts.push_back(Utf8(part));
         if (parts.size() == 2 && parts[0] == "Plugins") {
             const auto& file = parts[1];
+            if (RegisteredFile(file)) return true;
             if (SameText(file, "F4FS.toml")) return true;  // Fusion Shaders
             return file.size() > 11 && SameText(file.substr(0, 6), "Fusion") && SameText(file.substr(file.size() - 5), ".toml");
         }
@@ -430,6 +501,8 @@ namespace fusionui::core::backups {
             const auto live = SettingsFiles(roots);
             if (!live) return {LoadError::Unreadable, {}};
             for (const auto& relative : *live) {
+                // An undo snapshot from before registration cannot establish that the plugin file was absent.
+                if (RegisteredFile(Utf8(relative.filename()))) continue;
                 const auto path = LivePath(roots, relative);
                 // Windows paths match without regard to case: an exact match would delete a file this load restores.
                 if (std::ranges::none_of(files, [&](const File& file) { return SameText(Utf8(file.live), Utf8(path)); })) added.push_back(path);

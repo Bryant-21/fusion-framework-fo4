@@ -18,7 +18,11 @@ namespace fusionui::core::backups {
     std::optional<std::string> CleanName(std::string_view typed);
     std::filesystem::path FolderFor(const std::filesystem::path& backups, std::string_view cleanName);
 
-    // Plugins/Fusion*.toml, Plugins/FusionUI/hud_layout.toml and F4SE/FusionMap/ui_settings.toml.
+    // An empty path asks for the plugin's display name. Other paths select a TOML key.
+    std::string RegisteredLabel(std::string_view mod, const std::vector<std::string>& path);
+    void NotifyReload(std::string_view mod = {});
+
+    // Built-in settings and explicitly registered Plugins/<id>.toml files.
     bool IsSettingsFile(const std::filesystem::path& relative);
 
     struct Backup {
