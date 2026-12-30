@@ -233,6 +233,15 @@ namespace fusionui::game::KeybindingsRuntime {
         for (auto& run : hotkeys.PressedBy(pressed))
             QueueGameTask([run=std::move(run)] { if (McmRuntime::HotkeysAllowed()) run(); });
     }
+    std::string HotkeyLabel(std::string_view key) {
+        for (const auto& own : hotkeys.All()) {
+            if (own.Key() != key) continue;
+            const auto action = localization::Text(own.hotkey.label);
+            if (action.empty() || action.starts_with('$')) return {};
+            return own.provider + " · " + action;
+        }
+        return {};
+    }
     void Start() {
         RegisterHotkey("FusionFramework","Fusion Framework",{"OpenSettings","Open Fusion Settings"},[] { OpenSettings(); });
         ImportMenuFrameworkKey();

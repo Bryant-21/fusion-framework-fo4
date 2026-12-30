@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 #include <functional>
+#include <map>
 #include <system_error>
 
 namespace fusionui::core::backups {
@@ -96,6 +97,131 @@ namespace fusionui::core::backups {
         return is("Plugins", "FusionUI", "hud_layout.toml") || is("F4SE", "FusionMap", "ui_settings.toml");
     }
 
+    namespace {
+        using Key = std::vector<std::string>;
+        using Values = std::map<Key, std::string>;
+
+        void CollectValues(const cfg::Value& value, const Key& prefix, Values& values) {
+            if (!value.is_table()) {
+                if (!prefix.empty()) {
+                    auto copy = value;
+                    copy.comments().clear();
+                    values.emplace(prefix, toml::format(copy));
+                }
+                return;
+            }
+            for (const auto& [key, child] : value.as_table()) {
+                const auto name = std::string{key};
+                auto path = prefix;
+                path.push_back(name);
+                CollectValues(child, path, values);
+            }
+        }
+
+        std::string DisplayKey(const Key& path) {
+            std::string result;
+            for (const auto& part : path) {
+                if (!result.empty()) result += '.';
+                result += part;
+            }
+            return result;
+        }
+
+        const cfg::Value* FindValue(const cfg::Value& root, const Key& path) {
+            const auto* value = &root;
+            for (const auto& part : path) {
+                if (!value->is_table()) return nullptr;
+                const auto& table = value->as_table();
+                const auto it = table.find(part);
+                if (it == table.end()) return nullptr;
+                value = &it->second;
+            }
+            return value;
+        }
+
+        bool EditValue(cfg::Value& root, const Key& path, const cfg::Value* replacement) {
+            if (path.empty()) return false;
+            auto* parent = &root;
+            for (std::size_t i = 0; i + 1 < path.size(); ++i) {
+                if (!parent->is_table()) return false;
+                auto& table = parent->as_table();
+                auto it = table.find(path[i]);
+                if (it == table.end()) {
+                    if (!replacement) return false;
+                    table.emplace_back(path[i], cfg::Value(toml::ordered_table{}));
+                    it = table.find(path[i]);
+                }
+                parent = &it->second;
+            }
+            if (!parent->is_table()) return false;
+            auto& table = parent->as_table();
+            if (!replacement) {
+                const auto it = table.find(path.back());
+                if (it == table.end() || it->second.is_table()) return false;
+                table.erase(it);
+                return true;
+            }
+            if (replacement->is_table()) return false;
+            auto it = table.find(path.back());
+            if (it == table.end()) table.emplace_back(path.back(), *replacement);
+            else {
+                if (it->second.is_table()) return false;
+                auto comments = it->second.comments();
+                it->second = *replacement;
+                it->second.comments() = std::move(comments);
+            }
+            return true;
+        }
+
+        std::string Owner(const fs::path& relative) {
+            auto part = relative.begin();
+            ++part;
+            if (part == relative.end()) return Utf8(relative);
+            if (std::next(part) != relative.end()) return *part == "FusionUI" ? "FusionHUD" : Utf8(*part);
+            return Utf8(part->stem());
+        }
+
+        bool ReadValues(const fs::path& file, Values& values) {
+            const auto text = cfg::ReadFile(file);
+            if (!text) return false;
+            std::string error;
+            const auto document = cfg::Document::TryParse(*text, &error, Utf8(file.filename()));
+            if (!error.empty()) return false;
+            CollectValues(document.Root(), {}, values);
+            return true;
+        }
+    }
+
+    std::vector<StoredSettings> Compare(const Roots& roots, const fs::path& backup) {
+        std::map<std::string, fs::path> paths;
+        std::error_code error;
+        for (fs::recursive_directory_iterator it(backup, error), end; !error && it != end; it.increment(error)) {
+            std::error_code typeError;
+            const auto relative = it->path().lexically_relative(backup);
+            if (it->is_regular_file(typeError) && IsSettingsFile(relative)) paths.emplace(Utf8(relative), relative);
+        }
+        if (const auto live = SettingsFiles(roots))
+            for (const auto& relative : *live) paths.emplace(Utf8(relative), relative);
+        std::vector<StoredSettings> result;
+        for (const auto& [name, relative] : paths) {
+            StoredSettings entry{Owner(relative), name};
+            Values saved, current;
+            entry.savedReadable = ReadValues(backup / relative, saved);
+            entry.currentReadable = ReadValues(LivePath(roots, relative), current);
+            std::map<Key, SettingValue> values;
+            for (const auto& [key, value] : saved) values[key] = {DisplayKey(key), value, std::nullopt, key};
+            for (const auto& [key, value] : current) {
+                auto& item = values[key];
+                item.key = DisplayKey(key);
+                item.path = key;
+                item.current = value;
+            }
+            for (auto& [key, value] : values) entry.values.push_back(std::move(value));
+            result.push_back(std::move(entry));
+        }
+        return result;
+    }
+
     std::vector<Backup> List(const fs::path& backups) {
         std::vector<Backup> list;
         std::error_code error;
@@ -110,6 +236,27 @@ namespace fusionui::core::backups {
         return list;
     }
 
+    namespace {
+        bool Publish(const fs::path& staging, const fs::path& backup) {
+            auto previous = backup;
+            previous += L".old";
+            std::error_code error;
+            fs::remove_all(previous, error);
+            const bool replacing = fs::exists(backup, error);
+            if (!error && replacing) fs::rename(backup, previous, error);
+            if (!error) fs::rename(staging, backup, error);
+            if (error) {
+                spdlog::error("settings backup: could not save {} ({})", Utf8(backup), error.message());
+                std::error_code restoreError;
+                if (replacing && !fs::exists(backup, restoreError)) fs::rename(previous, backup, restoreError);
+                fs::remove_all(staging, restoreError);
+                return false;
+            }
+            fs::remove_all(previous, error);
+            return true;
+        }
+    }
+
     bool Save(const Roots& roots, const fs::path& backup) {
         const auto files = SettingsFiles(roots);
         if (!files) {
@@ -118,12 +265,10 @@ namespace fusionui::core::backups {
         }
         auto staging = backup;
         staging += L".saving";
-        auto previous = backup;
-        previous += L".old";
         std::error_code error;
         fs::remove_all(staging, error);
-        fs::remove_all(previous, error);
         fs::create_directories(staging, error);
+        if (error) return false;
         for (const auto& relative : *files) {
             const auto text = cfg::ReadFile(LivePath(roots, relative));
             if (!text || !cfg::WriteFile(staging / relative, *text)) {
@@ -132,22 +277,124 @@ namespace fusionui::core::backups {
                 return false;
             }
         }
-        // The old copy is kept until the new one is in place, so a failed rename never leaves no backup at all.
-        const bool replacing = fs::exists(backup, error);
-        if (replacing) fs::rename(backup, previous, error);
-        if (!error) fs::rename(staging, backup, error);
-        if (error) {
-            spdlog::error("settings backup: could not save {} ({})", Utf8(backup), error.message());
-            std::error_code restoreError;
-            if (replacing && !fs::exists(backup, restoreError)) fs::rename(previous, backup, restoreError);
-            fs::remove_all(staging, restoreError);
-            return false;
-        }
-        fs::remove_all(previous, error);
-        return true;
+        return Publish(staging, backup);
     }
 
-    LoadResult Load(const Roots& roots, const fs::path& backup, const fs::path& undo) {
+    bool SaveMod(const Roots& roots, const fs::path& backup, std::string_view mod) {
+        if (mod.empty()) return false;
+        const auto live = SettingsFiles(roots);
+        if (!live) return false;
+        std::vector<std::pair<fs::path, std::string>> files;
+        for (const auto& relative : *live) {
+            if (Owner(relative) != mod) continue;
+            auto text = cfg::ReadFile(LivePath(roots, relative));
+            if (!text) return false;
+            files.emplace_back(relative, std::move(*text));
+        }
+        if (files.empty()) return false;
+        std::error_code error;
+        if (!fs::is_directory(backup, error) || error) return false;
+        for (fs::recursive_directory_iterator it(backup, error), end; !error && it != end; it.increment(error)) {
+            if (it->is_symlink(error) || error) return false;
+        }
+        if (error) return false;
+        auto staging = backup;
+        staging += L".saving";
+        fs::remove_all(staging, error);
+        if (error) return false;
+        fs::copy(backup, staging, fs::copy_options::recursive, error);
+        if (error) return false;
+        for (fs::recursive_directory_iterator it(staging, error), end; !error && it != end; it.increment(error)) {
+            if (!it->is_regular_file(error)) continue;
+            const auto relative = it->path().lexically_relative(staging);
+            if (IsSettingsFile(relative) && Owner(relative) == mod) fs::remove(it->path(), error);
+        }
+        if (!error) {
+            for (const auto& [relative, text] : files) {
+                if (!cfg::WriteFile(staging / relative, text)) {
+                    error = std::make_error_code(std::errc::io_error);
+                    break;
+                }
+            }
+        }
+        if (error) {
+            std::error_code cleanup;
+            fs::remove_all(staging, cleanup);
+            return false;
+        }
+        return Publish(staging, backup);
+    }
+
+    bool RemoveMod(const fs::path& backup, std::string_view mod) {
+        if (mod.empty()) return false;
+        std::error_code error;
+        if (!fs::is_directory(backup, error) || error || fs::is_symlink(backup, error)) return false;
+        for (fs::recursive_directory_iterator it(backup, error), end; !error && it != end; it.increment(error))
+            if (it->is_symlink(error) || error) return false;
+        if (error) return false;
+        auto staging = backup;
+        staging += L".saving";
+        fs::remove_all(staging, error);
+        if (error) return false;
+        fs::copy(backup, staging, fs::copy_options::recursive, error);
+        if (error) return false;
+        bool removed = false;
+        std::vector<fs::path> files;
+        for (fs::recursive_directory_iterator it(staging, error), end; !error && it != end; it.increment(error)) {
+            const auto relative = it->path().lexically_relative(staging);
+            if (it->is_regular_file(error) && IsSettingsFile(relative) && Owner(relative) == mod) files.push_back(it->path());
+        }
+        if (!error) for (const auto& file : files) {
+            removed |= fs::remove(file, error);
+            if (error) break;
+        }
+        if (error || !removed) {
+            std::error_code cleanup;
+            fs::remove_all(staging, cleanup);
+            return false;
+        }
+        return Publish(staging, backup);
+    }
+
+    LoadResult EditSetting(const Roots& roots, const fs::path& backup, const fs::path& undo,
+                           const fs::path& file, const Key& path, SettingAction action) {
+        if (!IsSettingsFile(file) || path.empty()) return {LoadError::Invalid, Utf8(file)};
+        const auto savedPath = backup / file;
+        const auto livePath = LivePath(roots, file);
+        std::error_code ec;
+        if (fs::is_symlink(backup, ec)) return {LoadError::Invalid, Utf8(file)};
+        auto cursor = backup;
+        for (const auto& part : file) {
+            cursor /= part;
+            if (fs::is_symlink(cursor, ec)) return {LoadError::Invalid, Utf8(file)};
+        }
+        const auto read = [](const fs::path& p, cfg::Document& doc) {
+            const auto text = cfg::ReadFile(p);
+            if (!text) return LoadError::Unreadable;
+            std::string error;
+            doc = cfg::Document::TryParse(*text, &error, Utf8(p.filename()));
+            return error.empty() ? LoadError::None : LoadError::Invalid;
+        };
+        cfg::Document saved, live;
+        auto error = read(savedPath, saved);
+        if (action == SettingAction::Save && !fs::exists(savedPath, ec) && !ec) error = LoadError::None;
+        if (error != LoadError::None) return {error, Utf8(file)};
+        if (action != SettingAction::Remove) {
+            error = read(livePath, live);
+            if (error != LoadError::None) return {error, Utf8(file)};
+        }
+        const auto* replacement = action == SettingAction::Apply ? FindValue(saved.Root(), path) :
+                                  action == SettingAction::Save ? FindValue(live.Root(), path) : nullptr;
+        if (action != SettingAction::Remove && !replacement) return {LoadError::Empty, Utf8(file)};
+        auto& target = action == SettingAction::Apply ? live : saved;
+        if (!EditValue(target.Root(), path, replacement)) return {LoadError::Invalid, Utf8(file)};
+        if (action == SettingAction::Apply && !Save(roots, undo)) return {LoadError::UndoFailed, {}};
+        if (!cfg::WriteFile(action == SettingAction::Apply ? livePath : savedPath, target.Serialize()))
+            return {LoadError::WriteFailed, Utf8(file)};
+        return {};
+    }
+
+    LoadResult Load(const Roots& roots, const fs::path& backup, const fs::path& undo, std::string_view mod) {
         struct File {
             fs::path live;
             std::string text;
@@ -163,6 +410,7 @@ namespace fusionui::core::backups {
                 spdlog::warn("settings backup: skipped {}, not a Fusion settings file", name);
                 continue;
             }
+            if (!mod.empty() && Owner(relative) != mod) continue;
             const auto text = cfg::ReadFile(it->path());
             if (!text) return {LoadError::Unreadable, name};
             std::string parseError;
@@ -178,7 +426,7 @@ namespace fusionui::core::backups {
         if (files.empty()) return {LoadError::Empty, {}};
         // The undo copy holds every settings file there was, so loading it also removes the ones a load added since.
         std::vector<fs::path> added;
-        if (backup == undo) {
+        if (backup == undo && mod.empty()) {
             const auto live = SettingsFiles(roots);
             if (!live) return {LoadError::Unreadable, {}};
             for (const auto& relative : *live) {
