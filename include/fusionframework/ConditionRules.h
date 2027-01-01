@@ -14,16 +14,11 @@
 
 namespace fusionframework::condition {
 
-// Which of the `matches` worn stacks that fit an equipped weapon belongs to hand `equipIndex` (0 right, 1 left). One
-// match is the answer. Two weapons split from one stack share object and instance data, so both fit both hands, and the
-// engine keeps no record of which stack is in which hand (a stack's slot bits index the weapon's own equip slots,
-// BGSEquipType::GetEquipSlot, not the hand).
-// shortcut: stack order, so twins' conditions can swap hands when a stack is put away or reordered; upgrade if
-// lefthand::Equip ever records the stack it equipped.
-inline std::optional<std::size_t> WornStack(std::size_t matches, std::uint32_t equipIndex)
+// An equip index is not an inventory index. Only the DLL can disambiguate twins from the live hand binding.
+inline std::optional<std::size_t> WornStack(std::size_t matches, std::uint32_t /*equipIndex*/)
 {
     if (matches == 1) return 0;
-    return matches == 2 && equipIndex < 2 ? std::optional<std::size_t>{equipIndex} : std::nullopt;
+    return std::nullopt;
 }
 
 // 0 broken, 1 full, up to 2 overrepaired.
